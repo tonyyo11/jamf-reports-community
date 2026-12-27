@@ -13,6 +13,8 @@ source "${PWD}/scripts/lib/versioning.zsh"
 # The tick agent's SpawnConstraint (scripts/test-spawn-constraint.zsh covers it in CI).
 # shellcheck source-path=SCRIPTDIR source=scripts/lib/spawn-constraint.zsh
 source "${PWD}/scripts/lib/spawn-constraint.zsh"
+# shellcheck source-path=SCRIPTDIR source=scripts/lib/bundle-layout.zsh
+source "${PWD}/scripts/lib/bundle-layout.zsh"
 
 CONFIG="${1:-release}"
 
@@ -92,8 +94,10 @@ rm -rf "$APP_OUT"
 mkdir -p "$APP_OUT/Contents/MacOS"
 mkdir -p "$APP_OUT/Contents/Resources"
 
-cp "$BIN" "$APP_OUT/Contents/MacOS/JamfReports"
-chmod +x "$APP_OUT/Contents/MacOS/JamfReports"
+cp "$BIN" "$APP_OUT/Contents/MacOS/Junco"
+chmod +x "$APP_OUT/Contents/MacOS/Junco"
+# The name before 3.0, for what still uses it. Made before signing, so the seal covers it.
+ln -s Junco "$APP_OUT/Contents/MacOS/JamfReports"
 
 # Translations: Text and String(localized:) look in Bundle.main, which is this .app, although the
 # code lives in the library target. No Bundle.module, which fatalErrors in a signed bundle.
@@ -160,7 +164,7 @@ cat > "$APP_OUT/Contents/Info.plist" <<PLIST
       <string>ja</string>
     </array>
     <key>CFBundleExecutable</key>
-    <string>JamfReports</string>
+    <string>Junco</string>
     <key>CFBundleIconFile</key>
     <string>AppIcon</string>
     <key>CFBundleIconName</key>
@@ -289,6 +293,8 @@ if [[ "$SIGNING_IDENTITY" != "-" ]]; then
   echo "→ tick agent constrained to team ${SPAWN_TEAM}, identifier ${BUNDLE_ID}"
 fi
 
+jr_verify_layout "$APP_OUT" || exit 1
+
 ENTITLEMENTS="JamfReports.entitlements"
 if [[ -f "$ENTITLEMENTS" ]]; then
   echo "→ signing $APP_OUT"
@@ -300,6 +306,7 @@ if [[ -f "$ENTITLEMENTS" ]]; then
     echo "✗ codesign failed for $APP_OUT" >&2
     exit 1
   fi
+  jr_verify_seal "$APP_OUT" || exit 1
   if [[ "$SIGNING_IDENTITY" == "-" ]]; then
     jr_verify_spawn_constraint "$APP_OUT" none || exit 1
   else

@@ -120,7 +120,9 @@ jr_unused() {
   exec {fd}<&-
   # Digits only: `kill -9 -1` would reach every process.
   [[ -n $code || -z $pid || -n ${pid//[0-9]/} ]] || kill -9 $pid 2>/dev/null
-  local names
+  # The name the path leads to: in a 3.0 copy the old name is a link to `Junco`, and the process
+  # table shows the file that runs.
+  local names program=${1:A:t}
   if [[ -n $text && -z ${text//[0-9$'\n']/} ]]; then
     jr_why="the old app is running"
   elif [[ -z $code ]]; then
@@ -130,8 +132,8 @@ jr_unused() {
   elif ! names=$(jr_ps) || [[ -z $names ]]; then
     jr_why="cannot tell whether the old app is running, ps did not answer"
   # Matched here, with no child and no temporary file: either could fail and read as "none".
-  elif [[ $'\n'$names$'\n' == *$'\n'"${1:t}"[[:space:]]* ]]; then
-    jr_why="cannot tell whether the old app is running, a program named ${1:t} is running"
+  elif [[ $'\n'$names$'\n' == *$'\n'"$program"[[:space:]]* ]]; then
+    jr_why="cannot tell whether the old app is running, a program named $program is running"
   else
     return 0
   fi

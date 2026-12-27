@@ -358,7 +358,7 @@ and the report executive-summary narrative.
 ### Background item (ticker)
 The one macOS `SMAppService` agent (2.8.0) the app ships inside its own signed bundle —
 shown as "JamfReports" under **Login Items → Allow in the Background**. It wakes every
-five minutes (`JamfReports --tick`) and runs whatever managed or hand-built schedule is
+five minutes (`Junco --tick`) and runs whatever managed or hand-built schedule is
 due, catching up a missed fire on the next wake. Replaces the legacy per-schedule
 *LaunchAgent (historical)* mechanism. *see also: LaunchAgent (historical), Dead-man
 switch.*

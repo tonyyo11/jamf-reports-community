@@ -5,10 +5,10 @@
     <key>Label</key>
     <string>com.github.tonyyo11.jamf-reports-community.tick</string>
     <key>BundleProgram</key>
-    <string>Contents/MacOS/JamfReports</string>
+    <string>Contents/MacOS/Junco</string>
     <key>ProgramArguments</key>
     <array>
-        <string>JamfReports</string>
+        <string>Junco</string>
         <string>--tick</string>
     </array>
     <key>StartInterval</key>

@@ -34,6 +34,8 @@ cd "$(dirname "$0")"
 # scripts/package-dmg.sh (scripts/test-versioning.zsh covers them in CI).
 # shellcheck source-path=SCRIPTDIR source=scripts/lib/versioning.zsh
 source "${PWD}/scripts/lib/versioning.zsh"
+# shellcheck source-path=SCRIPTDIR source=scripts/lib/bundle-layout.zsh
+source "${PWD}/scripts/lib/bundle-layout.zsh"
 
 CONFIG="${1:-debug}"
 APP_PATH="build/Junco.app"
@@ -110,10 +112,12 @@ echo "→ staging .app for pkgbuild"
 rm -rf "$PKG_STAGING"
 mkdir -p "$PKG_STAGING"
 cp -R "$APP_PATH" "$PKG_STAGING/Junco.app"
+jr_verify_layout "$PKG_STAGING/Junco.app" || exit 1
 
 # Strip extended attributes that productbuild may otherwise complain about
 # (com.apple.quarantine from the original .app download, com.apple.provenance).
 xattr -cr "$PKG_STAGING"
+jr_verify_seal "$PKG_STAGING/Junco.app" || exit 1
 
 # Pin the bundle as non-relocatable so an install always lands in /Applications,
 # whatever the build host's pkgbuild default is (it was relocatable before macOS 27).

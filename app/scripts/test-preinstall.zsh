@@ -237,6 +237,28 @@ check "a running old app that lsof does not see is logged" \
   logged "a program named JamfReports is running, ${old} left"
 functions -c jr_lsof_real jr_lsof
 
+# A copy of the new layout at the old name: its program is `Junco`, reached through the link, and
+# that is the name the process table shows.
+beside
+rm "$old/Contents/MacOS/JamfReports"
+print -r -- '#include <unistd.h>
+int main(void) { sleep(20); return 0; }' \
+  | /usr/bin/clang -x c - -o "$old/Contents/MacOS/Junco" || exit 1
+ln -s Junco "$old/Contents/MacOS/JamfReports"
+(exec -a other-name "$old/Contents/MacOS/JamfReports" --tick) &
+running=$!
+sleep 1
+jr_lsof() { return 1; }
+functions -c jr_ps_real jr_ps 2>/dev/null
+run
+functions -c jr_ps_stub jr_ps
+kill $running
+wait $running 2>/dev/null
+functions -c jr_lsof_real jr_lsof
+check "a running program behind the in-bundle link stays" is_app "$old"
+check "a running program behind the in-bundle link is logged" \
+  logged "a program named Junco is running, ${old} left"
+
 # The link goes in while the copy is still there, so a delete cut short leaves the runs a way in.
 beside
 functions -c jr_leave_link jr_leave_link_real

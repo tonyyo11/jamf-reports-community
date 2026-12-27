@@ -49,7 +49,7 @@ enum TickRunner {
         try? FileManager.default.removeItem(at: dir.appendingPathComponent(label))
     }
 
-    /// Spawn `JamfReports --tick --now <label>` as a child through `CLIBridge.run`, the shared
+    /// Spawn `Junco --tick --now <label>` as a child through `CLIBridge.run`, the shared
     /// runner: line splitting, EOF-gated completion, handler cleanup. Cancelling the caller does
     /// not stop the child. With `wait`, stream its output through `onLine` and
     /// return its exit code; without, return 0 once the executable is found and let the run

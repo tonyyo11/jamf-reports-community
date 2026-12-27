@@ -319,6 +319,69 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertEqual(try target(of: dest), gone.path)
     }
 
+    /// A link made before 3.0 names the old program file. With that app gone it is still ours,
+    /// although the running program is `Junco` now.
+    func testADanglingLinkToTheFormerProgramNameIsRepaired() throws {
+        let program = try makeBundle(
+            "Junco.app", identifier: Self.ourIdentifier, executable: "Junco")
+        let bin = try binFolder()
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        try plant(dest, pointingAt: tmp.appendingPathComponent(
+            "Moved.app/Contents/MacOS/JamfReports"))
+
+        XCTAssertEqual(
+            install(CLIInstaller.linkName, into: bin, source: program),
+            .installed(path: dest.path))
+        XCTAssertEqual(try target(of: dest), program.resolvingSymlinksInPath().path)
+    }
+
+    /// The link inside the bundle stays for old paths; a command link that names it is not
+    /// "already installed" and moves to the program.
+    func testALinkNamingTheInBundleLinkIsWrittenAgain() throws {
+        let program = try makeBundle(
+            "Junco.app", identifier: Self.ourIdentifier, executable: "Junco")
+        let former = program.deletingLastPathComponent().appendingPathComponent("JamfReports")
+        try FileManager.default.createSymbolicLink(
+            atPath: former.path, withDestinationPath: "Junco")
+        let bin = try binFolder()
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        try plant(dest, pointingAt: former)
+
+        XCTAssertEqual(
+            install(CLIInstaller.linkName, into: bin, source: program),
+            .installed(path: dest.path))
+        XCTAssertEqual(try target(of: dest), program.resolvingSymlinksInPath().path)
+    }
+
+    /// Whose link it is, asked as 2.x asked it and as it is asked now, over every shape of
+    /// target: the one difference is a gone target that bears the new name.
+    func testTheRenameChangesOnlyWhoseAGoneNewNameIs() throws {
+        let present = try ["Ours.app": Self.ourIdentifier, "Other.app": "com.example.other"]
+            .map { name, identifier in
+                try makeBundle(name, identifier: identifier, executable: "Junco")
+                    .deletingLastPathComponent().deletingLastPathComponent()
+                    .deletingLastPathComponent()
+            }
+        let paths = [
+            "Contents/MacOS/Junco", "Contents/MacOS/JamfReports", "Contents/MacOS/other-tool",
+            "Contents/Resources/JamfReports",
+        ]
+        for app in present + [tmp.appendingPathComponent("Gone.app")] {
+            for path in paths {
+                let target = app.appendingPathComponent(path)
+                let before = CLIInstaller.isOurs(
+                    target: target, executableName: "JamfReports",
+                    bundleIdentifier: Self.ourIdentifier)
+                let now = CLIInstaller.isOurs(
+                    target: target, executableName: "Junco",
+                    bundleIdentifier: Self.ourIdentifier)
+                let newlyOurs = app.lastPathComponent == "Gone.app"
+                    && path == "Contents/MacOS/Junco"
+                XCTAssertEqual(now, before || newlyOurs, "\(app.lastPathComponent)/\(path)")
+            }
+        }
+    }
+
     /// A bundle that says it is another app settles it, even with its executable gone.
     func testALinkIntoAnotherAppWhoseFileIsGoneIsLeftAlone() throws {
         let bin = try binFolder()

@@ -16,4 +16,8 @@ enum ProductName {
     /// stays as it is through 3.0 (the rename spec, Q3), so a rename
     /// of `display` does not change it.
     static let userAgent = "JamfReports"
+
+    /// The program's file name before 3.0, which a command link made by an earlier version
+    /// still carries. Not the display name either.
+    static let formerExecutableName = "JamfReports"
 }

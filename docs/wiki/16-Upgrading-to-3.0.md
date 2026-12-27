@@ -177,6 +177,11 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
    `config.yaml` before you save anything on the Config screen. A save there can remove the line, or
    keep a stray quote as part of the folder name, and the app then no longer reports it.
 
+8. The program inside the app is now `Junco`, so that is the name it runs under. Change a rule
+   that finds it by name: `pgrep`, `pkill`, a log filter, or an allow-list keyed on the file name
+   or path. The old path, `Contents/MacOS/JamfReports`, is a link to the program and keeps working,
+   and the signing identity is unchanged.
+
 ### The app no longer runs as root
 
 The app and the command line refuse to run as root and exit 1. Jamf policies run as root, so
@@ -186,7 +191,7 @@ change the command:
 user=$(stat -f %Su /dev/console)
 [ "$user" != root ] || { echo "No one is logged in."; exit 1; }
 launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
-  /Applications/Junco.app/Contents/MacOS/JamfReports collect --profile <profile>
+  /Applications/Junco.app/Contents/MacOS/Junco collect --profile <profile>
 ```
 
 `jamf-reports help`, `--help`, `-h` and `--version` work as root. `--version` is new in 3.0 (it
@@ -260,7 +265,7 @@ user=$(stat -f %Su /dev/console)
 [ "$user" != root ] || { echo "No one is logged in."; exit 1; }
 jr() {
   launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
-    /Applications/Junco.app/Contents/MacOS/JamfReports "$@"
+    /Applications/Junco.app/Contents/MacOS/Junco "$@"
 }
 jr collect --profile my-tenant
 rc=$?

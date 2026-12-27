@@ -169,6 +169,7 @@ jobs:
             app/build-pkg.sh \
             app/scripts/lib/versioning.zsh \
             app/scripts/lib/spawn-constraint.zsh \
+            app/scripts/lib/bundle-layout.zsh \
             app/scripts/test-spawn-constraint.zsh \
             app/scripts/test-versioning.zsh \
             app/scripts/pkg-scripts/preinstall \
