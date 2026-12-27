@@ -586,6 +586,13 @@ struct ReportEngine: Sendable {
         let arriving = AtomicInstall.stagedURL(for: dest)
         do {
             try copy(file, arriving)
+            // Two mounts of one folder differ in device number: the copy then lies beside `file`,
+            // and what is compared and removed below would be the only one.
+            let beside = file.deletingLastPathComponent()
+                .appendingPathComponent(arriving.lastPathComponent)
+            guard AtomicInstall.hasGone(beside) else {
+                throw Workbook.CSVFolderError.archivedInPlace
+            }
             guard files.contentsEqual(atPath: file.path, andPath: arriving.path) else {
                 throw Workbook.CSVFolderError.changedMeanwhile
             }

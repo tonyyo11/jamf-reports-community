@@ -487,6 +487,23 @@ final class ArchiveRotationTests: XCTestCase {
         XCTAssertEqual(try names(in: tmpDir), ["r.xlsx", "reports"])
     }
 
+    /// Two mounts of one share: the archive folder is the report folder, by another device number.
+    func testAnArchiveThatIsTheReportFolderByAnotherMountKeepsTheFile() throws {
+        let file = outputDir.appendingPathComponent("r.xlsx")
+        try "new".write(to: file, atomically: true, encoding: .utf8)
+        let mount = tmpDir.appendingPathComponent("mount")
+        try FileManager.default.createSymbolicLink(at: mount, withDestinationURL: outputDir)
+        try AtomicInstall.$renameOver.withValue({ from, to in
+            from == file.path ? EXDEV : rename(from, to) == 0 ? 0 : errno
+        }) {
+            XCTAssertThrowsError(try ReportEngine.replaceArchived(
+                file, at: mount.appendingPathComponent("r.xlsx"))) {
+                XCTAssertEqual($0.englishDescription, "the archive folder is the folder it is in")
+            }
+        }
+        XCTAssertEqual(try names(in: outputDir), ["r.xlsx"])
+    }
+
     /// What a refused move removes in the archive is its own staged copy: not the file it was to
     /// replace, another Mac's staged copy of that name, or what a link in the copy's place names.
     func testARefusedMoveRemovesOnlyItsOwnCopy() throws {

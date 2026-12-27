@@ -57,6 +57,7 @@ extension Workbook {
         case folderNotTrashed(String, holding: [String], reason: String)
         case notInTrash
         case changedMeanwhile
+        case archivedInPlace
 
         var errorDescription: String? {
             switch self {
@@ -69,6 +70,7 @@ extension Workbook {
                     + Workbook.onlyItHolds(files)
             case .notInTrash: return "macOS did not say where it put the folder"
             case .changedMeanwhile: return "it changed while it was copied"
+            case .archivedInPlace: return "the archive folder is the folder it is in"
             }
         }
     }
