@@ -253,7 +253,8 @@ opening the app from `/Applications` can move the item to the new path, though n
 is switched off. With an old copy still installed, either copy can start the
 scheduled runs, and both can, so one workspace can get two runs (seen on macOS 26). Removing the
 old copy ends that; then open `Junco.app` once, because without a link left at the old
-name scheduled runs do not start again before you do. See
+name scheduled runs do not start again before you do. If they still show as overdue, restart the
+Mac. See
 [Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0).
 
 If you turn the item off there — or if macOS has not yet approved it — nothing runs until
