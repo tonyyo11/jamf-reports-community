@@ -295,6 +295,60 @@ final class PickOnceTests: XCTestCase {
             withDestinationURL: outside)
     }
 
+    func testDevicesWithNoDateAreNotDatedByTheProfilesFile() throws {
+        let list = try put(#"[{"id":"1","name":"iPad","type":"ios"}]"#,
+                           kind: MobileFleetService.deviceKind, stamp: "20990101T000000")
+        let profiles = try put("[]", kind: "classic-ios-profiles", stamp: "20260620T000000")
+        let undated = MobileFleetService.load(
+            listURL: list, inventoryURL: nil, profilesURL: profiles)
+        XCTAssertNil(undated.devicesDate)
+        XCTAssertEqual(undated.cacheSource,
+                       CacheSource.from(snapshotDate: nil, kind: MobileFleetService.deviceKind))
+        let noDevices = MobileFleetService.load(
+            listURL: nil, inventoryURL: nil, profilesURL: profiles)
+        XCTAssertEqual(noDevices.devicesDate, CloudStorage.snapshotTimestamp(of: profiles))
+    }
+
+    /// The Audit card compares against a day before the devices' own, not the profiles'.
+    func testTheAuditCardComparesAgainstADayBeforeTheDevicesDay() throws {
+        let profile = "audit-card"
+        setenv("JRC_TEST_WORKSPACES_ROOT", dataDir.path, 1)
+        addTeardownBlock { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let workspace = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        let data = workspace.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        func save(_ json: String, _ kind: String, _ stamp: String) throws {
+            let folder = data.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data(json.utf8).write(
+                to: folder.appendingPathComponent("\(kind)_\(stamp).json"))
+        }
+        let summaries = try WorkspacePaths.summariesDir(for: profile)
+        try FileManager.default.createDirectory(at: summaries, withIntermediateDirectories: true)
+        for (day, stale) in [("2026-06-01", 0), ("2026-06-10", 1)] {
+            let summary = ReportEngine.mobileOnlySummary(
+                date: day, mobileDeviceCount: 1,
+                mobile: MobileSummary(managed: 1, unmanaged: 0, stale: stale),
+                collectionSources: nil, collectedByHost: nil)
+            try JSONEncoder().encode(summary).write(
+                to: summaries.appendingPathComponent("summary_\(day).json"))
+        }
+        let row = #"[{"mobileDeviceId":"1","general":{"displayName":"Phone","#
+            + #""lastInventoryUpdateDate":"2026-01-01T00:00:00Z"}}]"#
+        try save(row, MobileFleetService.legacyInventoryKind, "20260610T000000")
+        try save("[]", "classic-ios-profiles", "20260620T000000")
+        let changes = {
+            mobileDevicesFindings(profile: profile, staleDays: 30, now: Date())
+                .findings.compactMap(\.change)
+        }
+        XCTAssertEqual(changes(), ["1 more than on Jun 1"])
+
+        // A stamp past the trusted limit gives the devices no day, so there is no comparison.
+        try FileManager.default.removeItem(
+            at: data.appendingPathComponent(MobileFleetService.legacyInventoryKind))
+        try save(row, MobileFleetService.legacyInventoryKind, "20990101T000000")
+        XCTAssertEqual(changes(), [])
+    }
+
     func testTheDevicesListDatesSchoolDevicesFromTheSchoolLoad() throws {
         let body = try functionBody(
             "Services/FleetDeviceStore.swift", "private nonisolated static func readSchool(")

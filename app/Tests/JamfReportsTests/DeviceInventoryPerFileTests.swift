@@ -106,18 +106,23 @@ final class DeviceInventoryPerFileTests: XCTestCase {
                         computersNewer ? "20260905T090000" : "20260801T090000")
                     let complianceDate = try put(
                         "device-compliance", compliance[complianceState], "20260901T090000")
+                    // Newer than both lists, and supplies no Mac.
+                    _ = try put(
+                        "patch-status", #"[{"title":"App","latest":"1","total":1}]"#,
+                        "20260920T090000")
                     let date: Date? =
                         computersState == "rows" ? computersDate
                         : complianceState == "rows" ? complianceDate
                         : computersState == "empty" ? computersDate
                         : complianceState == "empty" ? complianceDate : nil
-                    let dates = DeviceInventoryService.load(profile: profile, demoMode: false)
-                        .fileDates
-                    XCTAssertEqual(
-                        dates["computers"] ?? dates["device-compliance"], date,
-                        "computers \(computersState), compliance \(complianceState), computers "
-                            + "newer \(computersNewer): take the date from the read that supplied "
-                            + "the rows (DeviceInventoryService.load); do not pick the file again")
+                    let loaded = DeviceInventoryService.load(profile: profile, demoMode: false)
+                    let dates = loaded.fileDates
+                    let fix = "computers \(computersState), compliance \(complianceState), "
+                        + "computers newer \(computersNewer): take the date from the read that "
+                        + "supplied the rows (DeviceInventoryService.load); do not pick the file "
+                        + "again"
+                    XCTAssertEqual(dates["computers"] ?? dates["device-compliance"], date, fix)
+                    XCTAssertEqual(loaded.generatedDate, date, fix)
                 }
             }
         }

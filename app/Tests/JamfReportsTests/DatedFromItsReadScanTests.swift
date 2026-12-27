@@ -66,6 +66,8 @@ final class DatedFromItsReadScanTests: XCTestCase {
         for text in [
             "FileManager.newestSnapshotDate(among: files)",
             "DeviceInventoryService.sourceDates(profile: p)",
+            "DeviceInventoryService.readDates(profile: p)",
+            "FileManager.snapshotTimestamp(of: latest)",
             "FileManager.dateOfData(\n    in: listRead ? listURL : inventoryURL, read: true)",
             "FileManager.snapshotDate(of: source?.url ?? listURL)",
             "FileManager.snapshotDate(of: FileManager.newestJSONFile(in: dir))",
