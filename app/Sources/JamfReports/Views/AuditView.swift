@@ -1994,7 +1994,7 @@ struct AuditView: View {
     private func runAudit() {
         // ⌘R reaches here as well as the (disabled) button; jamf-cli must never run
         // against the fictional demo profile. A refused data folder would save nothing.
-        guard !workspace.demoMode, dataFolderRefusal == nil else { return }
+        guard !workspace.demoMode, dataFolderRefusal == nil, !isRunningAudit else { return }
         isRunningAudit = true
         workspace.globalStatus = "audit · \(workspace.profile)"
         Task {
@@ -2031,7 +2031,7 @@ struct AuditView: View {
     }
 
     private func runHygiene() {
-        guard !workspace.demoMode, dataFolderRefusal == nil else { return }
+        guard !workspace.demoMode, dataFolderRefusal == nil, !isRunningHygiene else { return }
         isRunningHygiene = true
         workspace.globalStatus = "group-tools analyze · \(workspace.profile)"
         Task {

@@ -369,8 +369,12 @@ final class DataFolderRefusalTests: XCTestCase {
             ".disabled(isRunningAudit || workspace.demoMode || dataFolderRefusal != nil)"))
         XCTAssertTrue(source.contains(
             "isRunningHygiene || workspace.demoMode || dataFolderRefusal != nil)"))
-        let guarded = "guard !workspace.demoMode, dataFolderRefusal == nil else { return }"
-        XCTAssertEqual(source.components(separatedBy: guarded).count - 1, 2, "audit and analysis")
+        // Each also refuses a second start: Refresh reaches them while a run goes.
+        for flag in ["isRunningAudit", "isRunningHygiene"] {
+            let guarded = "guard !workspace.demoMode, dataFolderRefusal == nil, !\(flag) "
+                + "else { return }"
+            XCTAssertTrue(source.contains(guarded), flag)
+        }
     }
 
     /// Renders `view`, mends config.yaml once `why` shows, sends Refresh and returns the text
@@ -565,7 +569,8 @@ final class DataFolderRefusalTests: XCTestCase {
     /// A refused move to Health Audit must not leave Config Doctor asked for on a later visit.
     func testARefusedMoveToAuditDropsTheConfigDoctorRequest() throws {
         XCTAssertTrue(try sourceLines("App/ContentView.swift").contains(
-            "if newTab == .audit {\nAutomationHealthModel.shared.openConfigDoctorRequested = false\n}"))
+            "if newTab == .audit {\n"
+                + "AutomationHealthModel.shared.openConfigDoctorRequested = false\n}"))
     }
 
     func testBothChecklistsRebuildWhenTheRefusalChanges() throws {
