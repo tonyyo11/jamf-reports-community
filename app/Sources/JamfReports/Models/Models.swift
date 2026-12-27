@@ -875,7 +875,7 @@ struct DeviceInventorySnapshot: Sendable {
     var advisories: Set<String> = []
     var generatedDate: Date?
     /// The date of the `computers` snapshot the rows came from, which the safety net judges the
-    /// inventory's day by; `generatedDate` is the newest of every source and may be another's.
+    /// inventory's day by; `generatedDate` is the date of whichever file supplied the Macs.
     var computersDate: Date?
     var isDemo: Bool
     /// The workspace's `security_policy`, which every gap and risk on the screen follows.
@@ -893,6 +893,9 @@ struct DeviceInventorySnapshot: Sendable {
     /// In memory for this load only. Every per-row Mac screen asks them which Macs are left out
     /// (`FleetScope.partition(_:keys:)`), so a count and the summary leave out the same Macs.
     var keys: UnmanagedKeys?
+    /// What a Mac is judged at: the date of each file read, under `computers`,
+    /// `device-compliance` and `patch-device-failures`. A kind not read or undated is absent.
+    var fileDates: [String: Date] = [:]
 
     static let empty = DeviceInventorySnapshot(
         devices: [], patchTitles: [], sourceFiles: [], warnings: [],

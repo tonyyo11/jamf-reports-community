@@ -11,9 +11,22 @@ enum ProtectAgentHealthLoader {
         let unreadableKinds: [String]
     }
 
-    /// Nil with no computers. `computersFile` is the `protect-computers` file the rows came from.
+    /// The newest file of each baseline kind, for a caller that dates what the loader reads. A
+    /// planted newest is none.
+    static func baselineFiles(dataDir: URL) -> [String: URL] {
+        var files: [String: URL] = [:]
+        for kind in [ReportEngine.protectSignatureVersionsKind, ReportEngine.protectInstallerKind]
+        where !ServerHealth.newestIsPlanted(dataDir: dataDir, kind: kind) {
+            files[kind] = FileManager.newestJSONFile(in: folder(dataDir, kind))
+        }
+        return files
+    }
+
+    /// Nil with no computers. `computersFile` is the `protect-computers` file the rows came from;
+    /// `baselines` are the caller's `baselineFiles`, else they are picked here.
     static func load(
-        dataDir: URL, computers: [ProtectComputerRow], computersFile: URL?, clock: Date = Date()
+        dataDir: URL, computers: [ProtectComputerRow], computersFile: URL?, clock: Date = Date(),
+        baselines: [String: URL]? = nil
     ) -> Result? {
         guard !computers.isEmpty else { return nil }
         // A peer's fast clock cannot move the 24-hour cutoff past this Mac's own time.
@@ -25,8 +38,10 @@ enum ProtectAgentHealthLoader {
                 unreadableKinds: [])
         }
         var unreadable: [String] = []
-        let published = loadPublished(dataDir: dataDir, unreadable: &unreadable)
-        let installer = loadInstaller(dataDir: dataDir, now: now, unreadable: &unreadable)
+        let picked = baselines ?? baselineFiles(dataDir: dataDir)
+        let published = loadPublished(dataDir: dataDir, picked: picked, unreadable: &unreadable)
+        let installer = loadInstaller(
+            dataDir: dataDir, now: now, picked: picked, unreadable: &unreadable)
         return Result(
             health: ProtectAgentHealth.evaluate(
                 computers: computers, published: published, installer: installer, now: now),
@@ -38,7 +53,7 @@ enum ProtectAgentHealthLoader {
     }
 
     static func loadPublished(
-        dataDir: URL, unreadable: inout [String]
+        dataDir: URL, picked: [String: URL]? = nil, unreadable: inout [String]
     ) -> ProtectAgentHealth.Input<[ProtectAgentHealth.PublishedSignature]> {
         let kind = ReportEngine.protectSignatureVersionsKind
         // A link at the newest stamp is dropped by the picker; it must not read as not collected.
@@ -46,7 +61,7 @@ enum ProtectAgentHealthLoader {
             unreadable.append(kind)
             return .unavailable(.unreadable(kind: kind))
         }
-        guard let file = FileManager.newestJSONFile(in: folder(dataDir, kind)) else {
+        guard let file = (picked ?? baselineFiles(dataDir: dataDir))[kind] else {
             AttentionLog.noteNone([kind], in: dataDir)
             return .unavailable(.notCollected(kind: kind))
         }
@@ -92,7 +107,7 @@ enum ProtectAgentHealthLoader {
     }
 
     static func loadInstaller(
-        dataDir: URL, now: Date, unreadable: inout [String]
+        dataDir: URL, now: Date, picked: [String: URL]? = nil, unreadable: inout [String]
     ) -> ProtectAgentHealth.Input<ProtectAgentHealth.InstallerBaseline> {
         let kind = ReportEngine.protectInstallerKind
         let dir = folder(dataDir, kind)
@@ -100,7 +115,7 @@ enum ProtectAgentHealthLoader {
             unreadable.append(kind)
             return .unavailable(.unreadable(kind: kind))
         }
-        guard let newest = FileManager.newestJSONFile(in: dir) else {
+        guard let newest = (picked ?? baselineFiles(dataDir: dataDir))[kind] else {
             AttentionLog.noteNone([kind], in: dataDir)
             return .unavailable(.notCollected(kind: kind))
         }

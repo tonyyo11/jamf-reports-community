@@ -10,38 +10,36 @@ extension ReportEngine {
         dataDir: URL, landed: Set<String>, maxCacheAgeHours: Int, now: Date,
         calendar: Calendar = .current
     ) -> ServerHealthSummaryFigures? {
-        func asOf(_ kind: String) -> String? {
-            guard let url = try? latestSnapshotURL(
-                kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
-            else { return nil }
-            // No trusted date (a stamp planted far ahead) is no figure, never 0001-01-01.
-            return FileManager.snapshotDate(of: url, now: now)
-                .map(SummaryJSONParser.dateFormatter.string(from:))
+        // The day of the file the value was read from, within the age limit; a listing made
+        // again could name another file. No trusted date is no figure, never 0001-01-01.
+        func day(_ read: Date?) -> String? {
+            guard let read, maxCacheAgeHours <= 0
+                || wholeHours(from: read, to: now) <= maxCacheAgeHours else { return nil }
+            return SummaryJSONParser.dateFormatter.string(from: read)
         }
         let health = ServerHealth.load(
             dataDir: dataDir, warningDays: ManagementHealth.defaultWarningDays, now: now,
             calendar: calendar, optIn: landed.intersection([ServerHealth.lapsKind]))
         var expiries: [String: CredentialExpiryEntry] = [:]
-        if let day = asOf(ServerHealth.caKind),
-           case .value(.credential(let credential), _)?
-               = health.credentials.first(where: { $0.key == "ca" })?.fact,
+        let authority = health.credentials.first { $0.key == "ca" }
+        if let day = day(authority?.asOf),
+           case .value(.credential(let credential), _)? = authority?.fact,
            let text = credential.expiresText {
             expiries["ca"] = .init(expires: text, asOf: day)
         }
         var ssoMeasured = false
-        if let day = asOf(ServerHealth.ssoKind),
-           case .value(.credential(let credential), _)?
-               = health.credentials.first(where: { $0.key == "sso" })?.fact {
+        let sso = health.credentials.first { $0.key == "sso" }
+        if let day = day(sso?.asOf), case .value(.credential(let credential), _)? = sso?.fact {
             ssoMeasured = true
             if let text = credential.expiresText {
                 expiries["sso"] = .init(expires: text, asOf: day)
             }
         }
         var adeMeasured = false
-        if let day = asOf("device-enrollment-instances") {
-            let snapshot = EnrollmentTokenSnapshot.load(
-                dataDir: dataDir, warningDays: ManagementHealth.defaultWarningDays, now: now,
-                calendar: calendar)
+        let snapshot = EnrollmentTokenSnapshot.load(
+            dataDir: dataDir, warningDays: ManagementHealth.defaultWarningDays, now: now,
+            calendar: calendar)
+        if let day = day(snapshot.asOf) {
             // An unreadable list is not measured: the earlier `ade:` expiries stand.
             adeMeasured = !snapshot.readFailed
             for token in cappedTokens(snapshot.tokens) {
@@ -54,7 +52,7 @@ extension ReportEngine {
         // Volume purchasing tokens: measured when the newest list is recent and readable, so a
         // location no longer in it is gone.
         var vppMeasured = false
-        if let day = asOf(ServerHealth.vppKind),
+        if let day = day(health.volumePurchasingAsOf),
            case .value(.licences, _) = health.volumePurchasing {
             vppMeasured = true
             let tokens = health.credentials.compactMap { row -> CredentialExpiry? in

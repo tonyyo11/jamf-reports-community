@@ -145,22 +145,25 @@ struct SecurityRiskRow: Decodable, Equatable, Sendable {
     /// or present and unreadable (a link or other non-regular file at the newest stamp, over
     /// the read limit, not a list of rows). The picker drops a planted link, so it is asked first,
     /// or the kind would read as never collected.
-    static func read(dataDir: URL) -> SecurityRiskRead {
+    static func read(dataDir: URL) -> SecurityRiskRead { readDated(dataDir: dataDir).read }
+
+    /// `read`, with the date of the file its rows came from; nil without rows.
+    static func readDated(dataDir: URL) -> (read: SecurityRiskRead, date: Date?) {
         let kind = ReportEngine.securityRiskKind
         if ServerHealth.newestIsPlanted(dataDir: dataDir, kind: kind) {
-            return .notCollected(.unreadable(L("not a regular file")))
+            return (.notCollected(.unreadable(L("not a regular file"))), nil)
         }
         guard let url = FileManager.newestJSONFile(in: dataDir.appendingPathComponent(kind))
-        else { return .notCollected(.neverCollected) }
+        else { return (.notCollected(.neverCollected), nil) }
         switch BoundedFile.readLoggedResult(url, inside: dataDir) {
         case .failure(let failure):
-            if failure == .unreadable(ENOENT) { return .notCollected(.neverCollected) }
-            return .notCollected(.unreadable(reason(for: failure)))
+            if failure == .unreadable(ENOENT) { return (.notCollected(.neverCollected), nil) }
+            return (.notCollected(.unreadable(reason(for: failure))), nil)
         case .success(let data):
             guard let rows = rows(from: data) else {
-                return .notCollected(.unreadable(L("not a list of rows")))
+                return (.notCollected(.unreadable(L("not a list of rows"))), nil)
             }
-            return .rows(rows)
+            return (.rows(rows), FileManager.snapshotDate(of: url))
         }
     }
 

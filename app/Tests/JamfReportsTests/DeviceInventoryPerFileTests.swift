@@ -42,6 +42,125 @@ final class DeviceInventoryPerFileTests: XCTestCase {
         }
     }
 
+    /// The Devices list and Stale devices judge a Mac at this date: the file the load read,
+    /// not one listed again after it.
+    func testTheReadDateIsOfTheFileTheLoadRead() throws {
+        try installCapturedFiles()
+        let inventory = DeviceInventoryService.load(profile: profile, demoMode: false)
+        let folder = dataDir.appendingPathComponent("computers", isDirectory: true)
+        let read = folder.appendingPathComponent("computers_20260901T090000.json")
+        try TestFixtures.copyFile(
+            read, to: folder.appendingPathComponent("computers_20260905T090000.json"))
+        XCTAssertEqual(inventory.fileDates["computers"], CloudStorage.snapshotTimestamp(of: read))
+    }
+
+    func testMacsFromTheComplianceListAreNotDatedByAnEmptyComputersFile() throws {
+        var files: [String: URL] = [:]
+        for (kind, stamp, json) in [
+            ("computers", "20260905T090000", "[]"),
+            ("device-compliance", "20260901T090000",
+             #"[{"name":"Mac-1","serial":"C02A","days_since_contact":1}]"#),
+        ] {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            files[kind] = folder.appendingPathComponent("\(kind)_\(stamp).json")
+            try Data(json.utf8).write(to: XCTUnwrap(files[kind]))
+        }
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertEqual(snapshot.devices.count, 1)
+        XCTAssertNil(snapshot.fileDates["computers"])
+        XCTAssertEqual(
+            snapshot.generatedDate,
+            CloudStorage.snapshotTimestamp(of: try XCTUnwrap(files["device-compliance"])))
+        XCTAssertEqual(
+            snapshot.fileDates["device-compliance"],
+            CloudStorage.snapshotTimestamp(of: try XCTUnwrap(files["device-compliance"])))
+    }
+
+    /// Patch failures name the only Mac: an empty list beside them supplies none and dates none.
+    func testAnEmptyComputersListDoesNotDateThePatchFailureMacs() throws {
+        try assertPatchFailuresDateTheMac(besideEmpty: ["computers"])
+    }
+
+    func testAnEmptyComplianceListDoesNotDateThePatchFailureMacs() throws {
+        try assertPatchFailuresDateTheMac(besideEmpty: ["device-compliance"])
+    }
+
+    func testTwoEmptyListsDoNotDateThePatchFailureMacs() throws {
+        try assertPatchFailuresDateTheMac(besideEmpty: ["computers", "device-compliance"])
+    }
+
+    private func assertPatchFailuresDateTheMac(besideEmpty kinds: [String]) throws {
+        var files = kinds.map { (kind: $0, stamp: "20260901T090000", json: "[]") }
+        files.append(
+            (kind: "patch-device-failures", stamp: "20260905T090000",
+             json: #"[{"device":"Mac-1","serial":"C02A","policy":"App"}]"#))
+        var patch: URL?
+        for file in files {
+            let folder = dataDir.appendingPathComponent(file.kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let url = folder.appendingPathComponent("\(file.kind)_\(file.stamp).json")
+            try Data(file.json.utf8).write(to: url)
+            patch = url
+        }
+        let snapshot = DeviceInventoryService.load(profile: profile, demoMode: false)
+        XCTAssertEqual(snapshot.devices.count, 1)
+        XCTAssertEqual(
+            snapshot.generatedDate,
+            CloudStorage.snapshotTimestamp(of: try XCTUnwrap(patch)))
+    }
+
+    /// Every state of the computers and compliance lists, with either newer. The guard for the
+    /// merged Mac list: the date the screens judge by is of the file that supplied the Macs.
+    func testMacsAreDatedByTheFileThatSuppliedThem() throws {
+        let states = ["rows", "empty", "unreadable", "absent"]
+        let computers = [
+            "rows": #"[{"general":{"id":"1","name":"Mac-1"}}]"#, "empty": "[]", "unreadable": "{",
+        ]
+        let compliance = [
+            "rows": #"[{"name":"Mac-1","serial":"C02A","days_since_contact":1}]"#,
+            "empty": "[]", "unreadable": "{",
+        ]
+        for computersState in states {
+            for complianceState in states {
+                for computersNewer in [true, false] {
+                    try? FileManager.default.removeItem(at: dataDir)
+                    let put = { (kind: String, json: String?, stamp: String) throws -> Date? in
+                        guard let json else { return nil }
+                        let folder = self.dataDir.appendingPathComponent(kind, isDirectory: true)
+                        try FileManager.default.createDirectory(
+                            at: folder, withIntermediateDirectories: true)
+                        let file = folder.appendingPathComponent("\(kind)_\(stamp).json")
+                        try Data(json.utf8).write(to: file)
+                        return CloudStorage.snapshotTimestamp(of: file)
+                    }
+                    let computersDate = try put(
+                        "computers", computers[computersState],
+                        computersNewer ? "20260905T090000" : "20260801T090000")
+                    let complianceDate = try put(
+                        "device-compliance", compliance[complianceState], "20260901T090000")
+                    // Newer than both lists, and supplies no Mac.
+                    _ = try put(
+                        "patch-status", #"[{"title":"App","latest":"1","total":1}]"#,
+                        "20260920T090000")
+                    let date: Date? =
+                        computersState == "rows" ? computersDate
+                        : complianceState == "rows" ? complianceDate
+                        : computersState == "empty" ? computersDate
+                        : complianceState == "empty" ? complianceDate : nil
+                    let loaded = DeviceInventoryService.load(profile: profile, demoMode: false)
+                    let dates = loaded.fileDates
+                    let fix = "computers \(computersState), compliance \(complianceState), "
+                        + "computers newer \(computersNewer): take the date from the read that "
+                        + "supplied the rows (DeviceInventoryService.load); do not pick the file "
+                        + "again"
+                    XCTAssertEqual(dates["computers"] ?? dates["device-compliance"], date, fix)
+                    XCTAssertEqual(loaded.generatedDate, date, fix)
+                }
+            }
+        }
+    }
+
     /// Pinned on the code before `records` existed: the refactor moves the merge, not its result.
     func testNewestLoadIsUnchangedOnExistingFixtures() throws {
         try installCapturedFiles()

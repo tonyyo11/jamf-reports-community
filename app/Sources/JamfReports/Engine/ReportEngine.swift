@@ -1097,6 +1097,8 @@ struct ReportEngine: Sendable {
     ) -> DailySummary? {
         // Load each snapshot kind once; cache by kind name to avoid repeated I/O + JSON parses.
         var snapshotCache: [String: Data] = [:]
+        // The file each cached kind was read from, for what names it later.
+        var snapshotNames: [String: String] = [:]
         // R4: per-input provenance — which of the digest's source kinds came
         // from this run (live), an older snapshot (cache), or nowhere (absent).
         // Only recorded when the caller (collect) knows its live kinds.
@@ -1128,10 +1130,11 @@ struct ReportEngine: Sendable {
             }
             if let hit = snapshotCache[kind] { return hit }
             do {
-                let d = try Self.loadLatestSnapshotData(
-                    kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now
-                )
+                let read = try Self.loadLatestSnapshot(
+                    kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
+                let d = read.data
                 snapshotCache[kind] = d
+                snapshotNames[kind] = read.url.lastPathComponent
                 recordSource(kind: kind, present: true)
                 return d
             } catch let expired as SnapshotCacheExpired {
@@ -1367,10 +1370,8 @@ struct ReportEngine: Sendable {
                     rows, rule: staleRule, computers: computerDates, now: now)
                 staleMeasure = measure
                 // The file `cachedData` read, so a later basis change measures it at this instant.
-                staleSource = (try? Self.latestSnapshotURL(
-                    kind: "device-compliance", dataDir: dataDir,
-                    maxCacheAgeHours: maxCacheAgeHours, now: now))
-                    .map { StaleSource(snapshot: $0.lastPathComponent, measuredAt: now) }
+                staleSource = snapshotNames["device-compliance"]
+                    .map { StaleSource(snapshot: $0, measuredAt: now) }
                 staleCount = measure.ages.count(atDays: measure.rule.days)
                     ?? rows.filter {
                         $0.isStale(measure.rule, computers: computerDates, now: now)
@@ -6725,20 +6726,27 @@ struct ReportEngine: Sendable {
             names: CoreDashboard.spellings(of: kind), dataDir: dataDir)
     }
 
-    /// The newest snapshot's bytes and its date, from one URL, so a chart drawn from the data
-    /// is dated by the file it read and not by a second lookup that could pick another file.
+    /// One pick's bytes, date and file, so what dates or names the data does not look the file
+    /// up again and get another.
+    struct LoadedSnapshot {
+        let data: Data
+        let date: Date?
+        let url: URL
+    }
+
     static func loadLatestSnapshot(
         kind: String,
         dataDir: URL,
         maxCacheAgeHours: Int = 0,
         now: Date = Date()
-    ) throws -> (data: Data, date: Date?) {
+    ) throws -> LoadedSnapshot {
         let url = try latestSnapshotURL(
             kind: kind, dataDir: dataDir, maxCacheAgeHours: maxCacheAgeHours, now: now)
         // Recorded under the loader's kind, so a refused newest file is not read as an absent one.
         let data = try BoundedFile.readNewestSnapshotResult(
             url, kind: CoreDashboard.spellings(of: kind), inside: dataDir).get()
-        return (data, FileManager.snapshotDate(of: url, now: now))
+        return LoadedSnapshot(
+            data: data, date: FileManager.snapshotDate(of: url, now: now), url: url)
     }
 
     /// Whole hours from `earlier` to `later`, truncated: the one age that `max_cache_age_hours`

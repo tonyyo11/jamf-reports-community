@@ -99,7 +99,37 @@ final class FleetDeviceStoreTests: XCTestCase {
             try write("[]", kind, "20261102T060000")
             XCTAssertNil(facts().unreadable[source], "\(source)")
             XCTAssertNotNil(facts().collected[source], "\(source)")
+            let read = URL(fileURLWithPath: "/\(kind)_20261102T060000.json")
+            XCTAssertEqual(
+                facts().judgedAt[source], CloudStorage.snapshotTimestamp(of: read), "\(source)")
         }
+    }
+
+    /// The list supplies the devices and a planted newer link leaves the source no date of its
+    /// own: the empty inventory file must not lend it one.
+    func testAnEmptyInventoryFileNeverDatesTheListsDevices() throws {
+        let profile = "fleetlistsupplies"
+        let write = try makeWorkspace(profile, computers: nil)
+        let kind = MobileFleetService.deviceKind
+        try write(#"[{"id":"1","name":"iPad","type":"ios"}]"#, kind, "20261101T060000")
+        try write("[]", MobileFleetService.legacyInventoryKind, "20261103T060000")
+        // Read and newer, and no device list either.
+        try write("[]", "classic-ios-profiles", "20261105T060000")
+        try write("[]", "elsewhere", "20261104T060000")
+        let data = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+            .appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try FileManager.default.createSymbolicLink(
+            at: data.appendingPathComponent("\(kind)/\(kind)_20261104T060000.json"),
+            withDestinationURL: data.appendingPathComponent(
+                "elsewhere/elsewhere_20261104T060000.json"))
+        let facts = FleetDeviceStore.readFacts(
+            source: .init(workspace: profile, demoMode: false, school: false, protect: false),
+            stamps: [:])
+        let list = CloudStorage.snapshotTimestamp(
+            of: URL(fileURLWithPath: "/\(kind)_20261101T060000.json"))
+        XCTAssertEqual(facts.mobile.count, 1)
+        XCTAssertEqual(facts.collected[.jamfProMobile], list)
+        XCTAssertEqual(facts.mobile.first?.collected, list)
     }
 
     /// An older mobile inventory file that reads dates the source and its ages, not a newer

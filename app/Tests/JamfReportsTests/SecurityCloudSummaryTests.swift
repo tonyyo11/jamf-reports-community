@@ -391,6 +391,25 @@ final class SecurityCloudSummaryTests: XCTestCase {
         XCTAssertEqual(lines.all, [])
     }
 
+    func testTheAgeCheckFollowsTheListWhenTheInventoryFileHasNoRows() throws {
+        try makeRoot()
+        try computers()
+        try save(String(decoding: reducedFixture(), as: UTF8.self), "security-risk")
+        // A stale list and a fresher empty legacy snapshot: the devices come from the list.
+        try save(#"[{"id":"1","name":"iPad","type":"ios"}]"#, MobileFleetService.deviceKind,
+                 stamp: "20200101T080000")
+        try save("[]", MobileFleetService.legacyInventoryKind)
+        let lines = Lines()
+        let figures = ReportEngine.securityCloudSummaryFigures(
+            dataDir: try dataDir(), workspace: try WorkspaceID(validating: ws),
+            landed: ["security-risk"], now: .testNoon, keys: nil, withheldReason: nil,
+            recordedMobile: nil, onLine: { lines.add($0.text) })
+        XCTAssertNil(figures?.matched)
+        XCTAssertTrue(
+            lines.all.contains { $0.contains("mobile-devices-list is older than") },
+            "\(lines.all)")
+    }
+
     func testAnEmptyRiskListIsAMeasuredZeroWithNoMatchOrCategories() throws {
         try makeRoot()
         try writeMDMSummary()

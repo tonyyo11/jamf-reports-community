@@ -45,10 +45,10 @@ final class UnreadSnapshotItemTests: XCTestCase {
 
     /// The kinds the run could not use, read inside it: a recorded run keeps its own.
     @discardableResult
-    private func htmlRun() async throws -> Set<String> {
+    private func htmlRun(config: ReportConfig = ReportConfig()) async throws -> Set<String> {
         try await AttentionLog.recording(profile: profile) {
             _ = try await ReportEngine.generateHTML(
-                config: ReportConfig(), dataDir: data,
+                config: config, dataDir: data,
                 outputURL: root.appendingPathComponent("run.html"),
                 workspace: try WorkspaceID(validating: profile), locateJamfCLI: { nil },
                 onLine: { _ in })
@@ -84,6 +84,26 @@ final class UnreadSnapshotItemTests: XCTestCase {
             try await workbookRun()
             XCTAssertTrue(message()?.contains("computers") == true, "\(text): workbook")
         }
+    }
+
+    /// The daily summary reads the enrollment list past `jamf_cli.max_cache_age_hours`, but only
+    /// a report names a list it cannot read, at any age, and a later one over a fresh list
+    /// clears it.
+    func testAnOldUnreadableEnrollmentListIsNamedByAReportNotByTheSummary() async throws {
+        let kind = "device-enrollment-instances"
+        let now = try XCTUnwrap(ISO8601Time.parse("2026-12-20T12:00:00Z"))
+        let limited = try ConfigLoader.loadFromString("jamf_cli:\n  max_cache_age_hours: 24\n")
+        try save(kind, #"{"a":1}"#, stamp: "20261101T080000")
+        _ = await AttentionLog.recording(profile: profile) {
+            ReportEngine.serverHealthSummaryFigures(
+                dataDir: data, landed: [], maxCacheAgeHours: 24, now: now)
+        }
+        XCTAssertNil(message(), "\(message() ?? "")")
+        try await htmlRun(config: limited)
+        XCTAssertTrue(message()?.contains(kind) == true, "\(message() ?? "no item")")
+        try save(kind, "[]", stamp: "20261220T070000")
+        try await htmlRun(config: limited)
+        XCTAssertNil(message(), "\(message() ?? "")")
     }
 
     func testAWorkbookRunAloneRaisesTheItemAndSaysItInTheLog() async throws {
@@ -339,7 +359,7 @@ final class UnreadSnapshotItemTests: XCTestCase {
     /// The legacy inventory file both reports read raises its item and clears it.
     func testADamagedMobileInventoryFileRaisesTheItem() async throws {
         let kind = MobileFleetService.legacyInventoryKind
-        for run in [htmlRun, { try await self.workbookRun() }] {
+        for run in [{ try await self.htmlRun() }, { try await self.workbookRun() }] {
             try save(kind, "not json")
             _ = try await run()
             XCTAssertTrue(message()?.contains(kind) == true, "\(message() ?? "no item")")

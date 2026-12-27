@@ -44,7 +44,6 @@ enum DeviceInventoryService {
         let folders = linkedFolderWarnings(config: config, root: root)
         warnings.append(contentsOf: folders.map(\.text))
         var sourceFiles: [String] = []
-        var newestSourceDate: Date?
         var computersDate: Date?
         // Nil for a file that is absent or unreadable, `[]` for one that read and held no rows:
         // the keys tell a missing source from an empty one (`UnmanagedKeys.make`).
@@ -73,7 +72,6 @@ enum DeviceInventoryService {
             sourceFiles.append(displayPath(computers, root: root))
             // A file that did not read dates neither its rows nor the inventory.
             computersDate = FileManager.dateOfData(in: computers, read: computerRows != nil)
-            newestSourceDate = maxDate(newestSourceDate, computersDate)
         } else if let why = unusableFolderReason(
             dataDir: config.jamfCLIDataDir, names: ["computers-list", "computers_list", "computers"]
         ) {
@@ -89,7 +87,6 @@ enum DeviceInventoryService {
             if let rows = jsonRows(from: compliance, root: root, warnings: &warnings) {
                 complianceRows = rows
                 complianceDate = FileManager.dateOfData(in: compliance, read: true)
-                newestSourceDate = maxDate(newestSourceDate, complianceDate)
             } else {
                 unreadable["device-compliance"] = refusal(warnings, since: before)
             }
@@ -108,6 +105,7 @@ enum DeviceInventoryService {
             computersSource: computersSource, complianceSource: complianceSource)
 
         var patchFailuresRead = false
+        var patchFailuresDate: Date?
         if let patchFailures = latestCachedJSON(
             dataDir: config.jamfCLIDataDir,
             names: ["patch-device-failures", "patch_device_failures"],
@@ -116,8 +114,7 @@ enum DeviceInventoryService {
             let before = warnings.count
             if loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings) {
                 patchFailuresRead = true
-                newestSourceDate = maxDate(
-                    newestSourceDate, FileManager.dateOfData(in: patchFailures, read: true))
+                patchFailuresDate = FileManager.dateOfData(in: patchFailures, read: true)
             } else {
                 unreadable["patch-device-failures"] = refusal(warnings, since: before)
             }
@@ -132,7 +129,6 @@ enum DeviceInventoryService {
             dataDir: config.jamfCLIDataDir,
             root: root,
             sourceFiles: &sourceFiles,
-            newestSourceDate: &newestSourceDate,
             warnings: &warnings
         )
 
@@ -163,13 +159,28 @@ enum DeviceInventoryService {
             if !acc.contains(item) { acc.append(item) }
         }
 
+        var fileDates: [String: Date] = [:]
+        // An empty computers list beside compliance rows supplies no Mac, so it dates none.
+        let complianceSupplies = computerRows?.isEmpty == true && complianceRows?.isEmpty == false
+        fileDates["computers"] = complianceSupplies ? nil : computersDate
+        fileDates["device-compliance"] = complianceDate
+        fileDates["patch-device-failures"] = patchFailuresDate
+        // A list that supplied Macs dates them before one that read and held none.
+        let supplied = [
+            computerRows?.isEmpty == false ? computersDate : nil,
+            complianceRows?.isEmpty == false ? complianceDate : nil,
+            devices.isEmpty ? nil : patchFailuresDate
+        ]
+
         return DeviceInventorySnapshot(
             devices: devices,
             patchTitles: patchTitles ?? [],
             sourceFiles: uniqueSources,
             warnings: warnings,
             advisories: Set(folders.filter { kindRead[$0.kind] == true }.map(\.text)),
-            generatedDate: newestSourceDate,
+            // The file that supplied the Macs; with none, a list that read. Never patch titles.
+            generatedDate: supplied.lazy.compactMap { $0 }.first ?? fileDates["computers"]
+                ?? fileDates["device-compliance"] ?? fileDates["patch-device-failures"],
             computersDate: computersDate,
             isDemo: false,
             securityPolicy: policy,
@@ -179,7 +190,8 @@ enum DeviceInventoryService {
             unreadable: unreadable,
             keys: UnmanagedKeys.make(
                 computers: computerRows, compliance: complianceRows,
-                computerDates: merger.computerDates)
+                computerDates: merger.computerDates),
+            fileDates: fileDates
         )
     }
 
@@ -282,16 +294,8 @@ enum DeviceInventoryService {
         )
     }
 
-    /// `sourceDates` of the kinds `inventory` read: an unread file's name dates no data.
-    static func readDates(
-        profile: String, demoMode: Bool, inventory: DeviceInventorySnapshot
-    ) -> [String: Date] {
-        sourceDates(profile: profile, demoMode: demoMode)
-            .filter { inventory.unreadable[$0.key] == nil }
-    }
-
     /// Newest file date per on-disk kind name, read or not: what tells a change of files.
-    /// A date shown or judged by comes from `readDates`.
+    /// A date shown or judged by comes from the load (`DeviceInventorySnapshot.fileDates`).
     /// Returns an empty map in demo mode or when the workspace is missing.
     static func sourceDates(profile: String, demoMode: Bool) -> [String: Date] {
         if demoMode { return [:] }
@@ -744,7 +748,6 @@ private extension DeviceInventoryService {
         dataDir: URL?,
         root: URL,
         sourceFiles: inout [String],
-        newestSourceDate: inout Date?,
         warnings: inout [String]
     ) -> [PatchTitleSummary]? {
         guard let url = latestCachedJSON(
@@ -758,8 +761,6 @@ private extension DeviceInventoryService {
         // An unreadable file has already added its warning; `patchTitles` has no reader that
         // could tell it from an empty one. It dates nothing.
         guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return nil }
-        newestSourceDate = maxDate(
-            newestSourceDate, FileManager.dateOfData(in: url, read: true))
         return rows.map { item in
             let total = intValue(item["total"]) ?? 0
             let latestCount = intValue(item["on_latest"]) ?? intValue(item["installed"]) ?? 0
@@ -1029,15 +1030,6 @@ fileprivate extension DeviceInventoryService {
     static func percentLabel(_ numerator: Int, _ denominator: Int) -> String {
         guard denominator > 0 else { return "N/A" }
         return String(format: "%.1f%%", Double(numerator) / Double(denominator) * 100)
-    }
-
-    static func maxDate(_ lhs: Date?, _ rhs: Date?) -> Date? {
-        switch (lhs, rhs) {
-        case (.some(let a), .some(let b)): max(a, b)
-        case (.some(let a), .none): a
-        case (.none, .some(let b)): b
-        case (.none, .none): nil
-        }
     }
 }
 

@@ -2611,7 +2611,7 @@ struct CoreDashboard: Sendable {
 
     /// The stamp of the scan snapshot the sheet reads, for rows an older build wrote.
     private func scanFileStamp(_ kind: String) -> Date? {
-        Self.newestSnapshot(names: [kind], dataDir: dataDir)
+        (try? latestSnapshot(names: [kind])).map(\.url)
             .flatMap { CloudStorage.trustedSnapshotTimestamp(of: $0) }
     }
 
@@ -2694,9 +2694,11 @@ struct CoreDashboard: Sendable {
     func protectAgentHealth() -> ProtectAgentHealthLoader.Result? {
         protectAgents.value {
             let names = ["protect-computers"]
-            guard let file = Self.newestSnapshot(names: names, dataDir: dataDir)
-            else { return nil }
-            let bytes = try? loadLatestJSONData(names: names)
+            // One pick gives the rows and the file that dates them.
+            let picked = try? latestSnapshot(names: names)
+            // No pick: not collected. A pick with no bytes: the read failed.
+            guard let file = snapshotData.urls.withLock({ $0[names] }) else { return nil }
+            let bytes = picked?.data
             guard let bytes,
                   let rows = try? JSONDecoder().decode(
                       [ProtectComputerRow].self, from: bytes.nullAsEmptyList)
