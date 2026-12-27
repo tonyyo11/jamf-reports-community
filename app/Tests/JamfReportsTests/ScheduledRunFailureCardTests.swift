@@ -409,6 +409,21 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 1, "nothing more was sent")
     }
 
+    /// So does the log of a scheduled run that is refused before it starts.
+    func testARefusedRunSaysThatNoCardIsSent() async throws {
+        let shown = try XCTUnwrap(SharedConfigPin.previewTreatAsShared(profile: profile))
+        try SharedConfigPin.treatAsShared(profile: profile, shown: shown)
+        try writeConfig("profiles:\n  protect: \(profile)\nnotify:\n  enabled: true\n"
+            + "  provider: teams\n  url: \"\(WebhookCapture.webhookURL)/other\"\n")
+        let outcome = await runSchedule(schedule(.snapshotOnly), verbose: false)
+        XCTAssertEqual(outcome.outcome, .skipped)
+        let said = "[warn] no card about this is sent for '\(profile)'"
+        let logs = try runLogs()
+        XCTAssertEqual(logs.components(separatedBy: said).count - 1, 1, logs)
+        XCTAssertTrue(logs.contains("[skip] scheduled"), logs)
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
     func testAFailedSendStampsNothingSoTheNextPassRetries() async throws {
         try writeConfig("notify:\n  enabled: true\n  provider: teams\n"
             + "  url: \"https://127.0.0.1:1/hook\"\n")

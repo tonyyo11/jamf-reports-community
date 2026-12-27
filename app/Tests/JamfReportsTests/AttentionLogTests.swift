@@ -196,10 +196,12 @@ final class AttentionLogTests: XCTestCase {
         try writePeer(stamp: "\(Date().timeIntervalSince1970 + ahead)", items)
     }
 
-    private func writePeer(stamp: String, _ items: [String]) throws {
+    private func writePeer(
+        stamp: String, _ items: [String], name: String = "peer"
+    ) throws {
         try Data((#"{"label":"peer","exit_code":3,"attention_at":"# + stamp
             + #","attention":["# + items.joined(separator: ",") + "]}").utf8)
-            .write(to: try automation().appendingPathComponent("peer_status.json"))
+            .write(to: try automation().appendingPathComponent("\(name)_status.json"))
     }
 
     private func planted(
@@ -244,6 +246,7 @@ final class AttentionLogTests: XCTestCase {
                 [.schoolZeroDevices, .webhookRejected], what)
             let at = try XCTUnwrap(try status("a")["attention_at"] as? Double)
             XCTAssertLessThan(at, Date().timeIntervalSince1970 + day, what)
+            XCTAssertGreaterThan(at, Date().timeIntervalSince1970 - 60, "not older: \(what)")
             // Either file alone holds the merged set, whichever a sync brings first.
             let peer = try status("peer")
             XCTAssertEqual((peer["attention"] as? [Any])?.count, ahead > day ? 2 : 1, what)
@@ -330,6 +333,65 @@ final class AttentionLogTests: XCTestCase {
         XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.schoolZeroDevices])
         try run(into: "a", now: Date()) { AttentionLog.clear(.schoolZeroDevices) }
         XCTAssertTrue(AttentionLog.openItems(profile: profile).isEmpty)
+    }
+
+    /// Every such set, however many there are.
+    func testSeveralSetsPastTheLimitAllKeepTheirItems() throws {
+        let now = Date().timeIntervalSince1970
+        try run(into: "a", now: Date()) { AttentionLog.raise(.webhookRejected, "HTTP 404") }
+        try writePeer(stamp: "\(now + 400 * 86_400)", [planted(.schoolZeroDevices)])
+        try writePeer(stamp: "\(now + 500 * 86_400)", [planted(.runLogNotWritten)], name: "other")
+        XCTAssertEqual(
+            Set(AttentionLog.openItems(profile: profile).map(\.code)),
+            [.schoolZeroDevices, .webhookRejected, .runLogNotWritten])
+    }
+
+    /// A clock half a day fast is believed, so the commit that puts another file right is stamped
+    /// after that set too.
+    func testACommitBesideAFileAheadStandsAfterEverySetItBelieves() throws {
+        let now = Date().timeIntervalSince1970
+        try writePeer(stamp: "\(now - 3600)", [], name: "old")
+        try writePeer(stamp: "\(now + 43_200)", [planted(.webhookRejected)], name: "fast")
+        try writePeer(
+            stamp: "\(now + 3 * 86_400)", [planted(.webhookRejected), planted(.schoolZeroDevices)])
+        try run(into: "a", now: Date()) { AttentionLog.clear(.webhookRejected) }
+        XCTAssertEqual(AttentionLog.openItems(profile: profile).map(\.code), [.schoolZeroDevices])
+    }
+
+    /// Another Mac's file written while a commit puts the ones ahead right keeps what it says.
+    func testAFileAnotherMacWritesMeanwhileIsLeftAlone() throws {
+        let now = Date().timeIntervalSince1970
+        for index in 0..<200 {
+            try writePeer(stamp: "\(now + 200_000 + Double(index))", [], name: "ahead\(index)")
+        }
+        // Put right last, so there is time to write it after this run's own file is there.
+        let last = try automation().appendingPathComponent("last_status.json")
+        try writePeer(stamp: "\(now + 300_000)", [], name: "last")
+        let own = try automation().appendingPathComponent("a_status.json").path
+        let theirs = Data((#"{"label":"last","attention_at":\#(now),"attention":["#
+            + planted(.schoolZeroDevices) + "]}").utf8)
+        let written = expectation(description: "the other Mac wrote its file")
+        Thread.detachNewThread {
+            while !FileManager.default.fileExists(atPath: own) { usleep(100) }
+            try? theirs.write(to: last, options: .atomic)
+            written.fulfill()
+        }
+        try run(into: "a", now: Date()) { AttentionLog.raise(.webhookRejected, "HTTP 404") }
+        wait(for: [written], timeout: 10)
+        XCTAssertEqual(try Data(contentsOf: last), theirs)
+    }
+
+    /// What is open for one code is that code's item, never another's.
+    func testTheOpenItemOfACodeIsNotAnothers() throws {
+        try run(into: "a", now: Date()) {
+            AttentionLog.raise(.webhookRejected, "HTTP 404")
+            AttentionLog.raise(.runLogNotWritten, "no log")
+        }
+        try run(into: "b", now: Date()) {
+            XCTAssertEqual(AttentionLog.openItem(.webhookRejected)?.message, "HTTP 404")
+            XCTAssertEqual(AttentionLog.openItem(.runLogNotWritten)?.message, "no log")
+            XCTAssertNil(AttentionLog.openItem(.schoolZeroDevices))
+        }
     }
 
     /// To a clock years behind every set is past the limit: its commit carries the newest over and
