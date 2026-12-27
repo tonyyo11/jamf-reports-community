@@ -2642,7 +2642,8 @@ try await ReportEngine.inventoryCSV(
             discardStaging(validatedTemp, protect: protectResult, onLine: onLine)
             onLine(Self.nothingKeptLine(
                 noJamfPro: noJamfPro, proSkipIsPartial: proSkip?.isPartial == true,
-                protectSkipped: protectResult?.state == .skipped))
+                protectSkipped: protectResult?.state == .skipped,
+                protectConnected: protectResult != nil))
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
@@ -2776,8 +2777,9 @@ try await ReportEngine.inventoryCSV(
 
     /// The part a backup lacks: one that waits for an answer, or a Protect part that failed or is
     /// incomplete. Nil when nothing is missing, when Protect had nothing to export, and for a
-    /// Jamf Pro part the operator turned off. With that part off and Protect held back every
-    /// backup keeps nothing: said once, like any part held back.
+    /// Jamf Pro part the operator turned off beside a kept Protect part. With that part off and
+    /// Protect held back or not connected every backup keeps nothing: said once, like any part
+    /// held back.
     nonisolated static func missingPart(
         pro: ProSkip?, protect: BackupProductResult?, keptFolder: Bool
     ) -> MissingPart? {
@@ -2791,6 +2793,9 @@ try await ReportEngine.inventoryCSV(
             parts.append("Jamf Protect: its backup \(shortText(protect))")
         } else if let protect, protect.state == .skipped {
             parts.append("Jamf Protect: \(protect.reason ?? "skipped")")
+        } else if protect == nil, isTurnedOff, let pro {
+            parts.append("Jamf Pro backups are off for this folder and Jamf Protect is not "
+                + "connected: \(pro.reason)")
         }
         guard !parts.isEmpty else { return nil }
         let lead = keptFolder ? "the backup is missing a part" : "the backup kept nothing"
@@ -2809,7 +2814,7 @@ try await ReportEngine.inventoryCSV(
     /// nothing. On a Jamf School workspace a skipped Protect part means nothing was backed up,
     /// so the run reads as Partial.
     nonisolated static func nothingKeptLine(
-        noJamfPro: Bool, proSkipIsPartial: Bool, protectSkipped: Bool
+        noJamfPro: Bool, proSkipIsPartial: Bool, protectSkipped: Bool, protectConnected: Bool
     ) -> LogLine {
         if noJamfPro {
             return protectSkipped
@@ -2823,8 +2828,8 @@ try await ReportEngine.inventoryCSV(
         return .init(
             timestamp: Date(), level: proSkipIsPartial ? .warn : .info,
             text: (proSkipIsPartial ? "[warn]" : "[info]")
-                + " no backup written: Jamf Pro was skipped and Jamf Protect left nothing "
-                + "to keep")
+                + " no backup written: Jamf Pro was skipped and Jamf Protect "
+                + (protectConnected ? "left nothing to keep" : "is not connected"))
     }
 
     /// A Jamf Pro part this backup leaves out: `reason` goes in the manifest, `isPartial` is

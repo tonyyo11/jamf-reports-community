@@ -244,9 +244,9 @@ A few behaviors worth knowing:
   jamf-cli-only run (from cache, so no alerts); a complete `backup` posts its digest, one
   that lacks a product's part posts a card that says which and why, and one that kept nothing
   by your own choice (no Jamf Pro part and no Protect part) is recorded as skipped; it posts
-  a card once when a Protect part is held back, and none otherwise. All four record to Run
-  History under a `cli-collect` / `cli-generate` / `cli-html` / `cli-backup` label, and a failure, or a collect where no source landed, posts the failure
-  card. A `config.yaml` that does not decode stops `html` and `backup` before the record opens,
+  a card once when Jamf Protect is held back or not connected, and none otherwise. All four
+  record to Run History under a `cli-collect` / `cli-generate` / `cli-html` / `cli-backup`
+  label, and a failure, or a collect where no source landed, posts the failure card. A `config.yaml` that does not decode stops `html` and `backup` before the record opens,
   so they write no record and post no card; `generate` and `html` print the decode error. A
   scheduled backup that kept nothing is recorded as skipped too. A `backup` where
   Protect fell short beside a Jamf Pro backup that stood is partial and exits `7`. These

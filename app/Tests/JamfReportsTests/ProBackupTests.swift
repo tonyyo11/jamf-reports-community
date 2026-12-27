@@ -1028,6 +1028,31 @@ final class ProBackupTests: XCTestCase {
         }
     }
 
+    /// Without Jamf Protect the Jamf Pro part is all there is: turned off for the folder, or a
+    /// value that is not true or false, which reads as off, every backup keeps nothing.
+    func test_backupRun_saysThatNothingIsKeptWithJamfProOffAndNoProtect() async throws {
+        for value in ["false", "yes please"] {
+            let ctx = try makeContext(
+                config: shared + "backup:\n  pro_on_synced_storage: \(value)\n")
+            let lines = OSAllocatedUnfairLock(initialState: [String]())
+            let run = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub
+            ) { line in lines.withLock { $0.append(line.text) } }
+            XCTAssertEqual(run.exit, 0)
+            XCTAssertNil(run.folder)
+            let missing = try XCTUnwrap(run.missing, value)
+            let whole = "Jamf Pro backups are off for this folder and Jamf Protect is not connected"
+            XCTAssertTrue(missing.reason.contains(whole), missing.reason)
+            let place = "turn on Jamf Pro backups for this folder in Backups"
+            XCTAssertTrue(missing.reason.contains(place), missing.reason)
+            XCTAssertTrue(missing.isStanding)
+            let said = lines.withLock { $0 }.joined(separator: "\n")
+            XCTAssertTrue(said.contains(place), said)
+            XCTAssertTrue(
+                said.contains("Jamf Pro was skipped and Jamf Protect is not connected"), said)
+        }
+    }
+
     func test_missingPart_countsOnlyPartsThatWaitForAnAnswerWhenNothingWasKept() {
         func reason(_ pro: CLIBridge.ProSkip?, _ protect: BackupProductResult?) -> String? {
             CLIBridge.missingPart(pro: pro, protect: protect, keptFolder: false)?.reason
@@ -1035,7 +1060,9 @@ final class ProBackupTests: XCTestCase {
         let declined = CLIBridge.ProSkip(reason: "turned off", isPartial: false)
         let asking = CLIBridge.ProSkip(reason: "needs a choice", isPartial: true)
         let skipped = BackupProductResult(state: .skipped, reason: "not allowed here")
-        XCTAssertNil(reason(declined, nil))
+        XCTAssertEqual(
+            reason(declined, nil), "the backup kept nothing. Jamf Pro backups are off for this "
+                + "folder and Jamf Protect is not connected: turned off")
         XCTAssertNil(reason(declined, BackupProductResult(state: .partial, exitCode: 0)))
         XCTAssertEqual(
             reason(asking, nil), "the backup kept nothing. Jamf Pro: needs a choice")
@@ -1067,7 +1094,8 @@ final class ProBackupTests: XCTestCase {
             (nil, skipped, true, true), (asking, saved, true, true),
             (nil, failed, true, false), (asking, skipped, false, false),
             (declined, skipped, false, true), (declined, failed, false, false),
-        ] as [(CLIBridge.ProSkip?, BackupProductResult, Bool, Bool)] {
+            (declined, nil, false, true),
+        ] as [(CLIBridge.ProSkip?, BackupProductResult?, Bool, Bool)] {
             let part = CLIBridge.missingPart(pro: pro, protect: protect, keptFolder: kept)
             XCTAssertEqual(part?.isStanding, standing, "\(String(describing: part))")
             XCTAssertEqual(part?.keptFolder, kept)
