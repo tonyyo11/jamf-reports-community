@@ -238,7 +238,8 @@ final class AtomicInstallWritersTests: XCTestCase {
         let final = root.appendingPathComponent("state.json")
         let aside = AtomicInstall.stagedURL(for: final)
         try Data("old".utf8).write(to: aside)
-        let kept = AtomicInstall.recover(aside, of: final, now: Date(timeIntervalSince1970: 1_800_000_000))
+        let kept = AtomicInstall.recover(aside, of: final, because: "a test",
+            now: Date(timeIntervalSince1970: 1_800_000_000))
         XCTAssertEqual(kept.lastPathComponent, "state.json.recovered-1800000000")
         AtomicInstall.removeStaleStaging(
             in: root, now: Date().addingTimeInterval(10 * 86_400), scope: .workspace)
@@ -253,7 +254,7 @@ final class AtomicInstallWritersTests: XCTestCase {
         for text in ["first", "second"] {
             let aside = AtomicInstall.stagedURL(for: final)
             try Data(text.utf8).write(to: aside)
-            kept.append(AtomicInstall.recover(aside, of: final, now: now))
+            kept.append(AtomicInstall.recover(aside, of: final, because: "a test", now: now))
         }
         XCTAssertEqual(
             try kept.map { try String(contentsOf: $0, encoding: .utf8) }, ["first", "second"])
@@ -267,7 +268,7 @@ final class AtomicInstallWritersTests: XCTestCase {
         for _ in 0..<11 {
             let aside = AtomicInstall.stagedURL(for: final)
             try Data("old".utf8).write(to: aside)
-            let kept = AtomicInstall.recover(aside, of: final, now: now)
+            let kept = AtomicInstall.recover(aside, of: final, because: "a test", now: now)
             XCTAssertTrue(kept.lastPathComponent.contains(".recovered-"), kept.lastPathComponent)
         }
         let fd = open(root.path, O_RDONLY | O_DIRECTORY)
@@ -275,7 +276,8 @@ final class AtomicInstallWritersTests: XCTestCase {
         for _ in 0..<11 {
             let aside = ".state.json.tmp-\(UUID().uuidString)"
             try Data("old".utf8).write(to: root.appendingPathComponent(aside))
-            let kept = AtomicInstall.recover(aside, of: "folder.json", inFolder: fd, now: now)
+            let kept = AtomicInstall.recover(
+                aside, of: "folder.json", inFolder: fd, because: "a test", now: now)
             XCTAssertTrue(kept.contains(".recovered-"), kept)
         }
     }
@@ -284,24 +286,24 @@ final class AtomicInstallWritersTests: XCTestCase {
     /// that finds every name taken stops after exactly `recoveryNames`.
     func testTheRecoverySearchStopsAtTheFirstErrorThatIsNotATakenName() {
         var calls = 0
-        XCTAssertNil(AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
+        XCTAssertThrowsError(try AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
             calls += 1
             throw POSIXError(.EACCES)
-        })
+        }) { XCTAssertEqual(($0 as? POSIXError)?.code, .EACCES) }
         XCTAssertEqual(calls, 1, "a folder that cannot be written is tried once")
 
         calls = 0
-        XCTAssertEqual(AtomicInstall.firstFreeRecoveryStamp(from: 5) { stamp in
+        XCTAssertEqual(try AtomicInstall.firstFreeRecoveryStamp(from: 5) { stamp in
             calls += 1
             if stamp < 8 { throw POSIXError(.EEXIST) }
         }, 8)
         XCTAssertEqual(calls, 4)
 
         calls = 0
-        XCTAssertNil(AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
+        XCTAssertThrowsError(try AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
             calls += 1
             throw POSIXError(.EEXIST)
-        })
+        }) { XCTAssertEqual(($0 as? POSIXError)?.code, .EEXIST) }
         XCTAssertEqual(calls, 1_000)
         XCTAssertEqual(AtomicInstall.recoveryNames, 1_000)
     }

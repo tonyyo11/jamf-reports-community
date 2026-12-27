@@ -319,8 +319,9 @@ struct ReportLibrary {
         let parts = ExportNaming.reportNameParts(
             URL(fileURLWithPath: lowered).deletingPathExtension().lastPathComponent)
         if parts?.kind == .schoolReport { return L("Jamf School workbook") }
+        // "Kept" is one the app could not finish replacing (`AtomicInstall.installFolder`).
         if ReportEngine.isCSVFolderName(ReportEngine.unrecoveredName(lowered)) {
-            return L("CSV folder")
+            return ReportEngine.isCSVFolderName(lowered) ? L("CSV folder") : L("CSV folder (kept)")
         }
         switch URL(fileURLWithPath: lowered).pathExtension {
         case "xlsx": return L("Workbook")

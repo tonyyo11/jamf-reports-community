@@ -454,12 +454,19 @@ missing tab is back. There, keep the date and time in the names: a tab that has 
 enough to cause it. A CSV of yours named like one of the workbook's tabs is replaced, so keep your
 own files in another folder.
 
+A folder named `<name>_csv.recovered-<number>`, in the reports folder or the archive, is a CSV folder
+the app kept because it could not finish replacing it, or because something in it could have been
+lost. It can appear with no line in the run log, when a network share went away or the app was
+stopped at that moment. Reports lists it as **CSV folder (kept)**. It is safe to open: look for files
+of your own, then remove it by hand. The app never removes it, so the report data in it stays until
+you do.
+
 The same rule holds for a CSV folder of the same name in the archive folder. A CSV folder is copied
 there first and removed from the reports folder last, so on a drive that cannot clone files the
 archive needs room for one more copy of it. Without that room nothing is lost: the CSV folder stays
 in the reports folder, the run log says "Could not archive" and why, and since its workbook has
 been archived the app does not try that folder again, so move it yourself. One that changes while
-it is archived, or cannot be removed, stays too, with a line that says so. If its name has been
+it is archived, or cannot be removed, stays too, with a line that says why. If its name has been
 taken meanwhile, it stays as `<name>.recovered-<number>`.
 
 `output.latest_copy: true` (default off; Config › Output) also copies each file a run made

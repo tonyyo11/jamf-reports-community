@@ -185,8 +185,10 @@ enum SnapshotRewriteWalk {
             if renameatx_np(dfd, staged, dfd, name, UInt32(RENAME_SWAP)) == 0 {
                 unlinkat(dfd, staged, 0)
             } else {
-                AtomicInstall.recover(folder.appendingPathComponent(staged),
-                                      of: folder.appendingPathComponent(name))
+                let why = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO).englishDescription
+                AtomicInstall.recover(
+                    folder.appendingPathComponent(staged), of: folder.appendingPathComponent(name),
+                    because: why)
             }
             return .fileChanged
         }
