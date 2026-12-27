@@ -253,9 +253,18 @@ jr_leave_link() { mkdir "$old"; jr_leave_link_real "$@"; }
 run
 functions -c jr_leave_link_real jr_leave_link
 check "no link: the old app is kept" held_app
-check "no link is logged" logged "the old app is kept in ${root}/holding/"
+check "no link is logged" logged "no link left, left in ${root}/holding/"
 run
 check "no link: a later run does not delete it" held_app
+
+# No link and the old name still free: the app goes back, or the runs naming it cannot start.
+beside
+function /bin/ln { return 1; }
+run
+unfunction /bin/ln
+check "a link that fails: the old app is back" is_app "$old"
+check "a link that fails: nothing is held" holding_is_empty
+check "a link that fails is logged" logged "no link left, moved back to ${old}"
 
 # A run that starts between the two looks: the second one, at the held app, puts it back.
 beside

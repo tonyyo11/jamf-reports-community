@@ -82,8 +82,9 @@ jr_remove_old() {
     return 0
   fi
   jr_repoint "$link" "$old" "$new"
-  # With the old name taken, the runs that still name it have nothing to start: the copy stays.
-  jr_leave_link "$old" "$new" || { jr_log "the old app is kept in ${held}"; return 0; }
+  # No link, no delete. While the old name is free the copy goes back, or the runs that still
+  # name it have nothing to start.
+  jr_leave_link "$old" "$new" || { jr_put_back "$held" "$old" "no link left"; return 0; }
   # Marked for deletion: a delete cut short from here on is finished by the next run.
   local gone=${held:h}/gone
   /bin/mv -h "$held" "$gone" || gone=$held
