@@ -210,17 +210,34 @@ final class ConfigReadOneWayTests: XCTestCase {
 
     // MARK: - Path keys
 
-    /// A folder key holding a number, true or a quoted null, which the decoder does not take as
-    /// a folder name, uses the default folder. Before 1f647944, WorkspacePaths used a folder
-    /// named `2024` or `null`.
-    func testAPathKeyThatIsNotTextUsesTheDefaultFolder() throws {
-        for value in ["2024", "\"null\"", "true"] {
+    /// The decoder does not take a number, true or a quoted null as a folder name, so no folder
+    /// named `2024` or `null` is used. A quoted null is "none", the default folder; a number or
+    /// true is a folder that did not read as typed (`MistypedPath`), refused since 3.0.
+    func testAPathKeyThatIsNotTextNamesNoFolder() throws {
+        func paths(_ value: String, _ body: (String) throws -> Void) throws {
             let yaml = "output:\n  output_dir: \(value)\njamf_cli:\n  data_dir: \(value)\n"
-            try withWorkspace(config: yaml) { _, profile in
-                XCTAssertEqual(try WorkspacePaths.outputDir(for: profile).lastPathComponent,
-                               "Generated Reports", value)
-                XCTAssertEqual(try WorkspacePaths.dataDir(for: profile).lastPathComponent,
-                               "jamf-cli-data", value)
+            try withWorkspace(config: yaml) { _, profile in try body(profile) }
+        }
+        try paths("\"null\"") { profile in
+            XCTAssertEqual(
+                try WorkspacePaths.outputDir(for: profile).lastPathComponent, "Generated Reports")
+            XCTAssertEqual(
+                try WorkspacePaths.dataDir(for: profile).lastPathComponent, "jamf-cli-data")
+        }
+        for value in ["2024", "true"] {
+            try paths(value) { profile in
+                let paths = [
+                    { try WorkspacePaths.outputDir(for: profile) },
+                    { try WorkspacePaths.dataDir(for: profile) },
+                ]
+                for path in paths {
+                    XCTAssertThrowsError(try path(), value) { error in
+                        guard case WorkspacePaths.PathError.mistyped(let found) = error else {
+                            return XCTFail("\(error)")
+                        }
+                        XCTAssertEqual(found.problem, .number)
+                    }
+                }
             }
         }
     }

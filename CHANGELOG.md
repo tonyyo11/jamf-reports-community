@@ -388,6 +388,7 @@ versions in this repository map to git tags.
   Outdated, may differ on the next report. This is where `true_value` or a current version has a
   space before or after it, where `current_versions` holds an empty entry, or where `true_value`,
   a current version or a collected value has a Turkish dotted or dotless i.
+- A folder in config.yaml that is not read as typed is refused, and the app says which line it is and what to do. Until now it counted as not set, and the default folder was used. This concerns `jamf_cli.data_dir`, `output.output_dir`, `output.archive_dir`, `retention.archive_dir` and `charts.historical_csv_dir` with a tab or a wrong indentation, a missing colon, quotes that do not match, a number without quotes, the folder on the line below its key, or a second block of the same name further down. While the data folder is refused, nothing is collected; reports go to Generated Reports, the summary for the trends to snapshots, and no old snapshots are cleaned up. A line that only repeats the default changes nothing. Config Doctor lists each such line.
 
 ### Removed
 

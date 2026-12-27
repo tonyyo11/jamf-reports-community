@@ -108,14 +108,18 @@ enum SnapshotRetentionService {
             onLine(.init(timestamp: now, level: .warn, text: msg))
             return 0
         }
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return 0 }
+        guard let dataDir = sweptFolder(
+            for: profile, in: workspace, policy: pol, now: now, onLine: onLine) else { return 0 }
         let archiveRoot = resolvedArchiveRoot(config: config, workspace: workspace, onLine: onLine)
         // The default `_archive` as a symlink would carry archived snapshots to a peer's folder.
         let defaultArchive = workspace.appendingPathComponent("_archive", isDirectory: true)
         if pol.mode == .archive, archiveRoot == defaultArchive,
            WorkspacePaths.confinedFolderOrWarn(["_archive"], under: workspace, onLine: onLine)
             == nil { return 0 }
-        let summariesDir = pol.includeSummaries ? try? WorkspacePaths.summariesDir(for: profile) : nil
+        // Not the default folder in place of a mistyped one, as for the snapshots.
+        let sweepsSummaries = pol.includeSummaries
+            && WorkspacePaths.mistypedHistoryLine(for: profile) == nil
+        let summariesDir = sweepsSummaries ? try? WorkspacePaths.summariesDir(for: profile) : nil
 
         let result = sweepWithResult(
             dataDir: dataDir, summariesDir: summariesDir,
@@ -141,6 +145,36 @@ enum SnapshotRetentionService {
                          text: "[info] retention: \(verb) \(result.acted) snapshot file(s) for \(profile)"))
         }
         return result.acted
+    }
+
+    /// The data folder to sweep, or nil with one line that says why nothing is: it, or the
+    /// folder its files would be moved to, is not known.
+    private static func sweptFolder(
+        for profile: String, in workspace: URL, policy: Policy, now: Date,
+        onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) -> URL? {
+        do {
+            if policy.mode == .archive, let path = try mistypedArchive(in: workspace) {
+                throw WorkspacePaths.PathError.mistyped(path)
+            }
+            return try WorkspacePaths.dataDir(for: profile)
+        } catch {
+            let msg = "[warn] retention: no snapshots are removed, because "
+                + WorkspacePaths.refusal(of: error, workspace: workspace)
+            AppLogger.collect.warning("\(msg, privacy: .private)")
+            onLine(.init(timestamp: now, level: .warn, text: msg))
+            return nil
+        }
+    }
+
+    /// `retention.archive_dir` typed and not read: which folder holds the archive is not known.
+    /// Every caller of `resolvedArchiveRoot` asks first and leaves the archive alone, also when
+    /// this throws because the file cannot be read.
+    static func mistypedArchive(in workspace: URL) throws -> MistypedPath? {
+        let config = workspace.appendingPathComponent("config.yaml")
+        guard ConfigLoader.isPresent(config) else { return nil }
+        return MistypedPath.find(
+            ["retention", "archive_dir"], in: try ConfigLoader.readText(at: config))
     }
 
     /// Resolved raw-snapshot archive root: `retention.archive_dir` if set and allowed, else

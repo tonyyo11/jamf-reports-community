@@ -2250,7 +2250,12 @@ struct ReportEngine: Sendable {
         profile: String,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> URL? {
-        resolvedHistoricalDir(profile: profile, onLine: onLine).flatMap {
+        if let msg = WorkspacePaths.mistypedHistoryLine(for: profile) {
+            AppLogger.report.warning("\(msg, privacy: .private)")
+            onLine?(.init(timestamp: Date(), level: .warn, text: msg))
+            return try? WorkspacePaths.summariesDir(for: profile)
+        }
+        return resolvedHistoricalDir(profile: profile, onLine: onLine).flatMap {
             WorkspacePaths.confinedFolderOrWarn(
                 ["summaries"], under: $0, onLine: onLine ?? CLIBridge.noOpOnLine)
         }

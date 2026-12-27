@@ -62,7 +62,7 @@ enum RunFailureCause: String, Sendable, CaseIterable {
             case .configReadError: self = .configUnreadable
             case .invalidProfile: return nil
             case .resolutionEscaped, .disallowedAbsolutePath, .worldReadableFolder,
-                 .symlinkedSubfolder: self = .folderRefused
+                 .symlinkedSubfolder, .mistyped: self = .folderRefused
             }
         default:
             if CLIBridgeError.isDiskFull(error) {

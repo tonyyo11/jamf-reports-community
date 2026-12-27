@@ -8521,6 +8521,52 @@
         }
       }
     },
+    "%@ is not used on this Mac: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ wird auf diesem Mac nicht verwendet: %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ is not used on this Mac: %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ no se usa en este Mac: %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ n’est pas utilisé sur ce Mac : %2$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ non viene usato su questo Mac: %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ はこの Mac では使用されません: %2$@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ não é usado neste Mac: %2$@."
+          }
+        }
+      }
+    },
     "%@ is on a network or synced volume, where the app cannot read who owns the folder or who can write to it. Device inventory and run logs kept here are exposed to any account that can write it." : {
       "localizations" : {
         "de" : {
@@ -63808,6 +63854,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Copiar o diff completo para a área de transferência"
+          }
+        }
+      }
+    },
+    "Correct the line, then run the check again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Korrigieren Sie die Zeile und führen Sie die Prüfung erneut aus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrija la línea y vuelva a ejecutar la comprobación."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrigez la ligne, puis relancez la vérification."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corregga la riga, poi esegua di nuovo il controllo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "その行を修正してから、もう一度チェックを実行してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Corrija a linha e execute a verificação novamente."
           }
         }
       }

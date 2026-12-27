@@ -39,7 +39,22 @@ extension ConfigDoctorService {
         rows += displayValueRows(raw)
         rows += chartStyleValueRows(raw)
         rows += dataDirRows(profile: profile)
+        rows += mistypedPathRows(profile: profile)
         return rows
+    }
+
+    /// One row per folder typed in config.yaml that did not read as typed.
+    private static func mistypedPathRows(profile: String) -> [DoctorRow] {
+        guard let url = ProfileService.workspaceURL(for: profile)?
+            .appendingPathComponent("config.yaml"),
+              let text = try? ConfigLoader.readText(at: url) else { return [] }
+        return MistypedPath.defaults.keys.sorted { $0.joined() < $1.joined() }.compactMap {
+            guard let path = MistypedPath.find($0, in: text) else { return nil }
+            let key = $0.joined(separator: ".")
+            return valueRow(
+                key, L("\(key) is not used on this Mac: \(path.reason)."),
+                L("Correct the line, then run the check again."))
+        }
     }
 
     /// The screens send the reader here for why a `data_dir` is refused, so the check and its
@@ -50,6 +65,8 @@ extension ConfigDoctorService {
             return []
         } catch WorkspacePaths.PathError.invalidProfile {
             return []
+        } catch WorkspacePaths.PathError.mistyped {
+            return []  // `mistypedPathRows` has it
         } catch {
             let why = WorkspacePaths.refusal(
                 of: error, workspace: ProfileService.workspaceURL(for: profile))
