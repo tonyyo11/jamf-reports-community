@@ -74,6 +74,9 @@ enum RenameUpgrade {
     /// the app. Until then the link stays for them where `otherAccountsMayUseTheApp` sees them.
     static func moveTickerRecord(
         running: URL, launchedFrom: String, oldApp: URL = oldApp, homes: URL = homesFolder,
+        agents: URL = LaunchAgentService.agentsDir,
+        commandLink: URL = CLIInstaller.defaultTargetDir
+            .appendingPathComponent(CLIInstaller.linkName),
         registrar: any TickerRegistrar = SMAppServiceRegistrar(),
         defaults: UserDefaults = AppSupport.defaults,
         lock: TickLock = TickLock(url: TickLock.defaultURL)
@@ -110,20 +113,53 @@ enum RenameUpgrade {
             keepRecord(running.path, in: defaults)
             if let linkDate { defaults.set(linkDate, forKey: recordLinkKey) }
         }
-        // Read again: the registration above can take as long as the Login Items limit.
-        if linkIsOurs, (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) == link {
-            removeLink(at: old, homes: homes)
+        if linkIsOurs {
+            removeLink(at: old, reading: link, homes: homes, agents: agents, command: commandLink)
         }
     }
 
-    /// Removes the link at the old name, unless another account may start its runs through it.
-    private static func removeLink(at old: String, homes: URL) {
+    /// Removes the link at the old name, unless something may still start runs through it.
+    private static func removeLink(
+        at old: String, reading link: String?, homes: URL, agents: URL, command: URL
+    ) {
+        // shortcut: the link's text only; follow a chain if the app ever writes one
+        let through = try? FileManager.default.destinationOfSymbolicLink(atPath: command.path)
         if otherAccountsMayUseTheApp(homes: homes) {
             AppLogger.schedule.notice("old-name link kept: another account may use the app")
-        } else if unlink(old) != 0 {
+        } else if through?.hasPrefix(old + "/") == true {
+            AppLogger.schedule.notice("old-name link kept: the command link reads through it")
+        } else if jobsMayStartTheApp(by: old, in: agents) {
+            AppLogger.schedule.notice(
+                "old-name link kept: a schedule file may start it, or cannot be read")
+        } else if (try? FileManager.default.destinationOfSymbolicLink(atPath: old)) == link,
+                  // Read again: the registration and the reads above take time.
+                  unlink(old) != 0 {
             // A standard account: the link stays and scheduled runs go on through it.
             let code = errno
             AppLogger.schedule.notice("the link at the old app name stays: errno \(code)")
+        }
+    }
+
+    /// A schedule file from before 2.8 can start the app by the old name at times the app does
+    /// not run; a folder that cannot be listed counts as holding one.
+    private static func jobsMayStartTheApp(by old: String, in agents: URL) -> Bool {
+        guard let files = FileManager.snapshotFolderEntries(
+            in: agents, includingPropertiesForKeys: nil
+        ) else { return FileManager.default.fileExists(atPath: agents.path) }
+        return files.filter { $0.pathExtension == "plist" }.contains { file in
+            let data: Data
+            do {
+                data = try BoundedFile.read(file, limit: BoundedFile.documentLimit)
+            } catch BoundedFile.Failure.unreadable(ENOENT), BoundedFile.Failure.notRegular {
+                return false  // gone, or nothing launchd would load
+            } catch {
+                return true  // what cannot be read may start it
+            }
+            guard let job = try? PropertyListSerialization.propertyList(from: data, format: nil)
+                    as? [String: Any]
+            else { return false }
+            let words = (job["ProgramArguments"] as? [Any] ?? []).compactMap { $0 as? String }
+            return (words + [job["Program"] as? String ?? ""]).contains { $0.contains(old) }
         }
     }
 

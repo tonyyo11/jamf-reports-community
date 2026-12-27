@@ -21,6 +21,12 @@ final class RenameUpgradeTests: XCTestCase {
         try FileManager.default.createDirectory(at: homes, withIntermediateDirectories: true)
     }
 
+    /// Stands in for `/usr/local/bin/jamf-reports`, which no test touches.
+    private var commandLink: URL { apps.appendingPathComponent("jamf-reports") }
+
+    /// Stands in for `~/Library/LaunchAgents`.
+    private var agents: URL { apps.appendingPathComponent("LaunchAgents", isDirectory: true) }
+
     /// Stands in for `/Users`, which each test fills.
     private var homes: URL { apps.appendingPathComponent("Users", isDirectory: true) }
 
@@ -64,7 +70,9 @@ final class RenameUpgradeTests: XCTestCase {
         RenameUpgrade.moveTickerRecord(
             running: running,
             launchedFrom: (executable ?? running.appendingPathComponent("Contents/MacOS/x")).path,
-            oldApp: old, homes: homes, registrar: registrar, defaults: defaults, lock: lock)
+            oldApp: old, homes: homes, agents: agents, commandLink: commandLink,
+            registrar: registrar, defaults: defaults,
+            lock: lock)
     }
 
     private var storedPath: String? { defaults.string(forKey: RenameUpgrade.recordPathKey) }
@@ -269,7 +277,8 @@ final class RenameUpgradeTests: XCTestCase {
 
             RenameUpgrade.moveTickerRecord(
                 running: app ?? running, launchedFrom: (executable ?? own).path, oldApp: old,
-                homes: homes, registrar: registrar, defaults: fresh, lock: lock)
+                homes: homes, agents: agents, commandLink: commandLink,
+            registrar: registrar, defaults: fresh, lock: lock)
 
             XCTAssertEqual(
                 fresh.string(forKey: RenameUpgrade.recordPathKey), keeps ? running.path : nil,
@@ -399,9 +408,94 @@ final class RenameUpgradeTests: XCTestCase {
         RenameUpgrade.moveTickerRecord(
             running: running,
             launchedFrom: running.appendingPathComponent("Contents/MacOS/x").path,
-            oldApp: old, homes: homes, registrar: registrar, defaults: defaults, lock: lock)
+            oldApp: old, homes: homes, agents: agents, commandLink: commandLink,
+            registrar: registrar, defaults: defaults,
+            lock: lock)
         XCTAssertEqual(
             try FileManager.default.destinationOfSymbolicLink(atPath: old.path), "/usr/bin")
+    }
+
+    /// A schedule file from before 2.8 that starts the app by its old name runs only while the
+    /// link is there, and the app may not run its times.
+    func testTheLinkStaysWhileAnOldScheduleFileStartsTheAppByIt() throws {
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        let file = agents.appendingPathComponent("com.github.tonyyo11.weekly.plist")
+        let program = old.appendingPathComponent("Contents/MacOS/JamfReports").path
+        let jobs: [NSDictionary] = [
+            ["ProgramArguments": [program, "generate"]],
+            ["Program": program],
+            ["ProgramArguments": ["/bin/zsh", "-c", "'\(program)' collect"]],
+            ["ProgramArguments": ["/usr/bin/open", "-a", old.path]],
+            ["ProgramArguments": [program, 1]],
+        ]
+        for job in jobs {
+            try? FileManager.default.removeItem(at: old)
+            try leaveLink()
+            try job.write(to: file)
+            move(StubTickerRegistrar(status: .enabled))
+            XCTAssertTrue(linkExists, "\(job)")
+        }
+
+        // One launchd does not load holds nothing.
+        try FileManager.default.moveItem(at: file, to: file.appendingPathExtension("bak"))
+
+        // A folder by a job's name starts nothing.
+        try FileManager.default.createDirectory(
+            at: agents.appendingPathComponent("folder.plist"), withIntermediateDirectories: false)
+
+        // One that names the app as it is now needs no link.
+        let now = new.appendingPathComponent("Contents/MacOS/JamfReports").path
+        try (["ProgramArguments": [now]] as NSDictionary).write(to: file)
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertFalse(linkExists)
+    }
+
+    /// What cannot be read may be what starts the app by its old name.
+    func testTheLinkStaysWhileAScheduleFileCannotBeRead() throws {
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        let file = agents.appendingPathComponent("com.github.tonyyo11.weekly.plist")
+        let now = new.appendingPathComponent("Contents/MacOS/JamfReports").path
+        try (["ProgramArguments": [now]] as NSDictionary).write(to: file)
+        for (item, mode) in [(file, 0o644), (agents, 0o755)] {
+            try? FileManager.default.removeItem(at: old)
+            try leaveLink()
+            try FileManager.default.setAttributes(
+                [.posixPermissions: 0], ofItemAtPath: item.path)
+            move(StubTickerRegistrar(status: .enabled))
+            XCTAssertTrue(linkExists, item.lastPathComponent)
+            try FileManager.default.setAttributes(
+                [.posixPermissions: mode], ofItemAtPath: item.path)
+        }
+        // Past the read limit it is not read either.
+        try Data(count: BoundedFile.documentLimit + 1).write(to: file)
+        try? FileManager.default.removeItem(at: old)
+        try leaveLink()
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertTrue(linkExists, "a job over the read limit")
+
+        // The same file, readable again, names the app as it is now.
+        try (["ProgramArguments": [now]] as NSDictionary).write(to: file)
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertFalse(linkExists)
+    }
+
+    /// The package re-points the command link; a link it could not, or one an administrator's
+    /// script left, works only while the old name does.
+    func testTheLinkStaysWhileTheCommandLinkReadsThroughIt() throws {
+        try leaveLink()
+        let executable = "Contents/MacOS/JamfReports"
+        try FileManager.default.createSymbolicLink(
+            atPath: commandLink.path,
+            withDestinationPath: old.appendingPathComponent(executable).path)
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertTrue(linkExists)
+
+        try FileManager.default.removeItem(at: commandLink)
+        try FileManager.default.createSymbolicLink(
+            atPath: commandLink.path,
+            withDestinationPath: new.appendingPathComponent(executable).path)
+        move(StubTickerRegistrar(status: .enabled))
+        XCTAssertFalse(linkExists)
     }
 
     func testAProcessStartedByTheOldPathDoesNothing() throws {
