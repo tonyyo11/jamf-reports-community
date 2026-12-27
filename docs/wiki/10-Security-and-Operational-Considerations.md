@@ -223,7 +223,13 @@ it still waits for a later backup with a complete Protect part. After you turn P
 backup without a Jamf Pro part is removed once 10 newer Jamf Pro backups are kept, unless it still
 waits for a later backup with a complete Protect part. Those still waiting, at most 10, stay until
 you delete them. If no Jamf Pro backups run either, nothing more is removed and up to 10 stay. The
-ones left can hold credentials. A Jamf School
+ones left can hold credentials. That removal is for a backup folder that holds only `protect/`,
+`manifest.json` and files whose names start with a dot. One without a Jamf Pro part that holds
+anything else takes none of those places and is not removed. Once it no longer waits (a later
+backup's Protect part completed, or more than 10 are waiting), each clean-up logs
+`[warn] backup <folder>: manifest says the Jamf Pro part failed or was skipped but the folder holds Jamf Pro files — kept`,
+whatever the extra item is. Take the item out, and the folder is treated like the others, or delete
+the folder. A Jamf School
 backup also holds only Protect, but it is not counted with those: it takes one of the 10
 places a Jamf Pro backup takes. So after a workspace moves from Jamf Pro to Jamf School, each School
 backup can push out the oldest of the 10, and after 10 with a complete Protect part no older

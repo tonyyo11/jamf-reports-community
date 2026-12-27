@@ -264,17 +264,31 @@ an error included, means it has not: the move waits while a run is under way, wh
 switched off in Login Items, or when the registration fails, and is tried again the next time the
 app opens. Once every such account prints that path, check that nothing else names the old one. In
 each of those accounts the first command prints nothing, and no line from the loop shows
-`JamfReports.app`. The loop prints where each link on the way from the command points, since a
-link of your own in between hides the old name from one `readlink`:
+`JamfReports.app`. The loop prints where each link on the way from the command points, a link on a
+folder in the path included, since a link of your own in between hides the old name from one
+`readlink`:
 
 ```zsh
 grep -rl 'JamfReports\.app' ~/Library/LaunchAgents
 p=/usr/local/bin/jamf-reports
-while [[ -L $p ]]; do
-  t=$(/usr/bin/readlink $p); echo $t
-  [[ $t == /* ]] && p=$t || p=${p:h}/$t
+n=0
+while (( n++ < 40 )); do
+  p=/${(j:/:)${(s:/:)p}}
+  q= link=
+  for c in ${(s:/:)p}; do
+    q+=/$c
+    if [[ -L $q ]]; then link=$q; break; fi
+  done
+  [[ -n $link ]] || break
+  t=$(/usr/bin/readlink $link); echo $t
+  rest=${p#$link}
+  [[ $t == /* ]] && p=$t$rest || p=${link:h}/$t$rest
 done
 ```
+
+A line that names `JamfReports.app` means the command still goes through the old name and stops
+working once the link is removed: point your own link that leads there at `/Applications/Junco.app`,
+or install the command again from **Settings**.
 
 A file the first command lists may run at times the app's schedule does not: add the runs you still
 want to the app, or decide to drop them, before you delete it. Then an administrator may remove the
