@@ -21,9 +21,14 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   the package removes the old copy instead and leaves a link at the old name, so scheduled runs
   go on. It leaves the old copy when that copy or `Junco.app` fails the signature check, as a
   damaged copy or one you built yourself does, or when either may be running: quit Junco, let
-  any run finish, and install the package again. The installer log says why, on a line beginning
-  `junco-rename:`. If a restart interrupts the install, install the package again; that finishes
-  the rename.
+  any run finish, and install the package again. When it cannot leave the link, it does not
+  delete the old copy either: the copy goes back to its name unless something else has taken it.
+  The installer log says why, on a line beginning `junco-rename:`. If a restart interrupts the
+  install, install the package again; that finishes the rename.
+  If the installer log says `junco-rename: no link left` and nothing is at the old name, install
+  the package again before you restart the Mac. If the Mac has already been restarted, open Junco
+  and then restart the Mac. Opening Junco alone does not bring scheduled runs back. A normal
+  upgrade leaves the link.
   After installing by dragging from the disk image, the old copy stays, until a
   3.0 package is installed. Until it is removed, either copy can start the scheduled runs, and both
   can, so one workspace can get two runs. The
@@ -41,6 +46,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)
   does. If you use `jamf-reports` in Terminal, install the
   command-line tool again in **Settings** after the old copy is gone.
+  If an older copy had been opened before it was removed, open Junco once. If scheduled runs still
+  show as overdue, restart the Mac.
 - **Remove an older copy soon.** Runs from a 2.12 copy use the same workspace and can change
   what 3.0 shows. 2.12 does not know the settings 3.0 added, so its figures can include
   unmanaged Macs that you leave out. The daily summaries it writes lack what 3.0 added, and it
@@ -80,7 +87,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   check that each account's background item has moved and that nothing else names the old path
   ([Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro) shows how).
   An account with a workspace folder of its own, or a home outside `/Users`, is not seen, and its
-  scheduled runs stop when the link goes until it opens the app.
+  scheduled runs stop when the link goes until it opens the app. If they still show as overdue
+  after that, restart the Mac.
 - **Permissions.** Workspace folders become readable only by you. So does the default
   `Jamf-Reports` folder. A folder you chose yourself keeps its permissions. A workspace that
   links into shared storage is left alone. Another account, or a job that reads a workspace
