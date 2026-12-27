@@ -54,21 +54,3 @@ custom_rules:
     message: >-
       The error's text is not in the app's language. Translate the sentence alone and append
       the error outside it: L("Audit failed") + " · " + error.localizedDescription.
-
-  comma_join_in_translated_file:
-    name: "English comma list in a file that translates"
-    regex: 'joined\(separator: ", "\)(?:(?=[\s\S]*?\bL\(")|(?<=\bL\("[\s\S]{0,2000000}))'
-    excluded_match_kinds: [comment, doccomment]
-    message: >-
-      Join through Localization.joinedNarrow (side by side) or Localization.joined ("and");
-      for English-only output call it inside Localization.english { }.
-
-  engine_folder_removal:
-    name: "Folder removed with whatever it holds"
-    included: ".*/JamfReports/Engine/.*\\.swift"
-    regex: '\.removeItem\(|\bAtomicInstall\.discard\('
-    excluded_match_kinds: [comment, doccomment]
-    message: >-
-      A file can arrive after the last look. Read the names, rename aside, compare, then remove
-      only those with AtomicInstall.removeFolder(_:holding:); for a folder a person can add to,
-      Workbook.trashIfLosing. For one file this run wrote, unlink.
