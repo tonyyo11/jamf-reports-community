@@ -92,7 +92,8 @@ final class FleetDeviceStore {
         var macSections = MacSectionFacts.empty
         var macCollected: Date?
         /// The day of the `computers` snapshot `macRecords` was read from, which the enrollment
-        /// safety net judges the inventory by; `macCollected` is the newest of every source.
+        /// safety net judges the inventory by; `macCollected` is that of the file that supplied
+        /// the Macs.
         var computersDate: Date?
         var patchCollected = false
         var mobile: [FleetDevice] = []

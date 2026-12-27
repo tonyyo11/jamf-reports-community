@@ -875,7 +875,7 @@ struct DeviceInventorySnapshot: Sendable {
     var advisories: Set<String> = []
     var generatedDate: Date?
     /// The date of the `computers` snapshot the rows came from, which the safety net judges the
-    /// inventory's day by; `generatedDate` is the newest of every source and may be another's.
+    /// inventory's day by; `generatedDate` is the date of whichever file supplied the Macs.
     var computersDate: Date?
     var isDemo: Bool
     /// The workspace's `security_policy`, which every gap and risk on the screen follows.

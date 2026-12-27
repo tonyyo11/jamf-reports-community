@@ -448,7 +448,7 @@ struct MobileFleetService: Sendable {
         /// Freshness signal for `StaleDataBanner`, judged by the collection tier of the kind
         /// it reads (`CacheSource.from(snapshotDate:kind:)`).
         var cacheSource: CacheSource {
-            CacheSource.from(snapshotDate: snapshotDate, kind: MobileFleetService.deviceKind)
+            CacheSource.from(snapshotDate: devicesDate, kind: MobileFleetService.deviceKind)
         }
 
         /// Empty snapshot used when no mobile device data exists.

@@ -44,7 +44,6 @@ enum DeviceInventoryService {
         let folders = linkedFolderWarnings(config: config, root: root)
         warnings.append(contentsOf: folders.map(\.text))
         var sourceFiles: [String] = []
-        var newestSourceDate: Date?
         var computersDate: Date?
         // Nil for a file that is absent or unreadable, `[]` for one that read and held no rows:
         // the keys tell a missing source from an empty one (`UnmanagedKeys.make`).
@@ -88,7 +87,6 @@ enum DeviceInventoryService {
             if let rows = jsonRows(from: compliance, root: root, warnings: &warnings) {
                 complianceRows = rows
                 complianceDate = FileManager.dateOfData(in: compliance, read: true)
-                newestSourceDate = maxDate(newestSourceDate, complianceDate)
             } else {
                 unreadable["device-compliance"] = refusal(warnings, since: before)
             }
@@ -117,7 +115,6 @@ enum DeviceInventoryService {
             if loadPatchFailures(patchFailures, root: root, into: &merger, warnings: &warnings) {
                 patchFailuresRead = true
                 patchFailuresDate = FileManager.dateOfData(in: patchFailures, read: true)
-                newestSourceDate = maxDate(newestSourceDate, patchFailuresDate)
             } else {
                 unreadable["patch-device-failures"] = refusal(warnings, since: before)
             }
@@ -132,7 +129,6 @@ enum DeviceInventoryService {
             dataDir: config.jamfCLIDataDir,
             root: root,
             sourceFiles: &sourceFiles,
-            newestSourceDate: &newestSourceDate,
             warnings: &warnings
         )
 
@@ -167,7 +163,6 @@ enum DeviceInventoryService {
         // An empty computers list beside compliance rows supplies no Mac, so it dates none.
         let complianceSupplies = computerRows?.isEmpty == true && complianceRows?.isEmpty == false
         fileDates["computers"] = complianceSupplies ? nil : computersDate
-        newestSourceDate = maxDate(newestSourceDate, fileDates["computers"])
         fileDates["device-compliance"] = complianceDate
         fileDates["patch-device-failures"] = patchFailuresDate
 
@@ -177,7 +172,9 @@ enum DeviceInventoryService {
             sourceFiles: uniqueSources,
             warnings: warnings,
             advisories: Set(folders.filter { kindRead[$0.kind] == true }.map(\.text)),
-            generatedDate: newestSourceDate,
+            // The file that supplied the Macs: patch titles and an empty list date none.
+            generatedDate: fileDates["computers"] ?? fileDates["device-compliance"]
+                ?? fileDates["patch-device-failures"],
             computersDate: computersDate,
             isDemo: false,
             securityPolicy: policy,
@@ -745,7 +742,6 @@ private extension DeviceInventoryService {
         dataDir: URL?,
         root: URL,
         sourceFiles: inout [String],
-        newestSourceDate: inout Date?,
         warnings: inout [String]
     ) -> [PatchTitleSummary]? {
         guard let url = latestCachedJSON(
@@ -759,8 +755,6 @@ private extension DeviceInventoryService {
         // An unreadable file has already added its warning; `patchTitles` has no reader that
         // could tell it from an empty one. It dates nothing.
         guard let rows = jsonRows(from: url, root: root, warnings: &warnings) else { return nil }
-        newestSourceDate = maxDate(
-            newestSourceDate, FileManager.dateOfData(in: url, read: true))
         return rows.map { item in
             let total = intValue(item["total"]) ?? 0
             let latestCount = intValue(item["on_latest"]) ?? intValue(item["installed"]) ?? 0
@@ -1030,15 +1024,6 @@ fileprivate extension DeviceInventoryService {
     static func percentLabel(_ numerator: Int, _ denominator: Int) -> String {
         guard denominator > 0 else { return "N/A" }
         return String(format: "%.1f%%", Double(numerator) / Double(denominator) * 100)
-    }
-
-    static func maxDate(_ lhs: Date?, _ rhs: Date?) -> Date? {
-        switch (lhs, rhs) {
-        case (.some(let a), .some(let b)): max(a, b)
-        case (.some(let a), .none): a
-        case (.none, .some(let b)): b
-        case (.none, .none): nil
-        }
     }
 }
 
