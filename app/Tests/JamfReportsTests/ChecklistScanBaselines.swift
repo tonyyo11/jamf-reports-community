@@ -16,8 +16,10 @@ enum ChecklistScanBaselines {
         "Engine/ReportEngine+CSVFolder.swift": 1,
         // the staged page, twice
         "Engine/ReportEngine+Dashboard.swift": 2,
-        // this run's staging folder in the archive; the print file
-        "Engine/ReportEngine.swift": 2,
+        // this run's staging folder in the archive, and its staged copy of one file there
+        // (`replaceArchived`: a random name this call made, a link removed as a link); the print
+        // file
+        "Engine/ReportEngine.swift": 3,
         // the staged manifest file
         "Engine/RunManifest.swift": 1,
     ]

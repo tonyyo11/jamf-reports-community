@@ -51803,6 +51803,46 @@
         }
       }
     },
+    "CSV folder (kept)" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSV-Ordner (behalten)"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Carpeta de CSV (conservada)"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dossier CSV (conservé)"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cartella CSV (conservata)"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "CSVフォルダ（残したもの）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pasta de CSV (mantida)"
+          }
+        }
+      }
+    },
     "CSV import · Extension Attributes" : {
       "localizations" : {
         "de" : {
@@ -212769,6 +212809,98 @@
     },
     "— %@" : {
       "shouldTranslate" : false
+    },
+    "“%@” could not be saved, and the file that was there can no longer be seen. The new one may be the only copy: it is in the same folder, as a hidden file whose name starts with “%@”. Rename it within a day, before the app clears it away." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%1$@“ konnte nicht gesichert werden, und die bisherige Datei ist nicht mehr zu sehen. Die neue ist möglicherweise die einzige Kopie: Sie liegt im selben Ordner als versteckte Datei, deren Name mit „%2$@“ beginnt. Benenne sie innerhalb eines Tages um, bevor die App sie entfernt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” could not be saved, and the file that was there can no longer be seen. The new one may be the only copy: it is in the same folder, as a hidden file whose name starts with “%2$@”. Rename it within a day, before the app clears it away."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar “%1$@” y el archivo que había ya no se ve. El nuevo puede ser la única copia: está en la misma carpeta, como archivo oculto cuyo nombre empieza por “%2$@”. Cámbiale el nombre antes de que pase un día, cuando la app lo elimina."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %1$@ » n’a pas pu être enregistré, et le fichier qui s’y trouvait n’est plus visible. Le nouveau est peut-être la seule copie : il est dans le même dossier, sous la forme d’un fichier masqué dont le nom commence par « %2$@ ». Renommez-le dans la journée, avant que l’app ne le supprime."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile salvare “%1$@” e il file che c’era non è più visibile. Quello nuovo potrebbe essere l’unica copia: è nella stessa cartella, come file nascosto il cui nome inizia con “%2$@”. Rinominalo entro un giorno, prima che l’app lo rimuova."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」を保存できず、元のファイルも見つからなくなりました。新しいファイルが唯一のコピーである可能性があります。同じフォルダにある、名前が「%2$@」で始まる不可視ファイルです。アプリが削除する前に、1日以内に名前を変更してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar “%1$@”, e o arquivo que estava lá não é mais visto. O novo pode ser a única cópia: está na mesma pasta, como um arquivo oculto cujo nome começa com “%2$@”. Renomeie-o em até um dia, antes que o app o remova."
+          }
+        }
+      }
+    },
+    "“%@” could not be saved, and the file that was there can no longer be seen. The new one may be the only copy: it is in the same folder, as “%@”." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%1$@“ konnte nicht gesichert werden, und die bisherige Datei ist nicht mehr zu sehen. Die neue ist möglicherweise die einzige Kopie: Sie liegt im selben Ordner als „%2$@“."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%1$@” could not be saved, and the file that was there can no longer be seen. The new one may be the only copy: it is in the same folder, as “%2$@”."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha podido guardar “%1$@” y el archivo que había ya no se ve. El nuevo puede ser la única copia: está en la misma carpeta, como “%2$@”."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %1$@ » n’a pas pu être enregistré, et le fichier qui s’y trouvait n’est plus visible. Le nouveau est peut-être la seule copie : il est dans le même dossier, sous le nom « %2$@ »."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato possibile salvare “%1$@” e il file che c’era non è più visibile. Quello nuovo potrebbe essere l’unica copia: è nella stessa cartella, come “%2$@”."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%1$@」を保存できず、元のファイルも見つからなくなりました。新しいファイルが唯一のコピーである可能性があります。同じフォルダに「%2$@」として残っています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível salvar “%1$@”, e o arquivo que estava lá não é mais visto. O novo pode ser a única cópia: está na mesma pasta, como “%2$@”."
+          }
+        }
+      }
     },
     "“%@” could not be written in the folder “%@”: %@" : {
       "localizations" : {

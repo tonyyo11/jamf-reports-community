@@ -57,6 +57,8 @@ enum RunFailureCause: String, Sendable, CaseIterable {
             self = .diskFull
         case let failure as ReportWriteFailure:
             self = CLIBridgeError.isDiskFull(failure.underlying) ? .diskFull : .folderRefused
+        case let failure as AtomicInstall.OnlyCopyKept:
+            self = CLIBridgeError.isDiskFull(failure.underlying) ? .diskFull : .folderRefused
         case let error as WorkspacePaths.PathError:
             switch error {
             case .configReadError: self = .configUnreadable

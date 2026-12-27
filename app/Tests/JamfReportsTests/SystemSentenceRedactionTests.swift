@@ -33,7 +33,8 @@ final class SystemSentenceRedactionTests: XCTestCase {
         }
     }
 
-    /// The real archive move: its sentence names the archive folder, which no folder rule finds.
+    /// The real archive move. The system's sentence for a file that replaces nothing names the
+    /// archive folder, which no folder rule finds; the one for a file that may replace does not.
     func testAFailedArchiveMoveKeepsItsFolderOutOfSharedText() throws {
         let fm = FileManager.default
         let root = try temporaryFolder()
@@ -46,15 +47,18 @@ final class SystemSentenceRedactionTests: XCTestCase {
             try? fm.setAttributes([.posixPermissions: 0o700], ofItemAtPath: archive.path)
             try? fm.removeItem(at: root)
         }
-        let lines = AuditRunTestCase.Lines()
+        let codes = [false: "NSCocoaErrorDomain 513", true: "NSPOSIXErrorDomain 13"]
+        for (replacing, code) in codes {
+            let lines = AuditRunTestCase.Lines()
+            XCTAssertFalse(ReportEngine.moveToArchive(
+                report, archiveDir: archive, replacing: replacing) { lines.add($0) })
 
-        XCTAssertFalse(ReportEngine.moveToArchive(report, archiveDir: archive) { lines.add($0) })
-
-        let line = try XCTUnwrap(lines.all.first)
-        XCTAssertTrue(line.contains("AcmeArchive"), line)
-        XCTAssertEqual(
-            DiagnosticRedactor().redactText(line),
-            "[warn] Could not archive r.xlsx: [macOS error] (NSCocoaErrorDomain 513)")
+            let line = try XCTUnwrap(lines.all.first)
+            XCTAssertEqual(line.contains("AcmeArchive"), !replacing, line)
+            XCTAssertEqual(
+                DiagnosticRedactor().redactText(line),
+                "[warn] Could not archive r.xlsx: [macOS error] (\(code))")
+        }
     }
 
     func testAReportWriteFailureLosesTheSystemsReason() {

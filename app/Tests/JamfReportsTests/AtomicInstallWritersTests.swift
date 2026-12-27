@@ -1,4 +1,5 @@
 import Foundation
+import os
 import XCTest
 @testable import JamfReports
 
@@ -232,13 +233,201 @@ final class AtomicInstallWritersTests: XCTestCase {
         }
     }
 
+    /// The ways a file is put over another: the config, the run manifest and the workbook.
+    private func fileWriters() -> [(String, (URL) throws -> Void)] {
+        let book = Workbook()
+        _ = book.addSheet("New")
+        return [
+            ("config.yaml", { try AtomicInstall.write(Data("new".utf8), to: $0) }),
+            ("r.xlsx.manifest.json", { try RunManifest.install(Data("new".utf8), at: $0) }),
+            ("r.xlsx", { try book.write(to: $0) })
+        ]
+    }
+
+    /// A folder of its own for each writer, with `old` at the name when there is one.
+    private func eachWriter(
+        old: String?, _ body: (URL, (URL) throws -> Void, () throws -> [String]) throws -> Void
+    ) throws {
+        for (name, write) in fileWriters() {
+            let folder = root.appendingPathComponent("of-\(name)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let final = folder.appendingPathComponent(name)
+            if let old { try Data(old.utf8).write(to: final) }
+            try body(final, write) {
+                try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+            }
+        }
+    }
+
+    /// A share can remove the old file and then refuse the rename. The new one is then the only
+    /// copy: it gets a name no sweep deletes, and the error says which. A run that ended on it
+    /// names its cause.
+    func testARenameThatCostTheOldFileKeepsTheNewOne() throws {
+        for code in [EIO, ENOENT, ENOSPC] {
+            try eachWriter(old: "old") { final, write, names in
+                let name = final.lastPathComponent
+                var said = ""
+                try AtomicInstall.$renameOver.withValue({ _, to in unlink(to); return code }) {
+                    XCTAssertThrowsError(try write(final)) { error in
+                        let text = error.englishDescription
+                        said = text
+                        XCTAssertTrue(text.contains("(NSPOSIXErrorDomain \(code))"), text)
+                        XCTAssertEqual(
+                            RunFailureCause(error: error),
+                            code == ENOSPC ? .diskFull : .folderRefused)
+                    }
+                }
+                for scope in [AtomicInstall.StagingScope.reports, .workspace] {
+                    AtomicInstall.removeStaleStaging(
+                        in: final.deletingLastPathComponent(),
+                        now: Date().addingTimeInterval(AtomicInstall.staleStagingAge * 2),
+                        scope: scope)
+                }
+                let left = try names()
+                XCTAssertEqual(left.count, 1, "\(name) \(code): \(left)")
+                XCTAssertEqual(left.first?.hasPrefix("\(name).recovered-"), true, "\(left)")
+                XCTAssertTrue(said.contains("as “\(left.first ?? "none")”."), said)
+            }
+        }
+    }
+
+    /// The same where that name is refused too: the copy stays hidden and the error says so.
+    func testAnOnlyCopyThatCannotBeRenamedStaysHidden() throws {
+        try eachWriter(old: "old") { final, write, names in
+            let hidden = ".\(final.lastPathComponent).tmp-"
+            try AtomicInstall.$renameExclusive.withValue({ _, _ in EACCES }) {
+                try AtomicInstall.$renameOver.withValue({ _, to in unlink(to); return EIO }) {
+                    XCTAssertThrowsError(try write(final)) { error in
+                        let text = error.englishDescription
+                        XCTAssertTrue(text.contains("“\(hidden)”"), text)
+                    }
+                }
+            }
+            XCTAssertEqual(try names().map { $0.hasPrefix(hidden) }, [true])
+        }
+    }
+
+    /// A share can do the rename and report an error: the file is saved, so nothing fails.
+    func testARenameThatLandedButReportsAnErrorIsASave() throws {
+        for old in ["old", nil] {
+            try eachWriter(old: old) { final, write, names in
+                try AtomicInstall.$renameOver.withValue({ from, to in
+                    rename(from, to) == 0 ? EIO : errno
+                }) { XCTAssertNoThrow(try write(final), final.lastPathComponent) }
+                XCTAssertEqual(try names(), [final.lastPathComponent])
+                XCTAssertNotEqual(try Data(contentsOf: final), Data("old".utf8))
+            }
+        }
+    }
+
+    /// A second name of the staged file has its number too: that name is taken, not reached.
+    func testANameLinkedToTheStagedFileIsStillTaken() throws {
+        let staged = root.appendingPathComponent("staged")
+        let taken = root.appendingPathComponent("taken")
+        try Data("x".utf8).write(to: staged)
+        try FileManager.default.linkItem(at: staged, to: taken)
+        XCTAssertThrowsError(try AtomicInstall.installExclusive(staged, at: taken)) {
+            XCTAssertEqual(($0 as? POSIXError)?.code, .EEXIST)
+        }
+    }
+
+    /// A look that fails is neither "it was never there" nor "it is still there".
+    func testAFolderThatCannotBeLookedIntoDoesNotCostTheOnlyCopy() throws {
+        try XCTSkipIf(getuid() == 0, "root looks into every folder")
+        for before in [true, false] {
+            let folder = root.appendingPathComponent("closed-\(before)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { chmod(folder.path, 0o700) }
+            let final = folder.appendingPathComponent("a.json")
+            let staged = AtomicInstall.stagedURL(for: final)
+            try Data("old".utf8).write(to: final)
+            try Data("new".utf8).write(to: staged)
+            if before { chmod(folder.path, 0) }
+            try AtomicInstall.$renameOver.withValue({ _, to in
+                chmod(folder.path, 0o700)
+                unlink(to)
+                if !before { chmod(folder.path, 0) }
+                return EIO
+            }) {
+                XCTAssertThrowsError(try AtomicInstall.install(staged, at: final)) {
+                    XCTAssertTrue($0 is AtomicInstall.OnlyCopyKept, "\(before): \($0)")
+                }
+            }
+        }
+    }
+
+    /// A volume without the exclusive rename, as some shares are: a name that is taken is looked
+    /// at first, and never written over.
+    func testATakenNameIsNotWrittenOverWithoutAnExclusiveRename() throws {
+        let taken = root.appendingPathComponent("taken.json")
+        let staged = AtomicInstall.stagedURL(for: taken)
+        try Data("theirs".utf8).write(to: taken)
+        try Data("mine".utf8).write(to: staged)
+        try AtomicInstall.$renameExclusive.withValue({ _, _ in ENOTSUP }) {
+            XCTAssertThrowsError(try AtomicInstall.installExclusive(staged, at: taken)) {
+                XCTAssertEqual(($0 as? POSIXError)?.code, .EEXIST)
+            }
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let first = AtomicInstall.recover(taken, of: taken, because: "a test", now: now)
+            let second = AtomicInstall.recover(staged, of: taken, because: "a test", now: now)
+            XCTAssertEqual(try String(contentsOf: first, encoding: .utf8), "theirs")
+            XCTAssertEqual(try String(contentsOf: second, encoding: .utf8), "mine")
+        }
+    }
+
+    /// The same, refused once: the second try puts the new file in its place.
+    func testARenameThatCostTheOldFileIsTriedOnceMore() throws {
+        for code in [EIO, ENOENT] {
+            try eachWriter(old: "old") { final, write, names in
+                let first = OSAllocatedUnfairLock(initialState: true)
+                try AtomicInstall.$renameOver.withValue({ from, to in
+                    if first.withLock({ let was = $0; $0 = false; return was }) {
+                        unlink(to)
+                        return code
+                    }
+                    return rename(from, to) == 0 ? 0 : errno
+                }) { try write(final) }
+                XCTAssertEqual(try names(), [final.lastPathComponent], "\(code)")
+                XCTAssertNotEqual(try Data(contentsOf: final), Data("old".utf8))
+            }
+        }
+    }
+
+    /// Refused with the old file still there, or with none before: nothing is left beside it.
+    func testARefusedRenameLeavesTheOldFileAndNoStagedOne() throws {
+        for old in ["old", nil] {
+            try eachWriter(old: old) { final, write, names in
+                try AtomicInstall.$renameOver.withValue({ _, _ in EACCES }) {
+                    XCTAssertThrowsError(try write(final))
+                }
+                XCTAssertEqual(try names(), old == nil ? [] : [final.lastPathComponent])
+                if let old { XCTAssertEqual(try String(contentsOf: final, encoding: .utf8), old) }
+            }
+        }
+    }
+
+    /// The list of `Latest` is written through the open folder.
+    func testAListThatCannotBeInstalledLeavesNoStagedFile() throws {
+        let taken = root.appendingPathComponent("list.json", isDirectory: true)
+        try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: true)
+        let folder = open(root.path, O_RDONLY | O_DIRECTORY)
+        defer { close(folder) }
+        XCTAssertThrowsError(
+            try AtomicInstall.write(Data("new".utf8), name: "list.json", inFolder: folder))
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(),
+            ["list.json", "victim.txt"])
+    }
+
     /// A rollback that fails on a volume with no swap leaves the old file under a name the
     /// staging sweep never removes.
     func testARecoveredAsideFileSurvivesTheStagingSweep() throws {
         let final = root.appendingPathComponent("state.json")
         let aside = AtomicInstall.stagedURL(for: final)
         try Data("old".utf8).write(to: aside)
-        let kept = AtomicInstall.recover(aside, of: final, now: Date(timeIntervalSince1970: 1_800_000_000))
+        let kept = AtomicInstall.recover(aside, of: final, because: "a test",
+            now: Date(timeIntervalSince1970: 1_800_000_000))
         XCTAssertEqual(kept.lastPathComponent, "state.json.recovered-1800000000")
         AtomicInstall.removeStaleStaging(
             in: root, now: Date().addingTimeInterval(10 * 86_400), scope: .workspace)
@@ -253,7 +442,7 @@ final class AtomicInstallWritersTests: XCTestCase {
         for text in ["first", "second"] {
             let aside = AtomicInstall.stagedURL(for: final)
             try Data(text.utf8).write(to: aside)
-            kept.append(AtomicInstall.recover(aside, of: final, now: now))
+            kept.append(AtomicInstall.recover(aside, of: final, because: "a test", now: now))
         }
         XCTAssertEqual(
             try kept.map { try String(contentsOf: $0, encoding: .utf8) }, ["first", "second"])
@@ -267,7 +456,7 @@ final class AtomicInstallWritersTests: XCTestCase {
         for _ in 0..<11 {
             let aside = AtomicInstall.stagedURL(for: final)
             try Data("old".utf8).write(to: aside)
-            let kept = AtomicInstall.recover(aside, of: final, now: now)
+            let kept = AtomicInstall.recover(aside, of: final, because: "a test", now: now)
             XCTAssertTrue(kept.lastPathComponent.contains(".recovered-"), kept.lastPathComponent)
         }
         let fd = open(root.path, O_RDONLY | O_DIRECTORY)
@@ -275,7 +464,8 @@ final class AtomicInstallWritersTests: XCTestCase {
         for _ in 0..<11 {
             let aside = ".state.json.tmp-\(UUID().uuidString)"
             try Data("old".utf8).write(to: root.appendingPathComponent(aside))
-            let kept = AtomicInstall.recover(aside, of: "folder.json", inFolder: fd, now: now)
+            let kept = AtomicInstall.recover(
+                aside, of: "folder.json", inFolder: fd, because: "a test", now: now)
             XCTAssertTrue(kept.contains(".recovered-"), kept)
         }
     }
@@ -284,24 +474,24 @@ final class AtomicInstallWritersTests: XCTestCase {
     /// that finds every name taken stops after exactly `recoveryNames`.
     func testTheRecoverySearchStopsAtTheFirstErrorThatIsNotATakenName() {
         var calls = 0
-        XCTAssertNil(AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
+        XCTAssertThrowsError(try AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
             calls += 1
             throw POSIXError(.EACCES)
-        })
+        }) { XCTAssertEqual(($0 as? POSIXError)?.code, .EACCES) }
         XCTAssertEqual(calls, 1, "a folder that cannot be written is tried once")
 
         calls = 0
-        XCTAssertEqual(AtomicInstall.firstFreeRecoveryStamp(from: 5) { stamp in
+        XCTAssertEqual(try AtomicInstall.firstFreeRecoveryStamp(from: 5) { stamp in
             calls += 1
             if stamp < 8 { throw POSIXError(.EEXIST) }
         }, 8)
         XCTAssertEqual(calls, 4)
 
         calls = 0
-        XCTAssertNil(AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
+        XCTAssertThrowsError(try AtomicInstall.firstFreeRecoveryStamp(from: 5) { _ in
             calls += 1
             throw POSIXError(.EEXIST)
-        })
+        }) { XCTAssertEqual(($0 as? POSIXError)?.code, .EEXIST) }
         XCTAssertEqual(calls, 1_000)
         XCTAssertEqual(AtomicInstall.recoveryNames, 1_000)
     }

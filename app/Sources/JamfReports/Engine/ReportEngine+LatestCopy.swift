@@ -323,7 +323,8 @@ extension ReportEngine {
         do {
             try AtomicInstall.installExclusive(aside, as: name, inFolder: folder)
         } catch {
-            let kept = AtomicInstall.recover(aside, of: name, inFolder: folder)
+            let kept = AtomicInstall.recover(
+                aside, of: name, inFolder: folder, because: error.englishDescription)
             throw LatestCopyError.notPutBack(kept)
         }
     }

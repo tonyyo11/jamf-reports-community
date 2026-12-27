@@ -57,6 +57,7 @@ extension Workbook {
         case folderNotTrashed(String, holding: [String], reason: String)
         case notInTrash
         case changedMeanwhile
+        case archivedInPlace
 
         var errorDescription: String? {
             switch self {
@@ -69,6 +70,7 @@ extension Workbook {
                     + Workbook.onlyItHolds(files)
             case .notInTrash: return "macOS did not say where it put the folder"
             case .changedMeanwhile: return "it changed while it was copied"
+            case .archivedInPlace: return "the archive folder is the folder it is in"
             }
         }
     }
@@ -162,8 +164,9 @@ extension Workbook {
         }
         do {
             // Asked again at the swap: a file that came in since is not lost with the folder.
-            let kept = try AtomicInstall.install(staging, at: folder) {
-                Self.holdsOnlyCSVFiles($0) && Self.losesNothing($0, to: $1)
+            let kept = try AtomicInstall.installFolder(staging, at: folder) {
+                Self.holdsOnlyCSVFiles($0) ? Self.reasonToKeep($0, against: $1)
+                    : "it holds something other than CSV files, or could not be read"
             }
             if let kept { note(Self.keptLine(folder.lastPathComponent, as: kept)) }
         } catch let error as POSIXError where error.code == .ENOTEMPTY {
@@ -186,10 +189,12 @@ extension Workbook {
         return lost
     }
 
-    /// Whether `new` has a file for everything in `old`, so that removing `old` loses nothing. A
-    /// link has none: it would answer for the files of the folder it points to.
-    static func losesNothing(_ old: URL, to new: URL) -> Bool {
-        AtomicInstall.isRealFolder(new) && files(in: old, missingFrom: new) == []
+    /// Why removing `old` could lose something, for a log line; nil when `new` has a file for
+    /// everything in it. A link has none: it would answer for the files of the folder it points to.
+    static func reasonToKeep(_ old: URL, against new: URL) -> String? {
+        guard AtomicInstall.isRealFolder(new) else { return "the other could not be seen" }
+        guard let lost = files(in: old, missingFrom: new) else { return "it could not be listed" }
+        return lost.isEmpty ? nil : "it holds a file the other does not"
     }
 
     /// The entries of `old` that are not a file `new` has one for, Finder's `.DS_Store` aside.
@@ -207,11 +212,14 @@ extension Workbook {
               text: "[info] moved the earlier \(name) to the Trash. " + onlyItHolds(lost))
     }
 
-    static func keptLine(_ name: String, as kept: URL) -> CLIBridge.LogLine {
+    static func keptLine(
+        _ name: String, as kept: AtomicInstall.Kept, inArchive: Bool = false
+    ) -> CLIBridge.LogLine {
         .init(timestamp: Date(), level: .warn,
-              text: "[warn] the earlier \(name) got a file while it was being replaced, or could "
-                  + "not be checked or removed, and what is left of it was kept as "
-                  + SecurityPolicyConfigLoader.stripped(kept.lastPathComponent))
+              text: "[warn] what is left of the earlier \(name) "
+                  + (inArchive ? "in the archive folder " : "") + "was kept as "
+                  + SecurityPolicyConfigLoader.stripped(kept.place.lastPathComponent)
+                  + ": " + kept.why)
     }
 
     /// Ends a log line with up to five names. Anyone who can write to the folder chose them, and
