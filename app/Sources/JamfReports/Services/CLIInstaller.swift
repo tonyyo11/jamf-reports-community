@@ -111,9 +111,9 @@ enum CLIInstaller {
         let existing = try? fm.destinationOfSymbolicLink(atPath: dest.path)
         if let existing {
             let target = URL(fileURLWithPath: existing, relativeTo: targetDir)
-            if target.resolvingSymlinksInPath().path == source.path {
-                return .alreadyInstalled(path: dest.path)
-            }
+            // Its text, not where it leads: one that goes by way of the old app name stops when
+            // that link goes.
+            if existing == source.path { return .alreadyInstalled(path: dest.path) }
             guard isOurs(target: target, executableName: source.lastPathComponent,
                          bundleIdentifier: ownBundleIdentifier) else {
                 return .leftAlone(path: dest.path, pointsTo: existing)

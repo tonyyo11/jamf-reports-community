@@ -176,6 +176,37 @@ final class CLIInstallerTests: XCTestCase {
 
     private static let ourIdentifier = "com.tonyyo.jamfreports"
 
+    /// The upgrade leaves a link at the old app name, so a command link that still names it
+    /// reaches this app today and stops when that link goes: it is written again.
+    func testALinkThroughTheOldAppNameIsWrittenAgain() throws {
+        let app = try makeBundle("Junco.app", identifier: Self.ourIdentifier)
+        let oldApp = tmp.appendingPathComponent("JamfReports.app")
+        try FileManager.default.createSymbolicLink(
+            atPath: oldApp.path, withDestinationPath: "Junco.app")
+        let bin = try binFolder()
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        try plant(dest, pointingAt: oldApp.appendingPathComponent("Contents/MacOS/JamfReports"))
+
+        XCTAssertEqual(
+            install(CLIInstaller.linkName, into: bin, source: app), .installed(path: dest.path))
+        XCTAssertEqual(try target(of: dest), app.resolvingSymlinksInPath().path)
+    }
+
+    /// An administrator's own link in between is written again too: only the running app's own
+    /// path counts as installed.
+    func testALinkThroughAnotherLinkIsWrittenAgain() throws {
+        let app = try makeBundle("Junco.app", identifier: Self.ourIdentifier)
+        let hop = tmp.appendingPathComponent("jr")
+        try FileManager.default.createSymbolicLink(at: hop, withDestinationURL: app)
+        let bin = try binFolder()
+        let dest = bin.appendingPathComponent(CLIInstaller.linkName)
+        try plant(dest, pointingAt: hop)
+
+        XCTAssertEqual(
+            install(CLIInstaller.linkName, into: bin, source: app), .installed(path: dest.path))
+        XCTAssertEqual(try target(of: dest), app.resolvingSymlinksInPath().path)
+    }
+
     private func binFolder(_ name: String = "bin") throws -> URL {
         let url = tmp.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
