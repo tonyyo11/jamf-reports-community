@@ -464,6 +464,12 @@ complete Protect part. After you turn Protect off, a backup without a Jamf Pro p
 10 newer Jamf Pro backups are kept, unless it still waits for a later backup with a complete
 Protect part. Those still waiting, at most 10, stay until you delete them. If no Jamf Pro backups
 run either, nothing more is removed and up to 10 stay. The ones left can hold credentials.
+A Jamf School
+backup has no Jamf Pro part either, but it is not counted with those: it takes one of the 10
+places a Jamf Pro backup takes. So after a workspace moves from Jamf Pro to Jamf School, each School
+backup can push out the oldest of the 10, and after 10 with a complete Protect part no older
+scheduled Jamf Pro backup is left, nor an older one whose Jamf Pro part failed or was skipped. Move
+any you want to keep out of `backups/`.
 On shared storage it deletes only the ones this Mac made. Backups
 can contain secrets, so protect the folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also
 holds the action log, with names. A workspace with only Jamf Protect has no backup in this version.
