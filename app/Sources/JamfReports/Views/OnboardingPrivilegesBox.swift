@@ -9,7 +9,7 @@ struct OnboardingPrivilegesBox: View {
 
     private func privilegeLabel(_ privilege: CommandCatalog.Privilege) -> Text {
         let name = Text(privilege.name).foregroundStyle(Theme.Colors.fg2)
-        let source = Text(privilege.source.rawValue).foregroundStyle(Theme.Colors.fgMuted)
+        let source = Text(privilege.source.label).foregroundStyle(Theme.Colors.fgMuted)
         return Text("\(name) \(source)")
     }
 

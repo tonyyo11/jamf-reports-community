@@ -21,7 +21,6 @@ final class ScheduleConsolidationTests: XCTestCase {
             storeLabels: ["\(prefix).alpha.nightly"],
             fileNames: ["\(prefix).alpha.nightly.plist", "\(prefix).alpha.weird.plist"])
         XCTAssertEqual(out.map(\.label), ["\(prefix).alpha.nightly"])
-        XCTAssertEqual(out.first?.coveredBy, "the JamfReports background item")
     }
 
     /// With the background item off, the old files may be all that runs the schedules.

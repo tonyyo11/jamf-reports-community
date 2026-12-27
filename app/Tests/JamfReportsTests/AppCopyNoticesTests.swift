@@ -148,7 +148,7 @@ final class AppCopyNoticesTests: XCTestCase {
         XCTAssertEqual(
             GlobalHealthBanner.headline(
                 freshness: [], automation: [off], otherCopy: .startsRuns)?.detail,
-            "JamfReports is not allowed to run in the background")
+            "\(ProductName.display) is not allowed to run in the background")
 
         // The strip as built: the copy's words, and the button to its screen.
         var opened = 0

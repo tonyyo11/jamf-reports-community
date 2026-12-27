@@ -313,7 +313,7 @@ final class WebhookNotifierTests: XCTestCase {
             XCTAssertEqual(band["type"] as? String, "Container")
             XCTAssertEqual(band["style"] as? String, style)
             let items = try XCTUnwrap(band["items"] as? [[String: Any]])
-            XCTAssertEqual(items.first?["text"] as? String, "JAMF REPORTS")
+            XCTAssertEqual(items.first?["text"] as? String, ProductName.display.uppercased())
         }
         let slack = WebhookNotifier.slackBlocks(title: "t", facts: facts)
         let first = try XCTUnwrap((slack["blocks"] as? [[String: Any]])?.first)
@@ -323,11 +323,11 @@ final class WebhookNotifierTests: XCTestCase {
     func testTheFootSaysWhatSentItForWhomAndWhen() throws {
         let sentAt = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-10-26T15:37:00Z"))
         let full = WebhookNotifier.footer(organization: "Acme Corp", detail: .full, sentAt: sentAt)
-        XCTAssertTrue(full.hasPrefix("Jamf Reports application notification · Acme Corp · Oct 26, 2026 at "), full)
+        XCTAssertTrue(full.hasPrefix("\(ProductName.display) application notification · Acme Corp · Oct 26, 2026 at "), full)
         let minimal = WebhookNotifier.footer(
             organization: "Acme Corp", detail: .minimal, sentAt: sentAt)
         XCTAssertFalse(minimal.contains("Acme"), "minimal detail leaves the organisation out")
-        XCTAssertTrue(minimal.hasPrefix("Jamf Reports application notification · Oct 26, 2026"))
+        XCTAssertTrue(minimal.hasPrefix("\(ProductName.display) application notification · Oct 26, 2026"))
         XCTAssertFalse(
             WebhookNotifier.footer(organization: nil, detail: .full, sentAt: sentAt)
                 .contains("·  ·"), "no empty part when the organisation is unset")
@@ -707,5 +707,17 @@ final class WebhookNotifierTests: XCTestCase {
         let delivered = await WebhookNotifier.send(config: config, title: "t", facts: facts, failure: ok)
         XCTAssertTrue(delivered)
         XCTAssertNil(ok.reason)
+    }
+
+    /// What a sent card carries, not only what its session was set to.
+    func testASentCardCarriesTheFixedHeaders() async throws {
+        WebhookCapture.start()
+        defer { WebhookCapture.stop() }
+        let config = NotifyConfig(enabled: true, provider: "slack", url: WebhookCapture.webhookURL)
+        let delivered = await WebhookNotifier.send(config: config, title: "t", facts: facts)
+        XCTAssertTrue(delivered)
+        let headers = try XCTUnwrap(WebhookCapture.sentHeaders.last)
+        XCTAssertEqual(headers["User-Agent"], ProductName.userAgent)
+        XCTAssertEqual(headers["Accept-Language"], "*")
     }
 }

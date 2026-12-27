@@ -158,7 +158,7 @@ A few behaviors worth knowing:
   excepted) and for a file named after the run that the manifest leaves out (a workbook, an
   HTML or PDF, a CSV folder), and exits `1` unless all match. A manifest that lists no files
   fails. With `output.timestamp_authority: "https://…"`
-  the manifest's SHA-256, a random nonce and fixed request headers (`User-Agent: JamfReports`)
+  the manifest's SHA-256, a random nonce and fixed request headers (`User-Agent: Junco`)
   are sent to that RFC 3161 time-stamp authority, nothing else, and its signed reply saved as
   `<name>.tsr`; `verify` then checks the reply signs this manifest and prints the authority's
   time, its certificate's SHA-256 fingerprint and whether this Mac trusts its certificate

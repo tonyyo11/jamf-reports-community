@@ -22,10 +22,15 @@ enum HTTPSession {
     }
 
     /// A session on `configuration` with no cookie jar or cache, for a caller that sets the
-    /// configuration itself (the timestamp request, whose tests inject a stub protocol).
+    /// configuration itself (the timestamp request, whose tests inject a stub protocol). Every
+    /// request sends these two headers: left to itself, CFNetwork names the build and the Mac's
+    /// languages. A request's own header wins.
     static func make(configuration: URLSessionConfiguration) -> URLSession {
         configuration.httpCookieStorage = nil
         configuration.urlCache = nil
+        configuration.httpAdditionalHeaders = [
+            "User-Agent": ProductName.userAgent, "Accept-Language": "*"
+        ]
         return URLSession(configuration: configuration)
     }
 

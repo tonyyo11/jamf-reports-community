@@ -163,7 +163,7 @@ final class FleetScopeDefaultOffTests: XCTestCase {
             "Jamf Instance Report · [^<]*", "[0-9a-f]{64}", "[A-Z][a-z]{2} \\d{1,2}, \\d{4}[^<\"]*",
             "\\d{4}-\\d\\d-\\d\\dT[0-9:]+Z", "\\d{4}-\\d\\d-\\d\\d \\d\\d:\\d\\d",
             // The product's name stays out of committed files.
-            "Jamf Reports",
+            ProductName.display,
         ] {
             text = text.replacingOccurrences(
                 of: pattern, with: "<run>", options: .regularExpression)

@@ -174,9 +174,9 @@ cat > "$APP_OUT/Contents/Info.plist" <<PLIST
     <key>CFBundleInfoDictionaryVersion</key>
     <string>6.0</string>
     <key>CFBundleName</key>
-    <string>Jamf Reports</string>
+    <string>Junco</string>
     <key>CFBundleDisplayName</key>
-    <string>Jamf Reports</string>
+    <string>Junco</string>
     <key>CFBundlePackageType</key>
     <string>APPL</string>
     <key>CFBundleShortVersionString</key>

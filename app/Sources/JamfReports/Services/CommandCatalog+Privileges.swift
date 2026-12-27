@@ -4,9 +4,12 @@ extension CommandCatalog {
 
     /// One Jamf Pro API role privilege for the setup text, with where the name came from.
     struct Privilege: Sendable, Equatable, Hashable {
-        enum Source: String, Sendable {
-            case jamfCLI = "jamf-cli"
-            case jamfReports = "Jamf Reports"
+        enum Source: Sendable {
+            case jamfCLI
+            case jamfReports
+
+            /// Where the name came from, as the setup text shows it.
+            var label: String { self == .jamfCLI ? "jamf-cli" : ProductName.display }
         }
 
         let name: String

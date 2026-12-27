@@ -15,6 +15,18 @@ final class HTTPSessionTests: XCTestCase {
             session, task: task, willPerformHTTPRedirection: response, newRequest: next)?.url
     }
 
+    /// Every request goes through `make`, so what it sets is what each one sends. CFNetwork's own
+    /// defaults would name the build and the Mac's languages.
+    func testEverySessionSendsTheFixedHeaders() {
+        for session in [HTTPSession.make(request: 5, resource: 5),
+                        HTTPSession.make(configuration: .ephemeral)] {
+            XCTAssertEqual(
+                session.configuration.httpAdditionalHeaders as? [String: String],
+                ["User-Agent": ProductName.userAgent, "Accept-Language": "*"])
+            session.invalidateAndCancel()
+        }
+    }
+
     func testSameHostRuleFollowsOnlyHTTPSOnTheSameHostAndPort() async throws {
         let rule = HTTPSession.RedirectRule.sameHost(
             as: try XCTUnwrap(URL(string: "https://Hooks.example.com/a")))

@@ -6973,7 +6973,7 @@ struct ReportEngine: Sendable {
     /// filename: jamf_report_prod_2026-05-07_103045.xlsx
     /// sha256:   8f4c2a...
     /// generated_at: 2026-05-07T10:30:45Z
-    /// generator: JamfReports <version>
+    /// generator: <ProductName.token> <version>
     /// profile: prod
     /// template: Executive
     /// ```

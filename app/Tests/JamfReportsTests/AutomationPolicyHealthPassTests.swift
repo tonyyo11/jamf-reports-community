@@ -1202,7 +1202,22 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         store.warnIfTickerNeedsApproval()
 
         XCTAssertEqual(store.toast?.style, .warning)
-        XCTAssertTrue(store.toast?.message.contains("Login Items") == true)
+        let message = try XCTUnwrap(store.toast?.message)
+        // The old name is written out: Login Items keeps the name its record was made with.
+        XCTAssertTrue(message.contains(
+            "for \(ProductName.display) (Login Items may list it as JamfReports)"), message)
+    }
+
+    /// The webhook card's "Automation" fact names both the same way.
+    func testTheDisabledItemFactNamesBothNames() throws {
+        let issue = AutomationHealthIssue(
+            label: AutomationHealth.tickerLabel, displayName: "d", kind: .tickerDisabled,
+            isMulti: true, profile: "", expectedFire: nil, lastRunFinishedAt: nil)
+        let fact = try XCTUnwrap(WorkspaceStore.overdueFacts(
+            detail: .full, profile: "p", overdue: [issue]).first)
+        XCTAssertEqual(fact.label, "Automation")
+        XCTAssertTrue(fact.value.hasPrefix("\(ProductName.display) is not allowed"), fact.value)
+        XCTAssertTrue(fact.value.contains("(Login Items may list it as JamfReports)"), fact.value)
     }
 }
 

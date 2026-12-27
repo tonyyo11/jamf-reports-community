@@ -447,7 +447,7 @@ final class RunManifestTests: XCTestCase {
         // CFNetwork adds Host, Accept-Encoding, Content-Length and Connection after this point.
         XCTAssertEqual(TSAStub.headers.first?.filter { $0.key != "Content-Length" },
                        TimestampAuthority.headers)
-        XCTAssertEqual(TimestampAuthority.headers["User-Agent"], "JamfReports")
+        XCTAssertEqual(TimestampAuthority.headers["User-Agent"], ProductName.userAgent)
         XCTAssertEqual(TimestampAuthority.headers["Accept-Language"], "*")
         XCTAssertEqual(try Data(contentsOf: tsr), try fixture("freetsa.tsr"))
         XCTAssertTrue(lines.all.contains(

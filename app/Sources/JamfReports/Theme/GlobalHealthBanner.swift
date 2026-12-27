@@ -317,9 +317,9 @@ struct GlobalHealthBanner: View {
         return Localization.joinedNarrow(issues.prefix(3).map(\.displayName))
     }
 
-    /// Written by hand at the rename, so once for both headlines.
+    /// Once for both headlines.
     nonisolated private static var notAllowed: String {
-        L("JamfReports is not allowed to run in the background")
+        L("\(ProductName.display) is not allowed to run in the background")
     }
 
     /// One line summarising the worst thing currently wrong, plus a detail line
@@ -402,7 +402,7 @@ struct GlobalHealthBanner: View {
                 text: L("schedules.json could not be read"),
                 detail: off ? L("""
                     \(scheduleStoreUnreadable) Until it reads, hand-built schedules do not run, \
-                    and JamfReports is not allowed to run in the background.
+                    and \(ProductName.display) is not allowed to run in the background.
                     """) : L("""
                     \(scheduleStoreUnreadable) Until it reads, hand-built schedules do not run \
                     and the background item is left as it is.

@@ -51,7 +51,7 @@ final class DebugLoggingServiceTests: XCTestCase {
             ManagedDebugLogging(persistVerbose: nil, revealPrivate: false))
             .contains("Private values"))
         XCTAssertEqual(SettingsView.managedLoggingText(nil),
-                       "No configuration profile sets logging for Jamf Reports.")
+                       "No configuration profile sets logging for \(ProductName.display).")
     }
 
     func test_oneMacCommands() {

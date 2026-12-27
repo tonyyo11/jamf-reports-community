@@ -118,7 +118,7 @@ struct SchedulesView: View {
             hasHandBuilt: !workspace.schedules.isEmpty,
             tickerStatus: workspace.tickerStatus)
         return off
-            ? L("Automation is off: JamfReports is not allowed to run in the background. Turn it on under Login Items › Allow in the Background.")
+            ? L("Automation is off: \(ProductName.display) is not allowed to run in the background. Turn it on under Login Items › Allow in the Background (Login Items may list it as \(ProductName.listedName)).")
             : nil
     }
 

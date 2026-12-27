@@ -9,7 +9,7 @@
       <key>PayloadIdentifier</key><string>com.github.tonyyo11.jamf-reports-community.logging</string>
       <key>PayloadUUID</key><string>ED13CEDB-DF7F-4D76-B7D3-413580CCACAF</string>
       <key>PayloadVersion</key><integer>1</integer>
-      <key>PayloadDisplayName</key><string>JamfReports Verbose Logging</string>
+      <key>PayloadDisplayName</key><string>Junco Verbose Logging</string>
       <key>Subsystems</key>
       <dict>
         <key>com.github.tonyyo11.jamf-reports-community</key>
@@ -30,8 +30,8 @@
   <key>PayloadIdentifier</key><string>com.github.tonyyo11.jamf-reports-community.debug-logging</string>
   <key>PayloadUUID</key><string>76D5D86C-D281-4586-BDE7-EFE4F3B2B82C</string>
   <key>PayloadVersion</key><integer>1</integer>
-  <key>PayloadDisplayName</key><string>JamfReports — Debug Logging</string>
-  <key>PayloadDescription</key><string>Enables verbose (debug/info) log persistence for JamfReports diagnostics. Does not reveal private values — interpolated serials, hostnames, and usernames remain redacted.</string>
+  <key>PayloadDisplayName</key><string>Junco — Debug Logging</string>
+  <key>PayloadDescription</key><string>Enables verbose (debug/info) log persistence for Junco diagnostics. Does not reveal private values — interpolated serials, hostnames, and usernames remain redacted.</string>
   <key>PayloadScope</key><string>User</string>
 </dict>
 </plist>

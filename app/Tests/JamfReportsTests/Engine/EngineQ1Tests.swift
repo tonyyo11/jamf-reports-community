@@ -141,7 +141,7 @@ final class EngineQ1Tests: XCTestCase {
         XCTAssertTrue(content.contains("filename: report.html"))
         XCTAssertTrue(content.contains("sha256:"))
         XCTAssertTrue(content.contains("generated_at:"))
-        XCTAssertTrue(content.contains("generator: JamfReports"))
+        XCTAssertTrue(content.contains("generator: \(ProductName.token) "))
         XCTAssertTrue(content.contains("profile: testprofile"))
         XCTAssertTrue(content.contains("template: Compliance"))
     }

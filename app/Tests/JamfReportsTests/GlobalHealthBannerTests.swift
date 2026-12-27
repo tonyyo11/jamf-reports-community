@@ -190,7 +190,7 @@ final class GlobalHealthBannerTests: XCTestCase {
         XCTAssertEqual(both.text, "schedules.json could not be read")
         XCTAssertEqual(
             both.detail,
-            "\(why) Until it reads, hand-built schedules do not run, and JamfReports is not "
+            "\(why) Until it reads, hand-built schedules do not run, and \(ProductName.display) is not "
                 + "allowed to run in the background.")
         let alone = try XCTUnwrap(GlobalHealthBanner.headline(
             freshness: [], automation: [schedule("a")], scheduleStoreUnreadable: why))

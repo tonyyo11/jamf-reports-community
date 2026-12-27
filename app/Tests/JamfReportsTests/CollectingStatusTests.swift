@@ -145,7 +145,7 @@ final class CollectingStatusTests: XCTestCase {
     // MARK: - A schedule fault is never hidden
 
     func testFaultFollowsCollectingAndNeverCollectedAsASecondSentence() {
-        let fault = "Automation is off — JamfReports is not allowed to run in the background. Open Automation to fix it."
+        let fault = "Automation is off — \(ProductName.display) is not allowed to run in the background. Open Automation to fix it."
         let off = [issue(.tickerDisabled)]
         let collecting = build { $0.collecting = true; $0.issues = off }
         XCTAssertEqual(collecting?.leadText, "Collecting now")
@@ -306,7 +306,7 @@ final class CollectingStatusTests: XCTestCase {
     func testBackgroundRunningOffOutranksEverySchedule() {
         XCTAssertEqual(
             CollectingStatus.scheduleFaultText([issue(.overdue), issue(.tickerDisabled)], now: now),
-            "Automation is off — JamfReports is not allowed to run in the background. Open Automation to fix it.")
+            "Automation is off — \(ProductName.display) is not allowed to run in the background. Open Automation to fix it.")
     }
 
     func testSentenceJoinsLeadFaultAndFacts() {

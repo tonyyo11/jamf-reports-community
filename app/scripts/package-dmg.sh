@@ -16,7 +16,7 @@
 #
 # Notary auth — API-key mode (preferred for CI):
 #   NOTARY_KEY_PATH   — path to .p8 App Store Connect API key
-#   NOTARY_KEY_ID     — key ID (e.g. R9TU3HP749)
+#   NOTARY_KEY_ID     — key ID (e.g. ABCDE12345)
 #   NOTARY_ISSUER     — issuer UUID from App Store Connect
 # Notary auth — keychain profile mode (interactive use):
 #   NOTARY_PROFILE    — keychain profile name (xcrun notarytool store-credentials)

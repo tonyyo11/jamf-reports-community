@@ -180,7 +180,7 @@ struct CollectingStatus: Equatable, Sendable {
     /// Background running off outranks every schedule; overdue outranks failing.
     static func scheduleFaultText(_ issues: [AutomationHealthIssue], now: Date) -> String {
         if issues.contains(where: { $0.kind == .tickerDisabled }) {
-            return L("Automation is off — JamfReports is not allowed to run in the background. Open Automation to fix it.")
+            return L("Automation is off — \(ProductName.display) is not allowed to run in the background. Open Automation to fix it.")
         }
         let overdue = issues.filter { $0.kind == .overdue }
         let failing = issues.filter { $0.kind == .failing }
