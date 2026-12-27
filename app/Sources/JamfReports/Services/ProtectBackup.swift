@@ -204,14 +204,26 @@ enum ProtectBackup {
         }
         if let refusal = protectRefusal(protectProfile) { return .skip(reason: refusal) }
         if let place = sharedStorage(), !syncedStorageAllowed() {
-            return .skip(reason: syncedStorageReason(place: place))
+            guard config?.protect?.backsUpOnSyncedStorage == true else {
+                return .skip(reason: syncedStorageReason(place: place))
+            }
+            // Allowed in config.yaml and waiting for this Mac: nobody here said no.
+            return .skip(
+                reason: SharedConfigPin.notConfirmedText(
+                    SharedConfigPin.Key.protectBackupOnSyncedStorage.rawValue,
+                    recordUnreadable: recordUnreadable()) + " (Config Doctor)")
         }
         return .run(profile: protectProfile)
     }
 
     /// The concern and how to allow it; the organization's storage policy decides, not the app.
     static func syncedStorageReason(place: String) -> String {
-        "this workspace is \(place), and a Protect backup contains action configurations with request headers and data-forwarding settings. If your organization's storage policy allows it, turn on Protect backups for this folder in Backups (\(SharedConfigPin.Key.protectBackupOnSyncedStorage.rawValue))"
+        "this workspace is \(place)" + storageConcern
+    }
+
+    /// The end of `syncedStorageReason`, by which a skip for the storage alone is known.
+    static var storageConcern: String {
+        ", and a Protect backup contains action configurations with request headers and data-forwarding settings. If your organization's storage policy allows it, turn on Protect backups for this folder in Backups (\(SharedConfigPin.Key.protectBackupOnSyncedStorage.rawValue))"
     }
 
     /// Where a Protect-connected workspace's backups sit on storage other Macs reach, and

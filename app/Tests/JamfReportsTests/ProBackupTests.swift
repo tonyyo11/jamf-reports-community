@@ -1004,6 +1004,24 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(try ctx.calls().count, 0)
     }
 
+    /// config.yaml allows the Protect part and this Mac has not confirmed it: with Jamf Pro turned
+    /// off nothing is kept, which is told although a plain "no" for this storage is not.
+    func test_backupRun_saysThatAProtectBackupWaitsForAConfirmWhenJamfProIsOff() async throws {
+        for (allowed, isTold) in [(true, true), (false, false)] {
+            let ctx = try makeContext(
+                config: shared + "backup:\n  pro_on_synced_storage: false\n"
+                    + "protect:\n  enabled: true\n  profile: \"protect-login\"\n"
+                    + "  backup_on_synced_storage: \(allowed)\n")
+            let run = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub) { _ in }
+            XCTAssertNil(run.folder)
+            XCTAssertEqual(
+                run.missing?.reason.contains(
+                    "protect.backup_on_synced_storage in the shared config.yaml is not confirmed"),
+                isTold ? true : nil, "\(String(describing: run.missing))")
+        }
+    }
+
     func test_missingPart_countsOnlyPartsThatWaitForAnAnswerWhenNothingWasKept() {
         func reason(_ pro: CLIBridge.ProSkip?, _ protect: BackupProductResult?) -> String? {
             CLIBridge.missingPart(pro: pro, protect: protect, keptFolder: false)?.reason
