@@ -133,6 +133,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 
 ### Going back to 2.12.0
 
+What 2.12.0 does with workspace data that 3.0 wrote was not measured.
+
 Installing 2.12.0 over 3.0 is not enough. The background item can still start `Junco.app`, even
 if nobody opened 3.0, since a restart alone can move it there. Scheduled runs then stay on 3.0,
 and once `Junco.app` is removed none starts, also after another restart. Do all of these steps:
