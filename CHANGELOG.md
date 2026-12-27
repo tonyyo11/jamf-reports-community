@@ -377,13 +377,14 @@ versions in this repository map to git tags.
 - Scheduled backups without a Jamf Pro part, where Jamf Pro is declined on shared storage or its part failed, have ten places of their own. Each was deleted as soon as a newer one had a complete Jamf Protect part, so a workspace that backs up only Jamf Protect kept a single backup. They still take no place from the backups with a Jamf Pro part. One that is older than ten kept backups with a Jamf Pro part goes, unless it still waits for a later backup with a complete Jamf Protect part. No clean-up run deletes a backup that it would have kept before. After you turn Jamf Protect off, up to ten can stay until you delete them.
 - `jamf-reports check` now exits 1 where a backup schedule on this Mac covers a workspace, a Jamf Pro backup is expected, and its `backups` folder is a link, is not a folder or cannot be read. The finding's id is `backups.folder_unusable`.
 - `jamf-reports check` has new finding ids. Four of them are failures and make it exit 1: `environment.no_login`, `environment.other_login`, `backups.folder_unusable` and `shared.folder`. The upgrade guide lists every new id with its level, under New check finding ids.
-- The webhook card has a new line, `CSV folder: Not written`, at full detail: on a
+- The webhook card has a new line, `CSV folder: Not written`, at every detail level: on a
   `generate --csv-folder` run whose CSV folder is not written, and on a scheduled run with
   `output.csv_folder` on whose folder is not written.
 - The run log has two new line forms for a CSV folder that is replaced:
   `[info] moved the earlier <name> to the Trash. Files only it holds: <files>`
   (up to five names, then `and <n> more`), and
-  `[warn] the earlier <name> got a file while it was being replaced, or could not be checked or removed, and what is left of it was kept as <new name>`
+  `[warn] what is left of the earlier <name> was kept as <new name>: <reason>`,
+  with `in the archive folder` before `was kept` where the old folder is in the archive.
 - A replaced CSV folder that got a file while it was being replaced, or could not be checked or
   removed, is now kept as `<workbook name>_csv.recovered-<number>`, which can appear in the reports
   folder or in the archive.
@@ -397,6 +398,7 @@ versions in this repository map to git tags.
 - A backup that was kept but lacks its Jamf Protect or Jamf Pro part now sends a webhook card, "Backup is missing a part", with the reason, from a schedule and from `jamf-reports backup`. A part held back by a setting or an open choice is told once, and again when the reason changes or comes back; a Protect part that failed is told each day. The card of a backup that failed names the missing part as well. The run's last line then says "without Jamf Protect", and the command no longer posts a success card for it. Exit codes are unchanged. The command also sends a card now when it kept nothing because a product waits for your answer. With Jamf Pro backups turned off for the folder and Jamf Protect held back or not connected, every backup keeps nothing; that is told once as well, in a "Scheduled run failed" card.
 - The run log now says when a metric alert, and the background item's output when a missing-backup card, is not sent because this Mac has not confirmed the webhook. The webhook card's "CSV folder: Not written" line now shows with notification detail on minimal too.
 - In a shared workspace with `retention.mode: delete`, each Mac now confirms the limits as well: `snapshot_keep_days`, `snapshot_keep_count` and `include_summaries`. Config Doctor shows them with the mode, and one Confirm accepts all of it. When one of them changes in config.yaml, a Mac archives old snapshots by the limits it accepted instead of deleting them, and its run log says so, until you confirm. A Mac that already confirmed `delete` keeps the limits it finds after the update and asks nothing, if config.yaml still says `delete` then.
+- A backup whose Jamf Pro part is complete and whose Jamf Protect part was skipped, after a `[warn] Jamf Protect not backed up:` line, now logs `[warn] backup written without a Jamf Protect part: <folder>` where it logged `[ok] backup written: <folder>`. A script that matches the old line needs the new one. A workspace without Jamf Protect logs the old line as before.
 
 ### Removed
 

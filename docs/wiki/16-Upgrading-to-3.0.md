@@ -26,9 +26,11 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   The installer log says why, on a line beginning `junco-rename:`. If a restart interrupts the
   install, install the package again; that finishes the rename.
   If the installer log says `junco-rename: no link left` and nothing is at the old name, install
-  the package again before you restart the Mac. If the Mac has already been restarted, open Junco
-  and then restart the Mac. Opening Junco alone does not bring scheduled runs back. A normal
-  upgrade leaves the link.
+  the package again before you restart the Mac, then check that `/Applications/JamfReports.app` is
+  a link that leads to `Junco.app`; the install can succeed without making it. If it is not there,
+  read the installer log for a `junco-rename: no link left` line, then open Junco and restart the
+  Mac. Do the same if the Mac had already been restarted. Opening Junco alone does not bring
+  scheduled runs back. A normal upgrade leaves the link.
   After installing by dragging from the disk image, the old copy stays, until a
   3.0 package is installed. Until it is removed, either copy can start the scheduled runs, and both
   can, so one workspace can get two runs. The

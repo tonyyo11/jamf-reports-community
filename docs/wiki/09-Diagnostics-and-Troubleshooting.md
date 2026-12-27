@@ -324,19 +324,25 @@ a different `data_dir`, or the profile was switched without a refresh. Confirm t
 sidebar profile chip, check `jamf_cli.data_dir` in `config.yaml`, and regenerate.
 
 **"jamf_cli.data_dir is not used on this Mac".** The folder that setting names breaks a path
-rule. Health Audit, Offline Outreach, OS Updates and Patch
-Compliance say their data was not read, and Config Doctor's `jamf_cli.data_dir` row gives the
-reason. A usable folder is a path inside the workspace, or an absolute path with
+rule, and collects for that workspace stop. The sidebar says **Data folder not read** where it
+would give the last sync. Overview, Health Audit, Devices, Offline Outreach, OS Updates, Patch
+Compliance and DDM Blueprints say the folder is not used, and **Run Audit** and **Analyze Groups**
+are off. Config Doctor's `jamf_cli.data_dir` row gives the reason. A Jamf School or Protect-only
+workspace, and one with Health Audit hidden, has no Config Doctor: the top of **Data Sources** gives
+the reason and the remedy. A usable folder is a path inside the workspace, or an absolute path with
 `output.allow_absolute_paths: true`; folders reserved by macOS or holding credentials are always
 refused. The app has no field for this setting yet, so whoever set it in `config.yaml`, or in a
 shared workspace's file, corrects it there. The same row shows for a line that is typed and not read
 as typed, and gives its number. Correct that line in `config.yaml` before you save anything on the
 Config screen. On a shared workspace where the absolute-path setting
-has not been confirmed on this Mac, **Confirm** on Config Doctor settles it.
+has not been confirmed on this Mac, **Confirm** on Config Doctor settles it. After the line is
+corrected, **Refresh** (⌘R) on **Data Sources**, or on Health Audit with its **Health Audit** or
+**Group Hygiene** view showing, reads the folder again. On Health Audit it also starts a new run.
 
 **"config.yaml could not be read, so the data folder is not known".** The same screens say this when
 the file itself cannot be read. Config Doctor then reports the file instead and has no
-`jamf_cli.data_dir` row; repair what it names.
+`jamf_cli.data_dir` row; repair what it names. Without Config Doctor, the top of Data Sources says
+that the file could not be read.
 
 **"this login sees N of M managed computers".** The jamf-cli login belongs to a Jamf Pro user
 account limited to some sites, so lists and reports cover only those sites. Use an API client
