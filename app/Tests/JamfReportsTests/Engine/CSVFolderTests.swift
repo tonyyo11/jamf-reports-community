@@ -1211,11 +1211,7 @@ final class CSVFolderTests: XCTestCase {
                 let kept = AtomicInstall.$renameExclusive.withValue({ from, to in
                     let done = renamex_np(from, to, UInt32(RENAME_EXCL)) == 0 ? 0 : errno
                     guard calls.next() == step else { return done }
-                    if renumbers {
-                        try? FileManager.default.copyItem(atPath: to, toPath: to + "-new")
-                        try? FileManager.default.removeItem(atPath: to)
-                        rename(to + "-new", to)
-                    }
+                    if renumbers { Self.renumber(to) }
                     return code
                 }) {
                     Result { try AtomicInstall.installFolder(staged, at: final) { old, _ in
@@ -1299,6 +1295,134 @@ final class CSVFolderTests: XCTestCase {
                 line, "[warn] what is left of the earlier report_csv was kept as "
                     + "\(kept.place.lastPathComponent): it holds a file the other does not")
         }
+    }
+
+    /// Runs `body` for a run's CSV folder and for the archive's. Folders kept earlier have the
+    /// `count` recovery names from number 1000 on, with only a file name the new folder has too,
+    /// and are whole afterwards.
+    private func eachReplacementBesideKeptFolders(
+        _ count: Int = 6,
+        _ body: (_ final: URL, _ kept: [String], _ replace: () -> Bool) throws -> Void
+    ) throws {
+        for inArchive in [false, true] {
+            try withArchive(holding: ["Data.csv"]) { folder, held, trash in
+                let final = inArchive ? held : folder
+                let report = trash.deletingLastPathComponent().appendingPathComponent("report.xlsx")
+                let kept = (1_000..<1_000 + count).map {
+                    "\(final.lastPathComponent).recovered-\($0)"
+                }
+                for name in kept {
+                    let place = final.deletingLastPathComponent().appendingPathComponent(name)
+                    try FileManager.default.createDirectory(
+                        at: place, withIntermediateDirectories: true)
+                    try "kept".write(
+                        to: place.appendingPathComponent("Data.csv"), atomically: true,
+                        encoding: .utf8)
+                }
+                try body(final, kept) {
+                    inArchive ? archive(folder, to: held) : rerun(["Data"], at: report) != nil
+                }
+                let lost = kept.filter { text(beside: final, in: $0) != "kept" }
+                XCTAssertEqual(lost, [], "in the archive: \(inArchive)")
+            }
+        }
+    }
+
+    /// What `Data.csv` holds in the folder `name` beside `final`; nil when it is not there.
+    private func text(beside final: URL, in name: String) -> String? {
+        let file = final.deletingLastPathComponent().appendingPathComponent("\(name)/Data.csv")
+        return try? String(contentsOf: file, encoding: .utf8).trimmingCharacters(in: .newlines)
+    }
+
+    /// The old folder leaves its name while it is renamed. A folder kept earlier under the name
+    /// tried is not the old one: it stays, and does not go back in its place.
+    func testAFolderKeptEarlierIsNotTakenForTheReplacedOne() throws {
+        for refused in [false, true] {
+            try eachReplacementBesideKeptFolders { final, _, replace in
+                let away = final.deletingLastPathComponent().appendingPathExtension("away")
+                let done = AtomicInstall.$recoveryNumber.withValue({ _ in 1_000 }) {
+                    AtomicInstall.$renameExclusive.withValue({ from, to in
+                        if from == final.path { rename(from, away.path) }
+                        if refused, to == final.path, from.contains(".tmp-") { return EIO }
+                        return renamex_np(from, to, UInt32(RENAME_EXCL)) == 0 ? 0 : errno
+                    }) { replace() }
+                }
+                XCTAssertEqual(done, !refused)
+                XCTAssertTrue(AtomicInstall.isEntry(away), "the old folder left its name")
+                XCTAssertEqual(
+                    text(beside: final, in: final.lastPathComponent), refused ? nil : "new")
+            }
+        }
+    }
+
+    /// Every recovery name is taken and the old folder has left its own: none of them is it.
+    func testNoKeptFolderIsTakenForTheReplacedOneWhenEveryNameIsTaken() throws {
+        try eachReplacementBesideKeptFolders(AtomicInstall.recoveryNames) { final, _, replace in
+            let away = final.deletingLastPathComponent().appendingPathExtension("away")
+            let done = AtomicInstall.$recoveryNumber.withValue({ _ in
+                rename(final.path, away.path)
+                return 1_000
+            }) { replace() }
+            XCTAssertTrue(done)
+            XCTAssertEqual(text(beside: final, in: final.lastPathComponent), "new")
+        }
+    }
+
+    /// Taken names, and then a rename that worked but reports that its name is taken too: the
+    /// kept folders stay, and the old one is found where it was sent.
+    func testATakenNameAndAWrongErrorLoseNoKeptFolder() throws {
+        for renumbers in [false, true] {
+            try eachReplacementBesideKeptFolders { final, kept, replace in
+                let done = AtomicInstall.$recoveryNumber.withValue({ _ in 1_000 }) {
+                    AtomicInstall.$renameExclusive.withValue({ from, to in
+                        let error = renamex_np(from, to, UInt32(RENAME_EXCL)) == 0 ? 0 : errno
+                        guard from == final.path, error == 0 else { return error }
+                        if renumbers { Self.renumber(to) }
+                        return EEXIST
+                    }) { replace() }
+                }
+                XCTAssertTrue(done)
+                XCTAssertEqual(text(beside: final, in: final.lastPathComponent), "new")
+                let left = try names(in: final.deletingLastPathComponent())
+                    .filter { $0.hasPrefix(final.lastPathComponent + ".recovered-") }
+                XCTAssertEqual(left, kept, "the old folder is judged and removed")
+            }
+        }
+    }
+
+    /// Two Macs replace one folder in the same second. The other one gives the old folder the name
+    /// it picks while this one renames it: that folder is theirs to judge, and stays.
+    func testAFolderAnotherMacSetAsideInTheSameSecondIsTheirs() throws {
+        try eachReplacementBesideKeptFolders(0) { final, _, replace in
+            let done = AtomicInstall.$renameExclusive.withValue({ from, to in
+                if from == final.path {
+                    rename(from, final.path + ".recovered-\(AtomicInstall.recoveryNumber(Date()))")
+                }
+                return renamex_np(from, to, UInt32(RENAME_EXCL)) == 0 ? 0 : errno
+            }) { replace() }
+            XCTAssertTrue(done)
+            XCTAssertEqual(text(beside: final, in: final.lastPathComponent), "new")
+            let theirs = try names(in: final.deletingLastPathComponent())
+                .filter { $0.hasPrefix(final.lastPathComponent + ".recovered-") }
+            XCTAssertEqual(theirs.count, 1, "\(theirs)")
+        }
+    }
+
+    /// The number in a kept folder's name: digits only, so every reader takes the suffix off, and
+    /// at most the 19 an `Int` holds.
+    func testARecoveryNumberIsReadBack() {
+        let numbers = (0..<100).map { _ in AtomicInstall.recoveryNumber(Date()) }
+        XCTAssertEqual(Set(numbers).count, 100)
+        XCTAssertEqual(Set(numbers.map { "\($0)".count }), [19])
+        XCTAssertEqual(
+            Set(numbers.map { ReportEngine.unrecoveredName("x_csv.recovered-\($0)") }), ["x_csv"])
+    }
+
+    /// Gives the folder at `path` a new file number, as some shares do with a renamed entry.
+    private static func renumber(_ path: String) {
+        try? FileManager.default.copyItem(atPath: path, toPath: path + "-new")
+        try? FileManager.default.removeItem(atPath: path)
+        rename(path + "-new", path)
     }
 
     /// The system can end the call well without saying where the folder went, or name a place

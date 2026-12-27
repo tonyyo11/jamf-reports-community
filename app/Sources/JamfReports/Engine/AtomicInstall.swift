@@ -237,14 +237,17 @@ enum AtomicInstall {
 
     /// Gives what is at `final` its visible name and returns that place; nil when nothing was
     /// there. Where `moved` cannot tell that a share did the rename and reported an error, even
-    /// that the name is taken, the old entry is where it was sent. Should that be the folder
-    /// another Mac set aside in the same second, `removeReplaced` judges it by the same rule.
+    /// that the name is taken, the old entry is where it was sent: that name was free just before,
+    /// and no other run has its number (`recoveryNumber`). A name that is taken, by a folder kept
+    /// earlier or another Mac's, is passed over: it is never judged, removed or put back.
     private static func setAside(_ final: URL) throws -> URL? {
         if hasGone(final) { return nil }
         var tried = final
         do {
-            _ = try firstFreeRecoveryStamp(from: Int(Date().timeIntervalSince1970)) {
-                tried = recoveredURL(for: final, stamp: $0)
+            _ = try firstFreeRecoveryStamp(from: recoveryNumber(Date())) {
+                let name = recoveredURL(for: final, stamp: $0)
+                if isEntry(name) { throw POSIXError(.EEXIST) }  // not this run's: never adopted
+                tried = name
                 do { try installExclusive(final, at: tried) } catch where hasGone(final) {
                     throw POSIXError(.ENOENT)  // no further name: `tried` is where it went
                 }
@@ -337,6 +340,14 @@ enum AtomicInstall {
         return kept
     }
 
+    /// The number a recovery name starts from: the second, then nine random digits, 19 in all, so
+    /// two Macs that recover one name in one second do not try the same one. What a run finds at
+    /// its own number it may take for its own, and a volume without `RENAME_EXCL` could write one
+    /// file over the other. A test names the number.
+    @TaskLocal static var recoveryNumber: @Sendable (Date) -> Int = {
+        Int($0.timeIntervalSince1970) * 1_000_000_000 + Int.random(in: 0..<1_000_000_000)
+    }
+
     private static func recoveredURL(for final: URL, stamp: Int) -> URL {
         final.deletingLastPathComponent().appendingPathComponent(
             "\(final.lastPathComponent).recovered-\(stamp)")
@@ -348,16 +359,15 @@ enum AtomicInstall {
         _ now: Date, _ attempt: (Int) throws -> Void
     ) -> (Int?, String) {
         do {
-            return (try firstFreeRecoveryStamp(from: Int(now.timeIntervalSince1970), attempt), "")
+            return (try firstFreeRecoveryStamp(from: recoveryNumber(now), attempt), "")
         } catch {
             return (nil, " (its staging name, which the sweep removes after a day: "
                 + error.englishDescription + ")")
         }
     }
 
-    /// How many `.recovered-<stamp>` names a recovery tries (one a second onward) before it
-    /// leaves the entry under its staging name, which the sweep removes a day later. Two Macs
-    /// recovering one name in the same second are the only reason to try a second.
+    /// How many `.recovered-<stamp>` names a recovery tries (one number onward each) before it
+    /// leaves the entry under its staging name, which the sweep removes a day later.
     static let recoveryNames = 1_000
 
     /// Offers `attempt` each of `recoveryNames` consecutive stamps from `stamp` until one lands
