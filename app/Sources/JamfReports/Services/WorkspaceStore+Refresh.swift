@@ -25,6 +25,7 @@ extension WorkspaceStore {
         }
         let new = RefreshCoordinator { [weak self] profile, tier in
             guard let self else { throw CancellationError() }
+            guard self.coordinatorCollects else { return 0 }
             return try await self.runBackgroundRefresh(profile: profile, tier: tier)
         }
         objc_setAssociatedObject(

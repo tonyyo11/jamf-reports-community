@@ -54,6 +54,39 @@ final class WorkspaceStoreRefreshWiringTests: XCTestCase {
         )
     }
 
+    /// A collect leaves a run record; the store's coordinator starts one only where a test asks.
+    func testTheCoordinatorCollectsOnlyWhereATestTurnsItOn() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("refresh-wiring-\(UUID().uuidString)", isDirectory: true)
+        let dir = root.appendingPathComponent("prodprofile", isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try Data("jamf_cli:\n  profile: prodprofile\n".utf8)
+            .write(to: dir.appendingPathComponent("config.yaml"))
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        func runRecords(collects: Bool) async throws -> Int {
+            let store = WorkspaceStore(demoMode: false)
+            if collects { store.coordinatorCollects = true }
+            store.triggerRefresh(for: "prodprofile")
+            let deadline = ContinuousClock.now.advanced(by: .seconds(30))
+            while store.coordinator.isRefreshing(profile: "prodprofile", tier: .refresh),
+                  ContinuousClock.now < deadline {
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTAssertFalse(
+                store.coordinator.isRefreshing(profile: "prodprofile", tier: .refresh))
+            let logs = try WorkspacePaths.runHistoryDir(for: "prodprofile")
+            return (try? FileManager.default.contentsOfDirectory(atPath: logs.path))?.count ?? 0
+        }
+        let left = try await runRecords(collects: false)
+        XCTAssertEqual(left, 0, "a store under test must not collect by itself")
+        let asked = try await runRecords(collects: true)
+        XCTAssertGreaterThan(asked, 0, "a test that turns it on gets the collect")
+    }
+
     func testTriggerRefreshIsNoOpForAProfileWithNoWorkspace() {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("refresh-wiring-\(UUID().uuidString)", isDirectory: true)
