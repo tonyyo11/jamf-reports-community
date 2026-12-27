@@ -398,7 +398,7 @@ versions in this repository map to git tags.
 - A scheduled Jamf School or Jamf Protect run whose every call is refused at sign-in now names the sign-in as the cause, as a Jamf Pro run does, instead of "usually a network error". A Protect-only run that fails for want of permission or on a locked keychain names that too, and the sign-in message now reads "credentials", since a School key and a Protect login are not an API client.
 ### Fixed
 - When a later install removes an old `JamfReports.app` beside Junco and cannot leave its link, the old app now stays where it was, so scheduled runs that use it still start.
-- When the install renames the app to Junco but cannot leave a link at the old name, installing the package again tries the link again.
+- When the install renames the app to Junco but cannot leave a link at the old name, installing the package again before you restart the Mac now leaves the link and scheduled runs continue, unless something else has taken the old name. If the Mac has already been restarted, open Junco and then restart the Mac.
 - If an older copy of the app was opened and then removed, opening Junco now usually brings scheduled runs back, where it took a restart before. If they still show as overdue, restart the Mac. macOS may show its background activity notice again.
 - A value with a Turkish dotted or dotless i now matches what you typed in `config.yaml`: the on and
   off words of the security policy, and a yes-or-no custom attribute's true value. Such a value
