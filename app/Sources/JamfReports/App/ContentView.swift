@@ -570,7 +570,7 @@ private struct WorkspaceStatusBar: View {
 /// The notice alone, with a store of its own: a success times itself out through it.
 #Preview("Toast: a failure that waits, and a success") {
     let shell = ContentView()
-    let store = WorkspaceStore(demoMode: true, jamfCLIProfileNames: { [] })
+    let store = WorkspaceStore(demoMode: true)
     return VStack(spacing: 0) {
         shell.toastView(Toast(
             message: "Refresh failed for the workspace. See the run log.",

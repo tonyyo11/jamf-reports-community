@@ -554,22 +554,18 @@ final class SourceTimingServiceTests: XCTestCase {
         let root = try timingTempFolder()
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
-        for name in ["stuck", "trashStuck"] {
-            try FileManager.default.createDirectory(
-                at: root.appendingPathComponent(name, isDirectory: true),
-                withIntermediateDirectories: true)
-        }
-        XCTAssertThrowsError(try ProfileService.removeLocalWorkspace(
-            profile: "stuck", forgetTiming: { _ in throw Refused() }))
-        XCTAssertTrue(FileManager.default.fileExists(
-            atPath: root.appendingPathComponent("stuck").path), "the workspace is kept")
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("stuck", isDirectory: true),
+            withIntermediateDirectories: true)
         var trashAsked = false
         XCTAssertThrowsError(try ProfileService.trashLocalWorkspace(
-            profile: "trashStuck", trash: { _ in trashAsked = true },
+            profile: "stuck", trash: { _ in trashAsked = true },
             forgetTiming: { _ in throw Refused() }))
         XCTAssertFalse(trashAsked, "nothing is trashed while its result stays")
-        XCTAssertThrowsError(try ProfileService.removeLocalWorkspace(
-            profile: "never-made", forgetTiming: { _ in throw Refused() }),
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: root.appendingPathComponent("stuck").path), "the workspace is kept")
+        XCTAssertThrowsError(try ProfileService.trashLocalWorkspace(
+            profile: "never-made", trash: { _ in }, forgetTiming: { _ in throw Refused() }),
             "a result left by an earlier removal is still one to retire")
     }
 
@@ -578,25 +574,19 @@ final class SourceTimingServiceTests: XCTestCase {
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
         try FileManager.default.createDirectory(
-            at: root.appendingPathComponent("gone", isDirectory: true),
-            withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(
             at: root.appendingPathComponent("trashed", isDirectory: true),
             withIntermediateDirectories: true)
         var forgotten: [String] = []
-        XCTAssertTrue(try ProfileService.removeLocalWorkspace(
-            profile: "gone", forgetTiming: { forgotten.append($0) }))
-        XCTAssertTrue(try ProfileService.trashLocalWorkspace(
-            profile: "trashed", trash: { try FileManager.default.removeItem(at: $0) },
-            forgetTiming: { forgotten.append($0) }))
-        XCTAssertEqual(forgotten, ["gone", "trashed"])
-        XCTAssertFalse(try ProfileService.removeLocalWorkspace(
-            profile: "gone", forgetTiming: { forgotten.append($0) }), "already gone")
-        XCTAssertFalse(try ProfileService.trashLocalWorkspace(
-            profile: "trashed", trash: { try FileManager.default.removeItem(at: $0) },
-            forgetTiming: { forgotten.append($0) }), "already gone")
+        func remove() throws -> Bool {
+            try ProfileService.trashLocalWorkspace(
+                profile: "trashed", trash: { try FileManager.default.removeItem(at: $0) },
+                forgetTiming: { forgotten.append($0) })
+        }
+        XCTAssertTrue(try remove())
+        XCTAssertEqual(forgotten, ["trashed"])
+        XCTAssertFalse(try remove(), "already gone")
         XCTAssertEqual(
-            forgotten, ["gone", "trashed", "gone", "trashed"],
+            forgotten, ["trashed", "trashed"],
             "a result left behind by an earlier removal goes too")
     }
 

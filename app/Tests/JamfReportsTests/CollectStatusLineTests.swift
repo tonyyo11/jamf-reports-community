@@ -24,7 +24,7 @@ final class CollectStatusLineTests: XCTestCase {
         _ = useTemporaryTickLock()
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.profile = profile
         store.resolveAuthMethod = { _ in nil }
         return store
@@ -142,6 +142,18 @@ final class CollectStatusLineTests: XCTestCase {
         store.endCollect(for: "alpha")
         XCTAssertEqual(store.statusLine, "second", "a collect is still running")
         store.endCollect(for: "beta")
+        XCTAssertNil(store.statusLine)
+    }
+
+    func testDemoModeShowsNoWorkspacesStatusLine() throws {
+        let store = try makeStore()
+        store.beginCollect(for: profile, status: "collecting")
+        store.demoMode = true
+        XCTAssertNil(store.statusLine, "a collect still running says nothing over sample data")
+        store.demoMode = false
+        XCTAssertEqual(store.statusLine, "collecting")
+        store.globalStatus = "a screen's own"
+        store.demoMode = true
         XCTAssertNil(store.statusLine)
     }
 }

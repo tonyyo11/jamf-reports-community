@@ -32,7 +32,7 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         }
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.profile = profile
         try await store.loadConfig()
         return (store, config)
@@ -50,7 +50,7 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         let listed = [JamfCLIProfile(name: "typed-other", url: "", schedules: 0, status: .ok)]
         let switching = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { listed }, jamfCLIInstallation: { nil })
+            discoverProfiles: { listed }, jamfCLIInstallation: { nil })
         switching.profile = profile
         XCTAssertNil(switching.complianceBenchmarkLabel)
         _ = store

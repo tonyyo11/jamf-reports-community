@@ -52,8 +52,7 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         _ = useTemporaryTickLock()
         pinTickLockReleasedAt(nil)
         let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: registrar, jamfCLIProfileNames: { [] },
-            discoverProfiles: {
+            demoMode: false, tickerRegistrar: registrar, discoverProfiles: {
                 [JamfCLIProfile(name: "alpha", url: "", schedules: 0, status: .idle)]
             },
             jamfCLIInstallation: { nil })

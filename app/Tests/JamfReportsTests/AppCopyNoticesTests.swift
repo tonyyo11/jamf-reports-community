@@ -34,7 +34,7 @@ final class AppCopyNoticesTests: XCTestCase {
             .appendingPathComponent("jrc-copies-\(UUID().uuidString).json")
         return WorkspaceStore(
             demoMode: demoMode, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
+            discoverProfiles: { [] },
             jamfCLIInstallation: { nil }, connectionStore: ConnectionStore(url: connections))
     }
 

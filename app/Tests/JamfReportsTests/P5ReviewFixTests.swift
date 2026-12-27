@@ -41,8 +41,9 @@ final class P5ReviewFixTests: XCTestCase {
         try makeWorkspace("a", in: root)
         let connections = root.appendingPathComponent("connections.json")
         let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] },
-            connectionStore: ConnectionStore(url: connections))
+            demoMode: false,
+                tickerRegistrar: StubTickerRegistrar(),
+                connectionStore: ConnectionStore(url: connections))
         try ConnectionStore(url: connections).upsert(Connection(
             name: "Acme", region: .eu, level: .environment,
             members: [.init(profile: "a", scopeID: "x", product: .pro),

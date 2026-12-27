@@ -30,7 +30,6 @@ final class StaleHealthReadTests: XCTestCase {
         pinTickLockReleasedAt(nil)
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: registrar,
-            jamfCLIProfileNames: { [] },
             discoverProfiles: {
                 discovering.map { JamfCLIProfile(name: $0, url: "", schedules: 0, status: .idle) }
             },

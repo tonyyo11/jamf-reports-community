@@ -21,7 +21,7 @@ final class GenerateDuringCollectTests: XCTestCase {
         let lock = useTemporaryTickLock()
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.profile = "alpha"
         return (store, lock)
     }

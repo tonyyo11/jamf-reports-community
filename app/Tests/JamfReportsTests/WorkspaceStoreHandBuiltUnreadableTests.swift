@@ -34,7 +34,6 @@ final class WorkspaceStoreHandBuiltUnreadableTests: XCTestCase {
     private func makeStore() -> WorkspaceStore {
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] },
             discoverProfiles: {
                 ["alpha", "beta"].map {
                     JamfCLIProfile(name: $0, url: "", schedules: 0, status: .idle)
@@ -100,9 +99,6 @@ final class WorkspaceStoreHandBuiltUnreadableTests: XCTestCase {
 
         store.setDemoMode(false)
         XCTAssertNotNil(store.handBuiltUnreadable, "the live list is read again, unreadable")
-        let toast = try XCTUnwrap(store.toast)
-        XCTAssertTrue(
-            toast.message.contains("Could not remove the demo schedules"), toast.message)
-        XCTAssertEqual(toast.style, .warning, "a failure is not shown as a success")
+        XCTAssertNil(store.toast, "leaving the demo does nothing that could fail")
     }
 }

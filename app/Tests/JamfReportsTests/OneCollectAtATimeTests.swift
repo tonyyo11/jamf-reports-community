@@ -27,7 +27,7 @@ final class OneCollectAtATimeTests: XCTestCase {
         let lock = useTemporaryTickLock()
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.profile = profile
         store.resolveAuthMethod = { _ in nil }
         return (store, lock)

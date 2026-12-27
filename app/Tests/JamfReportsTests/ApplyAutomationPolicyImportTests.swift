@@ -97,8 +97,8 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         _ = useTemporaryTickLock()
         let approvalPending = registrar.status == .requiresApproval
         let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: registrar, jamfCLIProfileNames: { [] },
-            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            demoMode: false,
+                tickerRegistrar: registrar, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.resolveAuthMethod = { _ in nil }
         let agents = agents!
         let ranOnMain = OSAllocatedUnfairLock(initialState: true)
@@ -123,8 +123,9 @@ final class ApplyAutomationPolicyImportTests: XCTestCase {
         try prepare()
         _ = useTemporaryTickLock()
         let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] },
-            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            demoMode: false,
+                tickerRegistrar: StubTickerRegistrar(),
+                discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.resolveAuthMethod = { _ in nil }
         let imports = OSAllocatedUnfairLock(initialState: 0)
         store.importLegacySchedules = {

@@ -1268,11 +1268,7 @@ final class OnboardingFlow {
         }
     }
 
-    /// Point the app at the profile setup just created. Demo mode is left
-    /// through `setDemoMode(false)`: clearing its flag directly, as setup did,
-    /// skipped the cleanup of what earlier builds wrote under the demo
-    /// profile. The exception is a new profile named like the demo's, whose
-    /// fresh workspace and schedules that cleanup would delete.
+    /// Point the app at the profile setup just created, leaving demo mode first.
     ///
     /// Then applies the last step's choices: the webhook and the automation policy, also when
     /// setup started in demo mode, unless the store is still in demo mode because no real
@@ -1282,11 +1278,8 @@ final class OnboardingFlow {
         // not parked when its tab goes away.
         createdProfiles = []
         createdWorkspaces = []
-        // What leaving the demo did is about no one workspace: it outlasts the switch.
-        var leftDemo: Toast?
-        if workspaceStore.demoMode && profileName.trimmed != DemoData.org.profile {
+        if workspaceStore.demoMode {
             workspaceStore.setDemoMode(false)
-            leftDemo = workspaceStore.toast
         } else {
             AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
             workspaceStore.reloadFromDisk()
@@ -1297,7 +1290,6 @@ final class OnboardingFlow {
         if workspaceStore.profile != created,
            workspaceStore.profiles.contains(where: { $0.name == created }) {
             workspaceStore.setProfile(created)
-            if let leftDemo { workspaceStore.toast = leftDemo }
         }
         saveWebhook(in: workspaceStore)
         let base = AutomationPolicy.current()

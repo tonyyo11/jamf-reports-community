@@ -100,12 +100,14 @@ final class WorkspaceStore {
     var jamfCLIUpdateAvailable: Bool = false
     var isUpdatingJamfCLI: Bool = false
     var isInitializingWorkspace: Bool = false
-    var workspaceInitMessage: String?
+    /// The setup banner's line, kept with the workspace it was said about.
+    private var workspaceInitNote: (workspace: String, message: String)?
+    var workspaceInitMessage: String? {
+        get { workspaceInitNote?.workspace == profile ? workspaceInitNote?.message : nil }
+        set { workspaceInitNote = newValue.map { (profile, $0) } }
+    }
     /// Seam for tests; production uses the real SMAppService registrar.
     let tickerRegistrar: any TickerRegistrar
-    /// Names of this Mac's jamf-cli profiles, for the demo cleanup. Injected so a
-    /// test can say which profiles jamf-cli knows without a jamf-cli on the host.
-    private let jamfCLIProfileNames: @MainActor () -> Set<String>
     /// This Mac's workspaces and jamf-cli profiles, and the installed jamf-cli. Both
     /// run jamf-cli; injected so a test can count the calls without one on the host.
     private let discoverProfiles: @MainActor () -> [JamfCLIProfile]
@@ -185,8 +187,8 @@ final class WorkspaceStore {
     /// wipe the line a collect still owns.
     private(set) var collectStatus: String? = nil
     /// The line the status bar shows: a screen's own message while it has one, else the
-    /// running collect's, else nil ("Ready").
-    var statusLine: String? { globalStatus ?? collectStatus }
+    /// running collect's, else nil ("Ready"). Neither over sample data: it is a workspace's.
+    var statusLine: String? { demoMode ? nil : globalStatus ?? collectStatus }
     var toast: Toast? = nil {
         didSet {
             guard let toast else {
@@ -648,8 +650,6 @@ final class WorkspaceStore {
     init(
         demoMode: Bool? = nil,
         tickerRegistrar: any TickerRegistrar = SMAppServiceRegistrar(),
-        jamfCLIProfileNames: @escaping @MainActor () -> Set<String>
-            = WorkspaceStore.liveJamfCLIProfileNames,
         discoverProfiles: @escaping @MainActor () -> [JamfCLIProfile]
             = { ProfileService.discoverLocal() },
         jamfCLIInstallation: @escaping @MainActor () -> JamfCLIInstaller.Installation?
@@ -658,7 +658,6 @@ final class WorkspaceStore {
     ) {
         self.connectionStore = connectionStore
         self.tickerRegistrar = tickerRegistrar
-        self.jamfCLIProfileNames = jamfCLIProfileNames
         self.discoverProfiles = discoverProfiles
         self.jamfCLIInstallation = jamfCLIInstallation
         // First-launch chooser: an empty real-profile list no longer implies
@@ -898,11 +897,11 @@ final class WorkspaceStore {
         }
     }
 
-    /// Entering demo mode swaps in the demo's config and empties the health strip. Leaving
-    /// it, whether through `setDemoMode(false)` or setup finishing under the demo's name,
-    /// reloaded neither. Until Config opened or the profile changed, the demo's benchmark and
-    /// agent labelled the live screens, and Devices scored real Macs against the demo agent's
-    /// connected_value. The demo values are dropped first, so a failed load cannot keep them.
+    /// Entering demo mode swaps in the demo's config and empties the health strip. Leaving it
+    /// once reloaded neither. Until Config opened or the profile changed, the demo's benchmark
+    /// and agent labelled the live screens, and Devices scored real Macs against the demo
+    /// agent's connected_value. The demo values are dropped first, so a failed load cannot keep
+    /// them.
     private func restoreLiveStateAfterDemo(refreshesHealth: Bool) {
         configState = .defaultState
         _loadedDoc = nil
@@ -936,112 +935,12 @@ final class WorkspaceStore {
             // demo screens, and Config's Save reused the real YAML document.
             applyDemoConfig()
         } else {
-            let cleanup = cleanupDemoProfileArtifacts()
             // Back to the workspace open before the demo; the reload keeps it if it still exists.
-            if let previous = profileBeforeDemo { profile = previous }
+            // A demo the app started in has none, so the reload picks as a launch does.
+            profile = profileBeforeDemo ?? ""
             profileBeforeDemo = nil
             reloadFromDisk()
-            if let cleanup { toast = cleanup }
         }
-    }
-
-    private func cleanupDemoProfileArtifacts() -> Toast? {
-        let demoProfile = DemoData.org.profile
-        // A real jamf-cli profile can carry the demo's name. Its workspace and
-        // schedules are the operator's, not what an older demo build left.
-        guard !jamfCLIProfileNames().contains(demoProfile) else { return nil }
-        // So can a workspace this Mac's jamf-cli does not list. Removal is
-        // permanent, so data only a collect or backup writes keeps it too.
-        guard !Self.workspaceHoldsCollectedData(profile: demoProfile) else { return nil }
-        let store = ScheduleStore()
-        let (all, unreadable) = store.loadWithReason()
-        let kept = all.filter { $0.workspace != demoProfile }
-        var removedAgents = all.count - kept.count
-        // A list that cannot be read may still hold them.
-        var scheduleFailure = unreadable.map { L("Could not remove the demo schedules: \($0)") }
-        if removedAgents > 0 {
-            do { try store.save(kept) } catch {
-                removedAgents = 0
-                scheduleFailure = L("Could not remove the demo schedules: \(error.localizedDescription)")
-            }
-        }
-        // A schedule list that kept the demo's entries is said beside whatever else happened.
-        func result(_ message: String?, failed: Bool = false) -> Toast? {
-            let parts = [message, scheduleFailure].compactMap { $0 }
-            guard !parts.isEmpty else { return nil }
-            return Toast(
-                message: parts.joined(separator: " "),
-                style: failed || scheduleFailure != nil ? .warning : .success)
-        }
-        do {
-            let removedWorkspace = try ProfileService.removeLocalWorkspace(profile: demoProfile)
-            if removedWorkspace || removedAgents > 0 {
-                var parts: [String] = []
-                if removedWorkspace {
-                    parts.append(L("workspace \(demoProfile)"))
-                }
-                if removedAgents > 0 {
-                    parts.append(removedAgents == 1
-                        ? L("\(removedAgents) demo schedule") : L("\(removedAgents) demo schedules"))
-                }
-                return result(L("Removed demo \(Localization.joined(parts))."))
-            }
-        } catch {
-            if removedAgents > 0 {
-                return result(removedAgents == 1
-                    ? L("Removed \(removedAgents) demo schedule, but could not remove workspace \(demoProfile): \(error.localizedDescription)")
-                    : L("Removed \(removedAgents) demo schedules, but could not remove workspace \(demoProfile): \(error.localizedDescription)"),
-                    failed: true)
-            }
-            return result(
-                L("Could not remove demo workspace \(demoProfile): \(error.localizedDescription)"),
-                failed: true)
-        }
-        return result(nil)
-    }
-
-    nonisolated static func liveJamfCLIProfileNames() -> Set<String> {
-        Set(ProfileService.discoverJamfCLIProfiles(scheduleCounts: [:]).map(\.name))
-    }
-
-    /// Whether `profile`'s workspace holds what only a collect, a CSV archive or a
-    /// backup writes: a snapshot, a trend summary or archived CSV, a backup, or a
-    /// retention archive. Older demo builds left a config.yaml, logs and empty
-    /// folders under the demo's name, never these. So one of them means the folder
-    /// is an operator's, whatever this Mac's jamf-cli lists: a shared or synced root
-    /// another Mac collects into, or a workspace kept after its profile was removed.
-    nonisolated static func workspaceHoldsCollectedData(profile: String) -> Bool {
-        guard let workspace = ProfileService.workspaceURL(for: profile) else { return false }
-        // Keeps the default-folder fallback on purpose: this guards a demo-workspace delete, so it
-        // must also find data in the default folder when data_dir is refused.
-        let dataDir = (try? WorkspacePaths.dataDir(for: profile))
-            ?? workspace.appendingPathComponent("jamf-cli-data", isDirectory: true)
-        let kinds = visibleEntries(of: dataDir).filter {
-            let name = $0.lastPathComponent
-            return name != "state" && name != "sofa" && !name.hasPrefix("_")
-        }
-        if kinds.contains(where: { kind in
-            visibleEntries(of: kind).contains { $0.pathExtension.lowercased() == "json" }
-        }) {
-            return true
-        }
-        let historical = (try? WorkspacePaths.historicalDir(for: profile))
-            ?? workspace.appendingPathComponent("snapshots", isDirectory: true)
-        if let files = FileManager.default.enumerator(
-            at: historical, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles]),
-           files.contains(where: {
-               ["json", "csv"].contains(($0 as? URL)?.pathExtension.lowercased() ?? "")
-           }) {
-            return true
-        }
-        return ["backups", "_archive"].contains { name in
-            !visibleEntries(of: workspace.appendingPathComponent(name, isDirectory: true)).isEmpty
-        }
-    }
-
-    private nonisolated static func visibleEntries(of directory: URL) -> [URL] {
-        (try? FileManager.default.contentsOfDirectory(
-            at: directory, includingPropertiesForKeys: nil, options: [.skipsHiddenFiles])) ?? []
     }
 
     /// Writes the default config.yaml; false, and nothing written, when one is there by then.
@@ -1167,23 +1066,41 @@ final class WorkspaceStore {
         guard !demoMode, !isWorkspaceInitialized, !isInitializingWorkspace else { return }
         isInitializingWorkspace = true
         defer { isInitializingWorkspace = false }
+        let asked = profile
         workspaceInitMessage = L("Initializing workspace…")
-        globalStatus = "initializing workspace · \(profile)"
+        globalStatus = "initializing workspace · \(asked)"
         let bridge = CLIBridge()
         do {
             let exit = try await bridge.initializeWorkspace(
-                profile: profile, onLine: CLIBridge.bufferingOnLine
+                profile: asked, onLine: CLIBridge.bufferingOnLine
             )
             guard exit == 0 else {
-                workspaceInitFailed(L("Workspace init failed · exit \(exit)"))
+                workspaceInitFailed(L("Workspace init failed · exit \(exit)"), of: asked)
                 return
             }
         } catch {
-            workspaceInitFailed(L("Workspace init failed · \(error.localizedDescription)"))
+            workspaceInitFailed(
+                L("Workspace init failed · \(error.localizedDescription)"), of: asked)
             return
         }
         globalStatus = nil
+        workspaceInitMessage = nil
         reloadFromDisk()
+        // Setup suspends, and the collect it chains takes the workspace then shown.
+        guard profile == asked, !demoMode else {
+            AppLogger.collect.notice(
+                "First collect skipped, workspace changed: \(asked, privacy: .private)")
+            // No workspace name over demo screens.
+            let message = demoMode
+                ? L("""
+                    The workspace changed before this collect could start, so it did not run.
+                    """)
+                : L("""
+                    Initialized \(asked). The workspace changed, so its data was not collected.
+                    """)
+            toast = Toast(message: message, style: .info)
+            return
+        }
         guard bridge.isJamfCLIAvailable else {
             toast = Toast(message: L("Workspace initialized · jamf-cli not installed"), style: .info)
             return
@@ -1195,10 +1112,11 @@ final class WorkspaceStore {
         await runFirstCollect()
     }
 
-    private func workspaceInitFailed(_ message: String) {
+    private func workspaceInitFailed(_ message: String, of asked: String) {
         globalStatus = nil
-        workspaceInitMessage = message
-        toast = Toast(message: message, style: .danger)
+        workspaceInitNote = (asked, message)
+        // The banner keeps it for that workspace; a toast would sit over demo screens.
+        if !demoMode { toast = Toast(message: message, style: .danger) }
     }
 
     /// Point the app at a folder that already holds workspaces. Returns nil when

@@ -15,7 +15,6 @@ final class WorkspaceStoreDemoJamfCLITests: XCTestCase {
     private func demoStore(_ calls: Calls) -> WorkspaceStore {
         WorkspaceStore(
             demoMode: true,
-            jamfCLIProfileNames: { [] },
             discoverProfiles: { calls.discover += 1; return [] },
             jamfCLIInstallation: { calls.version += 1; return nil })
     }
@@ -60,7 +59,7 @@ final class WorkspaceStoreDemoJamfCLITests: XCTestCase {
     /// as `setDemoMode(true)` does.
     func testReloadingIntoTheDemoDropsTheLiveWorkspacesQueuedList() {
         let store = WorkspaceStore(
-            demoMode: false, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
+            demoMode: false, discoverProfiles: { [] },
             jamfCLIInstallation: { nil })
         store.pendingDeviceQuery = DeviceQuery(
             platforms: [.macOS], predicates: [.reason(.management(.identityCertExpired))],
@@ -76,7 +75,6 @@ final class WorkspaceStoreDemoJamfCLITests: XCTestCase {
         let calls = Calls()
         let store = WorkspaceStore(
             demoMode: false,
-            jamfCLIProfileNames: { [] },
             discoverProfiles: { calls.discover += 1; return [] },
             jamfCLIInstallation: { calls.version += 1; return nil })
 

@@ -5,7 +5,7 @@ import XCTest
 final class ProfileServiceSecurityTests: XCTestCase {
     private let fileManager = FileManager.default
 
-    func testRemoveLocalWorkspaceRejectsSymlinkEscapes() throws {
+    func testTrashLocalWorkspaceRejectsSymlinkEscapes() throws {
         let root = try temporaryWorkspaceRoot()
         setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
         defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
@@ -21,7 +21,8 @@ final class ProfileServiceSecurityTests: XCTestCase {
         try fileManager.createSymbolicLink(at: linkURL, withDestinationURL: outside)
 
         // Refuse removal of the malicious link via the profile API
-        XCTAssertThrowsError(try ProfileService.removeLocalWorkspace(profile: "malicious-link"))
+        XCTAssertThrowsError(try ProfileService.trashLocalWorkspace(
+                profile: "malicious-link", trash: { try FileManager.default.removeItem(at: $0) }))
         
         XCTAssertTrue(fileManager.fileExists(atPath: outside.path))
         XCTAssertTrue(fileManager.fileExists(atPath: linkURL.path))

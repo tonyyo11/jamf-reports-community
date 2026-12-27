@@ -437,7 +437,7 @@ final class ProfileSlugCaseTests: XCTestCase {
     func testAnUnusableProfileNeverBecomesActiveOrCountsAsInitialized() throws {
         _ = try writeWorkspace(folder: "Acme", recordedProfile: "Acme")
         let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] }
+            demoMode: false, tickerRegistrar: StubTickerRegistrar()
         )
         store.profiles = [
             JamfCLIProfile(name: "Acme", url: "", schedules: 0, status: .ok),

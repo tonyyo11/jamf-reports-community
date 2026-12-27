@@ -56,7 +56,7 @@ final class FleetOverviewActiveWorkspaceTests: XCTestCase {
     /// and the platform sections are the demo's.
     func testDemoFleetOverviewCarriesTheDemoHistory() async throws {
         let store = WorkspaceStore(
-            demoMode: true, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+            demoMode: true, tickerRegistrar: StubTickerRegistrar())
         let overview = await store.loadFleetOverview(readSummaries: { _ in
             XCTFail("demo mode never reads a workspace"); return []
         })
@@ -79,7 +79,7 @@ final class FleetOverviewActiveWorkspaceTests: XCTestCase {
 
     private func makeStore(active: String) -> WorkspaceStore {
         let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] }
+            demoMode: false, tickerRegistrar: StubTickerRegistrar()
         )
         store.profiles = [
             JamfCLIProfile(name: "alpha", url: "", schedules: 0, status: .ok),

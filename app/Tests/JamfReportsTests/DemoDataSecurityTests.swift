@@ -452,7 +452,7 @@ final class DemoDataSecurityTests: XCTestCase {
 
     private func demoStore(_ workspace: String) -> WorkspaceStore {
         let store = WorkspaceStore(
-            demoMode: true, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+            demoMode: true, tickerRegistrar: StubTickerRegistrar())
         store.setProfile(workspace)
         return store
     }

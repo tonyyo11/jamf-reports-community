@@ -19524,86 +19524,6 @@
         }
       }
     },
-    "%lld demo schedule" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Demo-Zeitplan"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld programación de demo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld planification de démo"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pianificazione demo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモスケジュール%lld件"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld agendamento de demonstração"
-          }
-        }
-      }
-    },
-    "%lld demo schedules" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Demo-Zeitpläne"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld programaciones de demo"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld planifications de démo"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld pianificazioni demo"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモスケジュール%lld件"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld agendamentos de demonstração"
-          }
-        }
-      }
-    },
     "%lld device" : {
       "localizations" : {
         "de" : {
@@ -65008,92 +64928,6 @@
         }
       }
     },
-    "Could not remove demo workspace %@: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demo-Arbeitsbereich %@ konnte nicht entfernt werden: %@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Could not remove demo workspace %1$@: %2$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se ha podido eliminar el espacio de trabajo de demostración %@: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de supprimer l’espace de travail de démo %@ : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile rimuovere lo spazio di lavoro demo %1$@: %2$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモワークスペース%1$@を削除できませんでした: %2$@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível remover o espaço de trabalho de demonstração %@: %@"
-          }
-        }
-      }
-    },
-    "Could not remove the demo schedules: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Demo-Zeitpläne konnten nicht entfernt werden: %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se han podido eliminar las programaciones de demo: %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de supprimer les planifications de démo : %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile rimuovere le pianificazioni demo: %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモのスケジュールを削除できませんでした: %@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível remover os agendamentos de demonstração: %@"
-          }
-        }
-      }
-    },
     "Could not render the chart for export." : {
       "localizations" : {
         "de" : {
@@ -93975,6 +93809,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Inicializar e executar a primeira coleta"
+          }
+        }
+      }
+    },
+    "Initialized %@. The workspace changed, so its data was not collected." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde initialisiert. Der Arbeitsbereich wurde gewechselt, daher wurden seine Daten nicht erfasst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se inicializó %@. El espacio de trabajo cambió, así que no se recopilaron sus datos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a été initialisé. L’espace de travail a changé, ses données n’ont donc pas été collectées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è stato inizializzato. Lo spazio di lavoro è cambiato, quindi i suoi dati non sono stati raccolti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@を初期化しました。ワークスペースが変更されたため、データは収集されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi inicializado. O espaço de trabalho mudou, então os dados não foram coletados."
           }
         }
       }
@@ -144575,138 +144449,6 @@
         }
       }
     },
-    "Removed %lld demo schedule, but could not remove workspace %@: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld Demo-Zeitplan entfernt, aber Arbeitsbereich %2$@ konnte nicht entfernt werden: %3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Removed %1$lld demo schedule, but could not remove workspace %2$@: %3$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld programación de demo eliminada, pero no se pudo eliminar el espacio de trabajo %2$@: %3$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld planification de démo supprimée, mais impossible de supprimer l’espace de travail %2$@ : %3$@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rimossa %1$lld pianificazione demo, ma impossibile rimuovere lo spazio di lavoro %2$@: %3$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモのスケジュールを%1$lld件削除しましたが、ワークスペース%2$@を削除できませんでした: %3$@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld agendamento de demonstração removido, mas não foi possível remover o espaço de trabalho %@: %@"
-          }
-        }
-      }
-    },
-    "Removed %lld demo schedules, but could not remove workspace %@: %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld Demo-Zeitpläne entfernt, aber Arbeitsbereich %2$@ konnte nicht entfernt werden: %3$@"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "Removed %1$lld demo schedules, but could not remove workspace %2$@: %3$@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld programaciones de demo eliminadas, pero no se pudo eliminar el espacio de trabajo %2$@: %3$@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$lld planifications de démo supprimées, mais impossible de supprimer l’espace de travail %2$@ : %3$@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rimosse %1$lld pianificazioni demo, ma impossibile rimuovere lo spazio di lavoro %2$@: %3$@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモのスケジュールを%1$lld件削除しましたが、ワークスペース%2$@を削除できませんでした: %3$@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld agendamentos de demonstração removidos, mas não foi possível remover o espaço de trabalho %@: %@"
-          }
-        }
-      }
-    },
-    "Removed demo %@." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demo-%@ entfernt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Se ha eliminado %@ de demostración."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ de démo supprimé."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ demo rimosso."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "デモの%@を削除しました。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Demonstração %@ removida."
-          }
-        }
-      }
-    },
     "Removed from its environment." : {
       "localizations" : {
         "de" : {
@@ -174603,6 +174345,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A pasta de trabalho foi gravada, mas a pasta de CSV não. O log desta execução diz por quê."
+          }
+        }
+      }
+    },
+    "The workspace changed before this collect could start, so it did not run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich wurde gewechselt, bevor diese Erfassung beginnen konnte, daher wurde sie nicht ausgeführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El espacio de trabajo cambió antes de que esta recopilación pudiera empezar, así que no se ejecutó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail a changé avant que cette collecte puisse commencer, elle n’a donc pas été exécutée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro è cambiato prima che questa raccolta potesse iniziare, quindi non è stata eseguita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収集を開始する前にワークスペースが変更されたため、収集は実行されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho mudou antes que esta coleta pudesse começar, então ela não foi executada."
           }
         }
       }
@@ -212720,46 +212502,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "durante a execução, o login deixou de estar confirmado neste Mac"
-          }
-        }
-      }
-    },
-    "workspace %@" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Arbeitsbereich %@"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "espacio de trabajo %@"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "espace de travail %@"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "spazio di lavoro %@"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "ワークスペース%@"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "espaço de trabalho %@"
           }
         }
       }

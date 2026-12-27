@@ -24,7 +24,7 @@ final class ScoringWriteRefusalTests: XCTestCase {
         let file = workspace.appendingPathComponent("config.yaml")
         try config.write(to: file, atomically: true, encoding: .utf8)
         let store = WorkspaceStore(
-            demoMode: false, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
+            demoMode: false, discoverProfiles: { [] },
             jamfCLIInstallation: { nil })
         store.profile = profile
         return (store, file)
@@ -111,7 +111,7 @@ final class ScoringWriteRefusalTests: XCTestCase {
     func testDemoModeNeverReadsTheFile() throws {
         let (_, file) = try store(config: unreadable)
         let demo = WorkspaceStore(
-            demoMode: true, jamfCLIProfileNames: { [] }, discoverProfiles: { [] },
+            demoMode: true, discoverProfiles: { [] },
             jamfCLIInstallation: { nil })
         // The demo store's own profile has no workspace here; point it at the one that does not
         // load, or the test passes whether or not demo mode is checked.

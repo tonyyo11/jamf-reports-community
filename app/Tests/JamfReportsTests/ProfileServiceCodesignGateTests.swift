@@ -105,7 +105,6 @@ final class ProfileServiceCodesignGateTests: XCTestCase {
     /// developer's real profiles and install never reach a `WorkspaceStore()` built by a test.
     func testDiscoveryUnderTestsWithoutABinaryFindsNoProfiles() {
         XCTAssertTrue(ProfileService.discoverJamfCLIProfiles(scheduleCounts: [:]).isEmpty)
-        XCTAssertTrue(WorkspaceStore.liveJamfCLIProfileNames().isEmpty)
         XCTAssertNil(JamfCLIInstaller.currentInstallation())
     }
 

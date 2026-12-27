@@ -76,8 +76,7 @@ final class ToastDismissTests: XCTestCase {
         final class Listed { var names = ["alpha", "beta"] }
         let listed = Listed()
         let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] },
-            discoverProfiles: {
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(), discoverProfiles: {
                 listed.names.map { JamfCLIProfile(name: $0, url: "", schedules: 0, status: .idle) }
             },
             jamfCLIInstallation: { nil })

@@ -124,8 +124,7 @@ final class ConnectionCardStateTests: XCTestCase {
         }
         try damage()
         let workspace = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] },
-            discoverProfiles: {
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(), discoverProfiles: {
                 [JamfCLIProfile(
                     name: "solo", url: "", schedules: 0, status: .idle, authMethod: "platform")]
             },

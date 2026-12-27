@@ -174,7 +174,7 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
     func testASavedConfigMovesTheKeyAndTheScopeReadSeesTheNewSetting() async throws {
         let store = WorkspaceStore(
             demoMode: false, tickerRegistrar: StubTickerRegistrar(),
-            jamfCLIProfileNames: { [] }, discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
         store.profile = profile
         try await store.loadConfig()
         XCTAssertTrue(store.configState.excludeUnmanaged, "set up: the fixture has the switch on")

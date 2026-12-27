@@ -25,7 +25,7 @@ final class WorkspaceMenuTests: XCTestCase {
                 .write(to: dir.appendingPathComponent("config.yaml"))
         }
         let store = WorkspaceStore(
-            demoMode: false, tickerRegistrar: StubTickerRegistrar(), jamfCLIProfileNames: { [] })
+            demoMode: false, tickerRegistrar: StubTickerRegistrar())
         store.profiles = ["a", "b", "c"].map {
             JamfCLIProfile(name: $0, url: "", schedules: 0, status: .ok)
         }

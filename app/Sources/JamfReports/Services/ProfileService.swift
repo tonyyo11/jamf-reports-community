@@ -519,34 +519,13 @@ enum ProfileService {
         return profiles.filter { !excluded.contains($0.name) }
     }
 
-    /// Remove one local workspace folder under `~/Jamf-Reports/<profile>`.
-    /// This never edits jamf-cli credentials or profiles; it only removes the
-    /// app's local workspace directory after path-boundary validation, and the workspace's saved
-    /// Source timing result, which lives in the per-user diagnostics folder and would otherwise
-    /// go into the next bundle of a workspace made under the same name. The result goes first:
-    /// one that cannot be removed throws with the workspace still there, so the removal can be
-    /// tried again and a result is never left for the next workspace of the name. A folder that
-    /// then cannot be removed stays without its result, which the next Source timing run saves
-    /// again.
-    @discardableResult
-    static func removeLocalWorkspace(
-        profile: String,
-        forgetTiming: (String) throws -> Void = { try SourceTimingService.remove(profile: $0) }
-    ) throws -> Bool {
-        let url = try confinedWorkspaceFolder(profile: profile)
-        try forgetTiming(profile)
-        let logKey = WorkspacePaths.dataDirOrLog(for: profile, category: .collect)
-        do {
-            try FileManager.default.removeItem(at: url)
-        } catch let error as NSError where error.code == NSFileNoSuchFileError {
-            return false
-        }
-        removeChangeLog(dataDir: logKey, profile: profile)
-        return true
-    }
-
-    /// Moves one local workspace folder to the Trash, under the same path checks as
-    /// `removeLocalWorkspace`. False when there is no folder.
+    /// Moves one local workspace folder to the Trash, after path-boundary validation; jamf-cli's
+    /// credentials and profiles are never edited. False when there is no folder. The workspace's
+    /// saved Source timing result, which lives in the per-user diagnostics folder and would
+    /// otherwise go into the next bundle of a workspace made under the same name, goes first: one
+    /// that cannot be removed throws with the workspace still there, so the move can be tried
+    /// again. A folder that then cannot be moved stays without its result, which the next Source
+    /// timing run saves again.
     @discardableResult
     static func trashLocalWorkspace(
         profile: String,

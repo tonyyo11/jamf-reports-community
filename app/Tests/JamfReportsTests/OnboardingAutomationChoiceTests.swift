@@ -46,7 +46,6 @@ final class OnboardingAutomationChoiceTests: XCTestCase {
         let profile = profile
         let store = WorkspaceStore(
             demoMode: demo, tickerRegistrar: registrar,
-            jamfCLIProfileNames: { [] },
             discoverProfiles: {
                 (otherProfile.map { [JamfCLIProfile(name: $0, url: "", schedules: 0, status: .idle)] }
                     ?? [])
