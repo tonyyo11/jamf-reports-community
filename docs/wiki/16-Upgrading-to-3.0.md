@@ -22,12 +22,16 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   go on. It leaves the old copy when that copy or `Junco.app` fails the signature check, as a
   damaged copy or one you built yourself does, or when either may be running: quit Junco, let
   any run finish, and install the package again. The installer log says why, on a line beginning
-  `junco-rename:`. After installing by dragging from the disk image, the old copy stays, until a
+  `junco-rename:`. If a restart interrupts the install, install the package again; that finishes
+  the rename.
+  After installing by dragging from the disk image, the old copy stays, until a
   3.0 package is installed. Until it is removed, either copy can start the scheduled runs, and both
   can, so one workspace can get two runs. The
   **Automation** screen names it and says so, with **Manage automation** on or off.
   It names only a copy that passes the signature check and is signed as the new app is: a damaged
-  copy or one you built yourself is never offered, so remove that one yourself.
+  copy or one you built yourself is never offered, so remove that one yourself. The health strip
+  names another copy too when it has nothing else to show, and says whether that copy can still
+  start the runs.
   **Move to Trash** there removes a copy you dragged in and can then make the background item
   again from the new app, though not while the item is switched off in Login Items. The app cannot move a copy that a package installed, such as 2.12.0's (refused in
   a test run on macOS 26, for an administrator account too): an administrator removes
@@ -99,6 +103,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   schedule the app says it will not run. Its times may differ from the app's: before you delete
   it, add the runs you still want to the app's schedules, or decide to drop them. Then delete
   the file and open Junco to let the link go.
+  A schedule file the app wrote for managed automation before 2.8 is removed whatever its
+  times.
 - **Stale device history.** Upgrading does not move the stale counts of past days. After the
   first collect, the app writes the stale rule into older daily summaries, so a later change
   of the rule can recount them. See [What to expect](#what-to-expect).
@@ -250,6 +256,9 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Protect Computers | Three new columns at the end: Signatures Behind, Agent Behind, Disconnected Over 24 h. |
 | Protect Plans | New rows below the plans. |
 | Protect Overview | A new **Protect agents** block below the existing rows. |
+| OS Currency **Actively Exploited CVEs** (workbook) and **CVEs Exploited** (HTML) | A dash where the SOFA feed gives no list for that release. It read 0 before. Anything that reads the column as numbers must allow for the dash. |
+| Mobile sheets with a damaged mobile device list | No rows with empty names and serial numbers. The list counts as not read, so **Mobile Inventory** and **Mobile Supervision Status** are left out when no other file gives device rows. |
+| Jamf School **Overview** screen | Shows what was collected when only users, groups or classes were. It said there was no data. |
 | A Jamf Protect computers file that cannot be read | A Jamf Pro or Jamf School workbook run that uses Protect is now Partial and names it. |
 | Management Health | Up to six new finding rows, where their data has been collected. |
 | Device counts | "Active (non-stale)" is now "Active (in contact)". A new "Not counted" row holds Macs that are neither active nor stale, such as a Mac with no usable date. |
@@ -299,6 +308,12 @@ read", "Jamf Pro backup" and "Changes".
   followed by the date, time and a short id. The `schedules.json` copy is named the same way. The
   app does not delete these copies. A script that looks for one should match
   `schedules.json.broken-*`.
+- When a run reuses a file name (`output.timestamp_outputs` off, or `--output` naming the same
+  file) and the earlier CSV folder holds a CSV the new one does not have, that folder goes to the
+  Trash and the run log names the files. A CSV of yours named like a workbook tab is replaced, so
+  keep your own files elsewhere. A volume with no Trash, and the room archiving now needs, are
+  described in
+  [Configuration](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates).
 
 New settings, all optional:
 
@@ -390,7 +405,10 @@ newest 10 scheduled Jamf Pro backups that hold files and are not dated in the fu
 unfinished folder takes none of those places. Of the scheduled backups without a Jamf Pro part, where
 you declined it or it failed, it keeps the newest 10 beside them; once there are 10 Jamf Pro backups,
 one that is older than all of these goes too, unless it still waits for a later backup with a
-complete Protect part. After you turn Protect off, up to 10 of them can stay until you delete them.
+complete Protect part. After you turn Protect off, a backup without a Jamf Pro part is removed once
+10 newer Jamf Pro backups are kept, unless it still waits for a later backup with a complete
+Protect part. Those still waiting, at most 10, stay until you delete them. If no Jamf Pro backups
+run either, nothing more is removed and up to 10 stay. The ones left can hold credentials.
 On shared storage it deletes only the ones this Mac made. Backups
 can contain secrets, so protect the folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also
 holds the action log, with names. A workspace with only Jamf Protect has no backup in this version.
@@ -471,6 +489,11 @@ Portuguese, Italian and Japanese, following your Mac's language. The translation
 machine and no fluent speaker has reviewed them. Reports, workbooks, CSV files, command line
 output, logs and webhook cards stay in English.
 
+**Values that now match.** A value with a Turkish dotted or dotless i now matches what you typed
+in `config.yaml`, such as the security policy's on and off words or a yes-or-no custom attribute's
+true value. A space typed before or after such a true value, or a current version, no longer
+counts. Those attributes' counts can change on the next report.
+
 **Dates on screen.** Dates and times on the app's screens follow your Mac's region: "22 Dec 2026
 at 14:05" in the United Kingdom, "Dec 22, 2026 at 2:05 PM" in the United States. A schedule's
 cadence reads as a sentence, such as "Every Monday at 07:30". Reports, logs, file names and
@@ -479,7 +502,9 @@ command line output keep their fixed English form.
 **Messages that stay.** A toast that warns, reports a failure or carries a button now stays
 until you dismiss it or switch workspace or demo mode; a newer warning or failure takes its
 place. VoiceOver reads each toast as it appears, and more of the app's controls
-can be reached by keyboard and VoiceOver.
+can be reached by keyboard and VoiceOver. It reads a result, such as a save, a connection test,
+an export or a check, once, and again when the next attempt repeats it. Warnings that
+show together on Compliance, Audit, Devices and Schedules are read as one.
 
 **Dismiss in Needs attention.** It now hides only the items the strip names, three at most. The
 others are named next. 2.12 hid them all.
@@ -583,9 +608,9 @@ for another reason, check the workspace folder, the folders set in `config.yaml`
 permissions. A report that cannot be written names the file, its folder and the system's reason
 in Run History. A failure card with `notify.detail: full` names the file, hides the folder's
 name and leaves macOS's reason out. For a CSV folder, a run
-manifest or the Latest folder it is a warning, and the report itself is there;
-`generate --csv-folder` then also exits 7, and the **Generate** sheet lists the CSV folder as
-failed. A server that
+manifest or the Latest folder it is a warning, and the report itself is there. When it is the CSV
+folder that could not be written, `generate --csv-folder` also exits 7, and the **Generate** sheet
+lists the CSV folder as failed. A server that
 cannot be reached is named as such in the run's log and on a backup's Run History row, not as a
 rejected sign-in. A certificate the Mac cannot verify counts as this too, so check certificates
 and any proxy before you change a secret. So does a sign-in request that gets no answer. The
@@ -669,3 +694,9 @@ recounted.
 - Action logs need a full administrator. A login limited to sites is refused.
 - Failing Macs are counted per software title by the patch policy's name. A policy whose name
   does not start with the title is counted for none.
+- **Retire** on the **Automation** screen checks a schedule's name, that it is on and its times,
+  not what the old job did. Do not edit schedules while it runs.
+- From a Jamf Protect only workspace, **Open Backups** on the health strip, for a workspace with
+  Jamf Pro, can open Overview instead. Choose **Backups** in the sidebar.
+- A diagnostic bundle can take longer to build when one log line holds many unclosed quoted folder
+  names.

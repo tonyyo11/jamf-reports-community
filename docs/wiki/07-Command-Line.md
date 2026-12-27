@@ -146,7 +146,8 @@ A few behaviors worth knowing:
   it with `_csv` added. It holds the rows the workbook tabs hold, honours `sheets.only`,
   `skip` and `order`, and moves to the archive with its workbook. A failure prints a
   `[warn] CSV folder not written: …` line and leaves the workbook as it is. With `--csv-folder`
-  the run is then partial and exits `7` (2.12 exited `0`); with only the setting it exits `0`.
+  the run is then partial and exits `7` (2.12 exited `0`); with only the setting, that
+  failure does not make the run partial.
 - Every workbook run (`generate`, the app, a schedule) and every Generate run in the app also
   writes `<name>.manifest.json`, named after the workbook (else the run's first file): the size
   and SHA-256 of the workbook, its HTML report, each CSV in its CSV folder, and the HTML, PDF
