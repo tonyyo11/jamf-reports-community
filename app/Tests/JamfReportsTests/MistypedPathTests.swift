@@ -92,6 +92,39 @@ final class MistypedPathTests: XCTestCase {
                   ["retention", "archive_dir"])?.line, 2)
     }
 
+    /// The line a person has to correct, not another section's, and for a key set twice the copy
+    /// that is read.
+    func testTheLineIsTheOneToCorrect() {
+        func line(_ text: String, _ path: [String] = ["jamf_cli", "data_dir"]) -> Int? {
+            MistypedPath.find(path, in: text)?.line
+        }
+        XCTAssertEqual(line("school_cli:\n  data_dir: a\njamf_cli:\n\tdata_dir: /x\n"), 4)
+        XCTAssertEqual(line("jamf_cli:\n  data_dir: a\n  data_dir: 2026\n"), 3)
+        XCTAssertEqual(
+            line("output:\n  archive_dir: old\nretention:\n  archive_dir: \"a\n",
+                 ["retention", "archive_dir"]), 4)
+    }
+
+    /// Another section's key of the same name is not this one's loss.
+    func testAMistypedKeyRefusesOnlyItsOwnSection() {
+        let text = "retention:\n\tarchive_dir: old\noutput:\n  output_dir: R\n"
+        XCTAssertNotNil(MistypedPath.find(["retention", "archive_dir"], in: text))
+        XCTAssertNil(MistypedPath.find(["output", "archive_dir"], in: text))
+    }
+
+    /// The file can come from a shared folder: one odd line must not hold up every screen.
+    func testALongOddLineIsReadInTime() {
+        let start = Date()
+        for end in ["\r", "\u{2028}", ""] {
+            let line = String(repeating: "{ data_dir:", count: 40_000) + end + "x"
+            _ = MistypedPath.find(["jamf_cli", "data_dir"], in: "jamf_cli:\n  a: " + line + "\n")
+        }
+        XCTAssertLessThan(Date().timeIntervalSince(start), 20)
+        XCTAssertEqual(
+            MistypedPath.find(
+                ["jamf_cli", "data_dir"], in: "jamf_cli:\r  profile: p\r\tdata_dir: /x\r")?.line, 3)
+    }
+
     /// To this Mac's record a folder that did not read is a change to "none", whose safe value is
     /// the default folder: the refusal comes first.
     func testItIsRefusedOnASharedWorkspaceWithARecordToo() throws {
@@ -109,10 +142,9 @@ final class MistypedPathTests: XCTestCase {
         XCTAssertEqual(WorkspacePaths.dataDirRefusalKind(WorkspacePaths.PathError.mistyped(path)), .folderNotUsed)
     }
 
-    /// Old snapshots are neither swept from the default folder nor moved to it.
     /// Nothing is collected into the default folder.
     func testACollectStopsAndUsesNoOtherFolder() async throws {
-        try Data("jamf_cli:\n\tdata_dir: /Volumes/Example/data\n".utf8)
+        try Data("jamf_cli:\n\tdata_dir: /x/data\n".utf8)
             .write(to: workspace.appendingPathComponent("config.yaml"))
         do {
             _ = try await ReportEngine.collect(
@@ -131,7 +163,7 @@ final class MistypedPathTests: XCTestCase {
 
     func testAReportIsRefusedWithTheLine() async throws {
         // With no profile named the export would add one first, a line above the mistyped one.
-        try Data("jamf_cli:\n  profile: \(profile)\n\tdata_dir: /Volumes/Example/data\n".utf8)
+        try Data("jamf_cli:\n  profile: \(profile)\n\tdata_dir: /x/data\n".utf8)
             .write(to: workspace.appendingPathComponent("config.yaml"))
         let lines = OSAllocatedUnfairLock(initialState: [String]())
         do {
@@ -161,6 +193,7 @@ final class MistypedPathTests: XCTestCase {
             true, "\(said)")
     }
 
+    /// Old snapshots are neither swept from the default folder nor moved to it.
     func testNoSnapshotIsCleanedUpWhileAFolderIsMistyped() throws {
         let policy = "retention:\n  enabled: true\n  mode: archive\n  snapshot_keep_days: 1\n"
         for (name, text) in [
@@ -181,6 +214,77 @@ final class MistypedPathTests: XCTestCase {
         }
     }
 
+    /// A day without a summary cannot be made up for later: the collect writes it to the default
+    /// folder, every reader looks there, and the run log says why.
+    func testACollectStillWritesTheDaysSummary() async throws {
+        let text = "profiles:\n  protect: \(profile)\ncharts:\n  output_dir: a\n\thistorical_csv_dir: h\n"
+        try Data(text.utf8).write(to: workspace.appendingPathComponent("config.yaml"))
+        XCTAssertThrowsError(try WorkspacePaths.historicalDir(for: profile))
+        let lines = Lines()
+        try await CollectRouter.run(
+            workspace: WorkspaceID(validating: profile), config: try ConfigLoader.loadFromString(text),
+            workspacePaths: WorkspacePaths.self, now: .testNoon,
+            protectCollect: { _, _, _, _ in Array(ReportEngine.protectReportKinds) },
+            onLine: lines.append)
+        let day = SummaryJSONParser.dateFormatter.string(from: .testNoon)
+        let file = workspace.appendingPathComponent("snapshots/summaries/summary_\(day).json")
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path), "\(lines.texts)")
+        XCTAssertEqual(
+            try WorkspacePaths.summariesDir(for: profile).standardizedFileURL.path,
+            file.deletingLastPathComponent().standardizedFileURL.path)
+        XCTAssertEqual(
+            lines.texts.filter { $0.hasPrefix("[warn] charts.historical_csv_dir is not used: line 5") }
+                .count, 1, "\(lines.texts)")
+    }
+
+    func testOldSummariesAreNotCleanedUpFromTheDefaultFolder() throws {
+        let summaries = workspace.appendingPathComponent("snapshots/summaries", isDirectory: true)
+        try FileManager.default.createDirectory(at: summaries, withIntermediateDirectories: true)
+        let old = summaries.appendingPathComponent("summary_2020-01-01.json")
+        try Data("{}".utf8).write(to: old)
+        let policy = "retention:\n  enabled: true\n  mode: delete\n  snapshot_keep_days: 1\n"
+            + "  snapshot_keep_count: 0\n  include_summaries: true\n"
+        for (typed, isKept) in [("\thistorical_csv_dir: h\n", true), ("  save_png: true\n", false)] {
+            try Data((policy + "charts:\n" + typed).utf8)
+                .write(to: workspace.appendingPathComponent("config.yaml"))
+            SnapshotRetentionService.sweepIfDue(profile: profile)
+            XCTAssertEqual(FileManager.default.fileExists(atPath: old.path), isKept, typed)
+            try? FileManager.default.removeItem(
+                at: workspace.appendingPathComponent(".retention-last"))
+        }
+    }
+
+    /// Which folder holds the archive is not known: the lost-mode pass is not done, so it looks
+    /// again once the line is right, and `_archive` is not taken in its place.
+    func testAPassOverTheArchiveIsNotDoneWhileItsFolderIsMistyped() throws {
+        let data = workspace.appendingPathComponent("jamf-cli-data", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        let marker = data.appendingPathComponent("state/\(ReportEngine.lostModeRewriteMarker)")
+        for (typed, isDone) in [("  archive_dir: 2026\n", false), ("  archive_dir: old\n", true)] {
+            try Data(("retention:\n  enabled: true\n" + typed).utf8)
+                .write(to: workspace.appendingPathComponent("config.yaml"))
+            let lines = Lines()
+            ReportEngine.rewriteLostModeTextOnce(
+                profile: profile, workspacePaths: WorkspacePaths.self, onLine: lines.append)
+            XCTAssertEqual(FileManager.default.fileExists(atPath: marker.path), isDone, typed)
+            XCTAssertEqual(
+                lines.texts.contains { $0.contains("line 3 of config.yaml") }, !isDone,
+                "\(lines.texts)")
+            let record = ReportEngine.reduceAccountNames(
+                workspace: try WorkspaceID(validating: profile), mode: .automatic, now: .testNoon,
+                shouldStop: { false }, stillHolds: { true },
+                gateProbes: .init(home: root, hasPin: { _ in false }), onLine: lines.append)
+            XCTAssertEqual(record?.complete, isDone, typed)
+        }
+    }
+
+    func testTheRunRecordNamesAFolderAndNotAnUnreadableFile() throws {
+        let path = try XCTUnwrap(
+            MistypedPath.find(["jamf_cli", "data_dir"], in: "jamf_cli:\n\tdata_dir: /x\n"))
+        XCTAssertEqual(
+            RunFailureCause(error: WorkspacePaths.PathError.mistyped(path)), .folderRefused)
+    }
+
     func testConfigDoctorNamesTheLine() throws {
         try Data("jamf_cli:\n  profile: p\n\tdata_dir: mine\n".utf8)
             .write(to: workspace.appendingPathComponent("config.yaml"))
@@ -196,57 +300,57 @@ final class MistypedPathTests: XCTestCase {
         [
             (
                 "tab before data_dir",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n\tdata_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n\tdata_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "all children tabbed",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n\tprofile: p\n\tdata_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n\tprofile: p\n\tdata_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "one space less",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n data_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "one space more",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n   data_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n   data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "no colon on key",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "no colon on block",
-                "output:\n  output_dir: \"R\"\njamf_cli\n  profile: p\n  data_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli\n  profile: p\n  data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "list at top",
-                "- output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/Volumes/x/data\"\n"
+                "- output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "open quote",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/Volumes/x/data\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/x/data\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "open quote at start",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: /Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: /x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "block set twice",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\njamf_cli:\n  profile: q\n"
             ),
             (
                 "block value",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: |\n    /Volumes/x/data\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: |\n    /x/data\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
@@ -255,47 +359,47 @@ final class MistypedPathTests: XCTestCase {
             ),
             (
                 "column 0",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\ndata_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\ndata_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "curly quotes",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \u{201C}/Volumes/x/data\u{201D}\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \u{201C}/x/data\u{201D}\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "nbsp indent",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n\u{A0}\u{A0}data_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n\u{A0}\u{A0}data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "quoted key",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  \"data_dir\": \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  \"data_dir\": \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "path on next line",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir:\n    /Volumes/x/data\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir:\n    /x/data\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "a year",
-                "output:\n  output_dir: 2026\njamf_cli:\n  profile: p\n  data_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: 2026\njamf_cli:\n  profile: p\n  data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "a list",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: [/Volumes/x/data]\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: [/x/data]\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "pasted second block, own folder above",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\njamf_cli:\n  collect_skip:\n    - a\n"
             ),
             (
                 "backtick",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: `/Volumes/x/data`\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: `/x/data`\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
@@ -312,7 +416,7 @@ final class MistypedPathTests: XCTestCase {
             ),
             (
                 "equals sign",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir=\"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir=\"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             )
         ]
@@ -331,7 +435,7 @@ final class MistypedPathTests: XCTestCase {
             ),
             (
                 "right",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
@@ -340,22 +444,22 @@ final class MistypedPathTests: XCTestCase {
             ),
             (
                 "no blank behind colon",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir:\"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir:\"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "key capital",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  Data_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  Data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "hyphen",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data-dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data-dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
                 "commented out",
-                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  # data_dir: \"/Volumes/x/data\"\n"
+                "output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  # data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             ),
             (
@@ -392,7 +496,35 @@ final class MistypedPathTests: XCTestCase {
             ),
             (
                 "folder ends with apostrophe",
-                "jamf_cli:\n  data_dir: /Volumes/the bosses'\n"
+                "jamf_cli:\n  data_dir: /x/the bosses'\n"
+            ),
+            (
+                "folder ends with a curly apostrophe",
+                "jamf_cli:\n  data_dir: /x/the bosses\u{2019}\n"
+            ),
+            (
+                "a quote inside quotes",
+                "jamf_cli:\n  data_dir: \"Size 12\\\"\"\n"
+            ),
+            (
+                "null in another section",
+                "jamf_cli:\n  profile: p\nprotect:\n  data_dir: null\n"
+            ),
+            (
+                "tilde",
+                "output:\n  output_dir: ~\njamf_cli:\n  data_dir: ~\n"
+            ),
+            (
+                "null beside a block without the key",
+                "output:\n  archive_dir: null\nretention:\n  enabled: true\n"
+            ),
+            (
+                "empty in a flow block",
+                "retention: {enabled: true, archive_dir: \"\"}\njamf_cli: {data_dir: \"\", profile: p}\n"
+            ),
+            (
+                "list items at the start of the line, another section",
+                "jamf_cli:\n  collect_skip:\n- a\nnotes:\n- data_dir: x\n- y\n"
             ),
             (
                 "empty value",
@@ -426,12 +558,12 @@ final class MistypedPathTests: XCTestCase {
             ),
             (
                 "CRLF",
-                "output:\r\n  output_dir: \"R\"\r\njamf_cli:\r\n  profile: p\r\n  data_dir: \"/Volumes/x/data\"\r\n"
+                "output:\r\n  output_dir: \"R\"\r\njamf_cli:\r\n  profile: p\r\n  data_dir: \"/x/data\"\r\n"
                     + "  collect_skip:\r\n    - a\r\n"
             ),
             (
                 "BOM",
-                "\u{FEFF}output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/Volumes/x/data\"\n"
+                "\u{FEFF}output:\n  output_dir: \"R\"\njamf_cli:\n  profile: p\n  data_dir: \"/x/data\"\n"
                     + "  collect_skip:\n    - a\n"
             )
         ]

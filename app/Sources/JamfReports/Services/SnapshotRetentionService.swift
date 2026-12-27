@@ -116,7 +116,10 @@ enum SnapshotRetentionService {
         if pol.mode == .archive, archiveRoot == defaultArchive,
            WorkspacePaths.confinedFolderOrWarn(["_archive"], under: workspace, onLine: onLine)
             == nil { return 0 }
-        let summariesDir = pol.includeSummaries ? try? WorkspacePaths.summariesDir(for: profile) : nil
+        // Not the default folder in place of a mistyped one, as for the snapshots.
+        let sweepsSummaries = pol.includeSummaries
+            && WorkspacePaths.mistypedHistoryLine(for: profile) == nil
+        let summariesDir = sweepsSummaries ? try? WorkspacePaths.summariesDir(for: profile) : nil
 
         let result = sweepWithResult(
             dataDir: dataDir, summariesDir: summariesDir,
@@ -151,10 +154,7 @@ enum SnapshotRetentionService {
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) -> URL? {
         do {
-            let config = workspace.appendingPathComponent("config.yaml")
-            if policy.mode == .archive, ConfigLoader.isPresent(config),
-               let path = MistypedPath.find(
-                   ["retention", "archive_dir"], in: try ConfigLoader.readText(at: config)) {
+            if policy.mode == .archive, let path = try mistypedArchive(in: workspace) {
                 throw WorkspacePaths.PathError.mistyped(path)
             }
             return try WorkspacePaths.dataDir(for: profile)
@@ -165,6 +165,16 @@ enum SnapshotRetentionService {
             onLine(.init(timestamp: now, level: .warn, text: msg))
             return nil
         }
+    }
+
+    /// `retention.archive_dir` typed and not read: which folder holds the archive is not known.
+    /// Every caller of `resolvedArchiveRoot` asks first and leaves the archive alone, also when
+    /// this throws because the file cannot be read.
+    static func mistypedArchive(in workspace: URL) throws -> MistypedPath? {
+        let config = workspace.appendingPathComponent("config.yaml")
+        guard ConfigLoader.isPresent(config) else { return nil }
+        return MistypedPath.find(
+            ["retention", "archive_dir"], in: try ConfigLoader.readText(at: config))
     }
 
     /// Resolved raw-snapshot archive root: `retention.archive_dir` if set and allowed, else

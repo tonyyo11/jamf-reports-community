@@ -225,8 +225,31 @@ enum WorkspacePaths {
 
     /// `<historical_csv_dir>/summaries` — the trend-summary directory written
     /// by `_emit_summary_json` on the Python side.
+    /// A day without a summary cannot be made up for later, so for a mistyped
+    /// `historical_csv_dir`, and only then, every writer and reader uses the default folder;
+    /// `mistypedHistoryLine` says so.
     static func summariesDir(for profile: String) throws -> URL {
-        try confinedFolder(["summaries"], under: try historicalDir(for: profile))
+        let historical: URL
+        do {
+            historical = try historicalDir(for: profile)
+        } catch PathError.mistyped {
+            guard let workspace = workspaceRoot(for: profile) else {
+                throw PathError.invalidProfile(profile)
+            }
+            historical = try confinedFolder(["snapshots"], under: workspace)
+        }
+        return try confinedFolder(["summaries"], under: historical)
+    }
+
+    /// The run log's line for a mistyped `charts.historical_csv_dir`; nil when it reads as typed.
+    static func mistypedHistoryLine(for profile: String) -> String? {
+        do {
+            _ = try historicalDir(for: profile)
+        } catch PathError.mistyped(let path) {
+            return "[warn] charts.historical_csv_dir is not used: \(path.reason). Writing the "
+                + "summary to snapshots in the workspace instead."
+        } catch { return nil }  // refused for another reason: the writers say it
+        return nil
     }
 
     /// `<jamf_cli.data_dir>/state` — per-report cadence state files

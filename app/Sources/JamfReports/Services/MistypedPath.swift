@@ -64,10 +64,11 @@ struct MistypedPath: Equatable, Sendable {
         let key: String
         let text: String
         let document: YAMLCodec.YAMLDocument?
-        /// Without its comments; a line that is only a comment is empty, so the numbers hold. Asked
-        /// only for a key that did not read: it costs more than the parse.
+        /// Split as the parser splits; without its comments, and a line that is only a comment is
+        /// empty, so the numbers hold. Asked only for a key that did not read: it costs more than
+        /// the parse.
         var lines: [String] {
-            text.components(separatedBy: "\n").map { YAMLCodec.removingComments(from: $0) }
+            text.components(separatedBy: .newlines).map { YAMLCodec.removingComments(from: $0) }
         }
 
         init(section: String, key: String, text: String) {
@@ -82,7 +83,7 @@ struct MistypedPath: Equatable, Sendable {
                 return keyLines.isEmpty ? nil : .topLevel
             }
             guard let value = root.value(for: section)?.mapping?.value(for: key) else {
-                return isLost(in: root) ? .misplaced : nil
+                return keyLines.contains { !$0.isDefault } ? .misplaced : nil
             }
             guard case .scalar(let scalar) = value else { return .notOnItsLine }
             switch scalar {
@@ -99,63 +100,57 @@ struct MistypedPath: Equatable, Sendable {
             }
             if isBlock == true { return .notOnItsLine }
             guard let first = typed.first, let last = typed.last else { return nil }
+            guard Self.quotes.contains(first) || Self.quotes.contains(last) else { return nil }
+            // Between quotes that match, any other quote is part of the name.
+            if let raw = keyLines.last?.value, raw.count > 1, let open = raw.first,
+               open == raw.last, open == "\"" || open == "'" { return nil }
             if Self.quotes.contains(first) { return .quotes }
             // A name can end with an apostrophe, and hold a pair of quotes.
             let isOdd = typed.filter { $0 == last }.count % 2 == 1
-            return last != "'" && Self.quotes.contains(last) && isOdd ? .quotes : nil
-        }
-
-        /// Typed somewhere, and not read as this key.
-        private func isLost(in root: YAMLCodec.YAMLMapping) -> Bool {
-            if let value = root.value(for: key), !isDefault(value) { return true }
-            let sections = root.entries.filter { Self.unquoted($0.key) == section }
-            if sections.contains(where: { holds($0.value) }) { return true }
-            return keyLines.filter { !$0.isDefault }.count > count(in: .mapping(root))
-        }
-
-        private func holds(_ value: YAMLCodec.YAMLValue) -> Bool { count(in: value) > 0 }
-
-        /// How often the key, with a value that says something, was read anywhere below `value`.
-        private func count(in value: YAMLCodec.YAMLValue) -> Int {
-            switch value {
-            case .scalar: 0
-            case .sequence(let items): items.reduce(0) { $0 + count(in: $1) }
-            case .mapping(let mapping):
-                mapping.entries.reduce(0) { total, entry in
-                    let isIt = Self.unquoted(entry.key) == key && !isDefault(entry.value)
-                    return total + (isIt ? 1 : 0) + count(in: entry.value)
-                }
-            }
-        }
-
-        private func isDefault(_ value: YAMLCodec.YAMLValue) -> Bool {
-            guard case .scalar(let scalar) = value else { return false }
-            switch scalar {
-            case .null: return true
-            case .int, .bool: return false
-            case .string(let text): return isDefault(text)
-            }
+            return last != "'" && last != "\u{2019}" && isOdd ? .quotes : nil
         }
 
         private func isDefault(_ text: String) -> Bool {
+            if ["null", "~"].contains(text) { return true }
             let bare = Self.unquoted(text)
             return bare.isEmpty || bare == MistypedPath.defaults[[section, key]]
         }
 
-        /// The lines that set the key by their shape, right or wrong. Behind a `{` or a comma
-        /// only with a colon: it can be a word there.
-        private var keyLines: [(number: Int, isDefault: Bool)] {
+        /// The lines that set the key by their shape, right or wrong, under this section or under
+        /// a line that names none: another section's key of the same name is its own. Behind a `{`
+        /// or a comma only with a colon: it can be a word there.
+        private var keyLines: [KeyLine] {
             let name = "[\"']?\(key)[\"']?"
             let own = "^[\\s\u{A0}]*(?:-\\s+)?\(name)\\s*(?:[:=\\s]|$)"
             guard let pattern = try? NSRegularExpression(
-                pattern: "(?:\(own)|[{,]\\s*\(name)\\s*:)(.*)$") else { return [] }
-            return lines.enumerated().compactMap { index, line in
-                let whole = NSRange(line.startIndex..., in: line)
-                guard line.contains(key), let match = pattern.firstMatch(in: line, range: whole)
-                else { return nil }
-                let rest = Range(match.range(at: 1), in: line).map { String(line[$0]) }
-                return (index + 1, isDefault(rest ?? ""))
+                pattern: "(?:(\(own))|[{,]\\s*\(name)\\s*:)(.*)$") else { return [] }
+            var isHere = true
+            var found: [KeyLine] = []
+            for (index, line) in lines.enumerated() {
+                isHere = Self.isHere(line, after: isHere, section: section, key: key)
+                guard isHere, line.contains(key), let match = pattern.firstMatch(
+                    in: line, range: NSRange(line.startIndex..., in: line)) else { continue }
+                var value = Range(match.range(at: 2), in: line).map { line[$0] } ?? ""
+                if match.range(at: 1).location == NSNotFound {
+                    value = value.prefix { $0 != "," && $0 != "}" }
+                }
+                let raw = Self.trimmed(String(value))
+                found.append(KeyLine(number: index + 1, value: raw, isDefault: isDefault(raw)))
             }
+            return found
+        }
+
+        /// Whether `line` and those below it are this section's: a name at the start of a line
+        /// opens its own, and what is no name there (a colon left out) leaves the section open.
+        private static func isHere(
+            _ line: String, after isHere: Bool, section: String, key: String
+        ) -> Bool {
+            let isIndented = line.first.map { " \t\u{A0}".contains($0) } ?? true
+            let text = trimmed(line)
+            let name = unquoted(String(text.prefix { $0 != ":" }))
+            if name == section { return true }
+            if isIndented || text.isEmpty || text == "-" || text.hasPrefix("- ") { return isHere }
+            return name == key || !text.contains(":")
         }
 
         func line(of problem: Problem) -> Int? {
@@ -163,6 +158,8 @@ struct MistypedPath: Equatable, Sendable {
                 return lines.firstIndex { !Self.trimmed($0).isEmpty }.map { $0 + 1 }
             }
             let found = keyLines
+            // A key set twice reads as its last value, so that is the line a value is wrong on.
+            guard problem == .misplaced else { return found.last?.number }
             return (found.first { !$0.isDefault } ?? found.first)?.number
         }
 
@@ -178,4 +175,11 @@ struct MistypedPath: Equatable, Sendable {
             trimmed(text).trimmingCharacters(in: CharacterSet(charactersIn: "\"' "))
         }
     }
+}
+
+/// A line that sets a key by its shape: its number, what it says and whether that is the default.
+private struct KeyLine {
+    let number: Int
+    let value: String
+    let isDefault: Bool
 }

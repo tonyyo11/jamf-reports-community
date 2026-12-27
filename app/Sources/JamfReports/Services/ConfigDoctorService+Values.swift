@@ -43,8 +43,6 @@ extension ConfigDoctorService {
         return rows
     }
 
-    /// The screens send the reader here for why a `data_dir` is refused, so the check and its
-    /// words are theirs.
     /// One row per folder typed in config.yaml that did not read as typed.
     private static func mistypedPathRows(profile: String) -> [DoctorRow] {
         guard let url = ProfileService.workspaceURL(for: profile)?
@@ -59,6 +57,8 @@ extension ConfigDoctorService {
         }
     }
 
+    /// The screens send the reader here for why a `data_dir` is refused, so the check and its
+    /// words are theirs.
     private static func dataDirRows(profile: String) -> [DoctorRow] {
         do {
             _ = try WorkspacePaths.dataDir(for: profile)

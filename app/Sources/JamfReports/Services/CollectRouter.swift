@@ -301,6 +301,10 @@ enum CollectRouter {
             // by its own marker. Here, past the gate, so every product's run sweeps once;
             // best-effort, never fails the collect.
             SnapshotRetentionService.sweepIfDue(profile: profile, onLine: onLine)
+            if let msg = WorkspacePaths.mistypedHistoryLine(for: profile) {
+                AppLogger.collect.warning("\(msg, privacy: .private)")
+                onLine(.init(timestamp: Date(), level: .warn, text: msg))
+            }
             func finalize() {
                 finalizeEnvironment(
                     environment: environment, workspace: workspace, workspacePaths: workspacePaths,

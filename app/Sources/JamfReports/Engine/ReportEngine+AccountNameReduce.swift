@@ -262,8 +262,17 @@ extension ReportEngine {
               (try? dataDir.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true,
               let stateDir = try? WorkspacePaths.confinedFolder(["state"], under: dataDir)
         else { return nil }
-        let archiveRoot = reduceArchiveRoot(profile: workspace.name, workspace: workspaceURL)
-        var folderFailed = 0
+        // Which folder holds the archive is not known: counted as refused, so the pass is not done.
+        var isArchiveUnknown = true
+        do {
+            isArchiveUnknown =
+                try SnapshotRetentionService.mistypedArchive(in: workspaceURL) != nil
+        } catch {
+            AppLogger.collect.warning("account names: config.yaml was not read")
+        }
+        let archiveRoot = isArchiveUnknown
+            ? nil : reduceArchiveRoot(profile: workspace.name, workspace: workspaceURL)
+        var folderFailed = isArchiveUnknown ? 1 : 0
         let targets = reduceTargets(
             dataDir: dataDir, archiveRoot: archiveRoot, workspace: workspaceURL,
             refused: { folderFailed += 1 })

@@ -32,13 +32,27 @@ extension ReportEngine {
     ) {
         guard let dataDir = try? workspacePaths.dataDir(for: profile) else { return }
         var archive: URL?
+        var isArchiveUnknown = false
         if let workspace = ProfileService.workspaceURL(for: profile) {
             let config = SharedConfigPin.effectiveRetention(
                 SnapshotRetentionService.loadRetentionConfig(workspace: workspace),
                 check: SharedConfigPin.check(profile: profile))
-            archive = lostModeArchiveRoot(config: config, workspace: workspace, onLine: onLine)
+            do {
+                if let path = try SnapshotRetentionService.mistypedArchive(in: workspace) {
+                    isArchiveUnknown = true
+                    warnNotSwept("retention.archive_dir is not used: \(path.reason)", onLine)
+                } else {
+                    archive = lostModeArchiveRoot(
+                        config: config, workspace: workspace, onLine: onLine)
+                }
+            } catch {
+                isArchiveUnknown = true
+                warnNotSwept("the archive folder is not known: config.yaml was not read", onLine)
+            }
         }
-        rewriteLostModeTextOnce(dataDir: dataDir, archiveRoot: archive, onLine: onLine)
+        rewriteLostModeTextOnce(
+            dataDir: dataDir, archiveRoot: archive, isArchiveUnknown: isArchiveUnknown,
+            onLine: onLine)
     }
 
     /// The root the retention sweep archives into (`resolvedArchiveRoot`, which falls back to
@@ -81,7 +95,7 @@ extension ReportEngine {
     /// permanent `.mismatch`. After a crash between the stamp and the write, a generate with no
     /// collect in between refuses on that file until the next collect repairs it.
     static func rewriteLostModeTextOnce(
-        dataDir: URL, archiveRoot: URL?, now: Date = Date(),
+        dataDir: URL, archiveRoot: URL?, isArchiveUnknown: Bool = false, now: Date = Date(),
         limit: Int = BoundedFile.inventoryLimit,
         onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
@@ -95,7 +109,8 @@ extension ReportEngine {
                 from: $0.trimmingCharacters(in: .whitespacesAndNewlines))
         }.map { min($0, Calendar.current.startOfDay(for: now)) }
 
-        var tally = LostModeTally()
+        // An archive that is not known now is looked at by a later pass: no marker.
+        var tally = LostModeTally(folderFailed: isArchiveUnknown)
         for kind in lostModeKinds {
             if let dir = WorkspacePaths.confinedFolderOrWarn(
                 [kind], under: dataDir, onLine: onLine) {

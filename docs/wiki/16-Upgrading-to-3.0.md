@@ -352,6 +352,7 @@ as `severity`. The text output prints `fail` findings as `[error]` and `suggest`
 | `automation.legacy_plist.<n>` | `warn` | No |
 | `automation.legacy_plist.more` | `warn` | No |
 | `backup.pro_on_shared_storage` | `warn` | No |
+| `config.value.charts.historical_csv_dir` | `warn` | No |
 | `config.value.charts.palette` | `warn` | No |
 | `config.value.charts.story` | `warn` | No |
 | `config.value.custom_eas[<n>].current_versions.dropped` | `warn` | No |
@@ -360,9 +361,12 @@ as `severity`. The text output prints `fail` findings as `[error]` and `suggest`
 | `config.value.jamf_cli.collect_skip.notList` | `warn` | No |
 | `config.value.jamf_cli.collect_skip.optIn` | `warn` | No |
 | `config.value.jamf_cli.data_dir` | `warn` | No |
+| `config.value.output.archive_dir` | `warn` | No |
 | `config.value.output.latest_copy` | `warn` | No |
+| `config.value.output.output_dir` | `warn` | No |
 | `config.value.platform.compliance_benchmarks.dropped` | `warn` | No |
 | `config.value.platform.compliance_benchmarks.notList` | `warn` | No |
+| `config.value.retention.archive_dir` | `warn` | No |
 | `config.value.sheets.only.dropped` | `warn` | No |
 | `config.value.sheets.only.notList` | `warn` | No |
 | `config.value.sheets.order.dropped` | `warn` | No |
