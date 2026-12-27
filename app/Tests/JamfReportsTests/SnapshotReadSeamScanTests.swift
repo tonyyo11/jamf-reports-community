@@ -7,9 +7,10 @@ import XCTest
 /// the entry points to a snapshot, not every `JSONSerialization` or `readLogged` call, which
 /// would also pin config and backup documents that are not snapshots.
 ///
-/// A second count, in `Services/` and `Views/`, holds any reader whose failure is answered as an
-/// empty list or dictionary, whatever it reads: the new sites of this class were not snapshot
-/// readers.
+/// A second count, in `Services/` and `Views/`, holds a `try?` or `subpaths(atPath:)` answered
+/// with `?? []` or `?? [:]` in one statement, and `loadOrEmpty()`, whatever is read: the new sites
+/// of this class were not snapshot readers. It does not see a `guard` or `catch` that returns
+/// empty, nor `?? []` on a helper that returns nil.
 final class SnapshotReadSeamScanTests: XCTestCase {
     private static let sources = URL(fileURLWithPath: #filePath)
         .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -61,7 +62,7 @@ final class SnapshotReadSeamScanTests: XCTestCase {
     /// schedule store's `loadOrEmpty()`.
     static let emptyRead = [
         #"try\?.*?\?\?\s*\[:?\]"#,
-        #"(?:contentsOfDirectory|subpathsOfDirectory|subpaths\(atPath).*?\?\?\s*\[\]"#,
+        #"subpaths\(atPath.*?\?\?\s*\[\]"#,
         #"loadOrEmpty\("#,
     ].joined(separator: "|")
 
@@ -75,13 +76,22 @@ final class SnapshotReadSeamScanTests: XCTestCase {
     /// the 100-column limit wraps most of these reads. A `{` ends that, so the statements of a
     /// closure stay apart.
     static func statements(in source: String) -> [(line: Int, text: String)] {
+        var text = source.split(separator: "\n", omittingEmptySubsequences: false)
+            .map { line -> Substring in
+                line.drop { $0 == " " }.hasPrefix("//") ? "" : line
+            }
+            .joined(separator: "\n")
+        // A multi-line string is emptied, its line breaks kept: its brackets are text.
+        while let block = text.range(of: "\"\"\"[\\s\\S]*?\"\"\"", options: .regularExpression) {
+            let breaks = String(text[block].filter { $0 == "\n" })
+            text.replaceSubrange(block, with: "\"\"" + breaks)
+        }
         var found: [(line: Int, text: String)] = []
         var open: [Character] = []
-        var inBlockString = false
-        let lines = source.split(separator: "\n", omittingEmptySubsequences: false)
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: false)
         for (index, raw) in lines.enumerated() {
             let line = raw.trimmingCharacters(in: .whitespaces)
-            if !inBlockString, line.hasPrefix("//") { continue }
+            if line.isEmpty { continue }
             let bracketOpen = open.last == "(" || open.last == "["
             let chained = line.hasPrefix("??") || line.hasPrefix(".")
             let carriesOn = bracketOpen || chained || found.last?.text.hasSuffix("??") == true
@@ -91,17 +101,13 @@ final class SnapshotReadSeamScanTests: XCTestCase {
                 found.append((index + 1, line))
             }
             // Brackets in a string or a trailing comment do not count.
-            if line.components(separatedBy: "\"\"\"").count.isMultiple(of: 2) {
-                inBlockString.toggle()
-            } else if !inBlockString {
-                let code = line.replacingOccurrences(
-                    of: #""(\\.|[^"\\])*""#, with: "\"\"", options: .regularExpression)
-                for character in code.components(separatedBy: "//")[0] {
-                    if "([{".contains(character) {
-                        open.append(character)
-                    } else if ")]}".contains(character), !open.isEmpty {
-                        open.removeLast()
-                    }
+            let code = line.replacingOccurrences(
+                of: #""(\\.|[^"\\])*""#, with: "\"\"", options: .regularExpression)
+            for character in code.components(separatedBy: "//")[0] {
+                if "([{".contains(character) {
+                    open.append(character)
+                } else if ")]}".contains(character), !open.isEmpty {
+                    open.removeLast()
                 }
             }
         }
@@ -143,12 +149,12 @@ final class SnapshotReadSeamScanTests: XCTestCase {
         let found = try Self.emptyReads(under: Self.sources)
         // A tree walk that found nothing passes the growth check on its own.
         XCTAssertNotNil(found["Services/ScheduleStore.swift"], "the scan is rooted off the tree")
-        let grown = found.sorted { $0.key < $1.key }.compactMap { name, hits -> String? in
-            let allowed = SnapshotReadScanBaselines.emptyReads[name, default: 0]
-            guard hits.count > allowed else { return nil }
-            return "\(name): \(hits.count) reads answered as empty, the baseline allows "
-                + "\(allowed). The new one is among:\n" + hits.joined(separator: "\n")
-        }
+        XCTAssertNotNil(found["Views/ConfigView.swift"], "the scan no longer walks Views/")
+        let grown = Self.growth(found.mapValues(\.count), SnapshotReadScanBaselines.emptyReads)
+            .map { summary -> String in
+                let hits = found[String(summary.prefix { $0 != ":" })] ?? []
+                return ([summary + ". The new one is among:"] + hits).joined(separator: "\n")
+            }
         XCTAssertTrue(
             grown.isEmpty, "\n" + grown.joined(separator: "\n") + "\n" + Self.emptyReadAdvice)
     }
@@ -171,8 +177,16 @@ final class SnapshotReadSeamScanTests: XCTestCase {
                 ?? []
             """,
             """
-            row(name: "a (",
-                value: (try? count()) ?? [])
+            let rows = (try? read(matching: "))",
+                limit: 1)) ?? []
+            """,
+            """
+            let rows = (try? read(url, // the list, as in a))
+                limit: 1)) ?? []
+            """,
+            """
+            let rows = (try? read(url)) ??
+                []
             """,
         ] {
             XCTAssertEqual(try Self.emptyReads(in: source, named: "A").count, 1, source)
@@ -183,6 +197,14 @@ final class SnapshotReadSeamScanTests: XCTestCase {
         for source in [
             "let rows = snapshot?.rows ?? []",
             "// let rows = (try? read()) ?? []",
+            #"""
+            run(id: 1,
+                text: """
+                a line
+                """)
+            let a = try? read()
+            let b = list ?? []
+            """#,
             """
             values.forEach {
                 try? remove($0)

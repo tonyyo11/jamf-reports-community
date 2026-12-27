@@ -82,7 +82,7 @@ enum SnapshotReadScanBaselines {
         "Services/ConfigDoctorService.swift": 2,  // open, open
         "Services/FileSystemHelpers.swift": 1,  // paired
         "Services/LaunchAgentService.swift": 2,  // dedupe, open
-        "Services/LegacyResidueLog.swift": 1,  // relogs
+        "Services/LegacyResidueLog.swift": 1,  // repeats
         "Services/PatchReleaseDateService.swift": 1,  // unknown
         "Services/ProfileService.swift": 1,  // unread
         "Services/RunHistoryService.swift": 1,  // refuses
@@ -91,9 +91,9 @@ enum SnapshotReadScanBaselines {
         "Services/ScheduledRunSignals.swift": 1,  // retries
         "Services/SharedConfigPin.swift": 1,  // open
         "Services/SnapshotRetentionService.swift": 1,  // open
-        "Services/StateFileStore.swift": 1,  // unread
+        "Services/StateFileStore.swift": 1,  // open
         "Services/TickRunner.swift": 1,  // open
-        // fallback, redo, redo, next-fire, redo, open, open
+        // fallback, open, redo, next-fire, redo, open, open
         "Services/TickScheduler.swift": 7,
         "Services/TrendStore+StaleRecount.swift": 1,  // cache
         "Services/WorkspaceStore.swift": 1,  // open
