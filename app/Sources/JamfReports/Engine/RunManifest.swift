@@ -183,7 +183,7 @@ struct RunManifest: Codable, Equatable, Sendable {
             try handle.close()
             try AtomicInstall.install(staged, at: final)
         } catch {
-            AtomicInstall.discard(staged)
+            AtomicInstall.discard(staged, after: error)
             throw error
         }
     }

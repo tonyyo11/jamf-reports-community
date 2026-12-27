@@ -687,7 +687,7 @@ enum WorkspaceMergeExecutor {
             try copyFile(source, to: staged)
             try AtomicInstall.install(staged, at: destination)
         } catch {
-            AtomicInstall.discard(staged)
+            AtomicInstall.discard(staged, after: error)
             throw error
         }
     }

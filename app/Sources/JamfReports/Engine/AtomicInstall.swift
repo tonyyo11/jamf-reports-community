@@ -1,36 +1,58 @@
 import Foundation
 import os
 
-/// Puts a staged file or folder at its final name in one step, never following a link at that
-/// name: `renamex_np` swaps the two entries (or, with nothing there, links the staged one in
-/// exclusively), and the entry swapped out is removed after an `lstat`, so a link planted at the
-/// final name is dropped, not written through. `FileManager.replaceItemAt` does neither check.
+/// Puts a staged file (`install`) or folder (`installFolder`) at its final name, whole, never
+/// following a link at that name: a planted one is replaced, not written through.
+/// `FileManager.replaceItemAt` does not check for one.
 enum AtomicInstall {
 
-    /// `staged` and `final` must be on one volume (stage in the final folder's own folder).
-    /// On a volume without swap support (some network shares) the old entry is renamed aside,
-    /// the staged one renamed in, and the old one removed, which leaves a short gap with no
-    /// entry at the final name but still never follows a link.
-    /// For files: a real folder at `final` is never replaced (`installFolder`).
+    /// The rename that replaces a file or a link: 0 or its error. A test stands in for a share.
+    @TaskLocal static var renameOver: @Sendable (String, String) -> Int32 = {
+        rename($0, $1) == 0 ? 0 : errno
+    }
+
+    /// Puts the file `staged` at `final`, on one volume (stage in the final folder's own folder).
+    /// One `rename`: the old file is never under a second name, and a folder at `final` is
+    /// refused (`installFolder`). `staged` is the caller's to discard after a failure, with
+    /// `discard(_:after:)`: a share could remove the old file and then refuse, twice, and
+    /// `staged` may then be the only copy (`OnlyCopyKept`).
     static func install(_ staged: URL, at final: URL) throws {
-        var lastError: Int32 = EEXIST
+        let wasEmpty = hasGone(final)
+        var failure = POSIXError(.EIO)
         for _ in 0..<2 {
-            let exists = isEntry(final)
-            // Each pass: a folder that appeared at `final` since the last one is checked too.
-            if isRealFolder(final) { throw POSIXError(.EISDIR) }
-            let flags = UInt32(exists ? RENAME_SWAP : RENAME_EXCL)
-            if renamex_np(staged.path, final.path, flags) == 0 {
-                if exists { discardReplaced(staged, by: final) }
-                return
-            }
-            lastError = errno
-            switch lastError {
-            case EEXIST, ENOENT: continue  // something appeared or went in between: look again
-            case ENOTSUP, EINVAL: return try installByRename(staged, at: final)
-            default: throw POSIXError(POSIXErrorCode(rawValue: lastError) ?? .EIO)
-            }
+            let error = renameOver(staged.path, final.path)
+            if error == 0 { return }
+            failure = POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
+            // Only an entry that is seen proves that the old file is still there.
+            if wasEmpty || isEntry(final) { throw failure }
         }
-        throw POSIXError(POSIXErrorCode(rawValue: lastError) ?? .EIO)
+        AppLogger.collect.error(
+            "AtomicInstall: \(staged.path, privacy: .private) may be the only copy left")
+        throw OnlyCopyKept(file: final.lastPathComponent, underlying: failure)
+    }
+
+    /// The new file is not at its name, and the old one is no longer seen there.
+    struct OnlyCopyKept: Error, LocalizedError {
+        let file: String
+        let underlying: POSIXError
+
+        /// How the hidden name starts, not all of it: its random end would make every retry a new
+        /// failure to the once-a-day card (`ScheduledRunSignals.failureFingerprint`).
+        var errorDescription: String? {
+            let file = ConfigSchema.fullDisplayText(file).text
+            let hidden = ".\(file)\(stagingMarker)"
+            return L("""
+                “\(file)” could not be saved, and the file that was there can no longer be seen. \
+                The new one may be the only copy: it is in the same folder, as a hidden file \
+                whose name starts with “\(hidden)”. Rename it within a day, before the app \
+                clears it away.
+                """) + " " + ReportWriteFailure.reason(of: underlying)
+        }
+    }
+
+    /// Removes `staged` after `error` kept it from its place, unless it may be the only copy.
+    static func discard(_ staged: URL, after error: any Error) {
+        if !(error is OnlyCopyKept) { discard(staged) }
     }
 
     /// The rename that never replaces: 0 or its error. A test stands in for a volume without it.
@@ -110,7 +132,7 @@ enum AtomicInstall {
                 try install(staged, at: final)
             }
         } catch {
-            discard(staged)
+            discard(staged, after: error)
             throw error
         }
     }
@@ -226,20 +248,6 @@ enum AtomicInstall {
         return Kept(place: place, why: why)
     }
 
-    /// Removes the file or link `final` took the place of, now under a hidden name, where a sweep
-    /// can take it when it cannot be removed. A folder a share did not show is kept.
-    private static func discardReplaced(_ old: URL, by final: URL) {
-        if unlink(old.path) == 0 { return }
-        let failure = posixError()
-        if hasGone(old) { return }
-        var info = stat()
-        guard lstat(old.path, &info) == 0, (info.st_mode & S_IFMT) != S_IFDIR else {
-            recover(old, of: final, because: failure.englishDescription)
-            return
-        }
-        logLeft(old.lastPathComponent, failure)
-    }
-
     /// Removes the files `names` from the real folder `url`, then the folder, which stays when
     /// it holds anything else: a writer that had it open can add a file at any moment. Through
     /// the folder's descriptor, so a link put in its place cannot send the removal elsewhere. One
@@ -272,25 +280,6 @@ enum AtomicInstall {
         var info = stat()
         return lstat(url.path, &info) != 0 && errno == ENOENT
             && stat(url.deletingLastPathComponent().path, &info) == 0
-    }
-
-    private static func installByRename(_ staged: URL, at final: URL) throws {
-        guard isEntry(final) else {
-            guard rename(staged.path, final.path) == 0 else { throw posixError() }
-            return
-        }
-        let aside = stagedURL(for: final, isDirectory: false)
-        guard rename(final.path, aside.path) == 0 else { throw posixError() }
-        // A rename keeps the old mtime, which a sweep would read as stale at once.
-        lutimes(aside.path, nil)
-        guard rename(staged.path, final.path) == 0 else {
-            let failure = posixError()
-            if rename(aside.path, final.path) != 0 {
-                recover(aside, of: final, because: posixError().englishDescription)
-            }
-            throw failure
-        }
-        discardReplaced(aside, by: final)
     }
 
     /// An old entry under a staging name could not go back, for the reason `why`: give it a name

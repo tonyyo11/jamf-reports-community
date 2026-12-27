@@ -323,7 +323,7 @@ final class Workbook: @unchecked Sendable {
                 try zip.write(to: staged, options: .withoutOverwriting)
                 try AtomicInstall.install(staged, at: url)
             } catch {
-                AtomicInstall.discard(staged)
+                AtomicInstall.discard(staged, after: error)
                 throw error
             }
         }

@@ -1249,10 +1249,12 @@ final class CSVFolderTests: XCTestCase {
         let base = scratchURL("plain")
         defer { try? FileManager.default.removeItem(at: base.deletingLastPathComponent()) }
         try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-        let staged = base.deletingLastPathComponent().appendingPathComponent("staged-dir")
-        try FileManager.default.createDirectory(at: staged, withIntermediateDirectories: true)
-        XCTAssertThrowsError(try AtomicInstall.install(staged, at: base))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: base.path))
+        let staged = base.deletingLastPathComponent().appendingPathComponent("staged")
+        try "new".write(to: staged, atomically: true, encoding: .utf8)
+        XCTAssertThrowsError(try AtomicInstall.install(staged, at: base)) {
+            XCTAssertEqual(($0 as? POSIXError)?.code, .EISDIR)
+        }
+        XCTAssertTrue(AtomicInstall.isRealFolder(base))
     }
 
     func testALinkAtTheFoldersNameIsReplacedNotWrittenThrough() async throws {

@@ -15,8 +15,8 @@ struct ReportWriteFailure: Error, LocalizedError {
     /// so text kept in English carries the code too, as `englishDescription` does. The names are
     /// quoted as the system quotes them: the redactor finds a synced folder's organization by its
     /// quote. They can come from config.yaml, so control characters are taken out.
-    var errorDescription: String? {
-        let system = underlying as NSError
+    static func reason(of error: any Error) -> String {
+        let system = error as NSError
         // A plain "could not be saved" (Cocoa 512) has none; the error under it does.
         let underneath: [NSError] = system.underlyingErrors.map { $0 as NSError }
         let given = system.localizedFailureReason
@@ -28,6 +28,11 @@ struct ReportWriteFailure: Error, LocalizedError {
                 reason = "\(Localization.systemSentenceMarker) \(reason)"
             }
         }
+        return reason
+    }
+
+    var errorDescription: String? {
+        let reason = Self.reason(of: underlying)
         let file = ConfigSchema.fullDisplayText(file).text
         let folder = ConfigSchema.fullDisplayText(folder).text
         return L("“\(file)” could not be written in the folder “\(folder)”: \(reason)")

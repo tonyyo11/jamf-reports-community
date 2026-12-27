@@ -1,4 +1,5 @@
 import Foundation
+import os
 import XCTest
 @testable import JamfReports
 
@@ -230,6 +231,96 @@ final class AtomicInstallWritersTests: XCTestCase {
         XCTAssertThrowsError(try ScaffoldService.createProtectOnlyConfig(at: protect, profile: "p")) {
             XCTAssertEqual(($0 as? CocoaError)?.code, .fileWriteFileExists)
         }
+    }
+
+    /// The ways a file is put over another: the config, the run manifest and the workbook.
+    private func fileWriters() -> [(String, (URL) throws -> Void)] {
+        let book = Workbook()
+        _ = book.addSheet("New")
+        return [
+            ("config.yaml", { try AtomicInstall.write(Data("new".utf8), to: $0) }),
+            ("r.xlsx.manifest.json", { try RunManifest.install(Data("new".utf8), at: $0) }),
+            ("r.xlsx", { try book.write(to: $0) })
+        ]
+    }
+
+    /// A folder of its own for each writer, with `old` at the name when there is one.
+    private func eachWriter(
+        old: String?, _ body: (URL, (URL) throws -> Void, () throws -> [String]) throws -> Void
+    ) throws {
+        for (name, write) in fileWriters() {
+            let folder = root.appendingPathComponent("of-\(name)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { try? FileManager.default.removeItem(at: folder) }
+            let final = folder.appendingPathComponent(name)
+            if let old { try Data(old.utf8).write(to: final) }
+            try body(final, write) {
+                try FileManager.default.contentsOfDirectory(atPath: folder.path).sorted()
+            }
+        }
+    }
+
+    /// A share can remove the old file and then refuse the rename. The new one is then the only
+    /// copy: it stays, and the error says where, without the random end of its name.
+    func testARenameThatCostTheOldFileKeepsTheNewOne() throws {
+        for code in [EIO, ENOENT] {
+            try eachWriter(old: "old") { final, write, names in
+                try AtomicInstall.$renameOver.withValue({ _, to in unlink(to); return code }) {
+                    XCTAssertThrowsError(try write(final)) { error in
+                        let text = error.englishDescription
+                        XCTAssertTrue(text.contains("“.\(final.lastPathComponent).tmp-”"), text)
+                        XCTAssertTrue(text.contains("(NSPOSIXErrorDomain \(code))"), text)
+                    }
+                }
+                let left = try names()
+                XCTAssertEqual(left.count, 1, "\(final.lastPathComponent) \(code): \(left)")
+                XCTAssertEqual(left.first?.hasPrefix(".\(final.lastPathComponent).tmp-"), true)
+            }
+        }
+    }
+
+    /// The same, refused once: the second try puts the new file in its place.
+    func testARenameThatCostTheOldFileIsTriedOnceMore() throws {
+        for code in [EIO, ENOENT] {
+            try eachWriter(old: "old") { final, write, names in
+                let first = OSAllocatedUnfairLock(initialState: true)
+                try AtomicInstall.$renameOver.withValue({ from, to in
+                    if first.withLock({ let was = $0; $0 = false; return was }) {
+                        unlink(to)
+                        return code
+                    }
+                    return rename(from, to) == 0 ? 0 : errno
+                }) { try write(final) }
+                XCTAssertEqual(try names(), [final.lastPathComponent], "\(code)")
+                XCTAssertNotEqual(try Data(contentsOf: final), Data("old".utf8))
+            }
+        }
+    }
+
+    /// Refused with the old file still there, or with none before: nothing is left beside it.
+    func testARefusedRenameLeavesTheOldFileAndNoStagedOne() throws {
+        for old in ["old", nil] {
+            try eachWriter(old: old) { final, write, names in
+                try AtomicInstall.$renameOver.withValue({ _, _ in EACCES }) {
+                    XCTAssertThrowsError(try write(final))
+                }
+                XCTAssertEqual(try names(), old == nil ? [] : [final.lastPathComponent])
+                if let old { XCTAssertEqual(try String(contentsOf: final, encoding: .utf8), old) }
+            }
+        }
+    }
+
+    /// The list of `Latest` is written through the open folder.
+    func testAListThatCannotBeInstalledLeavesNoStagedFile() throws {
+        let taken = root.appendingPathComponent("list.json", isDirectory: true)
+        try FileManager.default.createDirectory(at: taken, withIntermediateDirectories: true)
+        let folder = open(root.path, O_RDONLY | O_DIRECTORY)
+        defer { close(folder) }
+        XCTAssertThrowsError(
+            try AtomicInstall.write(Data("new".utf8), name: "list.json", inFolder: folder))
+        XCTAssertEqual(
+            try FileManager.default.contentsOfDirectory(atPath: root.path).sorted(),
+            ["list.json", "victim.txt"])
     }
 
     /// A rollback that fails on a volume with no swap leaves the old file under a name the
