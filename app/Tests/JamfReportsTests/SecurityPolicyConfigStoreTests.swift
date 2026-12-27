@@ -48,6 +48,16 @@ final class SecurityPolicyConfigStoreTests: XCTestCase {
         SecurityScoreFactor(.mscp, weight: 10, target: "STIG"),
     ]
 
+    /// Typed with either Turkish i it is one word, so a value in both lists reads off and says so.
+    func testAWordInBothListsInEitherTurkishFormIsReportedAsReadOff() throws {
+        try withWorkspacesRoot {
+            try write("security_policy:\n  on_values:\n    firewall:\n      - \"AÇIK\"\n"
+                + "  off_values:\n    firewall:\n      - \"açık\"\n")
+            XCTAssertEqual(SecurityPolicyConfigLoader.issues(profile: profile).map(\.used),
+                           [SecurityPolicyConfigLoader.vocabularyReadAsOff])
+        }
+    }
+
     // MARK: - Round trip
 
     func testEachSettingRoundTripsThroughTheLoader() throws {

@@ -107,6 +107,20 @@ final class ScreenTextRegionTests: XCTestCase {
         XCTAssertEqual(connected("Uninstalled", "UN\u{130}NSTALLED"), true)
     }
 
+    /// A control's on and off words, met in the data: the four i's count as one.
+    func testASecurityPolicyWordMatchesBothTurkishFormsOfI() {
+        let policy = SecurityControlPolicy(
+            onValues: [.firewall: ["AÇIK", "etkin"]], offValues: [.firewall: ["KAPALI"]])
+        XCTAssertEqual(policy.reading("Açık", for: .firewall), true)
+        XCTAssertEqual(policy.reading("ETK\u{130}N", for: .firewall), true)
+        XCTAssertEqual(policy.reading("kapalı", for: .firewall), false)
+        // The same with the Turkish forms on the typed side, and in the built-in words.
+        let typed = SecurityControlPolicy(onValues: [.sip: ["açık", "AKT\u{130}F"]])
+        XCTAssertEqual(typed.reading("AÇIK", for: .sip), true)
+        XCTAssertEqual(typed.reading("aktif", for: .sip), true)
+        XCTAssertEqual(SecurityControlPolicy.reading("D\u{130}SABLED"), false)
+    }
+
     func testFormFactorDoesNotDependOnTheRegion() {
         XCTAssertEqual(MobileFleetService.classifyFormFactor(
             model: nil, modelIdentifier: nil, deviceType: "VISION_PRO"), .visionPro)

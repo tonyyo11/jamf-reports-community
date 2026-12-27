@@ -164,9 +164,10 @@ enum Localization {
     }
 
     /// Items side by side with the language's own separator, for a list that "+2 more" or a
-    /// dash follows. English reads "a, b", with no "and"; Japanese "a、b".
-    static func joinedNarrow(_ items: [String], locale: Locale? = nil) -> String {
-        items.formatted(.list(type: .and, width: .narrow).locale(locale ?? languageLocale))
+    /// dash follows. The catalog holds the separator ("a, b"; Japanese "a、b"): a narrow
+    /// `ListFormatter` list says "and" in German, Spanish and Italian.
+    static func joinedNarrow(_ items: [String]) -> String {
+        items.joined(separator: L(", "))
     }
 
     /// True while the sentence's language is English: the language whose hand-built lists

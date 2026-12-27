@@ -92,6 +92,93 @@ final class ScheduleConsolidationTests: XCTestCase {
             .contains("style: skipped == 0 ? .success : .danger"))
     }
 
+    /// Two schedules at the same time, each with its record and its old file.
+    private func twoScheduled() throws
+        -> (labels: [String], agents: URL, store: ScheduleStore, records: [ScheduleRecord]) {
+        let labels = ["\(prefix).alpha.first", "\(prefix).alpha.second"]
+        let agents = FileManager.default.temporaryDirectory
+            .appendingPathComponent("retire-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: agents, withIntermediateDirectories: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: agents) }
+        let store = ScheduleStore(url: agents.appendingPathComponent("list.json"))
+        var records: [ScheduleRecord] = []
+        for label in labels {
+            try PropertyListSerialization.data(
+                fromPropertyList: ["Label": label,
+                                   "StartCalendarInterval": ["Hour": 6, "Minute": 20]],
+                format: .xml, options: 0)
+                .write(to: agents.appendingPathComponent("\(label).plist"))
+            records.append(try XCTUnwrap(ScheduleRecord(schedule: schedule(label))))
+            _ = try store.upsert(records[records.count - 1])
+        }
+        return (labels, agents, store, records)
+    }
+
+    /// The list is read as each file's turn comes: a schedule turned off in the editor, which
+    /// takes no tick lock, while an earlier job was being stopped keeps its own file.
+    func testAScheduleTurnedOffDuringTheRemovalKeepsItsFile() throws {
+        let (labels, agents, store, records) = try twoScheduled()
+        var off = records[1]
+        off.enabled = false
+        let turnedOff = off
+
+        let result = try ScheduleConsolidation.removeReproduced(
+            labels, store: store, in: agents,
+            archiveDir: agents.appendingPathComponent("archived", isDirectory: true),
+            itemStatus: { .enabled },
+            bootout: { _ in
+                _ = try? store.upsert(turnedOff)
+                return 0
+            },
+            loadedState: { _ in 113 })
+
+        XCTAssertEqual(result.removed, [labels[0]])
+        XCTAssertEqual(result.declined, [labels[1]])
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: agents.appendingPathComponent("\(labels[1]).plist").path))
+    }
+
+    func testAListThatTurnsUnreadableDuringTheRemovalKeepsTheFilesLeft() throws {
+        let (labels, agents, store, _) = try twoScheduled()
+        let list = agents.appendingPathComponent("list.json")
+
+        let result = try ScheduleConsolidation.removeReproduced(
+            labels, store: store, in: agents,
+            archiveDir: agents.appendingPathComponent("archived", isDirectory: true),
+            itemStatus: { .enabled },
+            bootout: { _ in
+                try? Data("{".utf8).write(to: list)
+                return 0
+            },
+            loadedState: { _ in 113 })
+
+        XCTAssertEqual(result.removed, [labels[0]])
+        XCTAssertEqual(result.declined, [labels[1]])
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: agents.appendingPathComponent("\(labels[1]).plist").path))
+    }
+
+    /// The background item is asked at each file's turn too: with it off, nothing else runs them.
+    func testTheItemTurnedOffDuringTheRemovalKeepsTheFilesLeft() throws {
+        let (labels, agents, store, _) = try twoScheduled()
+        let item = OSAllocatedUnfairLock(initialState: TickerStatus.enabled)
+
+        let result = try ScheduleConsolidation.removeReproduced(
+            labels, store: store, in: agents,
+            archiveDir: agents.appendingPathComponent("archived", isDirectory: true),
+            itemStatus: { item.withLock { $0 } },
+            bootout: { _ in
+                item.withLock { $0 = .requiresApproval }
+                return 0
+            },
+            loadedState: { _ in 113 })
+
+        XCTAssertEqual(result.removed, [labels[0]])
+        XCTAssertEqual(result.declined, [labels[1]])
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: agents.appendingPathComponent("\(labels[1]).plist").path))
+    }
+
     /// The removal the card's Retire runs, on real files: the reproduced one goes, one changed
     /// since the listing stays, and a list that cannot be read removes nothing.
     func testTheRemovalTakesOnlyWhatTheRecordStillReproduces() throws {

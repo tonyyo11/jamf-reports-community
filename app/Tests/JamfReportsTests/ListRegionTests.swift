@@ -26,16 +26,22 @@ final class ListRegionTests: XCTestCase {
         XCTAssertEqual(app.identifier, "fr")
     }
 
-    /// A list that "+2 more" or a dash follows: the language's separator, no "and" in English.
-    func testANarrowListTakesTheLanguagesSeparator() {
-        func joined(_ id: String) -> String {
-            Localization.joinedNarrow(["a", "b"], locale: Locale(identifier: id))
+    /// A list that "+2 more" or a dash follows takes the catalog's separator, so it follows the
+    /// language of the sentence around it and never adds an "and".
+    func testANarrowListTakesTheCatalogsSeparator() {
+        XCTAssertEqual(Localization.joinedNarrow(["a", "b", "c"]), "a, b, c")
+        XCTAssertEqual(Localization.joinedNarrow([]), "")
+        Localization.$isPseudo.withValue(true) {
+            XCTAssertEqual(Localization.joinedNarrow(["a", "b"]), "a\u{27E6}, \u{27E7}b")
         }
-        XCTAssertEqual(joined("en"), "a, b")
-        XCTAssertEqual(
-            Localization.joinedNarrow(["a", "b", "c"], locale: Locale(identifier: "en")),
-            "a, b, c")
-        XCTAssertEqual(joined("ja"), "a、b")
+    }
+
+    func testTheSeparatorIsAPlainOneInEveryLanguage() throws {
+        let entry = try XCTUnwrap(LocalizationCatalogTests.translatable.first { $0.key == ", " })
+        for language in LocalizationCatalogTests.languages {
+            XCTAssertEqual(entry.units[language]?.map(\.value),
+                           [language == "ja" ? "、" : ", "], language)
+        }
     }
 
     func testTheReviewedScreenListsUseTheLanguagesSeparator() throws {
@@ -47,6 +53,7 @@ final class ListRegionTests: XCTestCase {
             let text = try String(
                 contentsOf: sources.appendingPathComponent(file), encoding: .utf8)
             XCTAssertFalse(text.contains(#"joined(separator: ", ")"#), file)
+            XCTAssertFalse(text.contains(".list(type: .and, width: .narrow"), file)
         }
         // These two English outputs read the same either way, so the source says it.
         let audit = try String(

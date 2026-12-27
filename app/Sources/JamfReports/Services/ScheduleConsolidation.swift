@@ -72,8 +72,9 @@ enum ScheduleConsolidation {
             : L("To retire these old schedule files, first turn the app's background item on under Login Items › Allow in the Background.")
     }
 
-    /// Asked again as they are removed: a file or its record may have changed since the listing.
-    /// A schedule list that cannot be read removes nothing and says why.
+    /// Asked again as each file's turn comes, since neither the editor nor Login Items takes the
+    /// tick lock: the file, its record and the background item. A schedule list that cannot be
+    /// read at the start removes nothing and says why; one that fails later keeps the files left.
     static func removeReproduced(
         _ labels: [String], store: ScheduleStore = ScheduleStore(),
         in agents: URL = LaunchAgentService.agentsDir,
@@ -90,10 +91,15 @@ enum ScheduleConsolidation {
         if let reason = retireBlockedReason(itemStatus()) {
             throw RetireBlocked(errorDescription: reason)
         }
-        let records = try store.read()
+        _ = try store.read()
         return LaunchAgentService.archiveAndRemove(
             labels: labels, in: agents, archiveDir: archiveDir, bootout: bootout,
-            loadedState: loadedState, accept: { reproduces($0, records: records) })
+            loadedState: loadedState,
+            accept: { plist in
+                // A list that turned unreadable keeps the file.
+                guard itemStatus().isRunning, let now = store.readLogged() else { return false }
+                return reproduces(plist, records: now)
+            })
     }
 
     /// The card's Retire: `remove` under a tick-lock hold of its own, so no job is booted out
