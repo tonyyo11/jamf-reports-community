@@ -1104,10 +1104,11 @@ still open beside a kept Protect part) is stamped with its reason and no day, in
 workspace, so it is told once whichever schedule or command meets it (once more in full after a
 `minimal` card); every backup without such a reason gives the stamp back (`giveBackPartStamp`), Back
 up now and a failed one included. A failed backup sends its failure card only, which names the part
-too (`failureText`). A Protect part that failed, and a backup that kept nothing, keep one card a
-day. A Jamf Pro part the operator turned off, with it a Protect part held for the same storage
-(unless config.yaml allows it and only this Mac's Confirm is missing), and a Protect export with
-nothing in it, are not missing. Exit codes do not follow the card.
+too (`failureText`). A Protect part that failed, and a backup that kept nothing while Jamf Pro waits
+for a choice or on a Jamf School workspace, keep one card a day. With the Jamf Pro part turned off
+and Protect held back every backup keeps nothing, which is a standing part too. A Jamf Pro part the
+operator turned off, and a Protect export with nothing in it, are not missing. Exit codes do not
+follow the card.
 
 **Backups that stopped arriving (3.0).** `BackupFreshness.item` is read at each refresh, for every
 workspace whichever is open, and shown under Needs attention as `AttentionCode.backupStale`; no run raises it and it is not in the

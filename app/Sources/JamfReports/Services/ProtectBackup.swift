@@ -218,12 +218,7 @@ enum ProtectBackup {
 
     /// The concern and how to allow it; the organization's storage policy decides, not the app.
     static func syncedStorageReason(place: String) -> String {
-        "this workspace is \(place)" + storageConcern
-    }
-
-    /// The end of `syncedStorageReason`, by which a skip for the storage alone is known.
-    static var storageConcern: String {
-        ", and a Protect backup contains action configurations with request headers and data-forwarding settings. If your organization's storage policy allows it, turn on Protect backups for this folder in Backups (\(SharedConfigPin.Key.protectBackupOnSyncedStorage.rawValue))"
+        "this workspace is \(place), and a Protect backup contains action configurations with request headers and data-forwarding settings. If your organization's storage policy allows it, turn on Protect backups for this folder in Backups (\(SharedConfigPin.Key.protectBackupOnSyncedStorage.rawValue))"
     }
 
     /// Where a Protect-connected workspace's backups sit on storage other Macs reach, and

@@ -1434,7 +1434,7 @@ struct CLIRunSignals: Sendable {
     /// code. `code` is jamf-cli's own, passed through for a failure (`RunOutcome.backup`).
     func finishBackup(
         code: Int32, keptNothing: Bool, failureDetail: String?,
-        missing: CLIBridge.MissingPart? = nil, failureCause: RunFailureCause? = nil
+        missing: CLIBridge.MissingPart?, failureCause: RunFailureCause? = nil
     ) async -> RunOutcome {
         let outcome = RunOutcome.backup(
             code: code, keptNothing: keptNothing, incomplete: honesty.incomplete)

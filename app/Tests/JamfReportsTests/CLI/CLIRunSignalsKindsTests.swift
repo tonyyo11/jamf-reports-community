@@ -83,7 +83,8 @@ final class CLIRunSignalsKindsTests: XCTestCase {
         let signals = CLIRunSignals.begin(profile: profile, kind: .backup)
         if let partialLine { signals.honesty.observe(partialLine) }
         let outcome = await signals.finishBackup(
-            code: code, keptNothing: keptNothing, failureDetail: code == 0 ? nil : "failed")
+            code: code, keptNothing: keptNothing, failureDetail: code == 0 ? nil : "failed",
+            missing: nil)
         return (outcome, try status(.backup))
     }
 
@@ -91,7 +92,8 @@ final class CLIRunSignalsKindsTests: XCTestCase {
         let signals = CLIRunSignals.begin(profile: profile, kind: .backup)
 
         _ = await signals.finishBackup(
-            code: 1, keptNothing: true, failureDetail: "failed", failureCause: .serverUnreachable)
+            code: 1, keptNothing: true, failureDetail: "failed", missing: nil,
+            failureCause: .serverUnreachable)
 
         XCTAssertEqual(try status(.backup)["failure_cause"] as? String, "serverUnreachable")
     }

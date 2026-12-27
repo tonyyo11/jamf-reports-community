@@ -569,6 +569,25 @@ final class ProtectBackupTests: XCTestCase {
         XCTAssertTrue(reason.contains("protect.backup_on_synced_storage"), reason)
     }
 
+    /// A Protect part that failed, is incomplete or ran out of time is handed on as such, and is
+    /// not held back.
+    func test_backupRun_namesAProtectPartThatFellShort() async throws {
+        for (mode, says) in [
+            (ProtectMode.failed, "failed (exit 3)"), (.partial, "is incomplete"),
+            (.hang, "timed out"),
+        ] {
+            let ctx = try makeContext(config: connectedConfig, protect: mode)
+            let run = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: nil, protectTimeout: mode == .hang ? 1 : 60,
+                _testExecutable: ctx.stub) { _ in }
+            XCTAssertEqual(run.exit, 0)
+            XCTAssertEqual(
+                run.missing?.reason,
+                "the backup is missing a part. Jamf Protect: its backup \(says)")
+            XCTAssertEqual(run.missing?.isStanding, false, says)
+        }
+    }
+
     /// A run whose Jamf Pro part failed or is partial hands on the Protect part it lacks besides,
     /// and says whether anything is held back.
     func test_backupRun_aFailedRunNamesTheProtectPartItLacksToo() async throws {

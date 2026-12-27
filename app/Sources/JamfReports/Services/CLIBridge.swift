@@ -2775,10 +2775,9 @@ try await ReportEngine.inventoryCSV(
     }
 
     /// The part a backup lacks: one that waits for an answer, or a Protect part that failed or is
-    /// incomplete. Nil when nothing is missing, when Protect had nothing to export, and for a part
-    /// the operator turned off: with Jamf Pro backups off here, a Protect part held for the same
-    /// storage has its Needs attention item only, unless config.yaml allows it and this Mac has
-    /// not confirmed that.
+    /// incomplete. Nil when nothing is missing, when Protect had nothing to export, and for a
+    /// Jamf Pro part the operator turned off. With that part off and Protect held back every
+    /// backup keeps nothing: said once, like any part held back.
     nonisolated static func missingPart(
         pro: ProSkip?, protect: BackupProductResult?, keptFolder: Bool
     ) -> MissingPart? {
@@ -2788,18 +2787,16 @@ try await ReportEngine.inventoryCSV(
         let isTurnedOff = pro.map {
             !$0.isPartial && $0.reason != BackupProductResult.noJamfProReason
         } ?? false
-        let isHeldForStorage = protect?.reason?.hasSuffix(ProtectBackup.storageConcern) == true
         if isShort, let protect {
             parts.append("Jamf Protect: its backup \(shortText(protect))")
-        } else if let protect, protect.state == .skipped,
-                  !(isTurnedOff && isHeldForStorage) {
+        } else if let protect, protect.state == .skipped {
             parts.append("Jamf Protect: \(protect.reason ?? "skipped")")
         }
         guard !parts.isEmpty else { return nil }
         let lead = keptFolder ? "the backup is missing a part" : "the backup kept nothing"
         return MissingPart(
             reason: ([lead] + parts).joined(separator: ". "), keptFolder: keptFolder,
-            isStanding: keptFolder && !isShort)
+            isStanding: (keptFolder || isTurnedOff) && !isShort)
     }
 
     nonisolated private static func shortText(_ protect: BackupProductResult) -> String {

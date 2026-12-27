@@ -1004,21 +1004,27 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(try ctx.calls().count, 0)
     }
 
-    /// config.yaml allows the Protect part and this Mac has not confirmed it: with Jamf Pro turned
-    /// off nothing is kept, which is told although a plain "no" for this storage is not.
-    func test_backupRun_saysThatAProtectBackupWaitsForAConfirmWhenJamfProIsOff() async throws {
-        for (allowed, isTold) in [(true, true), (false, false)] {
+    /// With Jamf Pro turned off and Protect not allowed for this storage, or allowed and not
+    /// confirmed on this Mac, every backup keeps nothing: told, and once.
+    func test_backupRun_saysThatNothingIsKeptWithJamfProOffAndProtectHeldBack() async throws {
+        for (allowed, reason) in [
+            (true, "protect.backup_on_synced_storage in the shared config.yaml is not confirmed"),
+            (false, "turn on Protect backups for this folder in Backups"),
+        ] {
             let ctx = try makeContext(
                 config: shared + "backup:\n  pro_on_synced_storage: false\n"
                     + "protect:\n  enabled: true\n  profile: \"protect-login\"\n"
                     + "  backup_on_synced_storage: \(allowed)\n")
             let run = try await CLIBridge().backupRun(
                 profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub) { _ in }
+            XCTAssertEqual(run.exit, 0)
             XCTAssertNil(run.folder)
-            XCTAssertEqual(
-                run.missing?.reason.contains(
-                    "protect.backup_on_synced_storage in the shared config.yaml is not confirmed"),
-                isTold ? true : nil, "\(String(describing: run.missing))")
+            let missing = try XCTUnwrap(run.missing)
+            XCTAssertTrue(
+                missing.reason.hasPrefix("the backup kept nothing. Jamf Protect: "), missing.reason)
+            XCTAssertTrue(missing.reason.contains(reason), missing.reason)
+            XCTAssertTrue(missing.isStanding)
+            XCTAssertFalse(run.hasNoHeldPart)
         }
     }
 
@@ -1038,10 +1044,6 @@ final class ProBackupTests: XCTestCase {
             "the backup kept nothing. Jamf Pro: needs a choice. Jamf Protect: not allowed here")
         XCTAssertEqual(
             reason(declined, skipped), "the backup kept nothing. Jamf Protect: not allowed here")
-        XCTAssertNil(
-            reason(declined, BackupProductResult(
-                state: .skipped, reason: ProtectBackup.syncedStorageReason(place: "on OneDrive"))),
-            "no card at every run for a decision about this storage")
         let school = CLIBridge.ProSkip(
             reason: BackupProductResult.noJamfProReason, isPartial: false)
         XCTAssertEqual(
@@ -1053,9 +1055,10 @@ final class ProBackupTests: XCTestCase {
             "the backup kept nothing. Jamf Protect: its backup timed out")
     }
 
-    /// Only a part held back by a setting or an open choice is told once; a failed one, and a
-    /// backup that kept nothing, are told each day.
-    func test_missingPart_isStandingOnlyForAHeldPartOfAKeptBackup() {
+    /// A part held back by a setting or an open choice is told once; a failed one, and a backup
+    /// that kept nothing while Jamf Pro waits for a choice, are told each day.
+    func test_missingPart_isStandingForAHeldPartUnlessAnAnswerIsAwaitedAndNothingWasKept() {
+        let declined = CLIBridge.ProSkip(reason: "turned off", isPartial: false)
         let asking = CLIBridge.ProSkip(reason: "needs a choice", isPartial: true)
         let skipped = BackupProductResult(state: .skipped, reason: "not allowed here")
         let saved = BackupProductResult(state: .ok, exitCode: 0, objectCounts: ["plans": 2])
@@ -1063,6 +1066,7 @@ final class ProBackupTests: XCTestCase {
         for (pro, protect, kept, standing) in [
             (nil, skipped, true, true), (asking, saved, true, true),
             (nil, failed, true, false), (asking, skipped, false, false),
+            (declined, skipped, false, true), (declined, failed, false, false),
         ] as [(CLIBridge.ProSkip?, BackupProductResult, Bool, Bool)] {
             let part = CLIBridge.missingPart(pro: pro, protect: protect, keptFolder: kept)
             XCTAssertEqual(part?.isStanding, standing, "\(String(describing: part))")

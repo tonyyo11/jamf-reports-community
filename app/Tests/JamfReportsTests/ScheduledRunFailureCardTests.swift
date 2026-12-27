@@ -293,12 +293,13 @@ final class ScheduledRunFailureCardTests: XCTestCase {
     /// A failed run sends one card, so that card names the part the backup lacks besides, on the
     /// day the run began; and a failed run that had the part ends the standing reason.
     func testAFailedBackupsCardNamesThePartAndEndsAStandingReason() async throws {
+        let now = Date()
         let part = missing("the backup is missing a part. Jamf Protect: not confirmed")
         func backup(
-            code: Int32, _ part: CLIBridge.MissingPart?, startedAt: Date = Date()
+            code: Int32, _ part: CLIBridge.MissingPart?, daysAgo: Double = 0
         ) async -> Int {
             var signals = CLIRunSignals.begin(profile: profile, kind: .backup)
-            signals.startedAt = startedAt
+            signals.startedAt = now.addingTimeInterval(-daysAgo * 86_400)
             _ = await signals.finishBackup(
                 code: code, keptNothing: false, failureDetail: code == 0 ? nil : "it failed.",
                 missing: part)
@@ -317,8 +318,14 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         XCTAssertEqual(had, 3)
         let back = await backup(code: 0, part)
         XCTAssertEqual(back, 4, "held back again")
-        let dayBefore = await backup(code: 7, nil, startedAt: Date(timeIntervalSinceNow: -86_400))
+        let dayBefore = await backup(code: 7, nil, daysAgo: 1)
         XCTAssertEqual(dayBefore, 5, "a card for the day the run began, not the day it ended")
+        // The same for a part that failed beside a backup that did not.
+        let short = missing("its backup failed", standing: false)
+        let today = await backup(code: 0, short)
+        XCTAssertEqual(today, 6)
+        let before = await backup(code: 0, short, daysAgo: 1)
+        XCTAssertEqual(before, 7)
     }
 
     /// The short card is not the one that gives the reason: that one follows once it may be sent.
@@ -396,6 +403,9 @@ final class ScheduledRunFailureCardTests: XCTestCase {
                 return .collected
             })
         XCTAssertEqual(try runLogs().components(separatedBy: said).count - 1, 2)
+        _ = await CLIRunSignals.begin(profile: profile, kind: .backup).finishBackup(
+            code: 0, keptNothing: false, failureDetail: nil, missing: missing("not confirmed"))
+        XCTAssertEqual(try runLogs().components(separatedBy: said).count - 1, 3)
         XCTAssertEqual(WebhookCapture.posted.count, 1, "nothing more was sent")
     }
 
