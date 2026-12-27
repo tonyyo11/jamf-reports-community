@@ -95,8 +95,8 @@ struct MistypedPath: Equatable, Sendable {
 
         private func problem(of typed: String) -> Problem? {
             let isBlock = document?.parseNotes.contains {
-                if case .blockScalar(let name, _) = $0.kind { return name == key }
-                return false
+                guard case .blockScalar(let name, let sign) = $0.kind else { return false }
+                return name == key && sign == typed  // the value read, not the last line like it
             }
             if isBlock == true { return .notOnItsLine }
             guard let first = typed.first, let last = typed.last else { return nil }

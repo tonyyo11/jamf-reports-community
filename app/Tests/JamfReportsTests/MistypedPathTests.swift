@@ -105,6 +105,62 @@ final class MistypedPathTests: XCTestCase {
                  ["retention", "archive_dir"]), 4)
     }
 
+    /// A block value is refused where it is the value read, and nowhere else.
+    func testABlockValueCountsOnlyWhereItIsRead() {
+        let twice = "jamf_cli:\n  data_dir: |\n    old\n  data_dir: live\n"
+        XCTAssertNil(MistypedPath.find(["jamf_cli", "data_dir"], in: twice))
+        let last = "jamf_cli:\r\n  data_dir: live\r\n  data_dir: |\r\n    old\r\n"
+        let found = MistypedPath.find(["jamf_cli", "data_dir"], in: last)
+        XCTAssertEqual(found?.problem, .notOnItsLine)
+        XCTAssertEqual(found?.line, 3)
+    }
+
+    func testABlockValueRefusesOnlyItsOwnSection() {
+        let text = "output:\n  archive_dir: |\n    old\nretention:\n  archive_dir: kept\n"
+        XCTAssertNil(MistypedPath.find(["retention", "archive_dir"], in: text))
+        XCTAssertEqual(
+            MistypedPath.find(["output", "archive_dir"], in: text)?.problem, .notOnItsLine)
+    }
+
+    /// A line that looks like the key, and is not read as it, takes no refusal away.
+    func testTextInsideABlockValueIsNotTheKey() {
+        let text = "jamf_cli:\n  data_dir: |\n    data_dir: /x\n"
+        XCTAssertEqual(
+            MistypedPath.find(["jamf_cli", "data_dir"], in: text)?.problem, .notOnItsLine)
+    }
+
+    func testACopyIndentedWithATabIsNotTheKey() {
+        let text = "jamf_cli:\n  data_dir: |\n    old\n\tdata_dir: /x\n"
+        XCTAssertEqual(
+            MistypedPath.find(["jamf_cli", "data_dir"], in: text)?.problem, .notOnItsLine)
+    }
+
+    /// Every form of a block value the app reads as the folder is refused, for every folder key,
+    /// whatever stands below it. A form taken out of this table is a folder nobody typed.
+    func testEveryFormOfABlockValueIsRefused() {
+        let signs = ["|", ">", "|-", ">-", "|+", ">+", "|2", ">2", "|2-", ">+1", "| # why"]
+        for path in MistypedPath.defaults.keys {
+            let (section, key) = (path[0], path[1])
+            let below = [
+                "", "    old\n", "\n    old\n\n", "    \(key): /x\n", "    \(key) /x\n",
+                "    - \(key): /x\n", "    a: {\(key): /x}\n", "    # \(key): /x\n",
+                "    old\n\t\(key): /x\n", "    old\n\(key): /x\n", "    old\n\(key) /x\n",
+                "    old\n  other:\n    \(key): /x\n", "    old\n   \(key): /x\n",
+                "    old\n\"\(section)\":\n  \(key): /x\n", "    old\nother:\n  \(key): /x\n"
+            ]
+            for sign in signs {
+                for rest in below {
+                    let text = "\(section):\n  \(key): \(sign)\n\(rest)"
+                    for typed in [text, text.replacingOccurrences(of: "\n", with: "\r\n")] {
+                        XCTAssertEqual(
+                            MistypedPath.find(path, in: typed)?.problem, .notOnItsLine,
+                            typed.debugDescription)
+                    }
+                }
+            }
+        }
+    }
+
     /// Another section's key of the same name is not this one's loss.
     func testAMistypedKeyRefusesOnlyItsOwnSection() {
         let text = "retention:\n\tarchive_dir: old\noutput:\n  output_dir: R\n"
