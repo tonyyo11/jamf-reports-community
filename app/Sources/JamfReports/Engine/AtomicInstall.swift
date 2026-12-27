@@ -157,13 +157,23 @@ enum AtomicInstall {
     /// Removes the entry `final` took the place of, now under a hidden name. A real folder is
     /// judged once more: with a file that came in after the first look, or one that cannot be
     /// removed, it is kept as `<name>.recovered-<stamp>`, and that place is returned. A link or a
-    /// file that cannot be removed keeps the hidden name, which is returned.
+    /// file that cannot be removed was to go: it keeps the hidden name, which is returned, so a
+    /// sweep can take it where one runs. `isFolder` is the test seam.
     static func discardReplaced(
-        _ old: URL, by final: URL, _ replaceable: (URL, URL) -> Bool
+        _ old: URL, by final: URL, isFolder: (URL) -> Bool = isRealFolder,
+        _ replaceable: (URL, URL) -> Bool
     ) -> URL? {
-        guard isRealFolder(old) else {
-            guard isEntry(old) || hasGone(old) else { return recover(old, of: final) }
-            return discard(old) ? nil : old
+        guard isFolder(old) else {
+            // `unlink` refuses a folder, which this is when a share failed that one look.
+            if unlink(old.path) == 0 { return nil }
+            let failure = posixError()
+            if hasGone(old) { return nil }
+            var info = stat()
+            guard lstat(old.path, &info) == 0, (info.st_mode & S_IFMT) != S_IFDIR else {
+                return recover(old, of: final)
+            }
+            logLeft(old.lastPathComponent, failure)
+            return old
         }
         let judged = RunManifest.entries(of: old)?.map(\.lastPathComponent) ?? []
         guard replaceable(old, final) else { return recover(old, of: final) }
@@ -433,7 +443,7 @@ enum AtomicInstall {
     }
 
     private static func logLeft(_ name: String, _ error: any Error) {
-        let text = "\(name) could not be removed or checked: \(error.localizedDescription)"
+        let text = "\(name) could not be removed or checked: \(error.englishDescription)"
         AppLogger.collect.error("AtomicInstall: \(text, privacy: .private)")
     }
 
@@ -493,7 +503,7 @@ enum AtomicInstall {
             try handle.close()
             guard renameat(folder, staged, folder, name) == 0 else { throw posixError() }
         } catch {
-            discard(staged, inFolder: folder)
+            if unlinkat(folder, staged, 0) != 0, errno != ENOENT { logLeft(staged, posixError()) }
             throw error
         }
     }

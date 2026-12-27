@@ -588,6 +588,21 @@ final class CSVFolderTests: XCTestCase {
         }
     }
 
+    /// A share can fail one look at the folder the swap took out: it is then not taken for a link
+    /// or a file, and nothing in it is lost.
+    func testAReplacedFolderAShareDidNotShowIsKept() throws {
+        try withArchive(holding: []) { _, held, _ in
+            let old = AtomicInstall.stagedURL(for: held, isDirectory: true)
+            try FileManager.default.createDirectory(at: old, withIntermediateDirectories: true)
+            try "late".write(
+                to: old.appendingPathComponent("late.csv"), atomically: true, encoding: .utf8)
+            let kept = try XCTUnwrap(AtomicInstall.discardReplaced(
+                old, by: held, isFolder: { _ in false }) { _, _ in true })
+            XCTAssertTrue(kept.lastPathComponent.hasPrefix("report_csv.recovered-"), kept.path)
+            XCTAssertEqual(try names(in: kept), ["late.csv"])
+        }
+    }
+
     /// Another Mac adds a file to the run's folder, or writes one again, while it is copied: the
     /// copy may be of neither state, so nothing changes.
     func testAFolderThatChangesDuringTheCopyIsNotArchived() throws {
