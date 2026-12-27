@@ -74,7 +74,7 @@ struct TickEnvironment: Sendable {
     }
 }
 
-/// The bundled agent's entry: `JamfReports --tick [--now <label>]`.
+/// The bundled agent's entry: `Junco --tick [--now <label>]`.
 /// Exit 0 unless the lock or a tick-state stamp cannot be written, 75 when another run holds
 /// the lock. Each schedule's own outcome lands in its Run History record, and a lock or stamp
 /// failure in a "Background item" record (`TickFailureLog`). With `--now` the code is the named

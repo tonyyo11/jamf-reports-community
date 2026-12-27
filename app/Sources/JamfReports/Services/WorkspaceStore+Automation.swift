@@ -1391,7 +1391,7 @@ extension WorkspaceStore {
     nonisolated static let automaticCollectsRunning = Mutex(0)
 
     /// One-click "Run now" for a failing/overdue managed row on the
-    /// Automation Health card. Spawns `JamfReports --tick --now <label>`
+    /// Automation Health card. Spawns `Junco --tick --now <label>`
     /// (`TickRunner.spawnNow`) so the run records under its real label, under
     /// the same lock and recorder as a scheduled wake.
     /// Returns whether the spawn itself was accepted — NOT whether the

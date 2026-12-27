@@ -130,6 +130,34 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   Doctor from the banner; it says what to change. For a Protect only workspace, connect Protect
   again in Data Sources under the workspace's own name, which the form fills in.
 
+### Going back to 2.12.0
+
+Installing 2.12.0 over 3.0 is not enough. The background item can still start `Junco.app`, even
+if nobody opened 3.0, since a restart alone can move it there. Scheduled runs then stay on 3.0,
+and once `Junco.app` is removed none starts, also after another restart. Do all of these steps:
+
+1. In each account that had scheduled runs, write down your own schedules: step 3 removes them.
+2. Install the 2.12.0 package, then remove `/Applications/Junco.app`. While it stays, the next
+   `jamf-reports` command moves scheduled runs to 3.0 again.
+3. In each of those accounts, open the app, turn off **Manage automation** and remove your own
+   schedules. Quit the app and open it again.
+4. Set the schedules up again in each account, then restart the Mac. Runs do not start before
+   the restart.
+5. In each account, check what the background item starts. The line must name
+   `Contents/MacOS/JamfReports`, not `Contents/MacOS/Junco`:
+
+   ```zsh
+   launchctl print gui/$(id -u)/com.github.tonyyo11.jamf-reports-community.tick \
+     | grep 'program identifier'
+   ```
+
+A `jamf-reports` command you had installed still points into `Junco.app`, so it fails once that
+is removed. Point it at the app again:
+
+```zsh
+sudo ln -sfn /Applications/JamfReports.app/Contents/MacOS/JamfReports /usr/local/bin/jamf-reports
+```
+
 ## What can break automation
 
 **Do this before you upgrade a fleet:**
@@ -145,15 +173,18 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
    another Mac reads Partial in Run History, and its card can still say Success.)
 6. In a script or policy that names `/Applications/JamfReports.app`, change `JamfReports.app` to
    `Junco.app`, keep the rest of the path, and check that the new path is there. The
-   link at the old name does not last: it goes when an
-   administrator who has had scheduled runs set up opens Junco. It stays on a Mac where the app
+   link at the old name does not last: it goes when an administrator who has had scheduled runs
+   set up opens Junco, or runs a `jamf-reports` command other than `verify`, help and
+   `--version` from the new path. From then on a call to the old path fails. It stays on a Mac
+   where the app
    sees that another account has used it, cannot look into a home folder, or finds a second account
    where a configuration profile sets the workspace folder. There it stays until an administrator
    removes it, which is safe once the background item of every account that had scheduled runs has
    moved ([how to check](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)).
    It also stays while the account that opens Junco still uses the old name: the `jamf-reports`
    command link points into `JamfReports.app`, or a file in its `~/Library/LaunchAgents` names it
-   or cannot be read. Once none of those is left, opening Junco removes the link.
+   or cannot be read. Once none of those is left, opening Junco, or such a command, removes the
+   link.
 7. A folder line in `config.yaml` that is typed and not read as typed is now refused. 2.12 did not
    refuse it. For most of these it counted the line as not set and used the default folder. With
    quotes that do not match, or a number in `retention.archive_dir`, it used a folder named after
@@ -177,6 +208,11 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
    `config.yaml` before you save anything on the Config screen. A save there can remove the line, or
    keep a stray quote as part of the folder name, and the app then no longer reports it.
 
+8. The program inside the app is now `Junco`, so that is the name it runs under. Change a rule
+   that finds it by name: `pgrep`, `pkill`, a log filter, or an allow-list keyed on the file name
+   or path. The old path, `Contents/MacOS/JamfReports`, is a link to the program and keeps working,
+   and the signing identity is unchanged.
+
 ### The app no longer runs as root
 
 The app and the command line refuse to run as root and exit 1. Jamf policies run as root, so
@@ -186,7 +222,7 @@ change the command:
 user=$(stat -f %Su /dev/console)
 [ "$user" != root ] || { echo "No one is logged in."; exit 1; }
 launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
-  /Applications/Junco.app/Contents/MacOS/JamfReports collect --profile <profile>
+  /Applications/Junco.app/Contents/MacOS/Junco collect --profile <profile>
 ```
 
 `jamf-reports help`, `--help`, `-h` and `--version` work as root. `--version` is new in 3.0 (it
@@ -260,7 +296,7 @@ user=$(stat -f %Su /dev/console)
 [ "$user" != root ] || { echo "No one is logged in."; exit 1; }
 jr() {
   launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
-    /Applications/Junco.app/Contents/MacOS/JamfReports "$@"
+    /Applications/Junco.app/Contents/MacOS/Junco "$@"
 }
 jr collect --profile my-tenant
 rc=$?

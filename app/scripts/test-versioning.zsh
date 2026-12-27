@@ -307,6 +307,27 @@ wired scripts/release.sh jr_artifact_path jr_release_channel jr_release_flag
 expect "scripts/release.sh does not hardcode RELEASE=1 for the build" no "$(
   grep -qE '^[^#]*RELEASE=1' "${APP_DIR}/scripts/release.sh" && echo yes || echo no)"
 
+# The bundle layout checks too: no build or packaging script runs in CI, so a call taken out of
+# one would leave every other check green.
+# checks_layout <script> <function...>
+checks_layout() {
+  local script="$1" file="${APP_DIR}/$1" fn
+  shift
+  expect "$script sources lib/bundle-layout.zsh" yes "$(
+    grep -qE '^[[:space:]]*source .*lib/bundle-layout\.zsh' "$file" && echo yes || echo no)"
+  for fn in "$@"; do
+    expect "$script runs $fn" yes "$(
+      grep -qE "^[[:space:]]*${fn} .*\|\| exit 1" "$file" && echo yes || echo no)"
+  done
+}
+checks_layout build-app.sh jr_verify_layout jr_verify_seal
+checks_layout build-pkg.sh jr_verify_layout jr_verify_seal
+checks_layout scripts/package-dmg.sh jr_verify_layout jr_verify_seal
+checks_layout scripts/sign-release.sh jr_verify_layout
+expect "build-app.sh names Junco as CFBundleExecutable" yes "$(
+  grep -A1 -F '<key>CFBundleExecutable</key>' "${APP_DIR}/build-app.sh" \
+    | grep -qF '<string>Junco</string>' && echo yes || echo no)"
+
 # --- Summary -------------------------------------------------------------------
 total=$((passed + failed))
 if (( failed > 0 )); then

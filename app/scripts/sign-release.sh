@@ -19,6 +19,10 @@ echo "Signing app bundle at: $APP_PATH"
 echo "Using identity: $DEVELOPER_ID_APP"
 echo
 
+# shellcheck source-path=SCRIPTDIR source=lib/bundle-layout.zsh
+source "$(cd -- "$(dirname -- "$0")" && pwd -P)/lib/bundle-layout.zsh"
+jr_verify_layout "$APP_PATH" || exit 1
+
 # Verify identity exists in keychain
 if ! security find-identity -p codesigning | grep -q "$DEVELOPER_ID_APP"; then
   echo "✗ Identity not found in keychain: $DEVELOPER_ID_APP" >&2
@@ -67,7 +71,7 @@ codesign \
   --timestamp \
   --entitlements "$(cd -- "$(dirname -- "$0")/.." && pwd -P)/JamfReports.entitlements" \
   --sign "$DEVELOPER_ID_APP" \
-  "$APP_PATH/Contents/MacOS/JamfReports"
+  "$APP_PATH/Contents/MacOS/Junco"
 
 # Verify signature
 echo

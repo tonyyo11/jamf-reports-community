@@ -29,7 +29,7 @@ enum CLIInstaller {
         case leftAlone(path: String, pointsTo: String)
     }
 
-    /// The binary the symlink points at: `.../Junco.app/Contents/MacOS/JamfReports`
+    /// The binary the symlink points at: `.../Junco.app/Contents/MacOS/Junco`
     /// in a bundle, or the built executable in dev. Symlinks resolved so the link
     /// target is stable.
     static func sourceBinary() -> URL? {
@@ -162,8 +162,8 @@ enum CLIInstaller {
 
     /// Whether a link pointing at `target` was made by this app: it points into a bundle's
     /// `Contents/MacOS`, and that bundle has our identifier, or no identifier can be read, nothing
-    /// is there any more and the file is named as our executable is (the app was moved or
-    /// deleted). A link to a folder or into another app is not ours.
+    /// is there any more and the file is named as our executable is, or was before 3.0 (the app
+    /// was moved or deleted). A link to a folder or into another app is not ours.
     static func isOurs(
         target: URL, executableName: String, bundleIdentifier: String?
     ) -> Bool {
@@ -178,7 +178,9 @@ enum CLIInstaller {
         if let bundleIdentifier, let found = identifier(inContents: contents) {
             return found == bundleIdentifier
         }
-        return isGone(resolved.path) && resolved.lastPathComponent == executableName
+        return isGone(resolved.path)
+            && [executableName, ProductName.formerExecutableName]
+                .contains(resolved.lastPathComponent)
     }
 
     /// Only what the system says is not there: a permission error leaves it unknown, not gone.

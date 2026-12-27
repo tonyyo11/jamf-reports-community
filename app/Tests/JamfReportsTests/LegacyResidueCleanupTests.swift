@@ -637,6 +637,22 @@ final class LegacyPlistRetireTests: XCTestCase {
         XCTAssertFalse(exists(url))
     }
 
+    /// A file from before 3.0 names the old program, which is a link to the running one now.
+    func testAProgramNamedThroughTheInBundleLinkIsOurs() throws {
+        let real = base.appendingPathComponent("Junco.app/Contents/MacOS/Junco")
+        try FileManager.default.createDirectory(
+            at: real.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data().write(to: real)
+        let former = real.deletingLastPathComponent().appendingPathComponent("JamfReports")
+        try FileManager.default.createSymbolicLink(
+            atPath: former.path, withDestinationPath: "Junco")
+        let url = try plist(program: former.path)
+        LegacyResidueCleanup.retireAfterSuccess(
+            label: label, enabled: true,
+            cadence: "Daily 06:00", deps: deps(own: real.path))
+        XCTAssertFalse(exists(url))
+    }
+
     /// The tick must run what the file runs, or retiring the file changes when the schedule
     /// fires: a time the app cannot read, an hourly or a Month-keyed file imported as a daily
     /// or monthly time, or one edited since.

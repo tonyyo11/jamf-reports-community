@@ -24,7 +24,7 @@ The app never uses administrator rights. If `/usr/local/bin` isn't writable by
 your account, the button shows the exact command to run yourself, for example:
 
 ```sh
-sudo mkdir -p '/usr/local/bin' && sudo ln -sn '/Applications/Junco.app/Contents/MacOS/JamfReports' '/usr/local/bin/jamf-reports'
+sudo mkdir -p '/usr/local/bin' && sudo ln -sn '/Applications/Junco.app/Contents/MacOS/Junco' '/usr/local/bin/jamf-reports'
 ```
 
 The app replaces only a link of its own. Anything else at that name is left alone,

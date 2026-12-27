@@ -32,6 +32,8 @@ set -euo pipefail
 SCRIPT_DIR="$(cd -- "$(dirname -- "$0")" && pwd -P)"
 # shellcheck source-path=SCRIPTDIR source=lib/versioning.zsh
 source "${SCRIPT_DIR}/lib/versioning.zsh"
+# shellcheck source-path=SCRIPTDIR source=lib/bundle-layout.zsh
+source "${SCRIPT_DIR}/lib/bundle-layout.zsh"
 
 readonly REQUESTED_VERSION="${1:-}"
 APP_PATH_RAW="$(cd -- "$(dirname -- "$0")/../build/Junco.app" && pwd -P)"
@@ -94,6 +96,8 @@ mkdir -p -- "$STAGING_DIR"
 # Copy app to staging
 echo "→ Copying app to staging..."
 cp -a "$APP_PATH" "$STAGING_DIR/"
+jr_verify_layout "$STAGING_DIR/Junco.app" || exit 1
+jr_verify_seal "$STAGING_DIR/Junco.app" || exit 1
 
 # Create Applications symlink
 echo "→ Creating Applications symlink..."

@@ -13,6 +13,9 @@ functions -c jr_ps jr_ps_real 2>/dev/null
 # This Mac's own processes must not decide a case: a copy of the app may be running on it.
 jr_ps_stub() { print -rl -- launchd JamfReportsHelper Junco; }
 functions -c jr_ps_stub jr_ps
+# The process table as it is, for the one child a case started: another copy of the app running
+# on this Mac must not answer for it.
+jr_ps_child() { /bin/ps -o ucomm= -p $running; }
 
 readonly TEAM=TEAMABCDEF
 failures=0
@@ -201,6 +204,9 @@ check "another app at the old name stays" is_app "$old"
 check "another app at the old name: nothing is left held" holding_is_empty
 check "another app at the old name is logged" logged "not our app"
 
+check "the real process list names a running program" \
+  test -n "$(jr_ps_real | grep -x 'zsh[[:space:]]*')"
+
 # A run under way keeps its app until the next install. This shell holds the file as one would,
 # and nothing is moved.
 beside() { fresh_root; make_app "$old"; make_app "$new"; }
@@ -227,7 +233,7 @@ check "a running old app is logged" logged "is running, ${old} left"
 # `lsof` says nothing, with the same status, for a process it cannot look into: the real process
 # table is the second sign, by the program file's name and not the one the process gives itself.
 jr_lsof() { return 1; }
-functions -c jr_ps_real jr_ps 2>/dev/null
+functions -c jr_ps_child jr_ps
 run
 functions -c jr_ps_stub jr_ps
 kill $running
@@ -236,6 +242,33 @@ check "a running old app that lsof does not see stays" is_app "$old"
 check "a running old app that lsof does not see is logged" \
   logged "a program named JamfReports is running, ${old} left"
 functions -c jr_lsof_real jr_lsof
+
+# A copy of the new layout at the old name: its program is `Junco`, reached through the link, and
+# that is the name the process table shows.
+beside
+rm "$old/Contents/MacOS/JamfReports"
+print -r -- '#include <unistd.h>
+int main(void) { sleep(20); return 0; }' \
+  | /usr/bin/clang -x c - -o "$old/Contents/MacOS/Junco" || exit 1
+ln -s Junco "$old/Contents/MacOS/JamfReports"
+(exec -a other-name "$old/Contents/MacOS/JamfReports" --tick) &
+running=$!
+sleep 1
+jr_lsof() { return 1; }
+functions -c jr_ps_child jr_ps
+run
+check "a running program behind the in-bundle link stays" is_app "$old"
+check "a running program behind the in-bundle link is logged" \
+  logged "a program named Junco is running, ${old} left"
+# By `lsof` alone: it follows the link to the program that is mapped.
+functions -c jr_lsof_real jr_lsof
+jr_ps() { print -r -- launchd; }
+run
+functions -c jr_ps_stub jr_ps
+kill $running
+wait $running 2>/dev/null
+check "lsof sees a program behind the in-bundle link" is_app "$old"
+check "lsof's answer is logged" logged "the old app is running, ${old} left"
 
 # The link goes in while the copy is still there, so a delete cut short leaves the runs a way in.
 beside
@@ -695,6 +728,18 @@ check "a rename with no link: the holding folder is kept" holding_is_kept
 run
 check "a later install makes the link" is_link_to "$old" Junco.app
 check "a later install: nothing is left held" holding_is_empty
+
+# The link failing twice running still leaves the sign that a third install reads.
+fresh_root
+make_app "$old"
+function /bin/ln { return 1; }
+run
+run
+unfunction /bin/ln
+check "two links that fail: the holding folder is kept" holding_is_kept
+run
+check "a third install makes the link" is_link_to "$old" Junco.app
+check "a third install: nothing is left held" holding_is_empty
 
 renamed_then_restarted
 function /bin/ln { return 1; }

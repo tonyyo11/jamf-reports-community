@@ -1,6 +1,6 @@
 #!/bin/zsh
 # The launchd spawn constraint on the bundled tick agent's plist (SpawnConstraint key, honored
-# from macOS 14): launchd starts Contents/MacOS/JamfReports for the tick only when its code
+# from macOS 14): launchd starts Contents/MacOS/Junco for the tick only when its code
 # signature carries the team and signing identifier the release was built with. build-app.sh adds
 # it when it signs with a real identity and never for an ad-hoc build, so a source build with
 # its own team or none still runs its tick. scripts/test-spawn-constraint.zsh covers it in CI.
@@ -82,7 +82,7 @@ jr_verify_spawn_constraint() {
   if [[ -z "$team" || -z "$identifier" ]]; then
     echo "✗ spawn constraint: the tick plist has no complete SpawnConstraint" >&2; return 1
   fi
-  info="$(codesign -dvv "$app/Contents/MacOS/JamfReports" 2>&1)"
+  info="$(codesign -dvv "$app/Contents/MacOS/Junco" 2>&1)"
   if ! printf '%s\n' "$info" | grep -qx "TeamIdentifier=${team}" \
      || ! printf '%s\n' "$info" | grep -qx "Identifier=${identifier}"; then
     echo "✗ the signed executable does not match the tick agent's SpawnConstraint" >&2

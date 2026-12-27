@@ -270,7 +270,7 @@ entirely, so a Mac with automation fully off carries no background item at all.
 Inspect the registration from Terminal:
 
 ```bash
-sfltool dumpbtm | grep -A12 JamfReports
+sfltool dumpbtm | grep -A12 "jamf-reports-community.tick"
 ```
 
 This shows one item of type `app`/agent, pointing at

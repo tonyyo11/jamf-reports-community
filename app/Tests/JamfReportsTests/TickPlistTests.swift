@@ -28,8 +28,8 @@ final class TickPlistTests: XCTestCase {
             PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
         XCTAssertEqual(plist["Label"] as? String,
                        "com.github.tonyyo11.jamf-reports-community.tick")
-        XCTAssertEqual(plist["BundleProgram"] as? String, "Contents/MacOS/JamfReports")
-        XCTAssertEqual(plist["ProgramArguments"] as? [String], ["JamfReports", "--tick"])
+        XCTAssertEqual(plist["BundleProgram"] as? String, "Contents/MacOS/Junco")
+        XCTAssertEqual(plist["ProgramArguments"] as? [String], ["Junco", "--tick"])
         XCTAssertEqual(plist["StartInterval"] as? Int, 300)
         XCTAssertEqual(TickLock.wakeInterval, 300, "the app's copy of StartInterval")
         XCTAssertEqual(plist["RunAtLoad"] as? Bool, true)
