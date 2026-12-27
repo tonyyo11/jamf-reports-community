@@ -275,9 +275,12 @@ enum ConfigDoctorService {
     }
 
     /// The one row for a config.yaml that did not load.
-    static func parseRow(detail: String, hint: String?) -> DoctorRow {
+    static func parseRow(
+        detail: String, hint: String?, title: String = L("Config could not be parsed"),
+        id: String = "config.parse"
+    ) -> DoctorRow {
         DoctorRow(
-            id: "config.parse", severity: .fail, title: L("Config could not be parsed"),
+            id: id, severity: .fail, title: title,
             detail: detail, hint: hint)
     }
 

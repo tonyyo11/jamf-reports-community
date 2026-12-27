@@ -215,7 +215,7 @@ final class ScheduledRunRecorder: Sendable {
         case .linked?:
             nothingRan
                 ? ConfigLoader.undecodableText(error) : ConfigLoader.unreadableText(for: error)
-        case .fileNotFound?, .fileTooLarge?, .notRegularFile?, .encodingError?:
+        case .fileNotFound?, .fileTooLarge?, .notRegularFile?, .encodingError?, .folderNotListed?:
             ConfigLoader.unreadableText(for: error)
         case .decodeError(_, let underlying)?:
             underlying is YAMLCodec.CodecError ? ConfigLoader.unreadableText(for: error) : nil

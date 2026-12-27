@@ -655,10 +655,11 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     @TaskLocal static var unreadRecordIsNoGap = false
 
     static func read(profile: String, appSupport: URL) -> Stored {
-        // `isEntry` does not follow a link: one with nothing behind it is a pin that cannot be
-        // read, not a first sight, which an exclusive first pin could never replace.
+        // `isPresent` does not follow a link: one with nothing behind it is a pin that cannot be
+        // read, not a first sight, which an exclusive first pin could never replace. A name that
+        // cannot be looked at is one too.
         guard let url = storeURL(workspace: profile, appSupport: appSupport),
-              AtomicInstall.isEntry(url) else { return .absent }
+              ConfigLoader.isPresent(url) else { return .absent }
         return decoded(at: url)
     }
 
@@ -1344,11 +1345,15 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         // applies the pin, so `reading` below fails and every key reads as drifted.
         let sharedEnabled = ConfigLoader.sharedWorkspaceSwitch(workspace: workspace)
             .map { $0 != .disabled }
-        guard treatingAsShared || appliesTo(
+        let applies = appliesTo(
             sharedEnabled: sharedEnabled,
             onSharedStorage: CloudStorage.isSharedStorage(workspace, syncProbe: syncProbe),
             pinExists: hasPin(profile: profile, appSupport: appSupport))
-        else { return .local }
+        // Nothing says shared, and a folder that cannot be listed cannot say so: held, and never
+        // pinned from such a look. Only these two folders: a local workspace can lie for good
+        // under a parent that may be entered and not listed.
+        if !applies, storageUnread(workspace) { return .unreadable(.folderNotListed) }
+        guard treatingAsShared || applies else { return .local }
         switch reading(workspace: workspace, profile: profile) {
         case .success(let pin): return .readable(pin)
         case .failure(let reason): return .unreadable(reason)
@@ -1359,6 +1364,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         case changedSinceShown
         /// config.yaml cannot be read now, so there is no value to confirm; Config Doctor says why.
         case configUnreadable
+        /// The workspace's folder cannot be listed, so nothing can be checked, or pinned, now.
+        case folderNotListed
         /// The first-sight review cannot clear this key: its value is not the one shown, it is
         /// held or has drifted, or it is not listed.
         case reviewChanged(Key)
@@ -1388,6 +1395,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 L("config.yaml changed since the row was shown; reload Config Doctor and check again.")
             case .configUnreadable:
                 L("config.yaml cannot be read, so nothing was confirmed; Config Doctor says why.")
+            case .folderNotListed:
+                ConfigLoader.screenText(for: ConfigLoader.LoadError.folderNotListed)
             case .reviewChanged(let key):
                 L("\(key.rawValue) changed since the review was shown; reload Config Doctor and check again.")
             case .notShownWhole(let key):
@@ -1425,6 +1434,18 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         try confirm(profile: profile, drifts: drifts, appSupport: appSupport)
     }
 
+    /// Whether the workspace's folder, or the one it is in, cannot be listed, so that a look for
+    /// what marks it as shared proves nothing.
+    private static func storageUnread(_ workspace: URL) -> Bool {
+        [workspace, ProfileService.workspacesRoot()]
+            .contains { CloudStorage.isUnlisted($0.resolvingSymlinksInPath()) }
+    }
+
+    private static func unread(_ reason: ConfigLoader.LoadError) -> ConfirmError {
+        if case .folderNotListed = reason { return .folderNotListed }
+        return .configUnreadable
+    }
+
     /// Re-pins the drifts a person was shown, each only while config.yaml still holds the value
     /// that was shown: a peer's second edit after the row loaded stays drifted. A pin that cannot
     /// be read is replaced only when every key still matches. A local workspace is left alone.
@@ -1434,7 +1455,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         guard let workspace = ProfileService.workspaceURL(for: profile) else { return }
         let shared = sharedCurrent(profile: profile, workspace: workspace, appSupport: appSupport)
         // No value to compare with what the row showed, so nothing is confirmed.
-        if case .unreadable = shared, !drifts.isEmpty { throw ConfirmError.configUnreadable }
+        if case .unreadable(let reason) = shared, !drifts.isEmpty { throw unread(reason) }
         guard let current = shared.readable else { return }
         var pin: SharedConfigPin
         // The pin about to be written takes every key as the file holds it now, so a Confirm for
@@ -1541,13 +1562,14 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         }
         let switchState = ConfigLoader.sharedWorkspaceSwitch(workspace: workspace)
         if switchState == .unreadable { throw ConfirmError.configUnreadable }
+        if storageUnread(workspace) { throw ConfirmError.folderNotListed }
         if appliesTo(
             sharedEnabled: switchState.map { $0 != .disabled },
             onSharedStorage: CloudStorage.isSharedStorage(workspace), pinExists: false) {
             throw ConfirmError.seenAsShared
         }
         let now = check(profile: profile, appSupport: appSupport, persist: false)
-        if now.unreadableConfig != nil { throw ConfirmError.configUnreadable }
+        if let reason = now.unreadableConfig { throw unread(reason) }
         if pin.sharedEnabled == "true", now.drifts.contains(where: { $0.key == .sharedEnabled }) {
             throw ConfirmError.sharedSwitchChanged
         }
@@ -1595,7 +1617,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         guard !hasPin(profile: profile, appSupport: appSupport) else { return nil }
         let first = check(
             profile: profile, appSupport: appSupport, persist: false, treatingAsShared: true)
-        if first.unreadableConfig != nil { throw ConfirmError.configUnreadable }
+        if let reason = first.unreadableConfig { throw unread(reason) }
         guard let pin = first.pinned else { return nil }
         return (pin, TreatAsShared(held: first.drifts, review: first.review, pin: pin))
     }
@@ -1614,7 +1636,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             throw ConfirmError.changedSinceShown
         }
         let shared = sharedCurrent(profile: profile, workspace: workspace, appSupport: appSupport)
-        if case .unreadable = shared { throw ConfirmError.configUnreadable }
+        if case .unreadable(let reason) = shared { throw unread(reason) }
         guard let current = shared.readable,
               var pin = read(profile: profile, appSupport: appSupport).pin
         else { throw ConfirmError.changedSinceShown }
@@ -2042,7 +2064,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     static func hasPin(profile: String, appSupport: URL = AppSupport.directory()) -> Bool {
         if unsavedLook(profile: profile, appSupport: appSupport) != nil { return true }
         return storeURL(workspace: profile, appSupport: appSupport)
-            .map { AtomicInstall.isEntry($0) } ?? false
+            .map { ConfigLoader.isPresent($0) } ?? false
     }
 
     // MARK: - Folder overrides
@@ -2059,6 +2081,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         var logoPath = false
         /// Held because this Mac's record cannot be read, not because a key changed.
         var recordUnreadable = false
+        /// Held because the workspace's folder, or the one it is in, cannot be listed.
+        var foldersUnlisted = false
         var isEmpty: Bool { self == PathOverrides() }
 
         func union(_ other: PathOverrides) -> PathOverrides {
@@ -2071,10 +2095,31 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             merged.historyFile = historyFile || other.historyFile
             merged.logoPath = logoPath || other.logoPath
             merged.recordUnreadable = recordUnreadable || other.recordUnreadable
+            merged.foldersUnlisted = foldersUnlisted || other.foldersUnlisted
             return merged
         }
 
         init() {}
+
+        /// The keys these overrides are about.
+        static let keys: Set<Key> = [
+            .outputDir, .archiveDir, .dataDir, .historicalDir, .allowAbsolutePaths,
+            .htmlHistoryFile, .brandingLogoPath
+        ]
+
+        /// Every key held: the profiles of a workspace are found by listing.
+        static let unlisted: PathOverrides = {
+            var held = PathOverrides()
+            held.outputDir = true
+            held.archiveDir = true
+            held.dataDir = true
+            held.historicalDir = true
+            held.absolutePaths = true
+            held.historyFile = true
+            held.logoPath = true
+            held.foldersUnlisted = true
+            return held
+        }()
 
         init(_ check: Check) {
             outputDir = check.isDrifted(.outputDir)
@@ -2085,6 +2130,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             historyFile = check.isDrifted(.htmlHistoryFile)
             logoPath = check.isDrifted(.brandingLogoPath)
             recordUnreadable = check.pinUnreadable
+            if case .folderNotListed? = check.unreadableConfig { foldersUnlisted = true }
         }
     }
 
@@ -2142,24 +2188,20 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             onLine?(.init(timestamp: Date(), level: .warn, text: note))
         }
         let id = overrideID(workspace)
+        // Said beside what the pin itself says below: that is found by name, the folders are not.
+        if result.unreadableConfig == nil, folderUnlisted(result) {
+            sayOnce(unreadableConfigLine(profile: profile, reason: .folderNotListed), id, onLine)
+        }
         // One line with the reason, not a "confirm on this Mac" line per key: there is nothing
         // to confirm until the file reads.
         if let reason = result.unreadableConfig {
-            let line = unreadableConfigLine(profile: profile, reason: reason)
-            if announcements?.seen.withLock({ $0.insert("\(id)|\(line)").inserted }) ?? true {
-                AppLogger.collect.warning("\(line, privacy: .private)")
-                onLine?(.init(timestamp: Date(), level: .warn, text: line))
-            }
+            sayOnce(unreadableConfigLine(profile: profile, reason: reason), id, onLine)
             return result
         }
         // Every key is held for the same reason, so it is said once, not once per key, and not as
         // a change: none happened.
         if result.pinUnreadable {
-            let line = pinUnreadableLine(profile: profile)
-            if announcements?.seen.withLock({ $0.insert("\(id)|\(line)").inserted }) ?? true {
-                AppLogger.collect.warning("\(line, privacy: .private)")
-                onLine?(.init(timestamp: Date(), level: .warn, text: line))
-            }
+            sayOnce(pinUnreadableLine(profile: profile), id, onLine)
             AttentionLog.raise(.sharedConfigPinUnreadable, fixed: pinUnreadableItem)
             return result
         }
@@ -2189,6 +2231,16 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         return result
     }
 
+    /// One `[warn]` line for the workspace `id`, once in a run.
+    private static func sayOnce(
+        _ line: String, _ id: String, _ onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
+    ) {
+        guard announcements?.seen.withLock({ $0.insert("\(id)|\(line)").inserted }) ?? true
+        else { return }
+        AppLogger.collect.warning("\(line, privacy: .private)")
+        onLine?(.init(timestamp: Date(), level: .warn, text: line))
+    }
+
     /// `checkpoint` for a caller with no run of its own: its Needs attention item goes into the
     /// app's record, which is written only when the item comes or goes, since the caller may ask
     /// every hour and holds no lock.
@@ -2211,8 +2263,23 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
     private static func unreadableConfigLine(
         profile: String, reason: ConfigLoader.LoadError
     ) -> String {
-        "[warn] \(ConfigSchema.displayText(profile)): \(ConfigLoader.unreadableText(for: reason)). "
-            + "Shared settings use their safe values on this Mac until it reads"
+        let effect = if case .folderNotListed = reason {
+            "Shared settings this Mac cannot check use their safe values until it can"
+        } else {
+            "Shared settings use their safe values on this Mac until it reads"
+        }
+        return "[warn] \(ConfigSchema.displayText(profile)): "
+            + "\(ConfigLoader.unreadableText(for: reason)). \(effect)"
+    }
+
+    /// Whether the workspace's folder, or the one it is in, is why settings of `check` are held.
+    /// `check` finds a record by the workspace's name and lists nothing, so for a workspace with
+    /// one this asks.
+    static func folderUnlisted(_ check: Check) -> Bool {
+        if case .folderNotListed? = check.unreadableConfig { return true }
+        guard check.unreadableConfig == nil, !check.isLocal, let workspace = check.workspace
+        else { return false }
+        return profiles(forWorkspace: workspace) == nil
     }
 
     /// The run's one line for a pin this Mac cannot read. The product is the one setting with no
@@ -2262,7 +2329,7 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
            cached.unsaved == unsaved(cached.profiles) {
             return cached.overrides
         }
-        let candidates = profiles(forWorkspace: workspace)
+        guard let candidates = profiles(forWorkspace: workspace) else { return .unlisted }
         // A candidate with a pin is this Mac's profile for the folder; first-sight judgement
         // applies only when none has one (another folder name resolving here is not a profile).
         let pinned = candidates.filter { hasPin(profile: $0, appSupport: support) }
@@ -2274,6 +2341,8 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             let check = check(profile: profile, appSupport: support, persist: false)
             return merged.union(PathOverrides(check))
         }
+        // A look that failed is asked again: its answer has nothing that shows when it is over.
+        guard !overrides.recordUnreadable, !overrides.foldersUnlisted else { return overrides }
         overridesCache.withLock {
             $0[id] = CachedOverrides(
                 profiles: profiles, config: digest, pins: stamps, unsaved: looks,
@@ -2284,14 +2353,18 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
     /// The profiles whose workspace folder is `workspace`, found by resolving each folder under
     /// the workspaces root, so a profile folder that is a symlink to a folder of another name
-    /// still finds its pin. Several that resolve to one folder all apply; the stricter wins.
-    private static func profiles(forWorkspace workspace: URL) -> [String] {
+    /// still finds its pin. Several that resolve to one folder all apply; the stricter wins. Nil
+    /// when the root is there and cannot be listed: that is not "none", and the workspace's own
+    /// name would miss a pin under another.
+    private static func profiles(forWorkspace workspace: URL) -> [String]? {
         let id = overrideID(workspace)
         let matches = { (name: String) -> Bool in
             ProfileService.workspaceURL(for: name).map { overrideID($0) == id } ?? false
         }
-        let entries = (try? FileManager.default.contentsOfDirectory(
-            atPath: ProfileService.workspacesRoot().path)) ?? []
+        let root = ProfileService.workspacesRoot()
+        guard let entries = try? FileManager.default.contentsOfDirectory(atPath: root.path) else {
+            return ConfigLoader.isPresent(root) ? nil : []
+        }
         return entries.compactMap(ProfileName.name(fromPathComponent:)).filter(matches).sorted()
     }
 
@@ -2334,6 +2407,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
             return nil
         }
         let folderName = WorkspacePaths.generatedReportsDirName
+        if overrides.foldersUnlisted {
+            let reason = ConfigLoader.screenReason(for: ConfigLoader.LoadError.folderNotListed)
+            return L("Saved in the workspace's \(folderName) folder. \(reason)")
+        }
         // A config.yaml that cannot be read holds every key, so it lands here too: say that, not
         // that a key changed. A toast, so in the app's language.
         let check = check(profile: profile, persist: false)

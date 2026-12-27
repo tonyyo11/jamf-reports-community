@@ -89,7 +89,6 @@ enum SnapshotReadScanBaselines {
         "Services/SOFAScoreFeed.swift": 1,  // open
         "Services/ScheduleStore.swift": 1,  // definition
         "Services/ScheduledRunSignals.swift": 1,  // retries
-        "Services/SharedConfigPin.swift": 1,  // open
         "Services/SnapshotRetentionService.swift": 1,  // open
         "Services/StateFileStore.swift": 1,  // open
         "Services/TickRunner.swift": 1,  // open

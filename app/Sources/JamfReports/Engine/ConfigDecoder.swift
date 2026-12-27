@@ -1544,6 +1544,9 @@ enum ConfigLoader {
         /// what is read, copied or rewritten through it may be another file, so the file itself
         /// is what the app uses.
         case linked(URL, hard: Bool)
+        /// The workspace's folder, or the one it is in, is there and cannot be listed. A shared
+        /// setting then has nothing to be checked against (`SharedConfigPin`).
+        case folderNotListed
 
         var errorDescription: String? {
             switch self {
@@ -1555,6 +1558,7 @@ enum ConfigLoader {
                 return "config.yaml at \(u.path) is "
                     + (hard ? "a file with another hard link" : "a link to another file")
                     + ", so the app did not use it; " + ConfigLoader.linkedAdvice(hard: hard)
+            case .folderNotListed: return ConfigLoader.unreadableText(for: self)
             case .fileTooLarge(let u, let bytes):
                 return "config.yaml at \(u.path) is \(bytes) bytes, over the "
                     + "\(ConfigLoader.maxConfigBytes / 1_048_576) MB limit"
@@ -1669,6 +1673,12 @@ enum ConfigLoader {
         case .encodingError?:
             return (L("config.yaml is not UTF-8 text, or this Mac was not allowed to read it, so it was not read."),
                     L("Restore a copy of the file, or use Restore default config in Config."))
+        case .folderNotListed?:
+            return (L("""
+                    This Mac cannot list the workspace's folder, or the one it is in. Shared \
+                    settings it cannot check use their safe values.
+                    """),
+                    L("Give your account permission to read both folders."))
         case .decodeError(_, let underlying)? where underlying is YAMLCodec.CodecError:
             return (L("config.yaml is not valid YAML (it must hold a mapping of settings), so it was not read."),
                     L("Restore a copy of the file, or use Restore default config in Config."))
@@ -1707,6 +1717,9 @@ enum ConfigLoader {
         case .encodingError?:
             return "config.yaml is not UTF-8 text or could not be opened, so the app did not "
                 + "read it; restore a copy of the file"
+        case .folderNotListed?:
+            return "the workspace's folder, or the one it is in, cannot be listed; "
+                + "give your account permission to read both"
         case .decodeError(_, let underlying)? where underlying is YAMLCodec.CodecError:
             return "config.yaml is not valid YAML, so the app did not read it; "
                 + "restore a copy of the file"

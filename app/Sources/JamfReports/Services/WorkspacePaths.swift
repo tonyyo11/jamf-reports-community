@@ -94,6 +94,9 @@ enum WorkspacePaths {
             "every account on this Mac can read it"
         case PathError.disallowedAbsolutePath:
             if let held = workspace.map({ SharedConfigPin.pathOverrides(workspace: $0) }),
+               held.foldersUnlisted {
+                ConfigLoader.unreadableText(for: ConfigLoader.LoadError.folderNotListed)
+            } else if let held = workspace.map({ SharedConfigPin.pathOverrides(workspace: $0) }),
                held.absolutePaths {
                 SharedConfigPin.notConfirmedText(
                     "output.allow_absolute_paths", recordUnreadable: held.recordUnreadable)
