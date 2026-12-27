@@ -394,7 +394,9 @@ enum ScheduledRunSignals {
         // A held card has a marker of its own, so it does not stand for the card that carries
         // the error; once that one has gone, there is nothing left to hold.
         let fingerprint = failureFingerprint(errorDescription)
-        let key = missing?.isStanding == true ? fingerprint : "\(day)-\(fingerprint)"
+        // Told once, so the short card does not stand for the one that gives the reason.
+        let key = missing?.isStanding == true
+            ? "\(notify.resolvedDetail)-\(fingerprint)" : "\(day)-\(fingerprint)"
         let whole = DayMarker(name: "failure-card")
         if held, whole.isStamped(key, in: folder) { return }
         let marker = held ? DayMarker(name: "failure-card-held") : whole
@@ -429,6 +431,30 @@ enum ScheduledRunSignals {
         AppSupport.directory().appendingPathComponent("failure-cards", isDirectory: true)
     }
 
+    /// The text of a failed backup's card, which is the only one that run sends: with the part it
+    /// lacks besides.
+    static func failureText(_ detail: String, missing: CLIBridge.MissingPart?) -> String {
+        guard let reason = missing?.reason else { return detail }
+        return detail + (detail.hasSuffix(".") ? " " : ". ")
+            + reason.prefix(1).uppercased() + reason.dropFirst()
+    }
+
+    /// The folder of the stamp of a standing reason, one for the workspace.
+    private static func standingKey(_ profile: String) -> String { "backup-part.\(profile)" }
+
+    /// A backup that holds nothing back gives the stamp back, so the same reason is told again if
+    /// it returns. For each backup, however it was started and however it ended.
+    static func giveBackPartStamp(
+        after hasNoHeldPart: Bool, profile: String, stateRoot: URL = failureCards
+    ) {
+        guard hasNoHeldPart else { return }
+        let folder = stateRoot.appendingPathComponent(
+            ProfileName.labelComponent(standingKey(profile)), isDirectory: true)
+        for name in ["failure-card", "failure-card-held"] {
+            DayMarker(name: name).clear(in: folder)
+        }
+    }
+
     /// The card for a backup that did not fail and lacks a part. A standing reason is told once
     /// for the workspace, whichever schedule or command meets it: its stamp is the reason, with no
     /// day, and a run without that reason gives it back. Call for every backup that did not fail.
@@ -437,20 +463,13 @@ enum ScheduledRunSignals {
         fallbackNotify: NotifyConfig?, scheduleKey: String, cardDay: Date? = nil,
         stateRoot: URL = failureCards, now: Date = Date()
     ) async {
-        let standingKey = "backup-part.\(profile)"
         let isStanding = missing?.isStanding == true
-        if !isStanding {
-            let folder = stateRoot.appendingPathComponent(
-                ProfileName.labelComponent(standingKey), isDirectory: true)
-            for name in ["failure-card", "failure-card-held"] {
-                DayMarker(name: name).clear(in: folder)
-            }
-        }
+        giveBackPartStamp(after: !isStanding, profile: profile, stateRoot: stateRoot)
         guard let missing else { return }
         await notifyScheduledRunFailure(
             config: config, profile: profile, mode: .backup, errorDescription: missing.reason,
             recorder: nil, fallbackNotify: fallbackNotify,
-            scheduleKey: isStanding ? standingKey : scheduleKey, cardDay: cardDay,
+            scheduleKey: isStanding ? standingKey(profile) : scheduleKey, cardDay: cardDay,
             missing: missing, stateRoot: stateRoot, now: now)
     }
 
@@ -1376,7 +1395,8 @@ struct CLIRunSignals: Sendable {
             await ScheduledRunSignals.notifyScheduledRunFailure(
                 config: config, profile: profile, mode: mode,
                 errorDescription: ReportEngine.noSourceLandedReason, recorder: nil,
-                fallbackNotify: fallbackNotify, scheduleKey: "cli.\(kind).\(profile)")
+                fallbackNotify: fallbackNotify, scheduleKey: "cli.\(kind).\(profile)",
+                cardDay: startedAt)
         }
         return outcome
     }
@@ -1405,7 +1425,7 @@ struct CLIRunSignals: Sendable {
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: config, profile: profile, mode: mode,
             errorDescription: desc, recorder: nil, fallbackNotify: fallbackNotify,
-            scheduleKey: "cli.\(kind).\(profile)"
+            scheduleKey: "cli.\(kind).\(profile)", cardDay: startedAt
         )
     }
 
@@ -1441,14 +1461,18 @@ struct CLIRunSignals: Sendable {
         if outcome == .failed || missing != nil { noteHeldCard() }
         recorder?.finish(outcome: outcome, exitCode: code, failureCause: failureCause)
         if outcome == .failed {
+            ScheduledRunSignals.giveBackPartStamp(
+                after: !keptNothing && missing?.isStanding != true, profile: profile)
             await ScheduledRunSignals.notifyScheduledRunFailure(
                 config: config, profile: profile, mode: mode,
-                errorDescription: failureDetail ?? line, recorder: nil,
-                fallbackNotify: fallbackNotify, scheduleKey: "cli.\(kind).\(profile)")
+                errorDescription: ScheduledRunSignals.failureText(
+                    failureDetail ?? line, missing: missing),
+                recorder: nil, fallbackNotify: fallbackNotify,
+                scheduleKey: "cli.\(kind).\(profile)", cardDay: startedAt)
         } else {
             await ScheduledRunSignals.notifyMissingPart(
                 missing, config: config, profile: profile, fallbackNotify: fallbackNotify,
-                scheduleKey: "cli.\(kind).\(profile)")
+                scheduleKey: "cli.\(kind).\(profile)", cardDay: startedAt)
         }
         return outcome
     }

@@ -698,7 +698,9 @@ private func scheduledRunSingleBody(
             // never blocks the exit path.
             if let failureDetail {
                 noteRetry(run.cause, exit: exit)
-                await sendCard(failureDetail)
+                ScheduledRunSignals.giveBackPartStamp(after: run.hasNoHeldPart, profile: profile)
+                await sendCard(
+                    ScheduledRunSignals.failureText(failureDetail, missing: run.missing))
             } else {
                 // A run that lacks a part exits 0 and is told all the same.
                 await ScheduledRunSignals.notifyMissingPart(

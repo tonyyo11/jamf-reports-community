@@ -875,6 +875,7 @@ struct BackupsView: View {
                 return
             }
             backupReading = .of(exit: run.exit, honesty: honesty)
+            ScheduledRunSignals.giveBackPartStamp(after: run.hasNoHeldPart, profile: profile)
             isSettlingBackup = true
             isRunningBackup = false
             if run.exit == 0 { backupLabel = "" }

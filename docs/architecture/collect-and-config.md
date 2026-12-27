@@ -1101,10 +1101,12 @@ A backup that did not fail and lacks a part (`CLIBridge.BackupRun.missing`, a `M
 `missingPart(pro:protect:keptFolder:)`) is told by `ScheduledRunSignals.notifyMissingPart`, from the
 scheduled run and `CLIRunSignals.finishBackup` alike. A standing part (a skip, or a Jamf Pro choice
 still open beside a kept Protect part) is stamped with its reason and no day, in one folder for the
-workspace, so it is told once whichever schedule or command meets it; every backup without such a
-reason gives the stamp back. A Protect part that failed, and a backup that kept nothing, keep one
-card a day. A Jamf Pro part the operator turned off, and a Protect export with nothing in it, are not
-missing. Exit codes do not follow the card.
+workspace, so it is told once whichever schedule or command meets it (once more in full after a
+`minimal` card); every backup without such a reason gives the stamp back (`giveBackPartStamp`), Back
+up now and a failed one included. A failed backup sends its failure card only, which names the part
+too (`failureText`). A Protect part that failed, and a backup that kept nothing, keep one card a
+day. A Jamf Pro part the operator turned off, with it a Protect part held for the same storage, and
+a Protect export with nothing in it, are not missing. Exit codes do not follow the card.
 
 **Backups that stopped arriving (3.0).** `BackupFreshness.item` is read at each refresh, for every
 workspace whichever is open, and shown under Needs attention as `AttentionCode.backupStale`; no run raises it and it is not in the

@@ -290,6 +290,52 @@ final class ScheduledRunFailureCardTests: XCTestCase {
         }
     }
 
+    /// A failed run sends one card, so that card names the part the backup lacks besides, on the
+    /// day the run began; and a failed run that had the part ends the standing reason.
+    func testAFailedBackupsCardNamesThePartAndEndsAStandingReason() async throws {
+        let part = missing("the backup is missing a part. Jamf Protect: not confirmed")
+        func backup(
+            code: Int32, _ part: CLIBridge.MissingPart?, startedAt: Date = Date()
+        ) async -> Int {
+            var signals = CLIRunSignals.begin(profile: profile, kind: .backup)
+            signals.startedAt = startedAt
+            _ = await signals.finishBackup(
+                code: code, keptNothing: false, failureDetail: code == 0 ? nil : "it failed.",
+                missing: part)
+            return WebhookCapture.posted.count
+        }
+        let first = await backup(code: 0, part)
+        XCTAssertEqual(first, 1)
+        let failed = await backup(code: 7, part)
+        XCTAssertEqual(failed, 2)
+        XCTAssertEqual(
+            WebhookCapture.posted.last?.contains(
+                "it failed. The backup is missing a part. Jamf Protect: not confirmed"), true)
+        let still = await backup(code: 0, part)
+        XCTAssertEqual(still, 2, "still held back, and told already")
+        let had = await backup(code: 7, nil)
+        XCTAssertEqual(had, 3)
+        let back = await backup(code: 0, part)
+        XCTAssertEqual(back, 4, "held back again")
+        let dayBefore = await backup(code: 7, nil, startedAt: Date(timeIntervalSinceNow: -86_400))
+        XCTAssertEqual(dayBefore, 5, "a card for the day the run began, not the day it ended")
+    }
+
+    /// The short card is not the one that gives the reason: that one follows once it may be sent.
+    func testTheFullCardFollowsAShortOne() async throws {
+        let state = root.appendingPathComponent("card-state")
+        for (detail, count) in [("minimal", 1), ("minimal", 1), ("full", 2), ("full", 2)] {
+            try writeConfig(
+                "notify:\n  enabled: true\n  provider: teams\n  detail: \(detail)\n"
+                    + "  url: \"\(WebhookCapture.webhookURL)\"\n")
+            await ScheduledRunSignals.notifyMissingPart(
+                missing("not confirmed"), config: try loadConfig(), profile: profile,
+                fallbackNotify: nil, scheduleKey: "a", stateRoot: state)
+            XCTAssertEqual(WebhookCapture.posted.count, count, detail)
+        }
+        XCTAssertEqual(WebhookCapture.posted.last?.contains("not confirmed"), true)
+    }
+
     /// The short card says which kind of card it is, and nothing of the reason.
     func testTheShortCardSaysAPartIsMissing() async throws {
         try writeConfig(

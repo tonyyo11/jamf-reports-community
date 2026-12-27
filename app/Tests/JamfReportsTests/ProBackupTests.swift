@@ -1018,7 +1018,12 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(
             reason(asking, skipped),
             "the backup kept nothing. Jamf Pro: needs a choice. Jamf Protect: not allowed here")
-        XCTAssertNil(reason(declined, skipped), "no card at every run for a decision")
+        XCTAssertEqual(
+            reason(declined, skipped), "the backup kept nothing. Jamf Protect: not allowed here")
+        XCTAssertNil(
+            reason(declined, BackupProductResult(
+                state: .skipped, reason: ProtectBackup.syncedStorageReason(place: "on OneDrive"))),
+            "no card at every run for a decision about this storage")
         let school = CLIBridge.ProSkip(
             reason: BackupProductResult.noJamfProReason, isPartial: false)
         XCTAssertEqual(

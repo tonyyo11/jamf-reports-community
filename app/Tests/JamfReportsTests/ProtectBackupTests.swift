@@ -569,6 +569,35 @@ final class ProtectBackupTests: XCTestCase {
         XCTAssertTrue(reason.contains("protect.backup_on_synced_storage"), reason)
     }
 
+    /// A run whose Jamf Pro part failed or is partial hands on the Protect part it lacks besides,
+    /// and says whether anything is held back.
+    func test_backupRun_aFailedRunNamesTheProtectPartItLacksToo() async throws {
+        let shared = "shared_workspace:\n  enabled: true\n" + proOptIn + connectedConfig + "\n"
+        for (proExit, kept) in [(Int32(0), true), (7, true), (1, false)] {
+            let ctx = try makeContext(config: shared, protect: .ok, proExit: proExit)
+            try confirmProOptIn(ctx)
+            let lines = Lines()
+            let run = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: nil, _testExecutable: ctx.stub) { lines.append($0) }
+            XCTAssertEqual(run.exit, proExit)
+            XCTAssertEqual(run.folder != nil, kept)
+            XCTAssertEqual(
+                run.missing?.reason.contains("protect.backup_on_synced_storage"), true, "\(proExit)")
+            XCTAssertEqual(run.missing?.keptFolder, kept)
+            XCTAssertFalse(run.hasNoHeldPart, "\(proExit)")
+            XCTAssertFalse(lines.texts.contains { $0.hasPrefix("[ok] backup written") })
+            XCTAssertEqual(
+                lines.texts.contains {
+                    $0.hasPrefix("[warn] backup written without a Jamf Protect part: ") },
+                proExit == 0, "\(lines.texts)")
+        }
+        let ctx = try makeContext(config: connectedConfig, protect: .ok, proExit: 1)
+        let run = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: nil, _testExecutable: ctx.stub) { _ in }
+        XCTAssertNil(run.missing)
+        XCTAssertTrue(run.hasNoHeldPart, "Protect was saved: it is held back no more")
+    }
+
     /// The opt-in found already on at first sight waits for this Mac; once confirmed, the backup
     /// includes Protect and jamf-cli's 0600 on credential files survives.
     func test_backup_onSharedStorageRunsProtectOnlyOnceTheOptInIsConfirmed() async throws {

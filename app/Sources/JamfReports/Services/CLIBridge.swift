@@ -2333,8 +2333,14 @@ try await ReportEngine.inventoryCSV(
         var outage = false
         /// jamf-cli reports that the server refused the sign-in.
         var refusedSignIn = false
-        /// For a run that did not fail: the part it lacks, for the card about it.
+        /// The part it lacks, for the card about it; for a run whose Jamf Pro part failed, the
+        /// Jamf Protect part it lacks besides.
         var missing: MissingPart?
+        /// This backup has no standing reason (`MissingPart.isStanding`), so one told before is
+        /// over. False for a run that failed and kept nothing: it may not have got as far as asking.
+        var hasNoHeldPart: Bool {
+            (exit == 0 || folder != nil) && missing?.isStanding != true
+        }
 
         /// Why the run failed, for its record: nil when the exit code says it all.
         var cause: RunFailureCause? {
@@ -2626,7 +2632,8 @@ try await ReportEngine.inventoryCSV(
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
                 exit: exit, folder: nil, keychainLocked: keychainLocked,
-                outage: outage, refusedSignIn: refusedSignIn)
+                outage: outage, refusedSignIn: refusedSignIn,
+                missing: Self.missingPart(pro: nil, protect: protectResult, keptFolder: false))
         }
         // A skipped Jamf Pro part with no Jamf Protect objects leaves nothing to restore from,
         // so no folder is written; the skip line, the Partial line and the attention item above
@@ -2733,18 +2740,24 @@ try await ReportEngine.inventoryCSV(
                              + validatedFinal.lastPathComponent))
             await tightenOnSuccess(exit, profile: profile)
             return BackupRun(
-            exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
-            outage: outage, refusedSignIn: refusedSignIn)
+                exit: exit, folder: validatedFinal, keychainLocked: keychainLocked,
+                outage: outage, refusedSignIn: refusedSignIn,
+                missing: Self.missingPart(pro: nil, protect: protectResult, keptFolder: true))
         }
         let protectIncomplete = protectResult?.isIncomplete == true
+        let protectSkipped = protectResult?.state == .skipped
         onLine(.init(
             timestamp: Date(),
-            level: proSkip?.isPartial == true || isPartial || protectIncomplete ? .warn
+            level: proSkip?.isPartial == true || isPartial || protectIncomplete || protectSkipped
+                ? .warn
                 : proSkipped && !noJamfPro ? .info : .ok,
             text: isPartial
                 ? "[warn] partial backup written: \(validatedFinal.lastPathComponent)"
                 : protectIncomplete
                 ? "[warn] backup written without a complete Jamf Protect part: "
+                    + validatedFinal.lastPathComponent
+                : protectSkipped
+                ? "[warn] backup written without a Jamf Protect part: "
                     + validatedFinal.lastPathComponent
                 : noJamfPro
                 ? "[ok] Jamf Protect backup written: \(validatedFinal.lastPathComponent)"
@@ -2764,7 +2777,7 @@ try await ReportEngine.inventoryCSV(
     /// The part a backup lacks: one that waits for an answer, or a Protect part that failed or is
     /// incomplete. Nil when nothing is missing, when Protect had nothing to export, and for a part
     /// the operator turned off: with Jamf Pro backups off here, a Protect part held for the same
-    /// storage has its Needs attention item only.
+    /// storage, and for no other reason, has its Needs attention item only.
     nonisolated static func missingPart(
         pro: ProSkip?, protect: BackupProductResult?, keptFolder: Bool
     ) -> MissingPart? {
@@ -2774,9 +2787,12 @@ try await ReportEngine.inventoryCSV(
         let isTurnedOff = pro.map {
             !$0.isPartial && $0.reason != BackupProductResult.noJamfProReason
         } ?? false
+        let isHeldForStorage = protect?.reason?.contains(
+            SharedConfigPin.Key.protectBackupOnSyncedStorage.rawValue) == true
         if isShort, let protect {
             parts.append("Jamf Protect: its backup \(shortText(protect))")
-        } else if let protect, protect.state == .skipped, !isTurnedOff {
+        } else if let protect, protect.state == .skipped,
+                  !(isTurnedOff && isHeldForStorage) {
             parts.append("Jamf Protect: \(protect.reason ?? "skipped")")
         }
         guard !parts.isEmpty else { return nil }
