@@ -252,9 +252,8 @@ no new notification. Keep one copy of the app, in
 opening the app from `/Applications` can move the item to the new path, though not while the item
 is switched off. With an old copy still installed, either copy can start the
 scheduled runs, and both can, so one workspace can get two runs (seen on macOS 26). Removing the
-old copy ends that; then open `Junco.app` once, because without a link left at the old
-name scheduled runs do not start again before you do. If they still show as overdue, restart the
-Mac. See
+old copy ends that. Where no link is left at the old name, scheduled runs can then stop: open
+`Junco.app`, then restart the Mac (seen on macOS 26). See
 [Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0).
 
 If you turn the item off there — or if macOS has not yet approved it — nothing runs until
@@ -316,8 +315,13 @@ the same schedule until it finishes.
 
 **Manual collects and the background item.** The app takes the same lock for every collect
 you start: Refresh, Collect now, the health strip's action, Generate with fresh data,
-Archive now, a device page's Refresh from server and setup. If a scheduled run holds it, the app says "A
-scheduled run is in progress — try again when it finishes" and starts nothing. A scheduled
+Archive now and setup. If a scheduled run holds it, Refresh, Collect now and the health strip's
+action ask that run to stop at its next source and wait for it, for up to 30 minutes. They stop
+waiting, and say so, if you switch workspace or turn on demo mode. Setting up workspaces from
+profiles jamf-cli already has waits too. Generate with fresh data, Archive now and the setup
+wizard's first report do not wait: they say "A scheduled run is in progress — try again when it
+finishes" and start nothing. A
+device page's **Refresh from server** reads one device and does not take the lock. A scheduled
 run that comes due while you collect waits for the next wake, and the overdue banner does
 not call it missed. The app's own automatic re-collects (the hourly repair and the
 catch-up on wake) hold the lock too. A manual collect that finishes with a source missing
@@ -353,8 +357,14 @@ is no separate switch.
 - **Jamf Protect on its own** (a Protect-only environment) is not continued: its collect has no
   cadence to skip what already landed, so a stopped run keeps the 1, 2, 4 hour retries.
 - **Refresh in the app** still stops whatever scheduled run holds the lock, between sources. A
-  Collect now of the same workspace collects everything, so that run is not continued; a refresh
-  of another workspace, or of only some tiers, leaves the stopped run to be continued.
+  refresh of every tier of the same workspace, such as the toolbar's **Refresh all**, collects
+  everything, so that run is not continued; a refresh of another workspace, or of only some
+  tiers, such as a freshness banner's **Collect now**, leaves the stopped run to be continued.
+  Known limit: a run that stops for a refresh of every tier of its workspace still reads OK and
+  sends its success card, although it did not collect everything. The background item tries the
+  schedule again, usually an hour after the run started, whether or not that refresh ran or
+  succeeded. A run started with **Run now** adds no retry of its own unless the schedule was
+  already due, and a run your own scheduler starts with `--scheduled-run` gets none.
 - On a workspace several Macs share, only the Mac that started the day's collect continues it.
 - The app's own automatic collects (background refresh, the hourly repair, catch-up on wake) also
   stop at the budget but are not continued; the scheduled collect is.

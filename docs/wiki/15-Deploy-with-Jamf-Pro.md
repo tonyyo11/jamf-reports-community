@@ -211,8 +211,9 @@ Each person's workspaces, history and credentials are kept across updates.
 
 **Stop installing 2.12.0 when you deploy 3.0.** Installing `JamfReports-2.12.0.pkg` on a Mac
 that has 3.0 is not refused. It brings the old app back beside `Junco.app`, and the package
-receipt then says 2.12.0. Installing a 3.0 package again removes the old app, unless either copy may
-be running or no link can be left, and a copy you put back on purpose goes too. Retire or re-scope the policy, patch title or
+receipt then says 2.12.0. Installing a 3.0 package again removes the old app, unless the old app
+may be running, either copy fails the signature check or no link can be left, and a copy you put
+back on purpose goes too. Retire or re-scope the policy, patch title or
 anything else that still installs 2.12.0, before or together with the 3.0 deployment.
 
 **A Mac where the install left no link.** If the installer log says
@@ -221,12 +222,12 @@ again before you restart the Mac, then check that `/Applications/JamfReports.app
 leads to `Junco.app`: `ls -l` on it ends with `-> Junco.app`. The install can succeed without making
 the link. If it is not there, read the installer log for a `junco-rename: no link left` line, then
 open `Junco.app` and restart the Mac. Do the same if the Mac had already been restarted. Opening
-`Junco.app` alone does not bring scheduled runs back.
+`Junco.app` alone is not always enough.
 
 **A Mac that has both apps.** A 2.12.0 reinstall leaves both, and so does dragging `Junco.app`
 in beside the old app. A 3.0 package installed on such a Mac removes the old copy and leaves a
 link at the old name. It leaves the old copy when that copy or `Junco.app` fails the signature
-check, or when either may be running: quit Junco, let any run finish, and install the package
+check, or when the old app may be running: quit it, let any run finish, and install the package
 again. When it cannot leave the link, it does not delete the old copy either: the copy goes back to
 its name unless something else has taken it. The installer log (`/var/log/install.log`) says why,
 on a line beginning `junco-rename:`.
@@ -244,9 +245,8 @@ else echo "<result>none</result>"; fi
 
 **Removing the old copy stops scheduled runs unless a link is left at the old name.** The script
 below leaves one, and scheduled runs then go on from `Junco.app`, before and after a restart, with
-nobody opening it. Without the link they do not start again until each person opens `Junco.app`
-once: the next scheduled start fails, and after a restart the background item is not loaded.
-Opening the app brings them back, sometimes only after a restart (seen on macOS 26).
+nobody opening it. Without the link they stop: the scheduled start fails, and a restart alone does
+not bring them back. Each person then opens `Junco.app` and restarts the Mac (seen on macOS 26).
 
 The app removes the link when an administrator who has had scheduled runs set up opens it, or
 runs a `jamf-reports` command other than `verify`, help and `--version` from the new path. Either
@@ -320,8 +320,8 @@ and that account's scheduled runs stop until it opens `Junco.app`: the next sche
 and after a restart the background item is not loaded. If the runs still show as overdue after the
 account has opened it, restart the Mac.
 
-A 3.0 package removes a leftover old copy at its next install, unless one may be running, a copy
-fails its signature check or no link can be left, so this script is for Macs that get no new
+A 3.0 package removes a leftover old copy at its next install, unless the old app may be running,
+a copy fails its signature check or no link can be left, so this script is for Macs that get no new
 package. To remove the old copy, run this from a policy scoped to the Macs that had it, such as a static
 group of those that reported `old copy`, not to every Mac. It acts only where `Junco.app` is
 installed as a folder and passes its signature check, and it makes the link wherever nothing is at
@@ -346,8 +346,7 @@ removes nothing: install 3.0 again, then run it. After another failure, run it a
 the Mac in scope for that, where a smart group on this attribute drops it once the folder is gone.
 A second run tries the link again.
 Scheduled runs go on again if the Mac has not restarted since the old copy went; after a restart,
-each person opens `Junco.app` once (seen on macOS 26). If scheduled runs still show as overdue,
-restart the Mac.
+each person opens `Junco.app`, then restarts the Mac (seen on macOS 26).
 
 Where `Junco.app` is not installed yet, the script does nothing and the policy still reports
 success: run it on Macs that already have `Junco.app`, or run it again after the install.

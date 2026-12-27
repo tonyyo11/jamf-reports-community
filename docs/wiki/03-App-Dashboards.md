@@ -362,7 +362,10 @@ writes them. A row for a platform that is not Apple's is counted apart and never
   from the cached SOFA feed (CVE IDs and the newest release of that macOS version to update to).
   A Mac with no reported macOS version, or one whose fixes the feed does not list, is not judged:
   the card says how many, and counts the Macs behind a fix out of the Macs judged. Where the feed
-  lists no release or could judge no Mac, the card says exposure is not known.
+  lists no release or could judge no Mac, the card says exposure is not known. Where a later
+  release was not read in full, a count or a row's list of IDs says "at least", and a Mac for
+  which nothing can then be named is counted as not judged. Known limit: a SOFA feed with a
+  future-dated entry that names no version can leave Macs on the newest release as not judged.
   The rest follows the workspace's security policy (Config → Scoring): a control set to warning
   is not a P0 or P1 gap, an ignored one is left out, hardware-encrypted Macs with
   FileVault off are counted apart, and Macs that did not report a control are left out

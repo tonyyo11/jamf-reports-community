@@ -462,10 +462,13 @@ of your own, then remove it by hand. The app never removes it, so the report dat
 you do. A file that has the CSV folder's name is kept in the same way.
 
 If a network share removes a file (a workbook, a run manifest, `config.yaml`) and then refuses the new
-one twice, the new one is kept beside it as `<name>.recovered-<number>` and the error names it. Rename
-it to the name it should have. If the share refuses that name too, the new file stays in the same
-folder as a hidden file for at least a day, and the error says how its name starts. It may be the only
-copy, so rename it before then (in Finder, Command-Shift-Period shows hidden files).
+one twice, the app keeps the new one beside it under a visible name, `<name>.recovered-<number>`, and
+the error names it. It may be the only copy. The app's cleanup does not touch it: rename it to the name
+it should have.
+
+Only if the share refuses that name too does the new file keep a hidden name in the same folder. The
+error then says it is hidden and how its name starts. It may be the only copy, and the app can remove it
+after a day, so rename it before then (in Finder, Command-Shift-Period shows hidden files).
 
 The same rule holds for a CSV folder of the same name in the archive folder. A CSV folder is copied
 there first and removed from the reports folder last, so on a drive that cannot clone files the
