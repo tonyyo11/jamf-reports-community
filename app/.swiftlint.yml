@@ -26,3 +26,49 @@ cyclomatic_complexity:
 disabled_rules:
   - multiple_closures_with_trailing_closure  # conflicts with SwiftUI ViewBuilder patterns
   - trailing_closure                         # conflicts with SwiftUI DSL conventions
+
+# Guards for mistakes that came up more than once. The new-violation check fails a change that
+# adds a hit; the hits already in the code stay until 3.0 has shipped. Each sees an `L("…")`
+# literal only as far as the first quote inside an interpolation.
+custom_rules:
+  translated_fragment:
+    name: "Translated fragment inside a translated sentence"
+    regex: '\bL\(\s*(?:"""(?:(?!""")[\s\S])*?|"(?:[^"\\\n]|\\.)*?)\\\((?:[^"\n]*\b)?(?:L|LShown|countPhrase|noun)\('
+    excluded_match_kinds: [comment, doccomment]
+    message: >-
+      Write two whole sentences, each its own L("…"): a translated piece does not keep its
+      grammar inside another sentence.
+
+  loading_card_noun:
+    name: "Loading sentence built from a noun"
+    regex: '\bScreenLoadingCard\(\s*what:'
+    excluded_match_kinds: [comment, doccomment]
+    message: >-
+      ScreenLoadingCard builds "Loading <noun>…" from a fragment. Give the card a whole sentence
+      (add a sentence parameter, L("Loading backups…")) instead of a noun.
+
+  error_in_sentence:
+    name: "Error text inside a translated sentence"
+    regex: '\bL\(\s*(?:"""(?:(?!""")[\s\S])*?|"(?:[^"\\\n]|\\.)*?)\\\((?:error\)|[^"\n]*\b(?:localizedDescription|errorDescription)\b)'
+    excluded_match_kinds: [comment, doccomment]
+    message: >-
+      The error's text is not in the app's language. Translate the sentence alone and append
+      the error outside it: L("Audit failed") + " · " + error.localizedDescription.
+
+  comma_join_in_translated_file:
+    name: "English comma list in a file that translates"
+    regex: 'joined\(separator: ", "\)(?:(?=[\s\S]*?\bL\(")|(?<=\bL\("[\s\S]{0,2000000}))'
+    excluded_match_kinds: [comment, doccomment]
+    message: >-
+      Join through Localization.joinedNarrow (side by side) or Localization.joined ("and");
+      for English-only output call it inside Localization.english { }.
+
+  engine_folder_removal:
+    name: "Folder removed with whatever it holds"
+    included: ".*/JamfReports/Engine/.*\\.swift"
+    regex: '\.removeItem\(|\bAtomicInstall\.discard\('
+    excluded_match_kinds: [comment, doccomment]
+    message: >-
+      A file can arrive after the last look. Read the names, rename aside, compare, then remove
+      only those with AtomicInstall.removeFolder(_:holding:); for a folder a person can add to,
+      Workbook.trashIfLosing. For one file this run wrote, unlink.
