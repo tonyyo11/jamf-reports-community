@@ -188,7 +188,8 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
 
     /// The Security Posture fixes live at their call sites in the view: the empty state asks the
     /// service's rule before it draws Action Items, and the exposure headline and the chart's
-    /// export footnote both count against `versionRowsTotal`.
+    /// export footnote both count against `versionRowsTotal`, and a row's list is told when its
+    /// count is a floor.
     func testSecurityPostureCallsTheHelpersThatCarryItsScopeFixes() throws {
         let view = URL(fileURLWithPath: #filePath)
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
@@ -203,6 +204,7 @@ final class FleetScopeScreenBoundaryTests: XCTestCase {
             #"Self\.exposureHeadline\(exposure, total: Self\.versionRowsTotal\(snapshot\)\)"#,
             #"let total = Self\.versionRowsTotal\(snapshot\)"#,
             #"total: total, demo: workspace\.demoMode"#,
+            #"Self\.cveList\(row\.cves, isFloor: row\.countIsFloor\)"#,
         ] {
             XCTAssertNotNil(
                 source.range(of: call, options: .regularExpression), "no call site: \(call)")
