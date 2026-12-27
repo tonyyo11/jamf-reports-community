@@ -186,9 +186,8 @@ extension WorkspaceStore {
     ) async {
         let tiers = staleHeavyTiers
         guard !tiers.isEmpty, canRefresh(profileSlug: profile) else { return }
-        guard await manualCollectMayStart(
+        guard let activeProfile = await workspaceToRefresh(
             full: Set(tiers) == Set(CollectionTier.allCases)) else { return }
-        let activeProfile = profile
         let labels = tiers.map(\.displayName).joined(separator: " + ")
         beginCollect(
             for: activeProfile, status: "refreshing \(labels) data · \(activeProfile)")
@@ -236,9 +235,8 @@ extension WorkspaceStore {
         }
     ) async {
         guard !tiers.isEmpty, canRefresh(profileSlug: profile) else { return }
-        guard await manualCollectMayStart(
+        guard let activeProfile = await workspaceToRefresh(
             full: tiers == Set(CollectionTier.allCases)) else { return }
-        let activeProfile = profile
         beginCollect(for: activeProfile, status: "refreshing data · \(activeProfile)")
         defer { endCollect(for: activeProfile) }
         let honesty = CollectHonestyWatcher()
@@ -288,8 +286,7 @@ extension WorkspaceStore {
             return
         }
         // Every tier, forced, of the active workspace: a full refresh.
-        guard await manualCollectMayStart(full: true) else { return }
-        let activeProfile = profile
+        guard let activeProfile = await workspaceToRefresh(full: true) else { return }
         beginCollect(
             for: activeProfile, status: "collecting jamf-cli data · \(activeProfile)")
         defer { endCollect(for: activeProfile) }
@@ -314,6 +311,25 @@ extension WorkspaceStore {
 
     // MARK: One collect at a time for manual collects
 
+    /// The workspace a person asked to refresh, once a run in progress lets it start, or nil.
+    /// The wait can be long, so a workspace switch or a switch to demo mode ends it.
+    private func workspaceToRefresh(full: Bool) async -> String? {
+        let asked = profile
+        let mayStart = await manualCollectMayStart(
+            full: full, stillWanted: { self.profile == asked && !self.demoMode })
+        guard !workspaceChanged(since: asked), mayStart else { return nil }
+        return asked
+    }
+
+    /// True, after saying so, when the workspace a collect was asked for is no longer shown.
+    func workspaceChanged(since asked: String) -> Bool {
+        guard profile != asked || demoMode else { return false }
+        toast = Toast(
+            message: L("The workspace changed before this collect could start, so it did not run."),
+            style: .info)
+        return true
+    }
+
     /// True, after posting the toast, when a manual collect must not start: another live
     /// process — the bundled `--tick` agent — holds the tick lock (#226 5c), or a collect is
     /// already running in this app, for any profile. `CLIBridge.collect` would refuse the
@@ -325,7 +341,10 @@ extension WorkspaceStore {
     /// `workspace` (the active one when nil) and `full` go into the request, so a run stopped for
     /// a refresh that does not collect everything due in its workspace is continued by the tick.
     /// `full` has no default: only a forced collect of every tier of that workspace is full.
-    func manualCollectMayStart(workspace: String? = nil, full: Bool) async -> Bool {
+    /// `stillWanted` is asked after each poll; false ends the wait, for the caller to word.
+    func manualCollectMayStart(
+        workspace: String? = nil, full: Bool, stillWanted: () -> Bool = { true }
+    ) async -> Bool {
         let scheduledElsewhere = CLIBridge.collectRefusal() == .tickLockHeld
         let automaticHere = Self.automaticCollectsRunning.withLock { $0 > 0 }
         guard scheduledElsewhere || automaticHere, manualRefreshWait > 0,
@@ -343,6 +362,7 @@ extension WorkspaceStore {
         let deadline = Date().addingTimeInterval(manualRefreshWait)
         while Date() < deadline {
             try? await Task.sleep(for: .seconds(manualRefreshPoll))
+            guard stillWanted() else { return false }
             guard await CLIBridge.collectRefusalOffMain() != nil || isAnyCollectInFlight
                     || Self.automaticCollectsRunning.withLock({ $0 > 0 }) else {
                 toast = Toast(

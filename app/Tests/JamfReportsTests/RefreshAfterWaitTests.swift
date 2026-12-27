@@ -1,0 +1,144 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// A manual refresh can wait up to half an hour for a running collect. It collects the
+/// workspace it was asked for, or nothing.
+@MainActor
+final class RefreshAfterWaitTests: XCTestCase {
+
+    private final class Collected: @unchecked Sendable {
+        private let lock = NSLock()
+        private var names: [String] = []
+        func add(_ name: String) { lock.withLock { names.append(name) } }
+        var all: [String] { lock.withLock { names } }
+    }
+
+    private enum Site: String, CaseIterable {
+        case runHeavyTierRefresh, runTierRefresh, runFirstCollect
+    }
+
+    func testARefreshThatWaitedDoesNotCollectAnotherWorkspace() async throws {
+        for site in Site.allCases {
+            let (collected, toast) = try await run(site, asking: "asked") { $0.profile = "other" }
+
+            XCTAssertEqual(collected, [], "\(site.rawValue) collected after the workspace changed")
+            XCTAssertTrue(toast.contains("workspace changed"), "\(site.rawValue): \(toast)")
+        }
+    }
+
+    /// The demo's profile name can be a real workspace's, so the name alone does not tell.
+    /// The other collect never ends here, so only the switch can end the wait.
+    func testAWorkspaceSwitchEndsTheWait() async throws {
+        for site in Site.allCases {
+            let started = ContinuousClock.now
+            let (collected, toast) = try await run(site, asking: "asked", holding: true) {
+                $0.profile = "other"
+            }
+
+            XCTAssertLessThan(ContinuousClock.now - started, .seconds(4), site.rawValue)
+            XCTAssertEqual(collected, [], site.rawValue)
+            XCTAssertTrue(toast.contains("workspace changed"), "\(site.rawValue): \(toast)")
+        }
+    }
+
+    /// Workspace setup suspends too, and chains a first collect.
+    func testSetupDoesNotChainACollectAfterAWorkspaceSwitch() async throws {
+        _ = useTemporaryTickLock()
+        let root = try temporaryWorkspacesRoot()
+        let other = root.appendingPathComponent("other", isDirectory: true)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try "jamf_cli:\n  profile: \"other\"\n".write(
+            to: other.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let store = WorkspaceStore(
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(),
+            jamfCLIInstallation: { nil })
+        store.profile = "asked"
+
+        let switcher = Task { @MainActor in store.profile = "other" }
+        await store.initializeWorkspace()
+        await switcher.value
+
+        XCTAssertEqual(store.profile, "other")
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: root.appendingPathComponent("asked/config.yaml").path))
+        let toast = store.toast?.message ?? ""
+        XCTAssertTrue(toast.contains("workspace changed"), toast)
+    }
+
+    func testARefreshThatWaitedDoesNotCollectOnceDemoModeIsOn() async throws {
+        addTeardownBlock {
+            AppSupport.defaults.removeObject(forKey: WorkspaceStore.forceDemoModeKey)
+        }
+        for site in Site.allCases {
+            let (collected, toast) = try await run(site, asking: DemoData.org.profile) {
+                $0.setDemoMode(true)
+            }
+
+            XCTAssertEqual(collected, [], "\(site.rawValue) collected in demo mode")
+            XCTAssertTrue(toast.contains("workspace changed"), "\(site.rawValue): \(toast)")
+        }
+    }
+
+    func testARefreshThatWaitedCollectsTheWorkspaceItWasAskedFor() async throws {
+        for site in Site.allCases {
+            let (collected, _) = try await run(site, asking: "asked") { _ in }
+
+            XCTAssertEqual(collected, ["asked"], site.rawValue)
+        }
+    }
+
+    /// Starts `site` while a collect runs in this app, makes `change` while it waits, and
+    /// returns the workspaces it collected and the toast it left. `holding` keeps that collect
+    /// running until `site` has returned.
+    private func run(
+        _ site: Site, asking profile: String, holding: Bool = false,
+        change: @escaping @MainActor (WorkspaceStore) -> Void
+    ) async throws -> (collected: [String], toast: String) {
+        _ = useTemporaryTickLock()
+        _ = try temporaryWorkspacesRoot()
+        let store = WorkspaceStore(
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(),
+            discoverProfiles: { [] }, jamfCLIInstallation: { nil })
+        store.profile = profile
+        store.staleHeavyTiers = Array(CollectionTier.allCases)
+        store.manualRefreshWait = 5
+        store.manualRefreshPoll = 0.05
+        let collected = Collected()
+
+        WorkspaceStore.automaticCollectsRunning.withLock { $0 += 1 }
+        let other = Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(300))
+            change(store)
+            if !holding { WorkspaceStore.automaticCollectsRunning.withLock { $0 -= 1 } }
+        }
+        switch site {
+        case .runHeavyTierRefresh:
+            await store.runHeavyTierRefresh { name, _, _ in collected.add(name); return 0 }
+        case .runTierRefresh:
+            await store.runTierRefresh(Set(CollectionTier.allCases)) { name, _, _ in
+                collected.add(name); return 0
+            }
+        case .runFirstCollect:
+            await store.runFirstCollect { name, _ in collected.add(name); return 0 }
+        }
+        await other.value
+        if holding { WorkspaceStore.automaticCollectsRunning.withLock { $0 -= 1 } }
+        XCTAssertNil(store.globalStatus, site.rawValue)
+        XCTAssertFalse(store.isWaitingForScheduledRun, site.rawValue)
+        XCTAssertTrue(ManualRefreshRequest.pending() == .none, site.rawValue)
+        return (collected.all, store.toast?.message ?? "")
+    }
+
+    private func temporaryWorkspacesRoot() throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("RefreshAfterWait-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        return root
+    }
+}

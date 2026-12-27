@@ -1061,12 +1061,13 @@ final class WorkspaceStore {
         guard !demoMode, !isWorkspaceInitialized, !isInitializingWorkspace else { return }
         isInitializingWorkspace = true
         defer { isInitializingWorkspace = false }
+        let asked = profile
         workspaceInitMessage = L("Initializing workspace…")
-        globalStatus = "initializing workspace · \(profile)"
+        globalStatus = "initializing workspace · \(asked)"
         let bridge = CLIBridge()
         do {
             let exit = try await bridge.initializeWorkspace(
-                profile: profile, onLine: CLIBridge.bufferingOnLine
+                profile: asked, onLine: CLIBridge.bufferingOnLine
             )
             guard exit == 0 else {
                 workspaceInitFailed(L("Workspace init failed · exit \(exit)"))
@@ -1078,6 +1079,8 @@ final class WorkspaceStore {
         }
         globalStatus = nil
         reloadFromDisk()
+        // Setup suspends, and the collect it chains takes the workspace then shown.
+        guard !workspaceChanged(since: asked) else { return }
         guard bridge.isJamfCLIAvailable else {
             toast = Toast(message: L("Workspace initialized · jamf-cli not installed"), style: .info)
             return

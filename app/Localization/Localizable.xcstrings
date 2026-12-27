@@ -174309,6 +174309,46 @@
         }
       }
     },
+    "The workspace changed before this collect could start, so it did not run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich wurde gewechselt, bevor diese Erfassung beginnen konnte, daher wurde sie nicht ausgeführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El espacio de trabajo cambió antes de que esta recopilación pudiera empezar, así que no se ejecutó."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail a changé avant que cette collecte puisse commencer, elle n’a donc pas été exécutée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro è cambiato prima che questa raccolta potesse iniziare, quindi non è stata eseguita."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "収集を開始する前にワークスペースが変更されたため、収集は実行されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho mudou antes que esta coleta pudesse começar, então ela não foi executada."
+          }
+        }
+      }
+    },
     "The workspace could not be created: %@" : {
       "localizations" : {
         "de" : {
