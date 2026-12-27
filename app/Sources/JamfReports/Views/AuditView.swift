@@ -439,8 +439,8 @@ struct AuditView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
             switch selectedTab {
-            case 0: runAudit()
-            case 1: runHygiene()
+            case 0: reloadThenRun(runAudit)
+            case 1: reloadThenRun(runHygiene)
             default: loadDoctorReport()
             }
         }
@@ -534,7 +534,7 @@ struct AuditView: View {
                         ) {
                             runAudit()
                         }
-                        .disabled(isRunningAudit || workspace.demoMode)
+                        .disabled(isRunningAudit || workspace.demoMode || dataFolderRefusal != nil)
                         .help("Run a fresh audit against this workspace.")
                         PNPButton(title: L("Export Findings"), icon: "square.and.arrow.up", style: .neutral) {
                             Task { await exportFindings() }
@@ -559,7 +559,8 @@ struct AuditView: View {
                         ) {
                             runHygiene()
                         }
-                        .disabled(isRunningHygiene || workspace.demoMode)
+                        .disabled(
+                            isRunningHygiene || workspace.demoMode || dataFolderRefusal != nil)
                         .help("Find computer groups not referenced by any policy or profile.")
                     } else {
                         PNPButton(title: L("Re-check"), icon: "arrow.clockwise", style: .gold) {
@@ -1977,10 +1978,30 @@ struct AuditView: View {
         integritySummary = summary
     }
 
+    /// Called when a Refresh has decided, whether or not it started a run. Tests wait on it.
+    static var refreshDecided: (() -> Void)?
+
+    /// The load reads config.yaml again, so a mended data folder unblocks the run. The run is for
+    /// the workspace the Refresh was asked in. A newer load of it, as a collect ending brings,
+    /// does not cancel the run; that load may not have read the folder yet, so it is read here,
+    /// and stored, since the run functions ask the stored refusal.
+    private func reloadThenRun(_ run: @escaping @MainActor () -> Void) {
+        let asked = workspace.profile
+        Task {
+            defer { Self.refreshDecided?() }
+            await loadCached()
+            let refused = await Task.detached { Self.heldSnapshots(asked).refused }.value
+            guard workspace.profile == asked else { return }
+            dataFolderRefusal = refused
+            guard refused == nil else { return }
+            run()
+        }
+    }
+
     private func runAudit() {
         // ⌘R reaches here as well as the (disabled) button; jamf-cli must never run
-        // against the fictional demo profile.
-        guard !workspace.demoMode else { return }
+        // against the fictional demo profile. A refused data folder would save nothing.
+        guard !workspace.demoMode, dataFolderRefusal == nil, !isRunningAudit else { return }
         isRunningAudit = true
         workspace.globalStatus = "audit · \(workspace.profile)"
         Task {
@@ -2017,7 +2038,7 @@ struct AuditView: View {
     }
 
     private func runHygiene() {
-        guard !workspace.demoMode else { return }
+        guard !workspace.demoMode, dataFolderRefusal == nil, !isRunningHygiene else { return }
         isRunningHygiene = true
         workspace.globalStatus = "group-tools analyze · \(workspace.profile)"
         Task {

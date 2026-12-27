@@ -71,13 +71,21 @@ final class SchoolOverviewUnreadTests: XCTestCase {
         XCTAssertFalse(text.contains { $0.contains("No Jamf School data yet") }, "\(text)")
     }
 
-    /// A data folder the path rules refuse proves no collect, so the step stays to do.
+    /// A data folder the path rules refuse proves no collect, so the step stays to do, names
+    /// the folder and offers Data Sources: a School workspace has no Config Doctor.
     func testARefusedDataFolderDoesNotTickTheCollectStep() async throws {
         let text = try await overview(
-            [:], config: "jamf_cli:\n  data_dir: \"/etc\"\n", showing: "could not be read")
+            [:], config: "profiles:\n  jamf_school: schoolunread\njamf_cli:\n  data_dir: \"/etc\"\n",
+            showing: "could not be read")
         XCTAssertTrue(
-            text.contains { $0.contains("incomplete. Pull a snapshot from Jamf School") },
-            "\(text)")
+            text.contains { $0.contains("incomplete. jamf_cli.data_dir is not used") }, "\(text)")
+        XCTAssertTrue(text.contains("Go to Sources"), "\(text)")
+        // The collecting line's own sentence, as one element.
+        XCTAssertTrue(
+            text.contains(SourcesView.dataFolderNotUsedText(
+                .folderNotUsed, doctorAvailable: false)), "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("Config Doctor") }, "\(text)")
+        XCTAssertFalse(text.contains("Collect now"), "\(text)")
     }
 
     func testAWorkspaceThatCollectedNothingSaysNothingWasUnread() async throws {

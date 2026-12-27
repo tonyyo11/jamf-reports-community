@@ -49,6 +49,9 @@ struct OverviewView: View {
     /// root, silently swallowing tab-switch actions fired from inside it).
     @State var drill: OverviewDrillDown?
     @State private var checklist: GettingStartedChecklist?
+    /// An older checklist read can resume after a newer one: only the newest assigns.
+    @State private var checklistTicket = 0
+    @AppStorage("hiddenTabs") var hiddenTabsRaw: String = ""
     @State var pendingSharedRoot: URL?
     var defaultTrendRange: TrendRange {
         TrendRange(rawValue: defaultTrendRangeRaw) ?? .w4
@@ -96,6 +99,10 @@ struct OverviewView: View {
         .tint(Theme.Colors.goldBright)
         .loadsOverviewHealth(into: $health)
         .tracksCollecting(into: $collecting)
+        // A folder mended or refused while the screen is open changes the collect step.
+        .onChange(of: collecting.folderRefusal) { _, _ in Task { await reloadChecklist() } }
+        // A managed preference can hide Health Audit while this screen is up.
+        .onChange(of: hiddenTabsRaw) { _, _ in Task { await reloadChecklist() } }
         .onAppear {
             // Kick the summaries + ea-results scan OFF the main thread so
             // navigating to Overview never freezes; cached data stays on screen
@@ -183,6 +190,7 @@ struct OverviewView: View {
                 // nothing is collected yet: its "Collect now" already runs every tier, so a
                 // second prompt would be a redundant warn surface.
                 if !workspace.demoMode, !workspace.staleHeavyTiers.isEmpty,
+                   AutomationHealthModel.shared.dataFolderRefusal == nil,
                    trendStore.cacheSource != .neverFetchedLive {
                     heavyTierStalePrompt
                 }
@@ -219,6 +227,8 @@ struct OverviewView: View {
     func reloadChecklist() async {
         let profile = workspace.profile
         guard ProfileService.isValid(profile) else { return }
+        checklistTicket += 1
+        let ticket = checklistTicket
 
         let connected = !workspace.profiles.isEmpty
         // Check disk directly, not the in-memory store: the trend load is now
@@ -258,15 +268,25 @@ struct OverviewView: View {
             !ReportLibrary().list(profile: profile).isEmpty
         }.value
 
+        let refusal = await Task.detached(priority: .utility) {
+            CollectingSignals.refusal(for: profile)
+        }.value
+
         // A read for a profile the sidebar has left must not become this one's checklist.
-        guard !Task.isCancelled, profile == workspace.profile, !workspace.demoMode else { return }
+        guard !Task.isCancelled, ticket == checklistTicket,
+              profile == workspace.profile, !workspace.demoMode else { return }
+        let doctor = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw).isVisible(.audit)
         checklist = .build(
             connected: connected,
             collected: collected,
             customized: customized,
             scheduled: scheduled,
             scheduleUnknown: scheduleUnknown,
-            reported: reported
+            reported: reported,
+            folderNotUsed: refusal.map {
+                SourcesView.dataFolderNotUsedText($0, doctorAvailable: doctor)
+            },
+            doctorAvailable: doctor
         )
     }
 
@@ -278,8 +298,12 @@ struct OverviewView: View {
         case .report:
             guard !isRunning else { return }
             Task { await runGenerate() }
-        case .collect:
+        case .collect where !step.blockedByFolder:
             runFirstCollect()
+        // Refused: Config Doctor when it is reachable, else `default` goes to Data Sources.
+        case .collect where step.destinationTab == Tab.audit.rawValue:
+            AutomationHealthModel.shared.openConfigDoctorRequested = true
+            navigate(to: .audit)
         default:
             navigate(to: Tab.resolving(step.destinationTab) ?? .sources)
         }

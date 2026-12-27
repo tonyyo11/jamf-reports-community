@@ -640,12 +640,14 @@ extension WorkspaceStore {
             let typed = ProfileService.workspaceURL(for: activeProfile).flatMap {
                 try? ConfigLoader.load(from: $0.appendingPathComponent("config.yaml"))
             }?.jamfCli?.collectSkip
+            // A refused data folder saves no audit, and would read as one never run.
             guard !SharedConfigPin.collectSkip(configured: typed, profile: activeProfile)
-                .contains("audit") else { return nil }
+                .contains("audit"),
+                let dataDir = WorkspacePaths.dataDirOrLog(for: activeProfile, category: .collect)
+            else { return nil }
             // A newest audit that cannot be read is not fresh whatever its date: the screen and
             // the report say "not read", and only a replacement ends that.
-            if let dataDir = try? WorkspacePaths.dataDir(for: activeProfile),
-               FileManager.newestSnapshotIsNotAList(kinds: ["audit"], in: dataDir) {
+            if FileManager.newestSnapshotIsNotAList(kinds: ["audit"], in: dataDir) {
                 return "cannot be read"
             }
             let old = Self.newestSnapshotAge(profile: activeProfile, kind: "audit")
@@ -677,6 +679,11 @@ extension WorkspaceStore {
         expectedKinds: [String],
         now: Date = Date()
     ) -> [CollectionTier] {
+        // A refused data folder is not missing data: the refresh this prompts would refuse the
+        // same folder, and the collecting line names it.
+        guard WorkspacePaths.dataDirOrLog(for: profile, category: .collect) != nil else {
+            return []
+        }
         let exists = workspaceExists(profile: profile)
         return [CollectionTier.inventory, .scan].filter { tier in
             let stale = staleKinds(profile: profile, tier: tier, expectedKinds: expectedKinds,

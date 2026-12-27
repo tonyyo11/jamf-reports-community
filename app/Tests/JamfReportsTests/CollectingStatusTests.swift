@@ -63,6 +63,17 @@ final class CollectingStatusTests: XCTestCase {
             "\(collecting?.leadText ?? ""). \(collecting?.fault ?? "no fault")")
     }
 
+    func testAChangeUnderARefusedFolderIsAnnounced() {
+        let refused = build { $0.folderNotUsed = "refused" }
+        let failing = build {
+            $0.folderNotUsed = "refused"
+            $0.issues = [self.issue(.failing, cause: .timedOut)]
+        }
+        let another = build { $0.folderNotUsed = "another reason" }
+        XCTAssertNotEqual(refused?.changeKey, failing?.changeKey, "a schedule fault appeared")
+        XCTAssertNotEqual(refused?.changeKey, another?.changeKey, "the reason changed")
+    }
+
     // MARK: - Leads
 
     func testEachLeadFromItsInputs() {

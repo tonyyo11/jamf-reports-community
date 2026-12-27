@@ -68,12 +68,19 @@ extension ConfigDoctorService {
         } catch WorkspacePaths.PathError.mistyped {
             return []  // `mistypedPathRows` has it
         } catch {
-            let why = WorkspacePaths.refusal(
-                of: error, workspace: ProfileService.workspaceURL(for: profile))
-            return [valueRow(
-                "jamf_cli.data_dir", L("jamf_cli.data_dir is not used on this Mac: \(why)."),
-                L("Use a path inside the workspace, or an absolute path with output.allow_absolute_paths: true. System folders are always refused."))]
+            let words = dataDirRefusalWords(error, profile: profile)
+            return [valueRow("jamf_cli.data_dir", words.message, words.remedy)]
         }
+    }
+
+    /// The words for a refused `jamf_cli.data_dir`, shared with Data Sources, which a School or
+    /// Protect-only workspace reads them on.
+    static func dataDirRefusalWords(
+        _ error: Error, profile: String
+    ) -> (message: String, remedy: String) {
+        let why = WorkspacePaths.RefusalReason(
+            of: error, workspace: ProfileService.workspaceURL(for: profile))
+        return (L("jamf_cli.data_dir is not used on this Mac: \(why.shownText)."), why.remedy)
     }
 
     /// `charts.story` and `charts.palette` that are not one of their values read as the

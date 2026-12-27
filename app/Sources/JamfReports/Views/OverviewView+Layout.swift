@@ -141,22 +141,30 @@ extension OverviewView {
             }
         }
         guard !workspace.demoMode else { return nil }
+        // A refused data folder refuses a collect too: the folder is why a card is empty.
+        let folder = AutomationHealthModel.shared.dataFolderRefusal.map {
+            SourcesView.dataFolderNotUsedText(
+                $0, doctorAvailable: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
+                    .isVisible(.audit))
+        }
         switch section {
         case .managedDevices:
             return trendStore.filteredSummaries.isEmpty
-                ? OverviewUnavailable(reason: L("No daily summary yet. A collect writes one."))
+                ? OverviewUnavailable(
+                    reason: folder ?? L("No daily summary yet. A collect writes one."))
                 : nil
         case .mobileDevices:
             return shownMobileSummary == nil
                 ? OverviewUnavailable(
-                    reason: L("The latest daily summary has no mobile figures yet. A collect writes them."))
+                    reason: folder
+                        ?? L("The latest daily summary has no mobile figures yet. A collect writes them."))
                 : nil
         case .osDistribution, .topFailingRules, .securityAgents, .recentActivity:
             return liveLoaded ? live.unavailable[section] : nil
         case .changes:
             return overviewChanges == nil
                 ? OverviewUnavailable(
-                    reason: OverviewUnavailable.noComparisonYet)
+                    reason: folder ?? OverviewUnavailable.noComparisonYet)
                 : nil
         case .scoreCards, .aiInsight, .workspaceStatus:
             return nil

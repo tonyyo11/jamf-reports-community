@@ -20,6 +20,7 @@ struct DDMBlueprintView: View {
     @State private var fleetCounts: (enabled: Int, total: Int)? = (0, 0)
     @State private var scanProgress: DeviceScanPasses.RoundProgress?
     @State private var showAllIdentifiers = false
+    @State private var folderRefusal: WorkspacePaths.DataDirRefusal?
     /// What demo mode shows instead of the built-in demo blueprints; a preview passes one to
     /// draw a state demo data lacks.
     private let demoOverride: DDMBlueprintService.Snapshot?
@@ -137,11 +138,7 @@ struct DDMBlueprintView: View {
         case .unlockedNoData:
             unlockedEmptyCard
         case .unreadable:
-            DDMUnreadableCard(
-                failure: unreadableBlueprintFailure,
-                commands: Self.unreadableCommands(
-                    for: unreadableBlueprintFailure, profile: workspace.profile),
-                retry: { reloads += 1 })
+            unreadableCard
         case .unlockedWithData:
             if platformPath, let failure = snapshot.loadError { partialReadBanner(failure) }
             if deviceSnapshot.readFailed {
@@ -175,6 +172,20 @@ struct DDMBlueprintView: View {
                 deviceDeclarationsCard
                 softwareUpdatesCard
             }
+        }
+    }
+
+    /// A refused data folder refuses the scan's collect too, so its card offers no command.
+    @ViewBuilder
+    private var unreadableCard: some View {
+        if let folderRefusal {
+            RefusedFolderCard(refusal: folderRefusal) { reloads += 1 }
+        } else {
+            DDMUnreadableCard(
+                failure: unreadableBlueprintFailure,
+                commands: Self.unreadableCommands(
+                    for: unreadableBlueprintFailure, profile: workspace.profile),
+                retry: { reloads += 1 })
         }
     }
 
@@ -605,6 +616,7 @@ struct DDMBlueprintView: View {
             deviceSnapshot = .empty
             fleetCounts = (0, 0)
             scanProgress = nil
+            folderRefusal = nil
         }
         if workspace.demoMode {
             // The demo fleet: DDM on every Mac but the 17 on Monterey, with the
@@ -620,17 +632,20 @@ struct DDMBlueprintView: View {
         guard let loaded = await ScreenLoad.paint(
             stillCurrent: { source == dataSource },
             read: { () -> (DDMBlueprintService.Snapshot, DDMDeviceStatusService.Snapshot,
-                           (enabled: Int, total: Int)?, DeviceScanPasses.RoundProgress?) in
+                           (enabled: Int, total: Int)?, DeviceScanPasses.RoundProgress?,
+                           WorkspacePaths.DataDirRefusal?) in
                 (DDMBlueprintService.load(profile: profile),
                  DDMDeviceStatusService.load(profile: profile),
                  DDMDeviceStatusService.fleetDDMCounts(profile: profile),
-                 DeviceScanPasses.roundProgress(profile: profile))
+                 DeviceScanPasses.roundProgress(profile: profile),
+                 CollectingSignals.refusal(for: profile))
             }
         ) else { return }
         snapshot = loaded.0
         deviceSnapshot = loaded.1
         fleetCounts = loaded.2
         scanProgress = loaded.3
+        folderRefusal = loaded.4
         loadedSource = source
     }
 

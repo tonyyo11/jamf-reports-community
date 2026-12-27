@@ -171,7 +171,7 @@ struct UpdatesView: View {
     /// never run, which "No update status data yet" says.
     @ViewBuilder private var unreadableSummaryState: some View {
         if let refusal = snapshot.folderRefusal {
-            ReadFailureCard(refusedFolder: refusal) { reloads += 1 }
+            RefusedFolderCard(refusal: refusal) { reloads += 1 }
         } else {
             Self.unreadableSummaryCard(
                 profile: workspace.profile,

@@ -5,6 +5,7 @@ import Foundation
 struct CollectingStatus: Equatable, Sendable {
     /// In the order they are tried; the first that applies leads.
     enum Lead: Equatable, Sendable {
+        case folderNotUsed
         case collectingNow
         case neverCollected
         case scheduleFault
@@ -36,6 +37,8 @@ struct CollectingStatus: Equatable, Sendable {
         /// False when the Automation screen is hidden.
         var canOpenAutomation = true
         var demo = false
+        /// Why `jamf_cli.data_dir` is not used, in the screens' words.
+        var folderNotUsed: String?
         var now: Date
     }
 
@@ -60,7 +63,7 @@ struct CollectingStatus: Equatable, Sendable {
     var isWarning: Bool {
         if fault != nil { return true }
         switch lead {
-        case .scheduleFault, .dataOld: return true
+        case .folderNotUsed, .scheduleFault, .dataOld: return true
         case .collectingNow, .neverCollected, .noSchedule, .onSchedule: return false
         }
     }
@@ -82,6 +85,18 @@ struct CollectingStatus: Equatable, Sendable {
         // A linked-folder note is neither a late run nor a failed one.
         let issues = (inputs.issues ?? []).filter { $0.kind != .warning }
         let faultText = issues.isEmpty ? nil : scheduleFaultText(issues, now: inputs.now)
+        let faultKeys = issues.map {
+            [$0.label, $0.kind.rawValue, $0.reason ?? "", $0.lastRunCause?.rawValue ?? "",
+             $0.lastRunExitCode.map(String.init) ?? ""].joined(separator: "|")
+        }.sorted()
+        // A collect would refuse the same folder, so none is offered and no date is claimed.
+        if let why = inputs.folderNotUsed {
+            return CollectingStatus(
+                lead: .folderNotUsed, leadText: why, fault: faultText, facts: [],
+                actions: actions(.folderNotUsed, hasFault: faultText != nil)
+                    .filter { $0 != .openAutomation || inputs.canOpenAutomation },
+                faultKeys: [why] + faultKeys)
+        }
         let lead: Lead
         if inputs.collecting {
             lead = .collectingNow
@@ -101,10 +116,7 @@ struct CollectingStatus: Equatable, Sendable {
             facts: facts(inputs, tickerOff: issues.contains { $0.kind == .tickerDisabled }),
             actions: actions(lead, hasFault: faultText != nil)
                 .filter { $0 != .openAutomation || inputs.canOpenAutomation },
-            faultKeys: issues.map {
-                [$0.label, $0.kind.rawValue, $0.reason ?? "", $0.lastRunCause?.rawValue ?? "",
-                 $0.lastRunExitCode.map(String.init) ?? ""].joined(separator: "|")
-            }.sorted())
+            faultKeys: faultKeys)
     }
 
     private static func settledLead(
@@ -121,6 +133,7 @@ struct CollectingStatus: Equatable, Sendable {
 
     private static func actions(_ lead: Lead, hasFault: Bool) -> [Action] {
         switch lead {
+        case .folderNotUsed: hasFault ? [.openAutomation] : []
         case .collectingNow: hasFault ? [.openAutomation] : []
         case .neverCollected: hasFault ? [.collectNow, .openAutomation] : [.collectNow]
         case .scheduleFault: [.openAutomation, .collectNow]
@@ -134,7 +147,7 @@ struct CollectingStatus: Equatable, Sendable {
         switch lead {
         case .collectingNow: L("Collecting now")
         case .neverCollected: L("No data collected yet")
-        case .scheduleFault: ""
+        case .folderNotUsed, .scheduleFault: ""
         case .dataOld(let days): days == 1 ? L("Data is \(days) day old") : L("Data is \(days) days old")
         case .noSchedule: L("No schedule set")
         case .onSchedule: L("Collecting on schedule")

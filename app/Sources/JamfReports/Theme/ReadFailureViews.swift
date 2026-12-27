@@ -43,11 +43,29 @@ extension ReadFailureCard {
     /// refuse the same folder, so this names the setting and offers Retry alone.
     init(
         refusedFolder refusal: WorkspacePaths.DataDirRefusal,
+        doctorAvailable: Bool,
         retry: @escaping @MainActor () -> Void
     ) {
         self.init(
             title: L("Data folder not read"),
-            text: SourcesView.dataFolderNotUsedText(refusal), retry: retry)
+            text: SourcesView.dataFolderNotUsedText(refusal, doctorAvailable: doctorAvailable),
+            remedy: doctorAvailable ? nil : .sources, retry: retry)
+    }
+}
+
+/// The refused-folder card as a screen uses it: it names Config Doctor only where the Health
+/// Audit tab is shown, and offers Data Sources where it is not.
+struct RefusedFolderCard: View {
+    let refusal: WorkspacePaths.DataDirRefusal
+    let retry: @MainActor () -> Void
+    @Environment(WorkspaceStore.self) private var workspace
+    @AppStorage("hiddenTabs") private var hiddenTabsRaw: String = ""
+
+    var body: some View {
+        ReadFailureCard(
+            refusedFolder: refusal,
+            doctorAvailable: workspace.tabVisibility(hiddenRaw: hiddenTabsRaw).isVisible(.audit),
+            retry: retry)
     }
 }
 
@@ -119,7 +137,7 @@ struct SnapshotReadStateView<Value: Sendable, Content: View, Empty: View>: View 
             title: "Couldn't read DDM data",
             text: "Couldn't read the latest blueprint snapshot — blueprint-status-20261220.json may be corrupt.",
             remedy: .sources, retry: {})
-        ReadFailureCard(refusedFolder: .folderNotUsed, retry: {})
+        ReadFailureCard(refusedFolder: .folderNotUsed, doctorAvailable: true, retry: {})
     }
     .padding(Theme.Metrics.cardPad)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)

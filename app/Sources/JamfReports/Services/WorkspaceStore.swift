@@ -1674,8 +1674,16 @@ final class WorkspaceStore {
         }.max()
     }
 
-    /// The sidebar's relative "last synced" label for `newest` (nil: nothing collected).
-    static func syncLabel(newest: Date?, now: Date = Date()) -> String {
+    /// What the sidebar's "last synced" line is made from. Scans the folder: call it off the
+    /// main actor.
+    nonisolated static func lastSync(profile: String) -> (newest: Date?, refused: Bool) {
+        (newestSyncDate(profile: profile), CollectingSignals.refusal(for: profile) != nil)
+    }
+
+    /// The sidebar's relative "last synced" label for `newest` (nil: nothing collected). A
+    /// refused data folder was not looked at, so it is not "never synced".
+    static func syncLabel(newest: Date?, refused: Bool = false, now: Date = Date()) -> String {
+        if refused { return L("Data folder not read") }
         guard let date = newest else { return L("Never synced") }
         let components = Calendar.current.dateComponents([.minute, .hour, .day], from: date, to: now)
         if let days = components.day, days > 0 { return L("Synced \(days)d ago") }

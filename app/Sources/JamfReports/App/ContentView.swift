@@ -136,9 +136,7 @@ struct ContentView: View {
                                 AutomationHealthModel.shared.scheduleStoreUnreadable,
                             otherCopy: workspace.otherCopyState,
                             onOpenAutomation: { land(.schedules) },
-                            onCollectNow: {
-                                Task { await workspace.collectFailingNow() }
-                            },
+                            onCollectNow: collectNowAction,
                             onOpenConfigDoctor: { openConfigDoctor(of: $0) },
                             attentionItems: AutomationHealthModel.shared.attentionItems,
                             onOpenBackups: { openBackups(of: $0) },
@@ -207,6 +205,9 @@ struct ContentView: View {
                 if let raw = note.userInfo?["tab"] as? String, let newTab = Tab.resolving(raw) {
                     let visibility = workspace.tabVisibility(hiddenRaw: hiddenTabsRaw)
                     if let refusal = visibility.navigationRefusal(to: newTab) {
+                        if newTab == .audit {
+                            AutomationHealthModel.shared.openConfigDoctorRequested = false
+                        }
                         workspace.toast = Toast(
                             message: refusal, style: .info,
                             action: visibility.isAvailable(newTab) ? .settings : nil)
@@ -360,6 +361,12 @@ struct ContentView: View {
         configDoctorHold.ask(for: workspace.profile)
         AutomationHealthModel.shared.openConfigDoctorRequested = true
         land(.audit)
+    }
+
+    /// The health strip's Collect now. A refused data folder refuses that collect too.
+    private var collectNowAction: (() -> Void)? {
+        guard AutomationHealthModel.shared.dataFolderRefusal == nil else { return nil }
+        return { Task { await workspace.collectFailingNow() } }
     }
 
     private func land(_ target: Tab) {

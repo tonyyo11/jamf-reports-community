@@ -226,11 +226,18 @@ struct CollectNowBanner: View {
     @State private var isCollecting = false
 
     var body: some View {
+        let refused = AutomationHealthModel.shared.dataFolderRefusal != nil
         StaleDataBanner(
-            source: source,
-            onCollect: { runCollect() },
+            source: Self.shownSource(source, refused: refused),
+            onCollect: refused ? nil : { runCollect() },
             isCollecting: isCollecting
         )
+    }
+
+    /// A refused data folder refuses a collect too: old data keeps its age, and "run Collect"
+    /// is not said.
+    static func shownSource(_ source: CacheSource, refused: Bool) -> CacheSource {
+        refused && source == .neverFetchedLive ? .fresh : source
     }
 
     private func runCollect() {

@@ -77,6 +77,7 @@ struct SchoolOverviewView: View {
         .tint(Theme.Colors.goldBright)
         .loadsOverviewHealth(into: $health)
         .tracksCollecting(into: $collecting)
+        .onChange(of: collecting.folderRefusal) { _, _ in reloads += 1 }
         .task(id: "\(dataSource)|\(reloads)|\(scopeKey)") {
             await load()
         }
@@ -182,7 +183,7 @@ struct SchoolOverviewView: View {
         let connected = !workspace.profiles.isEmpty
         let format = percentFormat
         guard let (
-            loaded, scheduled, scheduleUnknown, reported, scanOff, built, changed, choices
+            loaded, scheduled, scheduleUnknown, reported, scanOff, built, changed, choices, refusal
         ) = await ScreenLoad.paint(
             stillCurrent: { source == dataSource },
             read: {
@@ -201,7 +202,7 @@ struct SchoolOverviewView: View {
                 let changed = OverviewChanges.build(summaries: summaries, format: format)
                 let choices = TrendPlatforms.lensChoices(TrendPlatforms.ordered(summaries))
                 return (loaded, scheduled, stored == nil && !scheduled, reported, scanOff, built,
-                        changed, choices)
+                        changed, choices, CollectingSignals.refusal(for: profile))
             }
         ) else { return }
         snapshot = loaded
@@ -213,7 +214,10 @@ struct SchoolOverviewView: View {
         workspace.revalidateLens(platforms: choices, for: profile)
         checklist = .buildSchool(
             connected: connected, collected: loaded.hasCollectedSnapshot,
-            scheduled: scheduled, scheduleUnknown: scheduleUnknown, reported: reported)
+            scheduled: scheduled, scheduleUnknown: scheduleUnknown, reported: reported,
+            folderNotUsed: refusal.map {
+                SourcesView.dataFolderNotUsedText($0, doctorAvailable: false)
+            })
         loadedSource = source
     }
 
@@ -244,6 +248,8 @@ struct SchoolOverviewView: View {
 
     private func perform(_ step: GettingStartedStep) {
         switch step.kind {
+        case .collect where step.blockedByFolder:
+            navigate(to: .sources)
         case .collect:
             collect()
         default:

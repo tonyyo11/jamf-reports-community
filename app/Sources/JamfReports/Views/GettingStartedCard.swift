@@ -70,3 +70,18 @@ struct GettingStartedCard: View {
         }
     }
 }
+
+#if DEBUG
+#Preview("Getting started, refused data folder") {
+    GettingStartedCard(
+        checklist: .build(
+            connected: true, collected: false, customized: false, scheduled: false,
+            reported: false, folderNotUsed: SourcesView.dataFolderNotUsedText(.folderNotUsed)),
+        onAction: { _ in }
+    )
+    .padding(Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+#endif

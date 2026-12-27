@@ -42,7 +42,7 @@ struct OutreachView: View {
             if loadedSource != dataSource {
                 ScreenLoadingCard(what: L("outreach"))
             } else if let refusal = snapshot.folderRefusal {
-                ReadFailureCard(refusedFolder: refusal) { reloads += 1 }
+                RefusedFolderCard(refusal: refusal) { reloads += 1 }
             } else if let kind = Self.emptyKind(snapshot) {
                 emptyState(kind)
             } else {
