@@ -11,35 +11,67 @@ enum AtomicInstall {
         rename($0, $1) == 0 ? 0 : errno
     }
 
+    /// Renames `source` to `target` with `rename`: 0 or its error. A share can do a rename and
+    /// report an error. The entry that was at `source`, by its device and file number, is then at
+    /// `target` and no longer at `source`: that is 0. Where a renamed entry gets a new number the
+    /// error stands.
+    static func moved(
+        _ source: URL, to target: URL, by rename: (String, String) -> Int32
+    ) -> Int32 {
+        var before = stat(), after = stat()
+        let isKnown = lstat(source.path, &before) == 0
+        let error = rename(source.path, target.path)
+        let landed = error != 0 && isKnown && lstat(target.path, &after) == 0
+            && before.st_dev == after.st_dev && before.st_ino == after.st_ino && !isEntry(source)
+        return landed ? 0 : error
+    }
+
     /// Puts the file `staged` at `final`, on one volume (stage in the final folder's own folder).
     /// One `rename`: the old file is never under a second name, and a folder at `final` is
     /// refused (`installFolder`). `staged` is the caller's to discard after a failure, with
     /// `discard(_:after:)`: a share could remove the old file and then refuse, twice, and
-    /// `staged` may then be the only copy (`OnlyCopyKept`).
+    /// `staged` may then be the only copy. It gets a name no version's sweep deletes, or keeps its
+    /// hidden one when that is refused too (`OnlyCopyKept`).
     static func install(_ staged: URL, at final: URL) throws {
         let wasEmpty = hasGone(final)
         var failure = POSIXError(.EIO)
         for _ in 0..<2 {
-            let error = renameOver(staged.path, final.path)
+            let error = moved(staged, to: final, by: renameOver)
             if error == 0 { return }
             failure = POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
             // Only an entry that is seen proves that the old file is still there.
             if wasEmpty || isEntry(final) { throw failure }
         }
+        let (stamp, _) = recoveryStamp(Date()) {
+            try installExclusive(staged, at: recoveredURL(for: final, stamp: $0))
+        }
+        let place = stamp.map { recoveredURL(for: final, stamp: $0) } ?? staged
         AppLogger.collect.error(
-            "AtomicInstall: \(staged.path, privacy: .private) may be the only copy left")
-        throw OnlyCopyKept(file: final.lastPathComponent, underlying: failure)
+            "AtomicInstall: \(place.path, privacy: .private) may be the only copy left")
+        throw OnlyCopyKept(
+            file: final.lastPathComponent, visible: stamp == nil ? nil : place.lastPathComponent,
+            underlying: failure)
     }
 
     /// The new file is not at its name, and the old one is no longer seen there.
     struct OnlyCopyKept: Error, LocalizedError {
         let file: String
+        /// Its new name; nil when it kept its hidden one.
+        let visible: String?
         let underlying: POSIXError
 
-        /// How the hidden name starts, not all of it: its random end would make every retry a new
-        /// failure to the once-a-day card (`ScheduledRunSignals.failureFingerprint`).
+        /// Of the hidden name only the start: its random end would make every retry a new failure
+        /// to the once-a-day card (`ScheduledRunSignals.failureFingerprint`, which skips digits).
         var errorDescription: String? {
             let file = ConfigSchema.fullDisplayText(file).text
+            if let visible {
+                let visible = ConfigSchema.fullDisplayText(visible).text
+                return L("""
+                    “\(file)” could not be saved, and the file that was there can no longer be \
+                    seen. The new one may be the only copy: it is in the same folder, as \
+                    “\(visible)”.
+                    """) + " " + ReportWriteFailure.reason(of: underlying)
+            }
             let hidden = ".\(file)\(stagingMarker)"
             return L("""
                 “\(file)” could not be saved, and the file that was there can no longer be seen. \
@@ -66,7 +98,7 @@ enum AtomicInstall {
     /// another Mac's file can land between; `strict` throws there instead, for a caller that can
     /// leave `staged` where it is and say so.
     static func installExclusive(_ staged: URL, at final: URL, strict: Bool = false) throws {
-        let error = renameExclusive(staged.path, final.path)
+        let error = moved(staged, to: final, by: renameExclusive)
         if error == 0 { return }
         guard !strict, error == ENOTSUP || error == EINVAL else {
             throw POSIXError(POSIXErrorCode(rawValue: error) ?? .EIO)
@@ -77,7 +109,8 @@ enum AtomicInstall {
         guard lstat(final.path, &info) != 0 else { throw POSIXError(.EEXIST) }
         // A name that cannot be looked at is not a free one.
         guard errno == ENOENT else { throw posixError() }
-        guard rename(staged.path, final.path) == 0 else { throw posixError() }
+        let plain = moved(staged, to: final) { rename($0, $1) == 0 ? 0 : errno }
+        if plain != 0 { throw POSIXError(POSIXErrorCode(rawValue: plain) ?? .EIO) }
     }
 
     /// Trades the entries at `a` and `b` in one step, so neither name is ever empty; nothing
@@ -203,8 +236,8 @@ enum AtomicInstall {
     }
 
     /// Gives what is at `final` its visible name and returns that place; nil when nothing was
-    /// there. A share can do the rename and report an error, even that the name is taken: the old
-    /// entry is then where it was sent, not one that was never there. Should that be the folder
+    /// there. Where `moved` cannot tell that a share did the rename and reported an error, even
+    /// that the name is taken, the old entry is where it was sent. Should that be the folder
     /// another Mac set aside in the same second, `removeReplaced` judges it by the same rule.
     private static func setAside(_ final: URL) throws -> URL? {
         if hasGone(final) { return nil }
@@ -230,7 +263,11 @@ enum AtomicInstall {
         unless reasonToKeep: (_ old: URL, _ new: URL) -> String?
     ) -> Kept? {
         guard isFolder(old) else {
-            // `unlink` refuses a folder, which this is when a share failed that one look.
+            // Only a link goes unjudged: a file may be a person's, and a share can fail that look.
+            var info = stat()
+            guard lstat(old.path, &info) == 0, info.st_mode & S_IFMT == S_IFLNK else {
+                return hasGone(old) ? nil : kept(old, because: "it was not seen to be a folder")
+            }
             if unlink(old.path) == 0 { return nil }
             let failure = posixError()
             return hasGone(old) ? nil : kept(old, because: failure.englishDescription)

@@ -459,7 +459,11 @@ the app kept because it could not finish replacing it, or because something in i
 lost. It can appear with no line in the run log, when a network share went away or the app was
 stopped at that moment. Reports lists it as **CSV folder (kept)**. It is safe to open: look for files
 of your own, then remove it by hand. The app never removes it, so the report data in it stays until
-you do.
+you do. A file that has the CSV folder's name is kept in the same way.
+
+If a network share removes a file (a workbook, a run manifest, `config.yaml`) and then refuses the new
+one twice, the new one is kept beside it as `<name>.recovered-<number>` and the error names it. Rename
+it to the name it should have.
 
 The same rule holds for a CSV folder of the same name in the archive folder. A CSV folder is copied
 there first and removed from the reports folder last, so on a drive that cannot clone files the
@@ -467,7 +471,11 @@ archive needs room for one more copy of it. Without that room nothing is lost: t
 in the reports folder, the run log says "Could not archive" and why, and since its workbook has
 been archived the app does not try that folder again, so move it yourself. One that changes while
 it is archived, or cannot be removed, stays too, with a line that says why. If its name has been
-taken meanwhile, it stays as `<name>.recovered-<number>`.
+taken meanwhile, it stays as `<name>.recovered-<number>`. Before the folder leaves the reports folder,
+each file is compared with its copy in the archive. That reads both once more, which takes longer when
+they are on a network share. With the archive on another drive, workbooks and other files are copied
+and compared in the same way. If the app is stopped during such a copy, a hidden file or folder whose
+name contains `.tmp-` can stay in the archive folder; it is safe to remove.
 
 `output.latest_copy: true` (default off; Config › Output) also copies each file a run made
 (the workbook, its CSV folder, the HTML and PDF formats and the inventory CSV) into a `Latest`

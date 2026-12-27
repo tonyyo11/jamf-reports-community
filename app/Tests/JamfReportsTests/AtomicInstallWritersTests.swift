@@ -261,21 +261,118 @@ final class AtomicInstallWritersTests: XCTestCase {
     }
 
     /// A share can remove the old file and then refuse the rename. The new one is then the only
-    /// copy: it stays, and the error says where, without the random end of its name.
+    /// copy: it gets a name no sweep deletes, and the error says which. A run that ended on it
+    /// names its cause.
     func testARenameThatCostTheOldFileKeepsTheNewOne() throws {
-        for code in [EIO, ENOENT] {
+        for code in [EIO, ENOENT, ENOSPC] {
             try eachWriter(old: "old") { final, write, names in
+                let name = final.lastPathComponent
+                var said = ""
                 try AtomicInstall.$renameOver.withValue({ _, to in unlink(to); return code }) {
                     XCTAssertThrowsError(try write(final)) { error in
                         let text = error.englishDescription
-                        XCTAssertTrue(text.contains("“.\(final.lastPathComponent).tmp-”"), text)
+                        said = text
                         XCTAssertTrue(text.contains("(NSPOSIXErrorDomain \(code))"), text)
+                        XCTAssertEqual(
+                            RunFailureCause(error: error),
+                            code == ENOSPC ? .diskFull : .folderRefused)
                     }
                 }
+                for scope in [AtomicInstall.StagingScope.reports, .workspace] {
+                    AtomicInstall.removeStaleStaging(
+                        in: final.deletingLastPathComponent(),
+                        now: Date().addingTimeInterval(AtomicInstall.staleStagingAge * 2),
+                        scope: scope)
+                }
                 let left = try names()
-                XCTAssertEqual(left.count, 1, "\(final.lastPathComponent) \(code): \(left)")
-                XCTAssertEqual(left.first?.hasPrefix(".\(final.lastPathComponent).tmp-"), true)
+                XCTAssertEqual(left.count, 1, "\(name) \(code): \(left)")
+                XCTAssertEqual(left.first?.hasPrefix("\(name).recovered-"), true, "\(left)")
+                XCTAssertTrue(said.contains("as “\(left.first ?? "none")”."), said)
             }
+        }
+    }
+
+    /// The same where that name is refused too: the copy stays hidden and the error says so.
+    func testAnOnlyCopyThatCannotBeRenamedStaysHidden() throws {
+        try eachWriter(old: "old") { final, write, names in
+            let hidden = ".\(final.lastPathComponent).tmp-"
+            try AtomicInstall.$renameExclusive.withValue({ _, _ in EACCES }) {
+                try AtomicInstall.$renameOver.withValue({ _, to in unlink(to); return EIO }) {
+                    XCTAssertThrowsError(try write(final)) { error in
+                        let text = error.englishDescription
+                        XCTAssertTrue(text.contains("“\(hidden)”"), text)
+                    }
+                }
+            }
+            XCTAssertEqual(try names().map { $0.hasPrefix(hidden) }, [true])
+        }
+    }
+
+    /// A share can do the rename and report an error: the file is saved, so nothing fails.
+    func testARenameThatLandedButReportsAnErrorIsASave() throws {
+        for old in ["old", nil] {
+            try eachWriter(old: old) { final, write, names in
+                try AtomicInstall.$renameOver.withValue({ from, to in
+                    rename(from, to) == 0 ? EIO : errno
+                }) { XCTAssertNoThrow(try write(final), final.lastPathComponent) }
+                XCTAssertEqual(try names(), [final.lastPathComponent])
+                XCTAssertNotEqual(try Data(contentsOf: final), Data("old".utf8))
+            }
+        }
+    }
+
+    /// A second name of the staged file has its number too: that name is taken, not reached.
+    func testANameLinkedToTheStagedFileIsStillTaken() throws {
+        let staged = root.appendingPathComponent("staged")
+        let taken = root.appendingPathComponent("taken")
+        try Data("x".utf8).write(to: staged)
+        try FileManager.default.linkItem(at: staged, to: taken)
+        XCTAssertThrowsError(try AtomicInstall.installExclusive(staged, at: taken)) {
+            XCTAssertEqual(($0 as? POSIXError)?.code, .EEXIST)
+        }
+    }
+
+    /// A look that fails is neither "it was never there" nor "it is still there".
+    func testAFolderThatCannotBeLookedIntoDoesNotCostTheOnlyCopy() throws {
+        try XCTSkipIf(getuid() == 0, "root looks into every folder")
+        for before in [true, false] {
+            let folder = root.appendingPathComponent("closed-\(before)", isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            defer { chmod(folder.path, 0o700) }
+            let final = folder.appendingPathComponent("a.json")
+            let staged = AtomicInstall.stagedURL(for: final)
+            try Data("old".utf8).write(to: final)
+            try Data("new".utf8).write(to: staged)
+            if before { chmod(folder.path, 0) }
+            try AtomicInstall.$renameOver.withValue({ _, to in
+                chmod(folder.path, 0o700)
+                unlink(to)
+                if !before { chmod(folder.path, 0) }
+                return EIO
+            }) {
+                XCTAssertThrowsError(try AtomicInstall.install(staged, at: final)) {
+                    XCTAssertTrue($0 is AtomicInstall.OnlyCopyKept, "\(before): \($0)")
+                }
+            }
+        }
+    }
+
+    /// A volume without the exclusive rename, as some shares are: a name that is taken is looked
+    /// at first, and never written over.
+    func testATakenNameIsNotWrittenOverWithoutAnExclusiveRename() throws {
+        let taken = root.appendingPathComponent("taken.json")
+        let staged = AtomicInstall.stagedURL(for: taken)
+        try Data("theirs".utf8).write(to: taken)
+        try Data("mine".utf8).write(to: staged)
+        try AtomicInstall.$renameExclusive.withValue({ _, _ in ENOTSUP }) {
+            XCTAssertThrowsError(try AtomicInstall.installExclusive(staged, at: taken)) {
+                XCTAssertEqual(($0 as? POSIXError)?.code, .EEXIST)
+            }
+            let now = Date(timeIntervalSince1970: 1_800_000_000)
+            let first = AtomicInstall.recover(taken, of: taken, because: "a test", now: now)
+            let second = AtomicInstall.recover(staged, of: taken, because: "a test", now: now)
+            XCTAssertEqual(try String(contentsOf: first, encoding: .utf8), "theirs")
+            XCTAssertEqual(try String(contentsOf: second, encoding: .utf8), "mine")
         }
     }
 

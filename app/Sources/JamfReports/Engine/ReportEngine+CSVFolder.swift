@@ -210,9 +210,12 @@ extension Workbook {
               text: "[info] moved the earlier \(name) to the Trash. " + onlyItHolds(lost))
     }
 
-    static func keptLine(_ name: String, as kept: AtomicInstall.Kept) -> CLIBridge.LogLine {
+    static func keptLine(
+        _ name: String, as kept: AtomicInstall.Kept, inArchive: Bool = false
+    ) -> CLIBridge.LogLine {
         .init(timestamp: Date(), level: .warn,
-              text: "[warn] what is left of the earlier \(name) was kept as "
+              text: "[warn] what is left of the earlier \(name) "
+                  + (inArchive ? "in the archive folder " : "") + "was kept as "
                   + SecurityPolicyConfigLoader.stripped(kept.place.lastPathComponent)
                   + ": " + kept.why)
     }

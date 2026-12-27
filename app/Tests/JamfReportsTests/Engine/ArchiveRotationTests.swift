@@ -407,6 +407,165 @@ final class ArchiveRotationTests: XCTestCase {
         XCTAssertEqual(lines.all.count, 1)
     }
 
+    // MARK: - A file over one the archive has
+
+    /// `r.xlsx` as "new" in the reports folder and as "old" in the archive, moved with the rename
+    /// answered by `answer`; what the move returned and said, and what each folder holds then.
+    private func moveOver(
+        _ answer: @escaping @Sendable (_ from: String, _ to: String, _ file: String) -> Int32
+            = { from, to, _ in rename(from, to) == 0 ? 0 : errno }
+    ) throws -> (moved: Bool, said: [String], report: String?, archived: String?) {
+        let archive = tmpDir.appendingPathComponent("over", isDirectory: true)
+        try? FileManager.default.removeItem(at: archive)
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        let file = outputDir.appendingPathComponent("r.xlsx")
+        let held = archive.appendingPathComponent("r.xlsx")
+        if !FileManager.default.fileExists(atPath: file.path) {
+            try "new".write(to: file, atomically: true, encoding: .utf8)
+        }
+        try "old".write(to: held, atomically: true, encoding: .utf8)
+        let lines = Lines()
+        let moved = AtomicInstall.$renameOver.withValue({ answer($0, $1, file.path) }) {
+            ReportEngine.moveToArchive(file, archiveDir: archive, onLine: { lines.add($0.text) })
+        }
+        XCTAssertEqual(try names(in: archive), ["r.xlsx"])
+        return (moved, lines.all, try? String(contentsOf: file, encoding: .utf8),
+                try? String(contentsOf: held, encoding: .utf8))
+    }
+
+    /// The archived file goes only with the rename that puts the new one in its place.
+    func testAMoveThatFailsKeepsTheArchivedFile() throws {
+        try "new".write(
+            to: outputDir.appendingPathComponent("r.xlsx"), atomically: true, encoding: .utf8)
+        chmod(outputDir.path, 0o500)
+        defer { chmod(outputDir.path, 0o700) }
+        try XCTSkipIf(
+            FileManager.default.isWritableFile(atPath: outputDir.path), "stayed writable")
+        let end = try moveOver()
+        XCTAssertFalse(end.moved)
+        XCTAssertEqual([end.report, end.archived], ["new", "old"])
+        XCTAssertEqual(end.said.count, 1, "\(end.said)")
+    }
+
+    /// An archive on another volume: a copy is put in place there, and the run's file goes last.
+    func testAFileIsArchivedOnAnotherVolume() throws {
+        let used = Lines()
+        let end = try moveOver { from, to, file in
+            used.add(from)
+            return from == file ? EXDEV : rename(from, to) == 0 ? 0 : errno
+        }
+        XCTAssertTrue(end.moved)
+        XCTAssertEqual([end.report, end.archived], [nil, "new"])
+        XCTAssertEqual(end.said, [])
+        XCTAssertEqual(used.all.count, 2, "\(used.all)")
+    }
+
+    /// The copy is refused there: both files are as they were, and nothing hidden is left.
+    func testAFileThatAnotherVolumeRefusesStays() throws {
+        let end = try moveOver { from, _, file in from == file ? EXDEV : EACCES }
+        XCTAssertFalse(end.moved)
+        XCTAssertEqual([end.report, end.archived], ["new", "old"])
+        XCTAssertEqual(end.said.count, 1, "\(end.said)")
+    }
+
+    /// The run's file changes while it is copied: a copy of neither state takes no one's place.
+    func testAFileThatChangesDuringTheCopyIsNotArchived() throws {
+        let held = tmpDir.appendingPathComponent("r.xlsx")
+        let file = outputDir.appendingPathComponent("r.xlsx")
+        try "old".write(to: held, atomically: true, encoding: .utf8)
+        try "new".write(to: file, atomically: true, encoding: .utf8)
+        try AtomicInstall.$renameOver.withValue({ from, to in
+            from == file.path ? EXDEV : rename(from, to) == 0 ? 0 : errno
+        }) {
+            XCTAssertThrowsError(try ReportEngine.replaceArchived(file, at: held) {
+                try FileManager.default.copyItem(at: $0, to: $1)
+                try "abc".write(to: file, atomically: false, encoding: .utf8)
+            })
+        }
+        XCTAssertEqual(try String(contentsOf: held, encoding: .utf8), "old")
+        XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), "abc")
+        XCTAssertEqual(try names(in: tmpDir), ["r.xlsx", "reports"])
+    }
+
+    /// What a refused move removes in the archive is its own staged copy: not the file it was to
+    /// replace, another Mac's staged copy of that name, or what a link in the copy's place names.
+    func testARefusedMoveRemovesOnlyItsOwnCopy() throws {
+        let archive = tmpDir.appendingPathComponent("shared", isDirectory: true)
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        let held = archive.appendingPathComponent("r.xlsx")
+        let theirs = AtomicInstall.stagedURL(for: held)
+        let named = archive.appendingPathComponent("named.txt")
+        let file = outputDir.appendingPathComponent("r.xlsx")
+        for (url, text) in [(held, "old"), (theirs, "theirs"), (named, "named"), (file, "new")] {
+            try text.write(to: url, atomically: true, encoding: .utf8)
+        }
+        for asLink in [false, true] {
+            try AtomicInstall.$renameOver.withValue({ from, _ in
+                from == file.path ? EXDEV : EACCES
+            }) {
+                XCTAssertThrowsError(try ReportEngine.replaceArchived(file, at: held) {
+                    if asLink {
+                        try FileManager.default.createSymbolicLink(
+                            at: $1, withDestinationURL: named)
+                    } else {
+                        try FileManager.default.copyItem(at: $0, to: $1)
+                    }
+                })
+            }
+            XCTAssertEqual(
+                try names(in: archive), [theirs.lastPathComponent, "named.txt", "r.xlsx"].sorted())
+            XCTAssertEqual(
+                try [held, theirs, named, file].map { try String(contentsOf: $0, encoding: .utf8) },
+                ["old", "theirs", "named", "new"], "as a link: \(asLink)")
+        }
+    }
+
+    /// Another Mac writes the run's file again once it is copied: what it wrote is not removed.
+    func testAFileWrittenAgainWhileItIsArchivedStays() throws {
+        let end = try moveOver { from, to, file in
+            guard from != file else { return EXDEV }
+            try? "abc".write(toFile: file, atomically: false, encoding: .utf8)
+            return rename(from, to) == 0 ? 0 : errno
+        }
+        XCTAssertTrue(end.moved)
+        XCTAssertEqual([end.report, end.archived], ["abc", "new"])
+        XCTAssertEqual(end.said.count, 1)
+        XCTAssertTrue(
+            end.said.first?.hasPrefix("[warn] r.xlsx was copied to the archive and is still in the "
+                + "report folder: ") == true, "\(end.said)")
+    }
+
+    /// A share does the move and reports an error: it is archived, and nothing else is said.
+    func testAMoveThatLandedButReportsAnErrorIsAMove() throws {
+        let end = try moveOver { from, to, _ in rename(from, to) == 0 ? EIO : errno }
+        XCTAssertTrue(end.moved)
+        XCTAssertEqual([end.report, end.archived], [nil, "new"])
+        XCTAssertEqual(end.said, [])
+    }
+
+    /// The archived file is gone and the copy refused twice: the line says in which folder it is.
+    func testAnOnlyCopyInTheArchiveIsSaidToBeThere() throws {
+        let archive = tmpDir.appendingPathComponent("only", isDirectory: true)
+        try FileManager.default.createDirectory(at: archive, withIntermediateDirectories: true)
+        try createFiles(names: ["r.xlsx"], in: outputDir)
+        try createFiles(names: ["r.xlsx"], in: archive)
+        let file = outputDir.appendingPathComponent("r.xlsx")
+        let lines = Lines()
+        AtomicInstall.$renameOver.withValue({ from, to in
+            if from == file.path { return EXDEV }
+            unlink(to)
+            return EIO
+        }) {
+            XCTAssertFalse(ReportEngine.moveToArchive(
+                file, archiveDir: archive, onLine: { lines.add($0.text) }))
+        }
+        XCTAssertTrue(FileManager.default.fileExists(atPath: file.path))
+        XCTAssertTrue(
+            lines.all.first?.hasPrefix(
+                "[warn] Could not archive r.xlsx: in the archive folder, “r.xlsx” ") == true,
+            "\(lines.all)")
+    }
+
     // MARK: - Helpers
 
     private func createFiles(names: [String], in dir: URL) throws {
