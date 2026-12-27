@@ -17,8 +17,6 @@ enum ScheduleConsolidation {
         let label: String
         let displayName: String
         let mode: Schedule.RunMode
-        /// Human label of what now runs this schedule.
-        let coveredBy: String
         var id: String { label }
     }
 
@@ -56,8 +54,7 @@ enum ScheduleConsolidation {
             guard let label = s.launchAgentLabel, storeLabels.contains(label),
                   !ManagedAutomation.owns(label), fileNames.contains("\(label).plist")
             else { return nil }
-            return Candidate(label: label, displayName: s.name, mode: s.mode,
-                             coveredBy: "the JamfReports background item")
+            return Candidate(label: label, displayName: s.name, mode: s.mode)
         }
     }
 

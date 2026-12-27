@@ -91,7 +91,11 @@ struct AutomationView: View {
                     policy: policy, hasHandBuilt: hasHandBuiltSchedule,
                     tickerStatus: workspace.tickerStatus
                 ) {
-                    let note = L("Automation is off: JamfReports is not allowed to run in the background. Turn it on under Login Items › Allow in the Background.")
+                    let note = L("""
+                        Automation is off: \(ProductName.display) is not allowed to run in the \
+                        background. Turn it on under Login Items › Allow in the Background (Login \
+                        Items may list it as \(ProductName.listedName)).
+                        """)
                     InlineBanner(
                         icon: "exclamationmark.triangle", tone: .danger,
                         action: .init(label: L("Open Login Items")) {
@@ -699,7 +703,7 @@ private struct AddGroupForm: View {
 // MARK: - Consolidation
 
 /// Offers to retire imported LaunchAgent plists still loaded by launchd now
-/// that their schedules run from the JamfReports background item.
+/// that their schedules run from the app's background item.
 private struct ConsolidationCard: View {
     let candidates: [ScheduleConsolidation.Candidate]
     @Binding var selectedForRemoval: Set<String>
@@ -709,16 +713,23 @@ private struct ConsolidationCard: View {
     var body: some View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
-                AutomationCardShared.sectionTitle(L("Schedules now run by JamfReports"))
-                Text("These schedules were imported and now run from the JamfReports background item, but their old LaunchAgent files are still loaded — each runs twice per fire until retired. Retiring archives the file to this Mac's Application Support first.")
+                AutomationCardShared.sectionTitle(L("Schedules now run by \(ProductName.display)"))
+                Text("""
+                    These schedules were imported and now run from the \(ProductName.display) \
+                    background item, but their old LaunchAgent files are still loaded — each runs \
+                    twice per fire until retired. Retiring archives the file to this Mac's \
+                    Application Support first.
+                    """)
                     .font(.footnote).foregroundStyle(Theme.Colors.fgMuted)
 
                 ForEach(candidates) { candidate in
                     Toggle(isOn: removalBinding(candidate.label)) {
                         VStack(alignment: .leading, spacing: 2) {
                             Text(candidate.displayName).font(.callout.weight(.semibold))
-                            Text("\(candidate.mode.displayTitle) · now run by "
-                                + candidate.coveredBy)
+                            Text("""
+                                \(candidate.mode.displayTitle) · now run by the \
+                                \(ProductName.display) background item
+                                """)
                                 .font(.footnote).foregroundStyle(Theme.Colors.fgMuted)
                         }
                     }
@@ -781,8 +792,16 @@ private struct RetireBlockedCard: View {
 #Preview("Retire while the background item is off") {
     pagePreview(RetireBlockedCard(
         candidates: ["Nightly collect for the whole fleet, every workspace", "Weekly reports"]
-            .map { .init(label: $0, displayName: $0, mode: .jamfCLIFull, coveredBy: "") },
+            .map { .init(label: $0, displayName: $0, mode: .jamfCLIFull) },
         reason: ScheduleConsolidation.retireBlockedReason(.requiresApproval) ?? ""))
+}
+
+#Preview("Retire imported schedules") {
+    pagePreview(ConsolidationCard(
+        candidates: ["Nightly collect for the whole fleet, every workspace", "Weekly reports"]
+            .map { .init(label: $0, displayName: $0, mode: .jamfCLIFull) },
+        selectedForRemoval: .constant(["Weekly reports"]), showRemovalConfirm: .constant(false),
+        onConfirmRemoval: {}))
 }
 #endif
 

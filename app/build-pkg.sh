@@ -188,7 +188,7 @@ echo "→ writing Distribution.xml"
 cat > "$DISTRIBUTION_XML" <<DIST
 <?xml version="1.0" encoding="utf-8" standalone="no"?>
 <installer-gui-script minSpecVersion="2">
-    <title>Jamf Reports</title>
+    <title>Junco</title>
     <options customize="never" require-scripts="false" hostArchitectures="arm64"/>
     <allowed-os-versions>
         <os-version min="15.0"/>

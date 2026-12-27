@@ -1,9 +1,9 @@
-# Managing Jamf Reports
+# Managing Junco
 
-This folder lists the preference keys the Jamf Reports app reads, and holds example files for
+This folder lists the preference keys the Junco app reads, and holds example files for
 setting them with a configuration profile or with `defaults write`.
 
-Most of what Jamf Reports does is set per workspace in `config.yaml`, not in preferences. See
+Most of what Junco does is set per workspace in `config.yaml`, not in preferences. See
 [Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates)
 for that file. The keys here are per user, per Mac.
 
@@ -155,7 +155,7 @@ sudo log config --subsystem com.github.tonyyo11.jamf-reports-community --mode "l
 sudo log config --subsystem com.github.tonyyo11.jamf-reports-community --reset
 ```
 
-The first keeps debug and info messages for Jamf Reports; the second returns it to the default.
+The first keeps debug and info messages for Junco; the second returns it to the default.
 Settings › Logging shows both commands with a Copy button. Earlier builds had two switches
 that wrote `~/Library/Preferences/Logging/Subsystems/`, a folder macOS does not read for
 logging settings; they are gone, and a file they left there can be deleted.

@@ -15,7 +15,7 @@
 							<key>mcx_preference_settings</key>
 							<dict>
 								<!--
-									Every key Jamf Reports reads that is worth managing. Remove the
+									Every key Junco reads that is worth managing. Remove the
 									keys you do not want to set. See README.md in this folder.
 								-->
 
@@ -113,7 +113,7 @@
 				</dict>
 			</dict>
 			<key>PayloadDisplayName</key>
-			<string>Jamf Reports settings</string>
+			<string>Junco settings</string>
 			<key>PayloadEnabled</key>
 			<true/>
 			<key>PayloadIdentifier</key>
@@ -129,9 +129,9 @@
 		</dict>
 	</array>
 	<key>PayloadDescription</key>
-	<string>Configures the Jamf Reports app.</string>
+	<string>Configures the Junco app.</string>
 	<key>PayloadDisplayName</key>
-	<string>Jamf Reports settings</string>
+	<string>Junco settings</string>
 	<key>PayloadEnabled</key>
 	<true/>
 	<key>PayloadIdentifier</key>

@@ -126,7 +126,7 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         case .warning:
             return reason.map(LShown) ?? ""
         case .tickerDisabled:
-            return L("Scheduled runs are paused until \"Allow in the Background\" is turned on for JamfReports in Login Items.")
+            return L("Scheduled runs are paused until \"Allow in the Background\" is turned on in Login Items for \(ProductName.display) (Login Items may list it as \(ProductName.listedName)).")
         }
     }
 
@@ -478,7 +478,11 @@ extension WorkspaceStore {
         guard policyOperationsInFlight == 0 else { return }
         guard tickerStatus == .requiresApproval || tickerStatus == .notRegistered else { return }
         toast = Toast(
-            message: L("Setup finished — allow JamfReports under Login Items › Allow in the Background to start automation"),
+            message: L("""
+                Setup finished — to start automation, open Login Items and turn on Allow in the \
+                Background for \(ProductName.display) (Login Items may list it as \
+                \(ProductName.listedName)).
+                """),
             style: .warning
         )
     }
@@ -1504,7 +1508,11 @@ extension WorkspaceStore {
             if issue.kind == .tickerDisabled {
                 return WebhookNotifier.Fact(
                     label: "Automation",
-                    value: "JamfReports is not allowed to run in the background — enable it under Login Items › Allow in the Background"
+                    value: """
+                        \(ProductName.display) is not allowed to run in the background — enable it \
+                        under Login Items › Allow in the Background (Login Items may list it as \
+                        \(ProductName.listedName))
+                        """
                 )
             }
             let name: String

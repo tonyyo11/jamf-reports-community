@@ -4,7 +4,8 @@ import XCTest
 /// A sentence, report title or notification names the product through `ProductName`, so
 /// renaming it is one value. This fails on a new literal use of the name in code, in the spaced
 /// form, the upper-case form, the compact form as a whole string or a document property, and the
-/// compact form inside a sentence; a file that must keep one is listed with why. Identifiers the
+/// compact form inside a sentence; a file that must keep one is listed with why. It looks for the
+/// name before 3.0 too, which identifiers and paths keep and prose does not. Identifiers the
 /// system keys on (folders, the bundle id, defaults keys, the `jamf-reports` command, a path that
 /// ends in `JamfReports.app`) are not the name and are not scanned. The count is exact: removing
 /// a use fails until the list is updated, so the list only shrinks.
@@ -16,28 +17,34 @@ final class ProductNameScanTests: XCTestCase {
 
     /// File and the lines in it that keep a literal name, with why.
     private static let literal: [String: (lines: Int, why: String)] = [
-        "CommandCatalog+Privileges.swift": (1, "a case's raw value, never shown"),
         "TrendStore.swift": (1, "a past release's name in a change note: history, not the name now"),
-        "ScheduleConsolidation.swift": (1, "Login Items sentence: written by hand at the rename"),
-        "CollectingStatus.swift": (1, "Login Items sentence: written by hand at the rename"),
-        "ManagedAutomation.swift": (1, "names the app by its install location: written at the rename"),
-        "WorkspaceStore+Automation.swift": (3, "Login Items sentences and one webhook fact: at the rename"),
-        "GlobalHealthBanner.swift": (2, "Login Items sentences: written by hand at the rename"),
-        "AutomationView.swift": (3, "a Login Items sentence and two sentences naming the background item"),
-        "SchedulesView.swift": (1, "a Login Items sentence"),
+        "RenameUpgrade.swift": (1, "the packaged app's path, a value"),
+        "TickerRegistrar.swift": (1, "a trailing comment on a path step"),
     ]
 
-    /// What a use of the name looks like, built from the constant so a new value is scanned too.
+    /// The name before 3.0, spaced and compact: a literal of either in prose is as wrong as one
+    /// of today's.
+    private static let formerName = "Jamf Reports"
+    private static let formerToken = "JamfReports"
+
+    /// What a use of either name looks like, built from the constant so a new value is scanned too.
     private static func pattern() throws -> NSRegularExpression {
         func escaped(_ text: String) -> String { NSRegularExpression.escapedPattern(for: text) }
-        let alternatives = [
-            escaped(ProductName.display),
-            escaped(ProductName.display.uppercased()),
-            "\"" + escaped(ProductName.token) + "\"",
-            "<Application>" + escaped(ProductName.token),
-            "\"" + escaped(ProductName.token) + " \\\\\\(",
-            "(?<=[ \"(])" + escaped(ProductName.token) + "(?=[ \",:)])",
-        ]
+        var alternatives: [String] = []
+        for name in [ProductName.display, formerName] {
+            alternatives.append(escaped(name))
+            alternatives.append(escaped(name.uppercased()))
+        }
+        // A full stop counts only where a sentence ends: `"JamfReports.cycleSidebar"` is an
+        // identifier.
+        let after = #"(?=[ ",:)'’]|\.(?=[ "\\]|$))"#
+        for token in [ProductName.token, formerToken] {
+            let word = escaped(token)
+            alternatives.append("\"" + word + "\"")
+            alternatives.append("<Application>" + word)
+            alternatives.append("\"" + word + #" \\\("#)
+            alternatives.append(#"(?<=[ "(])"# + word + after)
+        }
         return try NSRegularExpression(pattern: alternatives.joined(separator: "|"))
     }
 
@@ -68,7 +75,8 @@ final class ProductNameScanTests: XCTestCase {
         }
         XCTAssertEqual(
             found, Self.literal.mapValues(\.lines),
-            "use ProductName.display (or .token with no space) in code, or list the file with why")
+            "read the name from ProductName.display (.token with no space, .listedName for what "
+                + "Login Items may show), or list the file with why")
     }
 
     func testTheNameIsOneValueWithAnUnspacedForm() {
@@ -77,9 +85,26 @@ final class ProductNameScanTests: XCTestCase {
         XCTAssertFalse(ProductName.token.contains(" "))
     }
 
-    /// The User-Agent is an identifier on the wire and does not follow the display name.
-    func testTheUserAgentIsFixedThroughThree() {
-        XCTAssertEqual(ProductName.userAgent, "JamfReports")
+    /// The User-Agent is its own value, an identifier on the wire. Today it is the bare name:
+    /// no version and no build. A rename that keeps the old wire value writes it out here.
+    func testTheUserAgentIsTheBareName() {
+        XCTAssertEqual(ProductName.userAgent, ProductName.display)
+    }
+
+    /// The scan reads a sentence's end and leaves an identifier that starts with the name alone.
+    func testTheScanSeesBothNamesAndNoIdentifier() throws {
+        let pattern = try Self.pattern()
+        func finds(_ line: String) -> Bool {
+            pattern.firstMatch(in: line, range: NSRange(location: 0, length: line.utf16.count)) != nil
+        }
+        for name in ["Jamf Reports", "JamfReports", ProductName.display] {
+            XCTAssertTrue(finds("Text(\"\(name)\")"), name)
+            XCTAssertTrue(finds("L(\"Open \(name).\")"), name)
+            XCTAssertTrue(finds("L(\"Quit \(name)'s runs\")"), name)
+        }
+        XCTAssertFalse(finds("Notification.Name(\"JamfReports.cycleSidebar\")"))
+        XCTAssertFalse(finds("appendingPathComponent(\"Logs/JamfReports\")"))
+        XCTAssertFalse(finds("URL(fileURLWithPath: \"/Applications/JamfReports.app\")"))
     }
 
     /// Exact per file, so a header that is dropped or given another value fails here: the two
@@ -93,7 +118,7 @@ final class ProductNameScanTests: XCTestCase {
         }
         XCTAssertEqual(sends, [
             "AppUpdateCheck.swift": 1, "JamfCLIInstaller.swift": 2,
-            "ReportEngine+RunManifest.swift": 1,
+            "ReportEngine+RunManifest.swift": 1, "HTTPSession.swift": 1,
         ])
     }
 
@@ -113,15 +138,22 @@ final class ProductNameScanTests: XCTestCase {
         }
     }
 
-    /// The catalog holds `%@` where the name goes. The one key that names a past release
-    /// (`Jamf Reports 2.9`) is history and stays.
+    /// The catalog holds `%@` where the name goes. What keeps the old name is a value: two
+    /// folders, the tick invocation, and the one key that names a past release.
     func testNoCatalogKeyHardCodesTheName() throws {
         let catalog = Self.sources.deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Localization/Localizable.xcstrings")
         let json = try JSONSerialization.jsonObject(with: Data(contentsOf: catalog))
         let strings = try XCTUnwrap((json as? [String: Any])?["strings"] as? [String: Any])
-        let keys = strings.keys.filter {
-            $0.contains(ProductName.display) && !$0.contains("Jamf Reports 2.9")
+        let values = [
+            "Application Support/JamfReports", "Logs/JamfReports", "JamfReports --tick",
+            "Jamf Reports 2.9",
+        ]
+        let keys = strings.keys.filter { key in
+            let prose = values.reduce(key) { $0.replacingOccurrences(of: $1, with: "") }
+            return [ProductName.display, Self.formerName, Self.formerToken].contains {
+                prose.contains($0)
+            }
         }
         XCTAssertEqual(keys.sorted(), [], "write the name as \\(ProductName.display) so the key holds %@")
     }

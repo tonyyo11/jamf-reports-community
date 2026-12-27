@@ -62,7 +62,8 @@ enum CLIInstaller {
         guard let judged else { return make + "sudo ln -sn \(words)" }
         return make + "if [ \"$(/usr/bin/readlink \(dest))\" = \(ProfileName.shellWord(judged)) ];"
             + " then sudo ln -sfn \(words);"
-            + " else echo 'Not replaced: the link has changed. Install again from Junco.' >&2;"
+            + " else echo 'Not replaced: the link has changed. Install again from "
+            + "\(ProductName.display).' >&2;"
             + " false; fi"
     }
 
@@ -71,7 +72,10 @@ enum CLIInstaller {
     /// administrator can put it.
     static func sharedLinkRefusal(source: URL) -> String? {
         source.path.hasPrefix("/Applications/") ? nil
-            : L("Move Junco.app to /Applications first, then install the command-line tool.")
+            : L("""
+                Move \(ProductName.display).app to /Applications first, then install the \
+                command-line tool.
+                """)
     }
 
     /// Create (or verify) the symlink. `source`/`targetDir`/`sharedDir`/`fileManager` are

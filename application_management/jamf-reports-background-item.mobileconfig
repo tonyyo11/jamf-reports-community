@@ -7,7 +7,7 @@
 		<dict>
 			<!--
 				Managed Login Items (com.apple.servicemanagement, macOS 13 or later). Approves the
-				Jamf Reports background item, so the "Background Items Added" notification does not
+				Junco background item, so the "Background Items Added" notification does not
 				ask the user and the item cannot be turned off in Login Items & Extensions.
 			-->
 			<key>PayloadDisplayName</key>
@@ -42,9 +42,9 @@
 		</dict>
 	</array>
 	<key>PayloadDescription</key>
-	<string>Approves the Jamf Reports background item that runs scheduled reports.</string>
+	<string>Approves the Junco background item that runs scheduled reports.</string>
 	<key>PayloadDisplayName</key>
-	<string>Jamf Reports background item</string>
+	<string>Junco background item</string>
 	<key>PayloadIdentifier</key>
 	<string>A2D47960-CA57-490C-B82B-3AE30E1F3D32</string>
 	<key>PayloadOrganization</key>

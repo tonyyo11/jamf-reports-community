@@ -7,7 +7,7 @@ interface does, and the impersonal infinitive in many longer messages; it never 
 possessive (`ti`, `tuo`, or `-lo`/`-la` on an imperative: `Modificarlo`, not `Modificalo`).
 
 **Never translate:** Jamf Pro, Jamf Protect, Jamf School, Jamf Account, Jamf Cloud, Jamf Security
-Cloud, Jamf Reports, jamf-cli, jamf-reports, Config Doctor, FileVault, Gatekeeper, SIP, XProtect,
+Cloud, Jamf Reports, Junco, JamfReports, jamf-cli, jamf-reports, Config Doctor, FileVault, Gatekeeper, SIP, XProtect,
 Secure Boot, mSCP, STIG, SOFA, DDM, MDM, APNs, UDID, EA, CSV, HTML, PDF, XLSX, API, OAuth2, HTTP,
 Homebrew, GitHub, Finder, Console, Mac, macOS, iOS, iPadOS, iPad, iPhone, Apple silicon, T2,
 config.yaml and every config key, command, flag, path and file name, anything in backticks.

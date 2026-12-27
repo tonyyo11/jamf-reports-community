@@ -122,7 +122,7 @@ enum ManagedAutomation {
         if RenameUpgrade.startedFromOldName(executable: URL(fileURLWithPath: executablePath)) {
             return L("""
                 This app was opened by its old name, so it cannot turn on scheduled runs. Quit \
-                it and open Junco from Applications.
+                it and open \(ProductName.display) from Applications.
                 """)
         }
         let allowed = ["/Applications/", home.appendingPathComponent("Applications").path + "/"]
@@ -131,8 +131,8 @@ enum ManagedAutomation {
         let bundle = SharedWorkspace.strippingControlCharacters(
             executablePath.components(separatedBy: "/Contents/").first ?? executablePath)
         return L("""
-            JamfReports is running from \(bundle). Scheduled runs point at whichever copy writes \
-            them, so move the app to /Applications before turning automation on.
+            \(ProductName.display) is running from \(bundle). Scheduled runs point at whichever \
+            copy writes them, so move the app to /Applications before turning automation on.
             """)
     }
 
