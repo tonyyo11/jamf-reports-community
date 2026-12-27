@@ -358,8 +358,14 @@ is no separate switch.
 - **Jamf Protect on its own** (a Protect-only environment) is not continued: its collect has no
   cadence to skip what already landed, so a stopped run keeps the 1, 2, 4 hour retries.
 - **Refresh in the app** still stops whatever scheduled run holds the lock, between sources. A
-  Collect now of the same workspace collects everything, so that run is not continued; a refresh
-  of another workspace, or of only some tiers, leaves the stopped run to be continued.
+  refresh of every tier of the same workspace, such as the toolbar's **Refresh all**, collects
+  everything, so that run is not continued; a refresh of another workspace, or of only some
+  tiers, such as a freshness banner's **Collect now**, leaves the stopped run to be continued.
+  Known limit: a run that stops for a refresh of every tier of its workspace still reads OK and
+  sends its success card, although it did not collect everything. The background item tries the
+  schedule again, usually an hour after the run started, whether or not that refresh ran or
+  succeeded. A run started with **Run now** adds no retry of its own unless the schedule was
+  already due, and a run your own scheduler starts with `--scheduled-run` gets none.
 - On a workspace several Macs share, only the Mac that started the day's collect continues it.
 - The app's own automatic collects (background refresh, the hourly repair, catch-up on wake) also
   stop at the budget but are not continued; the scheduled collect is.
