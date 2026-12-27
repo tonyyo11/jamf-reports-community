@@ -476,7 +476,7 @@ struct SecurityPostureView: View {
             Text(row.macs == 1 ? L("\(row.macs) Mac") : L("\(row.macs) Macs"))
                 .font(Theme.Fonts.mono(11, weight: .semibold))
                 .frame(minWidth: 64, alignment: .trailing)
-            Text(Self.cveList(row.cves))
+            Text(Self.cveList(row.cves, isFloor: row.countIsFloor))
                 .font(Theme.Fonts.mono(11))
                 .foregroundStyle(Theme.Colors.danger)
                 .textSelection(.enabled)
@@ -505,10 +505,13 @@ struct SecurityPostureView: View {
 
     /// "CVE-2026-1, CVE-2026-2, CVE-2026-3 and 2 more": the IDs are long, the count is what
     /// a reader compares.
-    nonisolated static func cveList(_ cves: [String], shown: Int = 3) -> String {
+    nonisolated static func cveList(
+        _ cves: [String], shown: Int = 3, isFloor: Bool = false
+    ) -> String {
         let head = cves.prefix(shown).joined(separator: ", ")
         let more = cves.count - shown
-        return more > 0 ? L("\(head) and \(more) more") : head
+        guard more > 0 else { return head }
+        return isFloor ? L("\(head) and at least \(more) more") : L("\(head) and \(more) more")
     }
 
     /// Whether the empty state also draws Action Items (see the service's rule, which the note's
@@ -538,9 +541,7 @@ struct SecurityPostureView: View {
 
     nonisolated static func exposureHeadline(_ e: ExploitedExposure, total: Int) -> String {
         guard e.exposedMacs > 0 else { return noneExposedHeadline(e) }
-        let vulns = e.distinctCVEs == 1
-            ? L("\(e.distinctCVEs) actively exploited vulnerability")
-            : L("\(e.distinctCVEs) actively exploited vulnerabilities")
+        let vulns = vulnerabilityCount(e)
         guard e.unlistedMacs > 0 else {
             return e.exposedMacs == 1
                 ? L("\(e.exposedMacs) of \(total) Macs is on a macOS release with \(vulns) fixed in a later update.")
@@ -556,6 +557,16 @@ struct SecurityPostureView: View {
             exposed = L("\(e.exposedMacs) of the \(e.judgedMacs) Macs judged are on a macOS release with \(vulns) fixed in a later update.")
         }
         return exposed + " " + notJudgedSentence(e)
+    }
+
+    private nonisolated static func vulnerabilityCount(_ exposure: ExploitedExposure) -> String {
+        let count = exposure.distinctCVEs
+        guard exposure.cveCountIsFloor else {
+            return count == 1 ? L("\(count) actively exploited vulnerability")
+                : L("\(count) actively exploited vulnerabilities")
+        }
+        return count == 1 ? L("at least \(count) actively exploited vulnerability")
+            : L("at least \(count) actively exploited vulnerabilities")
     }
 
     private nonisolated static func notJudgedSentence(_ e: ExploitedExposure) -> String {
@@ -1064,6 +1075,14 @@ struct ScoreBreakdownList: View {
 
 #Preview("Security Posture: some Macs not judged") {
     exposurePreview(ExploitedExposure(exposed: [], judgedMacs: 97, unlistedMacs: 4))
+}
+
+#Preview("Security Posture: a list read only in part") {
+    exposurePreview(ExploitedExposure(
+        exposed: [.init(
+            version: "26.7", macs: 31, cves: (1...4).map { "CVE-2026-000\($0)" },
+            fixedIn: "26.7.3", countIsFloor: true)],
+        judgedMacs: 101, unlistedMacs: 0))
 }
 
 /// The demo feed does not list macOS 12, so the demo's own figures hold both.
