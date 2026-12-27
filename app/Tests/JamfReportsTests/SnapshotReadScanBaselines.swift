@@ -72,4 +72,33 @@ enum SnapshotReadScanBaselines {
         "Services/UpdateStatusService.swift": 5,
         "Views/AuditView.swift": 1,
     ]
+
+    /// The reads answered as empty that `SnapshotReadSeamScanTests` counts in `Services/` and
+    /// `Views/`. Each was read on 2026-12-24; the word says why an empty answer there is safe,
+    /// in line order where a file has several. `open` marks one where it is not.
+    static let emptyReads: [String: Int] = [
+        "Services/AttentionLog.swift": 1,  // open
+        "Services/ConfigDoctorService+Values.swift": 1,  // reported
+        "Services/ConfigDoctorService.swift": 2,  // open, open
+        "Services/FileSystemHelpers.swift": 1,  // paired
+        "Services/LaunchAgentService.swift": 2,  // dedupe, open
+        "Services/LegacyResidueLog.swift": 1,  // repeats
+        "Services/PatchReleaseDateService.swift": 1,  // unknown
+        "Services/ProfileService.swift": 1,  // unread
+        "Services/RunHistoryService.swift": 1,  // refuses
+        "Services/SOFAScoreFeed.swift": 1,  // open
+        "Services/ScheduleStore.swift": 1,  // definition
+        "Services/ScheduledRunSignals.swift": 1,  // retries
+        "Services/SharedConfigPin.swift": 1,  // open
+        "Services/SnapshotRetentionService.swift": 1,  // open
+        "Services/StateFileStore.swift": 1,  // open
+        "Services/TickRunner.swift": 1,  // open
+        // fallback, open, redo, next-fire, redo, open, open
+        "Services/TickScheduler.swift": 7,
+        "Services/TrendStore+StaleRecount.swift": 1,  // cache
+        "Services/WorkspaceStore.swift": 1,  // open
+        "Views/AutomationView.swift": 2,  // open, open
+        "Views/ConfigView.swift": 1,  // reported
+        "Views/UpdatesView.swift": 1,  // open
+    ]
 }
