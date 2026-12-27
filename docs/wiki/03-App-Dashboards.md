@@ -52,6 +52,9 @@ returns after a newer backup has been kept and the backups stop again. With none
 returns four hours after the schedule's next start, if that run keeps none either. See
 [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 
+When the strip has nothing else to show, it says that another copy of the app is on this Mac,
+and whether that copy can still start scheduled runs (button: Open Automation).
+
 Every screen on this page reads jamf-cli data. With no jamf-cli connection, or no collect
 yet, most of them have nothing to show. See [App Onboarding → Running without jamf-cli credentials](https://github.com/tonyyo11/jamf-reports-community/wiki/02-App-Onboarding#running-without-jamf-cli-credentials) for how a
 Jamf School-only setup gets through onboarding. A Jamf School workspace has its own
