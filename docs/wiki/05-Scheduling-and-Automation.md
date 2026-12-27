@@ -318,9 +318,12 @@ you start: Refresh, Collect now, the health strip's action, Generate with fresh 
 Archive now and setup. If a scheduled run holds it, Refresh, Collect now and the health strip's
 action ask that run to stop at its next source and wait for it, for up to 30 minutes. They stop
 waiting, and say so, if you switch workspace or turn on demo mode. Setting up workspaces from
-profiles jamf-cli already has waits too. Generate with fresh data, Archive now and the setup
-wizard's first report do not wait: they say "A scheduled run is in progress — try again when it
-finishes" and start nothing. A
+profiles jamf-cli already has waits too. Generating, **Archive now** and the setup wizard's first
+report do not wait. While a scheduled run holds the lock, the Generate sheet turns **Generate**
+off, with **Collect fresh data first** ticked or not, and shows "Waiting for: a scheduled run to
+finish". **Archive now**, the Overview's **Generate Report** and the first report start nothing and
+say "A scheduled run is in progress — try again when it finishes"; the first two add "A report made
+while data is collected would mix old and new figures." A
 device page's **Refresh from server** reads one device and does not take the lock. A scheduled
 run that comes due while you collect waits for the next wake, and the overdue banner does
 not call it missed. The app's own automatic re-collects (the hourly repair and the
@@ -361,7 +364,9 @@ is no separate switch.
   everything, so that run is not continued; a refresh of another workspace, or of only some
   tiers, such as a freshness banner's **Collect now**, leaves the stopped run to be continued.
   Known limit: a run that stops for a refresh of every tier of its workspace still reads OK and
-  sends its success card, although it did not collect everything. The background item tries the
+  sends its success card, although it did not collect everything. A report run that stops before
+  anything is saved, in a workspace that holds nothing yet, sends no card. The background item
+  tries the
   schedule again, usually an hour after the run started, whether or not that refresh ran or
   succeeded. A run started with **Run now** adds no retry of its own unless the schedule was
   already due, and a run your own scheduler starts with `--scheduled-run` gets none.
