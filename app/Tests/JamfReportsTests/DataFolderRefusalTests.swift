@@ -444,7 +444,7 @@ final class DataFolderRefusalTests: XCTestCase {
     /// Peers read a run record and the card leaves the Mac, so neither quotes the folder or
     /// the typed value, which the error's own description does.
     func testARefusedFolderIsToldWithoutItsPathForARunRecord() {
-        let planted = URL(fileURLWithPath: "/Volumes/jrc-refused-planted/data")
+        let planted = URL(fileURLWithPath: "/opt/jrc-refused-planted/data")
         let errors: [WorkspacePaths.PathError] = [
             .disallowedAbsolutePath(planted), .worldReadableFolder(planted),
             .resolutionEscaped("../jrc-refused-planted", planted),
