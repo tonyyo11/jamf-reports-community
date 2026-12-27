@@ -157,6 +157,8 @@ and once `Junco.app` is removed none starts, also after another restart. Do all 
      finds an account's own jobs; a changed job takes effect at the restart in step 7. The
      `jamf-reports` command has its own check below.
    - Every rule that finds the program by name (item 8), back to `JamfReports`.
+   - Every rule or filter you changed for the new name (items 9 and 10): 2.12.0 writes and sends
+     the old text. While other Macs stay on 3.0, match both.
    - Every extension attribute that runs `--version`: 2.12.0 has no such flag and exits 64. Read
      `CFBundleShortVersionString` from the `Info.plist` of whichever app is there instead; both
      versions have it.
@@ -257,6 +259,30 @@ sudo ln -sfn /Applications/JamfReports.app/Contents/MacOS/JamfReports /usr/local
    that finds it by name: `pgrep`, `pkill`, a log filter, or an allow-list keyed on the file name
    or path. The old path, `Contents/MacOS/JamfReports`, is a link to the program and keeps working,
    and the signing identity is unchanged.
+
+9. The app is now called Junco, on screen and in what it writes. Change a rule or filter that
+   matches the old text:
+   - the title cell of the workbook's **Cover** sheet (`Jamf Reports · Fleet Posture Report`) and
+     the workbook's application property (`JamfReports`);
+   - the HTML report's footer, and its title where no organization name is set (`Jamf Reports`);
+   - `generator` in a run manifest and the `generator:` line of a `.manifest.txt`
+     (`JamfReports <version>`);
+   - webhook cards: the name above the title (`JAMF REPORTS` in Teams, `Jamf Reports` in Slack) and
+     the footer (`Jamf Reports application notification`);
+   - lines of the run log that name the app, and the first line of a crash log
+     (`Jamf Reports — Uncaught Exception`).
+
+   While Macs on 2.12 and 3.0 report to the same place, match both. Identifiers, folders, the
+   `jamf-reports` command and `jamf_report_` file names are as they were. On a Mac that ran 2.12,
+   Login Items may still list the background item as `JamfReports`.
+
+10. The app's own requests now send `Junco` as their `User-Agent` and `*` as `Accept-Language`.
+    Change a proxy or gateway rule keyed on the old text, and allow both while Macs on 2.12
+    remain. In 2.12 the update check, the jamf-cli release check and download and the timestamp
+    request sent `JamfReports`. Webhook and heartbeat posts and the SOFA feed set no `User-Agent`
+    of their own, so they carried the system's default. The timestamp request already sent `*` as
+    `Accept-Language`; the others left that header to the system, which names the Mac's languages.
+    None does now. What jamf-cli sends is not part of this.
 
 ### The app no longer runs as root
 
