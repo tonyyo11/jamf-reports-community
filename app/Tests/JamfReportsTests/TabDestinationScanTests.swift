@@ -61,6 +61,7 @@ final class TabDestinationScanTests: XCTestCase {
         "Services/ProtectBackup.swift": 2,
         "Services/RunFailureCause.swift": 1,
         "Services/ScheduledRunSignals.swift": 1,
+        "Services/SnapshotRetentionService.swift": 1,
         // Views that do not ask yet: for 3.1.
         "Views/BackupsView.swift": 1,
         "Views/CompliancePostureView.swift": 1,
