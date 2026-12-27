@@ -1018,9 +1018,68 @@ extension BackupDiffModelTests {
                     XCTAssertTrue(copied.contains("exit 1"), "\(text)\n\(copied)")
                 }
             }
-            // One letter less is a word, not a key.
-            for copied in try copies("", "echo \(begin)\(gap)\(body.dropLast())\nexit 1") {
-                XCTAssertTrue(copied.contains("hunter2"), "\(gap)\n\(copied)")
+            // One letter less is a word, not a key, also where the text ends behind it.
+            for end in ["\nexit 1", ""] {
+                for copied in try copies("", "echo \(begin)\(gap)\(body.dropLast())\(end)") {
+                    XCTAssertTrue(copied.contains("hunter2"), "\(gap)\n\(copied)")
+                }
+            }
+            for copied in try copies("", "echo \(begin)\(gap)\(body)") {
+                XCTAssertFalse(copied.contains("hunter2"), "\(gap)\n\(copied)")
+            }
+        }
+        for (gap, count) in [(" ", 2_000_000), (#"\n"#, 1_000_000)] {
+            let long = String(repeating: gap, count: count)
+            for copied in try copies("", "\(begin)\(long)\(body)\nexit 1") {
+                XCTAssertFalse(copied.contains("hunter2"), "\(count) times \(gap)")
+            }
+        }
+    }
+
+    /// What only looks like a key behind the mark, or like its header, stays readable.
+    func testWhatIsNoKeyBehindTheMarkStaysReadable() throws {
+        let begin = "-----BEGIN PRIVATE KEY-----"
+        let body = String(repeating: "MIIEowIBAAKCAQEA", count: 4)
+        for text in [
+            "grep -q -- \"\(begin)\" \"$f\" || echo \"no key was found in this file, Office\"",
+            #"\#(begin)\d/usr/local/bin/startTheToolForAdministratorsNowOffice"#,
+            "\(begin)\n\(body)\necho Note: done\n/Applications/Utilities/startTheToolOffice",
+        ] {
+            for copied in try copies("", "\(text)\nexit 1") {
+                XCTAssertTrue(copied.contains("Office"), "\(text)\n\(copied)")
+            }
+        }
+    }
+
+    /// The name that a second key is the value of is no line of a cut-off key before it: what
+    /// stands behind the second one goes by that name.
+    func testTheNameOfASecondKeyIsNoLineOfTheFirst() throws {
+        let begin = "-----BEGIN PRIVATE KEY-----"
+        let body = String(repeating: "MIIEowIBAAKCAQEA", count: 4)
+        for gap in ["", "      "] {
+            for name in [
+                "password=\"", "clientCertificatePassword='", "jamfProServicePassword = ",
+                "jamfProServicePassword: \"",
+            ] {
+                let text = "\(begin)\(gap)\(body)\n\(name)\(begin)\n\(body) hunter2\nexit 1"
+                for copied in try copies("", text) {
+                    XCTAssertFalse(copied.contains("hunter2"), "\(text)\n\(copied)")
+                    XCTAssertTrue(copied.contains("exit 1"), "\(text)\n\(copied)")
+                }
+            }
+        }
+        // A line that ends like such a name is still the key's: one with no next key behind it,
+        // one further up, one with nothing between the two, and one as long as a key's.
+        // So is one that ends like another name.
+        let line = "MIIEowIBAAKCAQEAhunter2MIIEowIBAAKaPw"
+        for text in [
+            "\(begin)\n\(body)\n\(line)=", "\(begin)\n\(body)\n\(line)=\n\(begin)\n\(body)",
+            "\(begin)\n\(body)\n\(line)\(begin)\n\(body)",
+            "\(begin)\n\(body)\nMIIEow\(line)=\(begin)\n\(body)",
+            "\(begin)\n\(body)\nQIDAQABhunter2=\(begin)\n\(body)",
+        ] {
+            for copied in try copies("", text) {
+                XCTAssertFalse(copied.contains("hunter2"), "\(text)\n\(copied)")
             }
         }
     }

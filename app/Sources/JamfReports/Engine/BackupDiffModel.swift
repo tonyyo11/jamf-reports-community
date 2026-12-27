@@ -811,12 +811,24 @@ enum BackupDiffModel {
             if least == 40, !content.hasPrefix("M"), !content.hasPrefix("b3Bl") { break }
             // A script's word can stand behind a key.
             guard run.count >= least ?? 16 || (least == nil && run.last == 0x3D) else { break }
+            // Nor is the name that the next key is the value of a line of this one.
+            if place + units.count == stop, stands(keyBegin, at: stop, in: text),
+               isNameOfValue(content) { break }
             end = place + run.endIndex
             least = nil
             let isWhole = units[run.endIndex...].allSatisfy { keyEdges.contains($0) }
             guard run.last != 0x3D, isWhole || run.count >= 40 else { break }
         }
         return end
+    }
+
+    /// Whether `line` is a password's name and what stands between it and its value. No name is
+    /// as long as a key's line.
+    private static func isNameOfValue(_ line: String) -> Bool {
+        let whole = NSRange(line.startIndex..., in: line)
+        guard let name = valueName?.firstMatch(in: line, options: .anchored, range: whole)
+        else { return false }
+        return isSensitiveLeafKey((line as NSString).substring(with: name.range(at: 1)))
     }
 
     private static func stands(
@@ -833,6 +845,7 @@ enum BackupDiffModel {
     ]).first
     private static let keyBegin = compiled(["-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----"]).first
     private static let keyEnd = compiled(["-----END [A-Z ]{0,40}PRIV"]).first
+    private static let valueName = compiled([#"([A-Za-z0-9]{1,39})[ \t]*[:=][ \t]*[\\"']*$"#]).first
     private static let keyGaps = Set(" \t\\".utf16)
     /// The letters that a backslash makes a tab or a line end.
     private static let writtenOut = Set("nrt".utf16)
