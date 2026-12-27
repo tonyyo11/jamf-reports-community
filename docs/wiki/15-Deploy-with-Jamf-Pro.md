@@ -263,15 +263,22 @@ It prints `/Applications/Junco.app` once that account's background item has move
 an error included, means it has not: the move waits while a run is under way, while the item is
 switched off in Login Items, or when the registration fails, and is tried again the next time the
 app opens. Once every such account prints that path, check that nothing else names the old one. In
-each of those accounts the first command prints nothing, and the second does not show
-`JamfReports.app`:
+each of those accounts the first command prints nothing, and no line from the loop shows
+`JamfReports.app`. The loop prints where each link on the way from the command points, since a
+link of your own in between hides the old name from one `readlink`:
 
 ```zsh
 grep -rl 'JamfReports\.app' ~/Library/LaunchAgents
-/usr/bin/readlink /usr/local/bin/jamf-reports
+p=/usr/local/bin/jamf-reports
+while [[ -L $p ]]; do
+  t=$(/usr/bin/readlink $p); echo $t
+  [[ $t == /* ]] && p=$t || p=${p:h}/$t
+done
 ```
 
-Then an administrator may remove the link:
+A file the first command lists may run at times the app's schedule does not: add the runs you still
+want to the app, or decide to drop them, before you delete it. Then an administrator may remove the
+link:
 
 ```zsh
 app=/Applications/JamfReports.app

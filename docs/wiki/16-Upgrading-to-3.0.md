@@ -96,8 +96,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   does not run twice. A file that runs at other times than the app's schedule is kept, as are a
   few others; Config Doctor names each and says why. Junco keeps the link at the old name
   while such a file in your account names the old app, so that file can still run, even for a
-  schedule the app says it will not run. Once the app's own schedule does the job, delete the
-  file and open Junco to let the link go.
+  schedule the app says it will not run. Its times may differ from the app's: before you delete
+  it, add the runs you still want to the app's schedules, or decide to drop them. Then delete
+  the file and open Junco to let the link go.
 - **Stale device history.** Upgrading does not move the stale counts of past days. After the
   first collect, the app writes the stale rule into older daily summaries, so a later change
   of the rule can recount them. See [What to expect](#what-to-expect).
