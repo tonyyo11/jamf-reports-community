@@ -35,6 +35,8 @@ func successFacts(
         .init(label: "Run", value: mode.displayTitle),
         .init(label: "Status", value: statusValue),
     ]
+    // A status, not data: a refused folder every day would otherwise read as a success.
+    if csvFolderMissing { facts.append(.init(label: "CSV folder", value: "Not written")) }
     guard detail == .full else { return facts }
     if sheetFailures > 0 {
         facts.append(.init(label: "Sheets failed", value: "\(sheetFailures)"))
@@ -45,8 +47,8 @@ func successFacts(
             value: unreadSources.map(\.logName).joined(separator: ", ")))
     }
     let given: [(label: String, value: String?)] = [
-        ("CSV folder", csvFolderMissing ? "Not written" : nil), ("Report", artifact),
-        ("Products", products), ("Jamf Pro backup", proBackup), ("Scope", scope)
+        ("Report", artifact), ("Products", products), ("Jamf Pro backup", proBackup),
+        ("Scope", scope)
     ]
     facts += given.compactMap { fact in
         fact.value.map { WebhookNotifier.Fact(label: fact.label, value: $0) }
@@ -368,18 +370,20 @@ enum ScheduledRunSignals {
         scheduleKey: String,
         isTriedAgain: Bool = false,
         cardDay: Date? = nil,
-        stateRoot: URL = AppSupport.directory()
-            .appendingPathComponent("failure-cards", isDirectory: true),
+        missing: CLIBridge.MissingPart? = nil,
+        stateRoot: URL = failureCards,
         now: Date = Date()
     ) async {
         guard let notify = SharedConfigPin.effectiveNotify(
                 config?.notify ?? fallbackNotify, profile: profile),
               notify.isUsable else { return }
         var held = false
+        let isKept = missing?.keptFolder == true
         // "Next" is not part of the fingerprint below: the retry's own failure is the same one.
         let facts = failureFacts(
             detail: notify.resolvedDetail, profile: profile, mode: mode,
-            errorDescription: errorDescription, onHeld: { held = true }
+            errorDescription: errorDescription, status: isKept ? "Part missing" : "Failed",
+            onHeld: { held = true }
         ) + (isTriedAgain ? [.init(label: "Next", value: triedAgainFact)] : [])
         let folder = stateRoot.appendingPathComponent(
             ProfileName.labelComponent(scheduleKey), isDirectory: true)
@@ -389,7 +393,10 @@ enum ScheduledRunSignals {
         let failure = WebhookNotifier.DeliveryFailure()
         // A held card has a marker of its own, so it does not stand for the card that carries
         // the error; once that one has gone, there is nothing left to hold.
-        let key = "\(day)-\(failureFingerprint(errorDescription))"
+        let fingerprint = failureFingerprint(errorDescription)
+        // Told once, so the short card does not stand for the one that gives the reason.
+        let key = missing?.isStanding == true
+            ? "\(notify.resolvedDetail)-\(fingerprint)" : "\(day)-\(fingerprint)"
         let whole = DayMarker(name: "failure-card")
         if held, whole.isStamped(key, in: folder) { return }
         let marker = held ? DayMarker(name: "failure-card-held") : whole
@@ -398,7 +405,9 @@ enum ScheduledRunSignals {
             onLine: { fputs($0 + "\n", stderr) }
         ) {
             await WebhookNotifier.sendFailed(
-                config: notify, title: "Scheduled run failed — \(profile)", facts: facts,
+                config: notify,
+                title: (isKept ? "Backup is missing a part" : "Scheduled run failed")
+                    + " — \(profile)", facts: facts,
                 organization: WebhookNotifier.organization(from: config), failure: failure)
         }
         if outcome == .failed {
@@ -418,6 +427,52 @@ enum ScheduledRunSignals {
         noteWebhook(outcome, failure: failure)
     }
 
+    static var failureCards: URL {
+        AppSupport.directory().appendingPathComponent("failure-cards", isDirectory: true)
+    }
+
+    /// The text of a failed backup's card, which is the only one that run sends: with the part it
+    /// lacks besides.
+    static func failureText(_ detail: String, missing: CLIBridge.MissingPart?) -> String {
+        guard let reason = missing?.reason else { return detail }
+        return detail + (detail.hasSuffix(".") ? " " : ". ")
+            + reason.prefix(1).uppercased() + reason.dropFirst()
+    }
+
+    /// The folder of the stamp of a standing reason, one for the workspace.
+    private static func standingKey(_ profile: String) -> String { "backup-part.\(profile)" }
+
+    /// A backup that holds nothing back gives the stamp back, so the same reason is told again if
+    /// it returns. For each backup, however it was started and however it ended.
+    static func giveBackPartStamp(
+        after hasNoHeldPart: Bool, profile: String, stateRoot: URL = failureCards
+    ) {
+        guard hasNoHeldPart else { return }
+        let folder = stateRoot.appendingPathComponent(
+            ProfileName.labelComponent(standingKey(profile)), isDirectory: true)
+        for name in ["failure-card", "failure-card-held"] {
+            DayMarker(name: name).clear(in: folder)
+        }
+    }
+
+    /// The card for a backup that did not fail and lacks a part. A standing reason is told once
+    /// for the workspace, whichever schedule or command meets it: its stamp is the reason, with no
+    /// day, and a run without that reason gives it back. Call for every backup that did not fail.
+    static func notifyMissingPart(
+        _ missing: CLIBridge.MissingPart?, config: ReportConfig?, profile: String,
+        fallbackNotify: NotifyConfig?, scheduleKey: String, cardDay: Date? = nil,
+        stateRoot: URL = failureCards, now: Date = Date()
+    ) async {
+        let isStanding = missing?.isStanding == true
+        giveBackPartStamp(after: !isStanding, profile: profile, stateRoot: stateRoot)
+        guard let missing else { return }
+        await notifyScheduledRunFailure(
+            config: config, profile: profile, mode: .backup, errorDescription: missing.reason,
+            recorder: nil, fallbackNotify: fallbackNotify,
+            scheduleKey: isStanding ? standingKey(profile) : scheduleKey, cardDay: cardDay,
+            missing: missing, stateRoot: stateRoot, now: now)
+    }
+
     /// Says in the run's log that a card about its failure is not sent, when config.yaml names a
     /// usable webhook that `SharedConfigPin.effectiveNotify` holds. Called before the record is
     /// closed: the card itself is tried after that.
@@ -426,7 +481,13 @@ enum ScheduledRunSignals {
     ) {
         guard let notify, notify.isUsable,
               SharedConfigPin.effectiveNotify(notify, profile: profile) == nil else { return }
-        let message = "[warn] no card about this is sent for '\(profile)': this Mac has not "
+        logHeldCard(about: "this", profile: profile, recorder: recorder)
+    }
+
+    private static func logHeldCard(
+        about subject: String, profile: String, recorder: ScheduledRunRecorder?
+    ) {
+        let message = "[warn] no card about \(subject) is sent for '\(profile)': this Mac has not "
             + "confirmed the webhook in config.yaml, or cannot check it (Config Doctor)"
         fputs(message + "\n", stderr)
         recorder?.record(message)
@@ -510,7 +571,14 @@ enum ScheduledRunSignals {
         check: (String, Date) -> BackupFreshness.Look
     ) async {
         let today = SummaryJSONParser.dateFormatter.string(from: now)
-        for target in notifyTargets(in: profiles.filter { !excluded.contains($0) }) { _ in false } {
+        var held: [String] = []
+        let targets = notifyTargets(
+            in: profiles.filter { !excluded.contains($0) }, sentToday: { _ in false },
+            onHeld: { held.append($0) })
+        // A held webhook has no target to send to, only a line in the log.
+        let all: [(profile: String, notify: NotifyConfig?)] =
+            targets.map { ($0.profile, $0.notify) } + held.map { ($0, nil) }
+        for target in all {
             guard let id = WorkspaceID(target.profile) else { continue }
             let file = StaleBackupMark.File(
                 url: stateRoot.appendingPathComponent(id.pathComponent, isDirectory: true))
@@ -538,6 +606,10 @@ enum ScheduledRunSignals {
             let standing = StaleBackupMark.Standing(item.code)
             guard standing.map({ !mark.standing.contains($0) }) ?? mark.isNews(newest, now: now)
             else { continue }
+            guard let notify = target.notify else {
+                logHeldCard(about: "a missing backup", profile: target.profile, recorder: nil)
+                continue
+            }
             let (title, status) = switch standing {
             case .timeUnread: ("Backup schedule not running", "Schedule time unreadable")
             case .folderUnread: ("Backups folder cannot be read", "Backups folder unreadable")
@@ -546,10 +618,10 @@ enum ScheduledRunSignals {
             let failure = WebhookNotifier.DeliveryFailure()
             let sent = await AttentionLog.recording(profile: target.profile) {
                 let sent = await WebhookNotifier.sendFailed(
-                    config: target.notify,
+                    config: notify,
                     title: "\(title) — \(target.profile)",
                     facts: failureFacts(
-                        detail: target.notify.resolvedDetail, profile: target.profile,
+                        detail: notify.resolvedDetail, profile: target.profile,
                         mode: .backup, errorDescription: item.message,
                         status: status),
                     organization: WebhookNotifier.organization(profile: target.profile),
@@ -663,9 +735,7 @@ enum ScheduledRunSignals {
             recorder?.record(message)
             return
         }
-        guard !rules.isEmpty,
-              let notify = SharedConfigPin.effectiveNotify(configured, profile: profile)
-        else { return }
+        guard !rules.isEmpty else { return }
         let read = TrendStore.readSummariesNoting(profile: profile, now: now)
         let summaries = read.days
         let today = SummaryJSONParser.dateFormatter.string(from: now)
@@ -701,6 +771,9 @@ enum ScheduledRunSignals {
         // A credential is announced once per (rule, credential, expiry, state), not once a day.
         let newCredentialHits = ledger.pendingCredentialHits(credentialHits)
         guard !newHits.isEmpty || !newCredentialHits.isEmpty else { return }
+        guard let notify = SharedConfigPin.effectiveNotify(configured, profile: profile) else {
+            return logHeldCard(about: "a metric alert", profile: profile, recorder: recorder)
+        }
         let facts = alertFacts(
             detail: notify.resolvedDetail, profile: profile, hits: newHits + newCredentialHits,
             scope: SiteScope.persisted(profile: profile).summary)
@@ -1322,7 +1395,8 @@ struct CLIRunSignals: Sendable {
             await ScheduledRunSignals.notifyScheduledRunFailure(
                 config: config, profile: profile, mode: mode,
                 errorDescription: ReportEngine.noSourceLandedReason, recorder: nil,
-                fallbackNotify: fallbackNotify, scheduleKey: "cli.\(kind).\(profile)")
+                fallbackNotify: fallbackNotify, scheduleKey: "cli.\(kind).\(profile)",
+                cardDay: startedAt)
         }
         return outcome
     }
@@ -1351,7 +1425,7 @@ struct CLIRunSignals: Sendable {
         await ScheduledRunSignals.notifyScheduledRunFailure(
             config: config, profile: profile, mode: mode,
             errorDescription: desc, recorder: nil, fallbackNotify: fallbackNotify,
-            scheduleKey: "cli.\(kind).\(profile)"
+            scheduleKey: "cli.\(kind).\(profile)", cardDay: startedAt
         )
     }
 
@@ -1360,7 +1434,7 @@ struct CLIRunSignals: Sendable {
     /// code. `code` is jamf-cli's own, passed through for a failure (`RunOutcome.backup`).
     func finishBackup(
         code: Int32, keptNothing: Bool, failureDetail: String?,
-        failureCause: RunFailureCause? = nil
+        missing: CLIBridge.MissingPart?, failureCause: RunFailureCause? = nil
     ) async -> RunOutcome {
         let outcome = RunOutcome.backup(
             code: code, keptNothing: keptNothing, incomplete: honesty.incomplete)
@@ -1376,20 +1450,29 @@ struct CLIRunSignals: Sendable {
                 + "written and Jamf Protect left no objects"
         case .ok:
             line = "[ok] backup complete for \(profile)"
+                + (missing == nil ? "" : ", without Jamf Protect")
         }
         recorder?.record(line)
-        if outcome == .ok, announcesSuccess {
+        if outcome == .ok, missing == nil, announcesSuccess {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: mode, artifact: nil, partial: false,
                 recorder: recorder, now: startedAt)
         }
-        if outcome == .failed { noteHeldCard() }
+        if outcome == .failed || missing != nil { noteHeldCard() }
         recorder?.finish(outcome: outcome, exitCode: code, failureCause: failureCause)
         if outcome == .failed {
+            ScheduledRunSignals.giveBackPartStamp(
+                after: !keptNothing && missing?.isStanding != true, profile: profile)
             await ScheduledRunSignals.notifyScheduledRunFailure(
                 config: config, profile: profile, mode: mode,
-                errorDescription: failureDetail ?? line, recorder: nil,
-                fallbackNotify: fallbackNotify, scheduleKey: "cli.\(kind).\(profile)")
+                errorDescription: ScheduledRunSignals.failureText(
+                    failureDetail ?? line, missing: missing),
+                recorder: nil, fallbackNotify: fallbackNotify,
+                scheduleKey: "cli.\(kind).\(profile)", cardDay: startedAt)
+        } else {
+            await ScheduledRunSignals.notifyMissingPart(
+                missing, config: config, profile: profile, fallbackNotify: fallbackNotify,
+                scheduleKey: "cli.\(kind).\(profile)", cardDay: startedAt)
         }
         return outcome
     }

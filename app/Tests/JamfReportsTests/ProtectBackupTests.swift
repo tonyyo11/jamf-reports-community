@@ -554,6 +554,69 @@ final class ProtectBackupTests: XCTestCase {
             BackupProductResult.protect(inBackup: final)?.state, .skipped)
     }
 
+    /// The Jamf Pro backup stands, so the exit code says nothing: the run hands on what is missing.
+    func test_backupRun_saysThatProtectIsMissingFromABackupThatStands() async throws {
+        let ctx = try makeContext(
+            config: "shared_workspace:\n  enabled: true\n" + proOptIn + connectedConfig + "\n",
+            protect: .ok)
+        try confirmProOptIn(ctx)
+        let run = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: nil, _testExecutable: ctx.stub) { _ in }
+        XCTAssertEqual(run.exit, 0)
+        XCTAssertNotNil(run.folder)
+        let reason = try XCTUnwrap(run.missing).reason
+        XCTAssertTrue(reason.hasPrefix("the backup is missing a part. Jamf Protect: "), reason)
+        XCTAssertTrue(reason.contains("protect.backup_on_synced_storage"), reason)
+    }
+
+    /// A Protect part that failed, is incomplete or ran out of time is handed on as such, and is
+    /// not held back.
+    func test_backupRun_namesAProtectPartThatFellShort() async throws {
+        for (mode, says) in [
+            (ProtectMode.failed, "failed (exit 3)"), (.partial, "is incomplete"),
+            (.hang, "timed out"),
+        ] {
+            let ctx = try makeContext(config: connectedConfig, protect: mode)
+            let run = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: nil, protectTimeout: mode == .hang ? 1 : 60,
+                _testExecutable: ctx.stub) { _ in }
+            XCTAssertEqual(run.exit, 0)
+            XCTAssertEqual(
+                run.missing?.reason,
+                "the backup is missing a part. Jamf Protect: its backup \(says)")
+            XCTAssertEqual(run.missing?.isStanding, false, says)
+        }
+    }
+
+    /// A run whose Jamf Pro part failed or is partial hands on the Protect part it lacks besides,
+    /// and says whether anything is held back.
+    func test_backupRun_aFailedRunNamesTheProtectPartItLacksToo() async throws {
+        let shared = "shared_workspace:\n  enabled: true\n" + proOptIn + connectedConfig + "\n"
+        for (proExit, kept) in [(Int32(0), true), (7, true), (1, false)] {
+            let ctx = try makeContext(config: shared, protect: .ok, proExit: proExit)
+            try confirmProOptIn(ctx)
+            let lines = Lines()
+            let run = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: nil, _testExecutable: ctx.stub) { lines.append($0) }
+            XCTAssertEqual(run.exit, proExit)
+            XCTAssertEqual(run.folder != nil, kept)
+            XCTAssertEqual(
+                run.missing?.reason.contains("protect.backup_on_synced_storage"), true, "\(proExit)")
+            XCTAssertEqual(run.missing?.keptFolder, kept)
+            XCTAssertFalse(run.hasNoHeldPart, "\(proExit)")
+            XCTAssertFalse(lines.texts.contains { $0.hasPrefix("[ok] backup written") })
+            XCTAssertEqual(
+                lines.texts.contains {
+                    $0.hasPrefix("[warn] backup written without a Jamf Protect part: ") },
+                proExit == 0, "\(lines.texts)")
+        }
+        let ctx = try makeContext(config: connectedConfig, protect: .ok, proExit: 1)
+        let run = try await CLIBridge().backupRun(
+            profile: ctx.profile, label: nil, _testExecutable: ctx.stub) { _ in }
+        XCTAssertNil(run.missing)
+        XCTAssertTrue(run.hasNoHeldPart, "Protect was saved: it is held back no more")
+    }
+
     /// The opt-in found already on at first sight waits for this Mac; once confirmed, the backup
     /// includes Protect and jamf-cli's 0600 on credential files survives.
     func test_backup_onSharedStorageRunsProtectOnlyOnceTheOptInIsConfirmed() async throws {

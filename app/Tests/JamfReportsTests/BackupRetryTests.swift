@@ -691,4 +691,56 @@ final class BackupRetryTests: XCTestCase {
         XCTAssertEqual(WebhookCapture.posted.count, 1)
         XCTAssertFalse(WebhookCapture.posted[0].contains("tried once more"))
     }
+
+    private func configure(_ more: String, withProtect: Bool = true) throws {
+        try ("notify:\n  enabled: true\n  provider: teams\n"
+            + "  url: \"\(WebhookCapture.webhookURL)\"\n"
+            + (withProtect ? "protect:\n  enabled: true\n  profile: \"protect-login\"\n" : "")
+            + more)
+            .write(
+                to: root.appendingPathComponent("Jamf-Reports/\(workspaceName)/config.yaml"),
+                atomically: true, encoding: .utf8)
+    }
+
+    /// A scheduled backup whose Protect part failed exits 0 and sends a card for the day it began.
+    func testAScheduledBackupWithoutItsProtectPartSendsACard() async throws {
+        try configure("")
+        let now = Date()
+        for (daysAgo, count) in [(1.0, 1), (0, 2), (0, 2)] {
+            let outcome = try await run(
+                backup(), says: "boom", exits: 3, fine: workspaceName,
+                startedAt: now.addingTimeInterval(-daysAgo * 86_400))
+            XCTAssertEqual(outcome.exitCode, 0)
+            XCTAssertEqual(WebhookCapture.posted.count, count, "\(daysAgo)")
+        }
+        let card = try XCTUnwrap(WebhookCapture.posted.last)
+        XCTAssertTrue(card.contains("Backup is missing a part"), card)
+        XCTAssertTrue(card.contains("Jamf Protect: its backup failed"), card)
+    }
+
+    /// Jamf Pro backups turned off for this folder, by a mistyped value too, and Protect not
+    /// allowed there or not connected: each scheduled backup keeps nothing and exits 0, and the
+    /// first says so in a card.
+    func testAScheduledBackupThatCanKeepNothingSendsOneCard() async throws {
+        let now = Date()
+        for (sent, value, withProtect, says) in [
+            (1, "false", true, "turn on Protect backups for this folder"),
+            (2, "yes please", false, "Jamf Protect is not connected"),
+        ] {
+            try configure(
+                "shared_workspace:\n  enabled: true\n"
+                    + "backup:\n  pro_on_synced_storage: \(value)\n", withProtect: withProtect)
+            for daysAgo in [2.0, 1, 0] {
+                let outcome = try await run(
+                    backup(), says: "not reached", exits: 3, fine: workspaceName,
+                    startedAt: now.addingTimeInterval(-daysAgo * 86_400))
+                XCTAssertEqual(outcome.exitCode, 0)
+                XCTAssertEqual(outcome.outcome, .skipped)
+                XCTAssertEqual(WebhookCapture.posted.count, sent, "\(value) \(daysAgo)")
+            }
+            let card = try XCTUnwrap(WebhookCapture.posted.last)
+            XCTAssertTrue(card.contains("the backup kept nothing"), card)
+            XCTAssertTrue(card.contains(says), card)
+        }
+    }
 }

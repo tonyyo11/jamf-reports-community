@@ -204,7 +204,14 @@ enum ProtectBackup {
         }
         if let refusal = protectRefusal(protectProfile) { return .skip(reason: refusal) }
         if let place = sharedStorage(), !syncedStorageAllowed() {
-            return .skip(reason: syncedStorageReason(place: place))
+            guard config?.protect?.backsUpOnSyncedStorage == true else {
+                return .skip(reason: syncedStorageReason(place: place))
+            }
+            // Allowed in config.yaml and waiting for this Mac: nobody here said no.
+            return .skip(
+                reason: SharedConfigPin.notConfirmedText(
+                    SharedConfigPin.Key.protectBackupOnSyncedStorage.rawValue,
+                    recordUnreadable: recordUnreadable()) + " (Config Doctor)")
         }
         return .run(profile: protectProfile)
     }

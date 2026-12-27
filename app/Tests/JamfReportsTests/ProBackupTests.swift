@@ -934,7 +934,7 @@ final class ProBackupTests: XCTestCase {
         let asking = try makeContext(config: shared)
         let held = try await CLIBridge().backupRun(
             profile: asking.profile, label: "scheduled-t", _testExecutable: asking.stub) { _ in }
-        let reason = try XCTUnwrap(held.nothingKeptReason)
+        let reason = try XCTUnwrap(held.missing?.reason)
         XCTAssertTrue(reason.hasPrefix("the backup kept nothing. Jamf Pro: "), reason)
         XCTAssertTrue(reason.contains("backup.pro_on_synced_storage"), reason)
 
@@ -942,7 +942,7 @@ final class ProBackupTests: XCTestCase {
         let kept = try await CLIBridge().backupRun(
             profile: local.profile, label: "scheduled-t", _testExecutable: local.stub) { _ in }
         XCTAssertNotNil(kept.folder)
-        XCTAssertNil(kept.nothingKeptReason)
+        XCTAssertNil(kept.missing)
     }
 
     /// Too little room: refused before jamf-cli runs and before anything is written.
@@ -976,7 +976,7 @@ final class ProBackupTests: XCTestCase {
         let held = try await CLIBridge().backupRun(
             profile: asking.profile, label: "scheduled-t", _testExecutable: asking.stub,
             freeSpace: { _ in 1_000 }) { _ in }
-        XCTAssertNotNil(held.nothingKeptReason)
+        XCTAssertNotNil(held.missing?.reason)
     }
 
     /// There is room, and the backups folder cannot be written: the run ends on the folder, and
@@ -1004,25 +1004,130 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(try ctx.calls().count, 0)
     }
 
-    func test_nothingKeptReason_countsOnlyPartsThatWaitForAnAnswer() {
+    /// With Jamf Pro turned off and Protect not allowed for this storage, or allowed and not
+    /// confirmed on this Mac, every backup keeps nothing: told, and once.
+    func test_backupRun_saysThatNothingIsKeptWithJamfProOffAndProtectHeldBack() async throws {
+        for (allowed, reason) in [
+            (true, "protect.backup_on_synced_storage in the shared config.yaml is not confirmed"),
+            (false, "turn on Protect backups for this folder in Backups"),
+        ] {
+            let ctx = try makeContext(
+                config: shared + "backup:\n  pro_on_synced_storage: false\n"
+                    + "protect:\n  enabled: true\n  profile: \"protect-login\"\n"
+                    + "  backup_on_synced_storage: \(allowed)\n")
+            let run = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub) { _ in }
+            XCTAssertEqual(run.exit, 0)
+            XCTAssertNil(run.folder)
+            let missing = try XCTUnwrap(run.missing)
+            XCTAssertTrue(
+                missing.reason.hasPrefix("the backup kept nothing. Jamf Protect: "), missing.reason)
+            XCTAssertTrue(missing.reason.contains(reason), missing.reason)
+            XCTAssertTrue(missing.isStanding)
+            XCTAssertFalse(run.hasNoHeldPart)
+        }
+    }
+
+    /// Without Jamf Protect the Jamf Pro part is all there is: turned off for the folder, or a
+    /// value that is not true or false, which reads as off, every backup keeps nothing.
+    func test_backupRun_saysThatNothingIsKeptWithJamfProOffAndNoProtect() async throws {
+        for value in ["false", "yes please"] {
+            let ctx = try makeContext(
+                config: shared + "backup:\n  pro_on_synced_storage: \(value)\n")
+            let lines = OSAllocatedUnfairLock(initialState: [String]())
+            let run = try await CLIBridge().backupRun(
+                profile: ctx.profile, label: "scheduled-t", _testExecutable: ctx.stub
+            ) { line in lines.withLock { $0.append(line.text) } }
+            XCTAssertEqual(run.exit, 0)
+            XCTAssertNil(run.folder)
+            let missing = try XCTUnwrap(run.missing, value)
+            let whole = "Jamf Pro backups are off for this folder and Jamf Protect is not connected"
+            XCTAssertTrue(missing.reason.contains(whole), missing.reason)
+            let place = "turn on Jamf Pro backups for this folder in Backups"
+            XCTAssertTrue(missing.reason.contains(place), missing.reason)
+            XCTAssertTrue(missing.isStanding)
+            let said = lines.withLock { $0 }.joined(separator: "\n")
+            XCTAssertTrue(said.contains(place), said)
+            XCTAssertTrue(
+                said.contains("Jamf Pro was skipped and Jamf Protect is not connected"), said)
+        }
+    }
+
+    func test_missingPart_countsOnlyPartsThatWaitForAnAnswerWhenNothingWasKept() {
         func reason(_ pro: CLIBridge.ProSkip?, _ protect: BackupProductResult?) -> String? {
-            CLIBridge.nothingKeptReason(pro: pro, protect: protect)
+            CLIBridge.missingPart(pro: pro, protect: protect, keptFolder: false)?.reason
         }
         let declined = CLIBridge.ProSkip(reason: "turned off", isPartial: false)
         let asking = CLIBridge.ProSkip(reason: "needs a choice", isPartial: true)
         let skipped = BackupProductResult(state: .skipped, reason: "not allowed here")
-        XCTAssertNil(reason(declined, nil))
+        XCTAssertEqual(
+            reason(declined, nil), "the backup kept nothing. Jamf Pro backups are off for this "
+                + "folder and Jamf Protect is not connected: turned off")
         XCTAssertNil(reason(declined, BackupProductResult(state: .partial, exitCode: 0)))
         XCTAssertEqual(
             reason(asking, nil), "the backup kept nothing. Jamf Pro: needs a choice")
         XCTAssertEqual(
             reason(asking, skipped),
             "the backup kept nothing. Jamf Pro: needs a choice. Jamf Protect: not allowed here")
-        XCTAssertNil(reason(declined, skipped), "no card at every run for a decision")
+        XCTAssertEqual(
+            reason(declined, skipped), "the backup kept nothing. Jamf Protect: not allowed here")
         let school = CLIBridge.ProSkip(
             reason: BackupProductResult.noJamfProReason, isPartial: false)
         XCTAssertEqual(
             reason(school, skipped), "the backup kept nothing. Jamf Protect: not allowed here")
+        // Turned off is the operator's word on Jamf Pro, not on a Protect backup that failed.
+        XCTAssertEqual(
+            reason(declined, BackupProductResult(
+                state: .failed, exitCode: CLIBridge.exitCodeTimedOut)),
+            "the backup kept nothing. Jamf Protect: its backup timed out")
+    }
+
+    /// A part held back by a setting or an open choice is told once; a failed one, and a backup
+    /// that kept nothing while Jamf Pro waits for a choice, are told each day.
+    func test_missingPart_isStandingForAHeldPartUnlessAnAnswerIsAwaitedAndNothingWasKept() {
+        let declined = CLIBridge.ProSkip(reason: "turned off", isPartial: false)
+        let asking = CLIBridge.ProSkip(reason: "needs a choice", isPartial: true)
+        let skipped = BackupProductResult(state: .skipped, reason: "not allowed here")
+        let saved = BackupProductResult(state: .ok, exitCode: 0, objectCounts: ["plans": 2])
+        let failed = BackupProductResult(state: .failed, exitCode: 3)
+        for (pro, protect, kept, standing) in [
+            (nil, skipped, true, true), (asking, saved, true, true),
+            (nil, failed, true, false), (asking, skipped, false, false),
+            (declined, skipped, false, true), (declined, failed, false, false),
+            (declined, nil, false, true),
+        ] as [(CLIBridge.ProSkip?, BackupProductResult?, Bool, Bool)] {
+            let part = CLIBridge.missingPart(pro: pro, protect: protect, keptFolder: kept)
+            XCTAssertEqual(part?.isStanding, standing, "\(String(describing: part))")
+            XCTAssertEqual(part?.keptFolder, kept)
+        }
+    }
+
+    /// A backup that was kept and lacks a product's part names it, whatever the cause; a part the
+    /// operator turned off, and one with nothing to export, are not missing.
+    func test_missingPart_namesThePartAKeptBackupLacks() {
+        func reason(_ pro: CLIBridge.ProSkip?, _ protect: BackupProductResult?) -> String? {
+            CLIBridge.missingPart(pro: pro, protect: protect, keptFolder: true)?.reason
+        }
+        let declined = CLIBridge.ProSkip(reason: "turned off", isPartial: false)
+        let asking = CLIBridge.ProSkip(reason: "needs a choice", isPartial: true)
+        let saved = BackupProductResult(state: .ok, exitCode: 0, objectCounts: ["plans": 2])
+        let lead = "the backup is missing a part. "
+        XCTAssertNil(reason(nil, nil))
+        XCTAssertNil(reason(nil, saved))
+        XCTAssertNil(reason(declined, saved), "no card at every run for a decision")
+        XCTAssertNil(reason(nil, BackupProductResult(state: .partial, exitCode: 0)), "no objects")
+        XCTAssertEqual(
+            reason(nil, BackupProductResult(state: .skipped, reason: "not confirmed")),
+            lead + "Jamf Protect: not confirmed")
+        XCTAssertEqual(reason(asking, saved), lead + "Jamf Pro: needs a choice")
+        XCTAssertEqual(
+            reason(nil, BackupProductResult(state: .failed, exitCode: 3)),
+            lead + "Jamf Protect: its backup failed (exit 3)")
+        let short = BackupProductResult(
+            state: .partial, exitCode: 7, objectCounts: ["plans": 1], hasFailuresFile: true)
+        XCTAssertEqual(reason(nil, short), lead + "Jamf Protect: its backup is incomplete")
+        XCTAssertEqual(
+            reason(declined, short), lead + "Jamf Protect: its backup is incomplete")
     }
 
     /// A workspace on a local volume with no pin: the app cannot tell from config.yaml whether

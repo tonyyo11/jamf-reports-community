@@ -486,8 +486,12 @@ final class WebhookNotifierTests: XCTestCase {
         XCTAssertEqual(full.first { $0.label == "CSV folder" }?.value, "Not written")
         XCTAssertEqual(
             facts(.full, missing: false).map { $0.label }, ["Profile", "Run", "Status", "Report"])
+        // A status, which the short card carries as well.
         XCTAssertEqual(
-            facts(.minimal, missing: true).map { $0.label }, ["Profile", "Run", "Status"])
+            facts(.minimal, missing: true).map { $0.label },
+            ["Profile", "Run", "Status", "CSV folder"])
+        XCTAssertEqual(
+            facts(.minimal, missing: false).map { $0.label }, ["Profile", "Run", "Status"])
     }
 
     func testFailureFactsFullRedactsHostnameFromError() {
