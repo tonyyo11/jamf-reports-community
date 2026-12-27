@@ -743,4 +743,29 @@ final class BackupRetryTests: XCTestCase {
             XCTAssertTrue(card.contains(says), card)
         }
     }
+
+    /// With a webhook this Mac has not confirmed the log says that no card is sent, though the run
+    /// that kept nothing did not fail.
+    func testAScheduledBackupThatKeptNothingSaysThatNoCardIsSent() async throws {
+        let off = "shared_workspace:\n  enabled: true\nbackup:\n  pro_on_synced_storage: false\n"
+        let said = "[warn] no card about this is sent for '\(workspaceName)'"
+        let folder = root.appendingPathComponent("Jamf-Reports/\(workspaceName)")
+        for (hook, count) in [("", 0), ("/other", 1)] {
+            try configure(off)
+            let config = folder.appendingPathComponent("config.yaml")
+            try String(contentsOf: config, encoding: .utf8)
+                .replacingOccurrences(
+                    of: WebhookCapture.webhookURL, with: WebhookCapture.webhookURL + hook)
+                .write(to: config, atomically: true, encoding: .utf8)
+            let outcome = try await run(
+                backup(), says: "not reached", exits: 3, fine: workspaceName)
+            XCTAssertEqual(outcome.outcome, .skipped)
+            let logs = folder.appendingPathComponent("automation/logs")
+            let text = try FileManager.default.contentsOfDirectory(atPath: logs.path)
+                .map { try String(contentsOf: logs.appendingPathComponent($0), encoding: .utf8) }
+                .joined(separator: "\n")
+            XCTAssertEqual(text.components(separatedBy: said).count - 1, count, text)
+            XCTAssertEqual(WebhookCapture.posted.count, 1, "the first run's card only")
+        }
+    }
 }

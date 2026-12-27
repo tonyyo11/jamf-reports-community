@@ -234,6 +234,10 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertFalse(
             keys.contains(try XCTUnwrap(item([schedule("2× weekly · Mon 08:00")])).dismissKey),
             "and ends with that schedule")
+        XCTAssertFalse(
+            keys.contains(try XCTUnwrap(
+                item([schedule("3× weekly · Mon 08:00", label: "com.example.new")])).dismissKey),
+            "or with one that took its place")
         XCTAssertNil(item([schedule("3× weekly · Mon 08:00", enabled: false)]), "switched off")
         try backup("kept", daysAgo: 30)
         XCTAssertEqual(
@@ -242,6 +246,17 @@ final class BackupFreshnessTests: XCTestCase {
         XCTAssertNil(
             item([unread, schedule("1st 07:00", label: "com.example.second")]),
             "a monthly time is read, and not judged")
+    }
+
+    /// Dismissed, put right and back again, it is a new one.
+    func testADismissedUnreadTimeIsSaidAgainOnceItHadBeenPutRight() throws {
+        let defaults = try XCTUnwrap(InMemoryDefaults(suiteName: "unread-time-\(UUID())"))
+        let raised = try XCTUnwrap(item([schedule("3× weekly · Mon 08:00")]))
+        XCTAssertEqual(raised.code, .backupTimeUnread)
+        AttentionDismissals.dismiss([raised], in: defaults)
+        XCTAssertTrue(AttentionDismissals.isDismissed(raised, in: defaults))
+        AttentionDismissals.forgetCleared([], profiles: [workspaceName], in: defaults)
+        XCTAssertFalse(AttentionDismissals.isDismissed(raised, in: defaults))
     }
 
     /// A backups folder that is there and cannot be used keeps no backup and shows none. That is
@@ -505,6 +520,7 @@ final class BackupFreshnessTests: XCTestCase {
         try writeConfig("profiles:\n  protect: \(workspaceName)\n")
         let ranNineDaysAgo = ["com.example.backup": now.addingTimeInterval(-9 * day)]
         XCTAssertNil(item([schedule()], started: ranNineDaysAgo))
+        XCTAssertNil(item([schedule("3× weekly · Mon 08:00")]), "nor is its unread time said")
         try writeConfig("profiles:\n  jamf_school: \(workspaceName)\n")
         XCTAssertNil(item([schedule()]))
     }

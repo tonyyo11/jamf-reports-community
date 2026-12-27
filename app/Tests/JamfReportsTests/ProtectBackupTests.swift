@@ -950,6 +950,28 @@ final class ProtectBackupTests: XCTestCase {
         }
     }
 
+    /// After Protect is turned off no later part completes: the newest complete Protect-only
+    /// backup and the incomplete ones after it stay, ten in all, and older ones go once ten newer
+    /// Jamf Pro backups are kept.
+    func test_pruneAfterProtectIsTurnedOffKeepsTheNewestCompleteAndThoseAfterIt() throws {
+        let keep = BackupMaintenance.defaultKeepCount
+        let complete = Kind(pro: "skipped")
+        let partial = Kind(pro: "skipped", protect: "partial")
+        func proOnly(_ count: Int) -> [Kind] {
+            Array(repeating: Kind(protect: "off"), count: count)
+        }
+        try assertPrune(
+            [complete, complete, partial] + proOnly(keep - 1), keep: keep, leaves: Array(1...12))
+        try assertPrune(
+            [complete, complete, partial] + proOnly(keep), keep: keep, leaves: Array(2...13))
+        try assertPrune(
+            [complete, complete, partial] + proOnly(keep + 3), keep: keep,
+            leaves: [2, 3] + Array(7...16))
+        try assertPrune(
+            Array(repeating: partial, count: 12) + proOnly(keep), keep: keep,
+            leaves: Array(3...22))
+    }
+
     func test_pruneGivesNoPlaceToAProtectBackupWithoutFiles() throws {
         try assertPrune(
             [Kind(pro: "skipped"), Kind(pro: "skipped"), Kind(pro: "skipped", files: 0),
@@ -1058,6 +1080,7 @@ final class ProtectBackupTests: XCTestCase {
 
     private struct Kind {
         var pro = "ok"
+        /// "off": the manifest names no Protect part.
         var protect = "ok"
         var files = 3
         /// The manifest says that Jamf Pro failed, and the folder holds its files.
@@ -1079,15 +1102,17 @@ final class ProtectBackupTests: XCTestCase {
             pro = ["state": "skipped", "reason": BackupProductResult.noJamfProReason]
         }
         try write(kind.host, to: dir.appendingPathComponent(".jrc-host"))
+        var products = ["pro": pro]
+        if kind.protect != "off" {
+            products["protect"] = [
+                "state": kind.protect, "exit_code": kind.protect == "ok" ? 0 : 7,
+                "object_counts": kind.protect == "failed" ? [:] : ["plans": 1],
+            ]
+        }
         try JSONSerialization.data(withJSONObject: [
             "label": "scheduled-x", "file_count": kind.files,
             "created_at": kind.isAhead ? "2099-01-01T00:00:00Z" : "2026-05-01T01:01:01Z",
-            "products": [
-                "pro": pro,
-                "protect": [
-                    "state": kind.protect, "exit_code": kind.protect == "ok" ? 0 : 7,
-                    "object_counts": kind.protect == "failed" ? [:] : ["plans": 1],
-                ] as [String: Any]],
+            "products": products,
         ]).write(to: dir.appendingPathComponent("manifest.json"))
     }
 
