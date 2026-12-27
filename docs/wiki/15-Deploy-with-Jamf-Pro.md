@@ -249,8 +249,8 @@ It also keeps the link while the account that opens it still uses the old name: 
 Doctor lists, or a job you wrote), a file there that cannot be read, or a
 `/usr/local/bin/jamf-reports` that still points into `JamfReports.app`. Once none of those is left,
 opening the app removes the link. The app reads only that command link's own text, and does not see
-a job or script kept anywhere else: point a link, job or script of your own at
-`/Applications/Junco.app` before you open 3.0.
+a job or script kept anywhere else. Before you open 3.0, change `JamfReports.app` to `Junco.app` in a
+link, job or script of your own, keep the rest of the path, and check that the new path is there.
 
 Before you remove the link, check each account that had scheduled runs. In that account, quit
 `Junco.app` if it is open, open it again, and then run:
@@ -287,8 +287,11 @@ done
 ```
 
 A line that names `JamfReports.app` means the command still goes through the old name and stops
-working once the link is removed: point your own link that leads there at `/Applications/Junco.app`,
-or install the command again from **Settings**.
+working once the link is removed. In a link of your own that leads there, change `JamfReports.app`
+to `Junco.app`, keep the rest of the path, and check that the new path is there. Or install the
+command again from **Settings**: it points `/usr/local/bin/jamf-reports` straight at the app, or,
+where your account cannot write there, shows the `sudo` command that does. It never changes a link
+of your own that has another name or sits in another folder, or a job or script.
 
 A file the first command lists may run at times the app's schedule does not: add the runs you still
 want to the app, or decide to drop them, before you delete it. Then an administrator may remove the

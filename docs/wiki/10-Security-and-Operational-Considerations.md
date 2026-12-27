@@ -448,6 +448,12 @@ access to the shared folder to the reporting team, and review changes to `config
 the way you would review any file that holds a webhook URL. If this matters in your
 environment, prefer the publish layout above, where `config.yaml` stays local.
 
+**A mistyped folder line in a shared `config.yaml` reaches every Mac.** Each Mac on 3.0 that uses
+the file refuses the line, and a value that Mac confirmed earlier does not stand in for it. A
+mistyped `jamf_cli.data_dir` line stops the collects and reports of all of them. Each Mac that posts
+failure cards sends its own, and with `notify.detail: full`, the default, the card names the line.
+[Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0) says what a line for another folder does.
+
 **`jamf_cli.require_manifest` hardens against tampered snapshots.** When set to `true`,
 each collected raw snapshot gets a sibling SHA-256 `manifest.json`, and every report-
 generation entry point (xlsx, HTML, PDF, School) refuses to run at all if the newest

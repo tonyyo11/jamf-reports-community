@@ -330,7 +330,8 @@ reason. A usable folder is a path inside the workspace, or an absolute path with
 `output.allow_absolute_paths: true`; folders reserved by macOS or holding credentials are always
 refused. The app has no field for this setting yet, so whoever set it in `config.yaml`, or in a
 shared workspace's file, corrects it there. The same row shows for a line that is typed and not read
-as typed, and gives its number. On a shared workspace where the absolute-path setting
+as typed, and gives its number. Correct that line in `config.yaml` before you save anything on the
+Config screen. On a shared workspace where the absolute-path setting
 has not been confirmed on this Mac, **Confirm** on Config Doctor settles it.
 
 **"config.yaml could not be read, so the data folder is not known".** The same screens say this when
