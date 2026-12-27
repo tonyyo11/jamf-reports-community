@@ -5,10 +5,9 @@ import ZIPFoundation
 
 // MARK: - ProductNameSitesPinTests
 //
-// What the product's name looks like in generated files, webhook cards and request headers,
-// pinned at today's value. The name is moving onto one constant (the rename spec, N1) and later
-// changes value (N2); these assertions pass before and after the move, so the later change shows
-// as an expectation diff here.
+// Where the product's name appears in generated files, webhook cards and request headers. These
+// read the `ProductName` constants, so they say which places carry the name; the name itself is
+// written out once, in `ProductNameScanTests`. The shipped profiles' identifiers are here too.
 //
 // Not pinned: the crash-log header (`AppLogger.write` is private and writes under the real home
 // folder) and the User-Agent in `JamfCLIInstaller` (private network calls).
@@ -83,5 +82,45 @@ final class ProductNameSitesPinTests: XCTestCase {
     func testTheUpdateCheckSendsTheCompactNameAsItsUserAgent() throws {
         let request = try XCTUnwrap(AppUpdateCheck.request)
         XCTAssertEqual(request.value(forHTTPHeaderField: "User-Agent"), ProductName.userAgent)
+    }
+
+    /// Identifier, UUID and display name of the profile and of each payload in it.
+    private func payloads(_ path: String) throws -> [[String]] {
+        var root = URL(fileURLWithPath: #filePath)
+        for _ in 0..<4 { root.deleteLastPathComponent() }
+        let data = try Data(contentsOf: root.appendingPathComponent(path))
+        let profile = try XCTUnwrap(
+            PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any])
+        let content = try XCTUnwrap(profile["PayloadContent"] as? [[String: Any]])
+        return try ([profile] + content).map { payload in
+            try ["PayloadIdentifier", "PayloadUUID", "PayloadDisplayName"].map {
+                try XCTUnwrap(payload[$0] as? String, "\(path): \($0)")
+            }
+        }
+    }
+
+    /// A changed identifier or UUID makes an installed copy a second profile beside the new one,
+    /// and nothing in the app reads the two examples.
+    func testTheShippedProfilesKeepTheirIdentifiersUUIDsAndNames() throws {
+        let logging = "com.github.tonyyo11.jamf-reports-community."
+        XCTAssertEqual(
+            try payloads("app/Sources/JamfReports/Resources/JamfReports-Debug-Logging.mobileconfig"),
+            [[logging + "debug-logging", "76D5D86C-D281-4586-BDE7-EFE4F3B2B82C",
+              "\(ProductName.display) \u{2014} Debug Logging"],
+             [logging + "logging", "ED13CEDB-DF7F-4D76-B7D3-413580CCACAF",
+              "\(ProductName.display) Verbose Logging"]])
+        let items = "A2D47960-CA57-490C-B82B-3AE30E1F3D32"
+        XCTAssertEqual(
+            try payloads("application_management/jamf-reports-background-item.mobileconfig"),
+            [[items, items, "\(ProductName.display) background item"],
+             ["com.tonyyo.jamfreports.backgrounditem.rules",
+              "4F488C91-7CE3-4FDC-884E-211BC964E6AD", "Managed Login Items"]])
+        let settings = "B2DAFD40-DFDD-49EA-BE1C-3533AA53CFB7"
+        let managed = "A5734DE7-217D-4392-B848-E7FF4B30BE18"
+        XCTAssertEqual(
+            try payloads("application_management/jamf-reports-example.mobileconfig"),
+            [[settings, settings, "\(ProductName.display) settings"],
+             ["com.apple.ManagedClient.preferences." + managed, managed,
+              "\(ProductName.display) settings"]])
     }
 }

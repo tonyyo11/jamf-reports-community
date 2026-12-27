@@ -708,4 +708,16 @@ final class WebhookNotifierTests: XCTestCase {
         XCTAssertTrue(delivered)
         XCTAssertNil(ok.reason)
     }
+
+    /// What a sent card carries, not only what its session was set to.
+    func testASentCardCarriesTheFixedHeaders() async throws {
+        WebhookCapture.start()
+        defer { WebhookCapture.stop() }
+        let config = NotifyConfig(enabled: true, provider: "slack", url: WebhookCapture.webhookURL)
+        let delivered = await WebhookNotifier.send(config: config, title: "t", facts: facts)
+        XCTAssertTrue(delivered)
+        let headers = try XCTUnwrap(WebhookCapture.sentHeaders.last)
+        XCTAssertEqual(headers["User-Agent"], ProductName.userAgent)
+        XCTAssertEqual(headers["Accept-Language"], "*")
+    }
 }

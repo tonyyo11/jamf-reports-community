@@ -85,10 +85,13 @@ final class ProductNameScanTests: XCTestCase {
         XCTAssertFalse(ProductName.token.contains(" "))
     }
 
-    /// The User-Agent is its own value, an identifier on the wire. Today it is the bare name:
-    /// no version and no build. A rename that keeps the old wire value writes it out here.
-    func testTheUserAgentIsTheBareName() {
-        XCTAssertEqual(ProductName.userAgent, ProductName.display)
+    /// The one place a test writes the name out: the others compare with the constants, so a wrong
+    /// name used everywhere passes them. The User-Agent is its own value, an identifier on the
+    /// wire (no version, no build); a rename that keeps the old wire value writes it out here.
+    func testTheNameAndTheUserAgentAreTheWrittenName() {
+        let written = "Junco"
+        XCTAssertEqual(ProductName.display, written)
+        XCTAssertEqual(ProductName.userAgent, written)
     }
 
     /// The scan reads a sentence's end and leaves an identifier that starts with the name alone.

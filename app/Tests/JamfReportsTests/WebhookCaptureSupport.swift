@@ -10,6 +10,7 @@ final class WebhookCapture: URLProtocol, @unchecked Sendable {
     private static let lock = NSLock()
     nonisolated(unsafe) private static var bodies: [String] = []
     nonisolated(unsafe) private static var status = 200
+    nonisolated(unsafe) private static var headers: [[String: String]] = []
 
     /// The HTTP status the stand-in webhook answers with; `start()` resets it to 200.
     static func respond(with code: Int) { lock.withLock { status = code } }
@@ -22,8 +23,11 @@ final class WebhookCapture: URLProtocol, @unchecked Sendable {
     /// The request bodies seen since `start()`.
     static var posted: [String] { lock.withLock { bodies } }
 
+    /// The headers of each request seen since `start()`.
+    static var sentHeaders: [[String: String]] { lock.withLock { headers } }
+
     static func start() {
-        lock.withLock { bodies = []; status = 200; hook = nil }
+        lock.withLock { bodies = []; headers = []; status = 200; hook = nil }
         HTTPSession.testProtocolClasses = [WebhookCapture.self]
     }
 
@@ -53,7 +57,12 @@ final class WebhookCapture: URLProtocol, @unchecked Sendable {
             data = collected
         }
         let body = String(decoding: data ?? Data(), as: UTF8.self)
-        Self.lock.withLock { Self.bodies.append(body); return Self.hook }?()
+        let sent = request.allHTTPHeaderFields ?? [:]
+        Self.lock.withLock {
+            Self.bodies.append(body)
+            Self.headers.append(sent)
+            return Self.hook
+        }?()
         let response = HTTPURLResponse(
             url: request.url!, statusCode: Self.lock.withLock { Self.status }, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
