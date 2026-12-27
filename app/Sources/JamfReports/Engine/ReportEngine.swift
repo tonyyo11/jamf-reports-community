@@ -586,13 +586,7 @@ struct ReportEngine: Sendable {
         let arriving = AtomicInstall.stagedURL(for: dest)
         do {
             try copy(file, arriving)
-            // Two mounts of one folder differ in device number: the copy then lies beside `file`,
-            // and what is compared and removed below would be the only one.
-            let beside = file.deletingLastPathComponent()
-                .appendingPathComponent(arriving.lastPathComponent)
-            guard AtomicInstall.hasGone(beside) else {
-                throw Workbook.CSVFolderError.archivedInPlace
-            }
+            try refuseCopy(arriving, beside: file)
             guard files.contentsEqual(atPath: file.path, andPath: arriving.path) else {
                 throw Workbook.CSVFolderError.changedMeanwhile
             }
@@ -607,6 +601,14 @@ struct ReportEngine: Sendable {
             why = POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO).englishDescription
         }
         return AtomicInstall.hasGone(file) ? nil : inBothPlaces + why + compareBoth
+    }
+
+    /// Two mounts of one folder differ in device number. The copy `arriving` then lies beside
+    /// `source`, and what is compared and removed next would be the only one.
+    private static func refuseCopy(_ arriving: URL, beside source: URL) throws {
+        let beside = source.deletingLastPathComponent()
+            .appendingPathComponent(arriving.lastPathComponent)
+        guard AtomicInstall.hasGone(beside) else { throw Workbook.CSVFolderError.archivedInPlace }
     }
 
     private static let inBothPlaces =
@@ -635,6 +637,7 @@ struct ReportEngine: Sendable {
         }
         do {
             try copy(folder, arriving)
+            try refuseCopy(arriving, beside: folder)
             letOwnerWrite(arriving)
             // Another Mac can write to the folder, or archive the same run and empty it.
             guard contents(of: folder) == before else {

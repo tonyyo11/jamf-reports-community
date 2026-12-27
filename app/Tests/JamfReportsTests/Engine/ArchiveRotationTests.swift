@@ -504,6 +504,31 @@ final class ArchiveRotationTests: XCTestCase {
         XCTAssertEqual(try names(in: outputDir), ["r.xlsx"])
     }
 
+    /// The same for a run's CSV folder: it is not copied, swapped and put back on every run.
+    func testAnArchiveThatIsTheReportFolderByAnotherMountLeavesTheCSVFolderAlone() throws {
+        let folder = outputDir.appendingPathComponent("r_csv", isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try "new".write(
+            to: folder.appendingPathComponent("a.csv"), atomically: true, encoding: .utf8)
+        let mount = tmpDir.appendingPathComponent("mount")
+        try FileManager.default.createSymbolicLink(at: mount, withDestinationURL: outputDir)
+        var before = stat(), after = stat()
+        XCTAssertEqual(lstat(folder.path, &before), 0)
+        let lines = AuditRunTestCase.Lines()
+
+        XCTAssertThrowsError(try ReportEngine.archiveFolder(
+            folder, as: mount.appendingPathComponent("r_csv", isDirectory: true),
+            onLine: { lines.add($0) })) {
+            XCTAssertEqual($0.englishDescription, "the archive folder is the folder it is in")
+        }
+
+        XCTAssertEqual(lstat(folder.path, &after), 0)
+        XCTAssertEqual(before.st_ino, after.st_ino, "the folder was replaced by its copy")
+        XCTAssertEqual(try names(in: outputDir), ["r_csv"])
+        XCTAssertEqual(try names(in: folder), ["a.csv"])
+        XCTAssertEqual(lines.all, [])
+    }
+
     /// What a refused move removes in the archive is its own staged copy: not the file it was to
     /// replace, another Mac's staged copy of that name, or what a link in the copy's place names.
     func testARefusedMoveRemovesOnlyItsOwnCopy() throws {
