@@ -138,6 +138,26 @@ final class ScheduleConsolidationTests: XCTestCase {
             atPath: agents.appendingPathComponent("\(labels[1]).plist").path))
     }
 
+    func testAListThatTurnsUnreadableDuringTheRemovalKeepsTheFilesLeft() throws {
+        let (labels, agents, store, _) = try twoScheduled()
+        let list = agents.appendingPathComponent("list.json")
+
+        let result = try ScheduleConsolidation.removeReproduced(
+            labels, store: store, in: agents,
+            archiveDir: agents.appendingPathComponent("archived", isDirectory: true),
+            itemStatus: { .enabled },
+            bootout: { _ in
+                try? Data("{".utf8).write(to: list)
+                return 0
+            },
+            loadedState: { _ in 113 })
+
+        XCTAssertEqual(result.removed, [labels[0]])
+        XCTAssertEqual(result.declined, [labels[1]])
+        XCTAssertTrue(FileManager.default.fileExists(
+            atPath: agents.appendingPathComponent("\(labels[1]).plist").path))
+    }
+
     /// The background item is asked at each file's turn too: with it off, nothing else runs them.
     func testTheItemTurnedOffDuringTheRemovalKeepsTheFilesLeft() throws {
         let (labels, agents, store, _) = try twoScheduled()
