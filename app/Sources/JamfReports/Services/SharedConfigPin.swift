@@ -109,8 +109,10 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
 
         fileprivate var text: String {
             let age = days == 0 ? "any age" : "older than \(days) \(days == 1 ? "day" : "days")"
-            return "\(age), newest \(count) of a kind kept, summaries "
-                + (summaries ? "too" : "kept")
+            // `Policy.isActive`: with neither limit set nothing is swept.
+            let snapshots = days == 0 && count == 0
+                ? "no limit set, so nothing is deleted" : "\(age), newest \(count) of a kind kept"
+            return snapshots + ", summaries " + (summaries ? "too" : "kept")
         }
     }
 
@@ -473,9 +475,12 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
                 collectSkipNames(current.collectSkip).filter(legacyCollectSkipKinds.contains))
         }
         if missing.contains(.collectOptIn) { upgraded.collectOptIn = "" }
-        // The limits alone, never the mode beside them. A Confirm of the mode records them itself.
+        // The limits alone, never the mode beside them, and only those this Mac was using: beside
+        // another mode they wait for a Confirm of the mode, which records them itself.
         if shown == nil, !pin.hasLimitsEntry {
-            upgraded.retentionLimits = current.retentionLimits
+            if current.retentionMode == pin.retentionMode {
+                upgraded.retentionLimits = current.retentionLimits
+            }
             upgraded.noteLimitsRecorded()
         }
         upgraded.unconfirmed += unconfirmedKeys(
@@ -589,13 +594,18 @@ struct SharedConfigPin: Codable, Sendable, Equatable {
         )
     }
 
-    /// Through the decoder, so the recorded limits are the ones a sweep would use. A block that
-    /// does not decode turns retention off, and reads as the defaults here.
-    private static func retentionLimits(fromRoot root: [String: Any]) -> RetentionLimits {
-        let block = ConfigLoader.rawValue(at: ["retention"], in: root) as? [String: Any] ?? [:]
-        let data = try? JSONSerialization.checkedData(withJSONObject: block)
-        let config = data.flatMap { try? JSONDecoder().decode(RetentionConfig.self, from: $0) }
-        return RetentionLimits(config ?? RetentionConfig())
+    /// Through the decoder, so the recorded limits are the ones a sweep would use, and without the
+    /// block's other keys, which the whole file's load reads less strictly. Nil when a limit does
+    /// not decode, which turns retention off: no number stands in for it.
+    private static func retentionLimits(fromRoot root: [String: Any]) -> RetentionLimits? {
+        let names = [RetentionConfig.CodingKeys.snapshotKeepDays, .snapshotKeepCount,
+                     .includeSummaries].map(\.rawValue)
+        let block = (ConfigLoader.rawValue(at: ["retention"], in: root) as? [String: Any] ?? [:])
+            .filter { names.contains($0.key) }
+        guard let data = try? JSONSerialization.checkedData(withJSONObject: block),
+              let config = try? JSONDecoder().decode(RetentionConfig.self, from: data)
+        else { return nil }
+        return RetentionLimits(config)
     }
 
     /// The pinned form of a `collect_skip` or `collect_opt_in` value: every typed name

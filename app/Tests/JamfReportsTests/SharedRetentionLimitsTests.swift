@@ -160,7 +160,9 @@ final class SharedRetentionLimitsTests: XCTestCase {
             ("snapshot_keep_days: 0, snapshot_keep_count: 2, include_summaries: true",
              "delete (any age, newest 2 of a kind kept, summaries too)"),
             ("snapshot_keep_days: -4, snapshot_keep_count: -1",
-             "delete (any age, newest 0 of a kind kept, summaries kept)"),
+             "delete (no limit set, so nothing is deleted, summaries kept)"),
+            ("snapshot_keep_days: 90, archive_dir: 2026",
+             "delete (older than 90 days, newest 0 of a kind kept, summaries kept)"),
         ] {
             try? fileManager.removeItem(at: store)
             try write(typed)
@@ -204,6 +206,41 @@ final class SharedRetentionLimitsTests: XCTestCase {
         try write("snapshot_keep_days: 1")
         XCTAssertEqual(drifts().map(\.key), [.retentionMode])
         XCTAssertEqual(try sweep([50, 200]).deleted, [])
+    }
+
+    /// Limits typed beside another mode were not in use here: they are not taken, and the return to
+    /// `delete` asks once.
+    func testLimitsBesideAnotherModeAreNotTaken() throws {
+        try write("snapshot_keep_days: 100")
+        try confirm()
+        try leaveRecordOfAnOlderApp(stripped: false)
+        try write("snapshot_keep_days: 1", mode: "archive")
+        XCTAssertEqual(drifts().map(\.pinned), ["delete (limits not recorded)"])
+        try write("snapshot_keep_days: 1")
+        XCTAssertEqual(drifts().map(\.key), [.retentionMode])
+        XCTAssertEqual(try sweep([50, 200]).deleted, [])
+        try confirm()
+        XCTAssertEqual(try sweep([50, 200]).deleted, [50, 200])
+    }
+
+    /// Another key of the block that the file's load reads less strictly holds nothing: the
+    /// confirmed limits are the ones the sweep has.
+    func testAnotherKeyOfTheBlockDoesNotHoldTheLimits() throws {
+        try write("snapshot_keep_days: 100, archive_dir: 2026")
+        try confirm()
+        XCTAssertEqual(drifts(), [])
+        XCTAssertEqual(try sweep([50, 200]).deleted, [200])
+    }
+
+    /// A limit that does not decode turns retention off; put right, it is asked about once.
+    func testALimitThatDoesNotDecodeIsNoNumber() throws {
+        try write("snapshot_keep_days: soon")
+        XCTAssertEqual(drifts().map(\.current), ["delete (limits not recorded)"])
+        try confirm()
+        XCTAssertEqual(try sweep([50, 400]).deleted, [])
+        try write("snapshot_keep_days: 100")
+        XCTAssertEqual(drifts().map(\.key), [.retentionMode])
+        XCTAssertEqual(try sweep([50, 400]).deleted, [])
     }
 
     /// An older app that saves the record drops the limits and keeps the list's entry: what the
