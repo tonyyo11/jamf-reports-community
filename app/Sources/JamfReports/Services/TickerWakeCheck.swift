@@ -107,9 +107,9 @@ enum TickerWakeCheck {
         // launchd skips a firing while the job runs, so a long run stamps nothing after its start.
         guard !lockHeld else { return .quiet }
         let stored = past(storeModified, now)
-        if let stored, now.timeIntervalSince(stored) <= staleAfter { return .quiet }
         let since = newest(state: state, blocked: blocked, registered: registered, now: now)
-        if let since, now.timeIntervalSince(since) <= staleAfter { return .quiet }
+        if let fresh = [stored, since].compactMap({ $0 }).max(),
+           now.timeIntervalSince(fresh) <= staleAfter { return .quiet }
         if let unwritable { return .notWritable(unwritable) }
         // `unavailable` here is Login Items' "not found": bundled, and not set up as far as
         // it knows. It is judged by the stamps as an enabled item is.

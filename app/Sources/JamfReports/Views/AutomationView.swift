@@ -587,7 +587,7 @@ private struct HealthCard: View {
         case .overdue: L("Overdue")
         case .failing: L("Failing")
         case .tickerDisabled:
-            issue.ticker == .notRegistered ? L("Not starting") : L("Disabled")
+            if issue.ticker == .notRegistered { L("Not starting") } else { L("Disabled") }
         case .warning: L("Warning")
         case .tickerSilent: L("Not starting")
         case .tickerUncheckable: L("Cannot check")

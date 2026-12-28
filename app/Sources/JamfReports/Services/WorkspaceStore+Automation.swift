@@ -898,8 +898,9 @@ extension WorkspaceStore {
         // One look a little after the first pass, and one at the end of each watch: the timed
         // passes are half an hour apart, and a fresh registration reads quiet.
         if watched.began || model.tickerLook == nil {
-            model.queueTickerLook(after: .seconds(TickerWakeCheck.staleAfter + 5)) {
-                [weak self] in await self?.refreshAutomationHealth()
+            let delay = Duration.seconds(TickerWakeCheck.staleAfter + 5)
+            model.queueTickerLook(after: delay) { [weak self] in
+                await self?.refreshAutomationHealth()
             }
         }
         // A turned-off item has its own issue, whatever its record says.

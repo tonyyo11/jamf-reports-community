@@ -184,8 +184,9 @@ struct CollectingStatus: Equatable, Sendable {
     /// Background running off outranks every schedule; overdue outranks failing.
     static func scheduleFaultText(_ issues: [AutomationHealthIssue], now: Date) -> String {
         if let off = issues.first(where: { $0.kind == .tickerDisabled }) {
-            if off.ticker == .notRegistered { return off.rowDetail }
-            return L("Automation is off — \(ProductName.display) is not allowed to run in the background. Open Automation to fix it.")
+            return off.ticker == .notRegistered
+                ? off.rowDetail
+                : L("Automation is off — \(ProductName.display) is not allowed to run in the background. Open Automation to fix it.")
         }
         if let silent = issues.first(where: \.reportsSilentItem) {
             return silent.rowDetail
