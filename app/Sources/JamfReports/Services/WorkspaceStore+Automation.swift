@@ -10,6 +10,7 @@ private struct TickerEvidence: Sendable {
     let blocked: Date?
     let registered: Date?
     let bundled: Bool
+    let unwritable: String?
 }
 
 /// One thing wrong with a scheduled agent. Absence of a run becomes signal:
@@ -26,9 +27,11 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         case tickerDisabled
         /// The schedule runs, and something about its workspaces folder is worth saying.
         case warning
-        /// The item may be allowed and yet nothing starts, or its record cannot be read: one
-        /// issue for every schedule, as `.tickerDisabled` is.
+        /// The item may be allowed and yet nothing starts: one issue for every schedule, as
+        /// `.tickerDisabled` is.
         case tickerSilent
+        /// The tick's record cannot be read or written, so whether it runs cannot be told.
+        case tickerUncheckable
     }
 
     /// Stable per-agent id (the LaunchAgent label) so SwiftUI keeps row identity.
@@ -72,6 +75,11 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
     let unreadableTime: Bool
     /// Run History has a log for a row with a `reason`.
     let hasRunRecord: Bool
+    /// The background item's verdict, for one of the three ticker kinds.
+    let ticker: TickerWakeCheck.Verdict?
+
+    /// Something about the item itself that ranks above what past runs logged.
+    var reportsSilentItem: Bool { kind == .tickerSilent || kind == .tickerUncheckable }
 
     init(
         label: String,
@@ -86,7 +94,8 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         reason: String? = nil,
         folderNote: String? = nil,
         unreadableTime: Bool = false,
-        hasRunRecord: Bool = false
+        hasRunRecord: Bool = false,
+        ticker: TickerWakeCheck.Verdict? = nil
     ) {
         self.label = label
         self.displayName = displayName
@@ -101,6 +110,7 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
         self.folderNote = folderNote
         self.unreadableTime = unreadableTime
         self.hasRunRecord = hasRunRecord
+        self.ticker = ticker
     }
 
     /// A row with a reason is a schedule that did not run: it has a log only when a status
@@ -137,12 +147,10 @@ struct AutomationHealthIssue: Identifiable, Sendable, Equatable {
             return withRerunHint(folderNote.map { "\(cause) \(LShown($0))" } ?? cause)
         case .warning:
             return reason.map(LShown) ?? ""
-        case .tickerSilent:
-            return reason.map(LShown) ?? L("""
-                Scheduled runs are not starting. Restart this Mac, then open \
-                \(ProductName.display).
-                """)
+        case .tickerSilent, .tickerUncheckable:
+            return (ticker ?? .silent).sentence
         case .tickerDisabled:
+            if ticker == .notRegistered { return TickerWakeCheck.Verdict.notRegistered.sentence }
             return L("Scheduled runs are paused until \"Allow in the Background\" is turned on in Login Items for \(ProductName.display) (Login Items may list it as \(ProductName.listedName)).")
         }
     }
@@ -182,18 +190,22 @@ enum AutomationHealth {
     static let tickerLabel = "\(LaunchAgentWriter.labelPrefix).tick"
 
     /// The issue a window adds for a verdict it acts on (`TickerSilenceWatch`); nil for the
-    /// rest. A turned-off item is `.tickerDisabled`, which `evaluate` says.
+    /// rest. A turned-off item is `.tickerDisabled`, which `evaluate` says, and an unreadable
+    /// `schedules.json` has its own banner.
     static func silentTicker(_ verdict: TickerWakeCheck.Verdict) -> AutomationHealthIssue? {
-        let reason: String?
+        let kind: AutomationHealthIssue.Kind
+        var said = verdict
         switch verdict {
-        case .silent, .noEvidence: reason = nil
-        case .unreadable:
-            reason = LK("The record of the last background run cannot be read.")
-        case .quiet, .notAllowed: return nil
+        case .quiet, .notAllowed, .schedulesUnreadable, .noAnswer: return nil
+        case .noEvidence:
+            kind = .tickerSilent
+            said = .silent
+        case .silent, .notRegistered: kind = .tickerSilent
+        case .unreadable, .notWritable: kind = .tickerUncheckable
         }
         return AutomationHealthIssue(
-            label: tickerLabel, displayName: L("Background item"), kind: .tickerSilent,
-            isMulti: true, profile: "", expectedFire: nil, lastRunFinishedAt: nil, reason: reason)
+            label: tickerLabel, displayName: L("Background item"), kind: kind,
+            isMulti: true, profile: "", expectedFire: nil, lastRunFinishedAt: nil, ticker: said)
     }
 
     /// Evaluate one probe pass. `now` is injected for deterministic tests.
@@ -222,18 +234,21 @@ enum AutomationHealth {
         inputs: [LaunchAgentService.ScheduleHealthInput],
         tickerStatus: TickerStatus = .enabled,
         wantsTicker: Bool = true,
+        lockHeld: Bool = false,
         now: Date = Date()
     ) -> [AutomationHealthIssue] {
-        let tickerOff = tickerStatus == .requiresApproval || tickerStatus == .notRegistered
-        if wantsTicker, tickerOff {
+        // A registration under way holds the lock and reads as not registered for a moment.
+        let unregistered = tickerStatus == .notRegistered && !lockHeld
+        if wantsTicker, tickerStatus == .requiresApproval || unregistered {
             return [AutomationHealthIssue(
                 label: tickerLabel,
-                displayName: L("Background item disabled"),
+                displayName: unregistered ? L("Background item") : L("Background item disabled"),
                 kind: .tickerDisabled,
                 isMulti: true,
                 profile: "",
                 expectedFire: nil,
-                lastRunFinishedAt: nil
+                lastRunFinishedAt: nil,
+                ticker: unregistered ? .notRegistered : .notAllowed
             )]
         }
         var said: Set<String> = []
@@ -330,6 +345,17 @@ final class AutomationHealthModel {
     /// The window's watch over a silent background item, and the one pass queued for its end.
     var tickerWatch = TickerSilenceWatch()
     var tickerLook: Task<Void, Never>?
+
+    /// Queues one look, in place of the one still waiting. `pass` runs in a task of its own: it
+    /// may queue the next look, and cancelling this one must not cancel the pass it is running.
+    func queueTickerLook(after delay: Duration, _ pass: @escaping @MainActor () async -> Void) {
+        tickerLook?.cancel()
+        tickerLook = Task {
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled else { return }
+            Task { await pass() }
+        }
+    }
 
     /// The workspace `issues`, `nextScheduledRun` and `scheduleCovered` were last evaluated for;
     /// nil before the first pass and in demo mode. A reader for another workspace knows nothing yet.
@@ -779,13 +805,16 @@ extension WorkspaceStore {
                 storeModified: (try? FileManager.default.attributesOfItem(
                     atPath: ScheduleStore.defaultURL.path))?[.modificationDate] as? Date,
                 blocked: TickLock.latestBlocked(), registered: TickerWakeCheck.registeredAt(),
-                bundled: SMAppServiceRegistrar.isBundled())
+                bundled: SMAppServiceRegistrar.isBundled(),
+                unwritable: TickerWakeCheck.unwritableFile())
             let every = LaunchAgentService.healthInputs(
                 schedules: schedules, statusProfile: profile, now: now, tickState: tickState)
             let inputs = LaunchAgentService.filterHealthInputs(every, forProfile: profile)
             return (status: status,
                     issues: AutomationHealth.evaluate(
-                        inputs: inputs, tickerStatus: status, wantsTicker: wantsTicker, now: now),
+                        inputs: inputs, tickerStatus: status, wantsTicker: wantsTicker,
+                        lockHeld: TickLock(url: TickLock.defaultURL).isHeldByAnotherLiveProcess(),
+                        now: now),
                     lastRuns: RunHistoryService.newestFinishedRuns(profile: profile),
                     tickState: tickState,
                     nextRun: Self.nextScheduledRun(inputs),
@@ -858,7 +887,7 @@ extension WorkspaceStore {
             status: status, state: evidence.state, storeModified: evidence.storeModified,
             now: now, blocked: evidence.blocked, wantsTicker: wanted,
             registered: evidence.registered, lockHeld: CLIBridge.tickLockHeldElsewhere(),
-            bundled: evidence.bundled)
+            bundled: evidence.bundled, unwritable: evidence.unwritable)
         let watched = model.tickerWatch.observe(
             verdict,
             newest: TickerWakeCheck.newest(
@@ -869,11 +898,8 @@ extension WorkspaceStore {
         // One look a little after the first pass, and one at the end of each watch: the timed
         // passes are half an hour apart, and a fresh registration reads quiet.
         if watched.began || model.tickerLook == nil {
-            model.tickerLook?.cancel()
-            model.tickerLook = Task { [weak self] in
-                try? await Task.sleep(for: .seconds(TickerWakeCheck.staleAfter + 5))
-                guard !Task.isCancelled else { return }
-                await self?.refreshAutomationHealth()
+            model.queueTickerLook(after: .seconds(TickerWakeCheck.staleAfter + 5)) {
+                [weak self] in await self?.refreshAutomationHealth()
             }
         }
         // A turned-off item has its own issue, whatever its record says.

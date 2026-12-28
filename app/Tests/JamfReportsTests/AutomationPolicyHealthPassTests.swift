@@ -1264,6 +1264,39 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [.tickerDisabled])
     }
 
+    private var queuedPassWasCancelled: Bool?
+
+    /// The pass a queued look runs may queue the next look, which cancels the first: the pass
+    /// must not be cancelled with it, or what it is sending is.
+    func testAPassAQueuedLookRunsMayQueueTheNextLook() async throws {
+        let model = AutomationHealthModel.shared
+        addTeardownBlock { @MainActor in
+            model.tickerLook?.cancel()
+            model.tickerLook = nil
+        }
+        model.queueTickerLook(after: .zero) { [weak self] in
+            model.queueTickerLook(after: .seconds(600)) {}
+            self?.queuedPassWasCancelled = Task.isCancelled
+        }
+        try await waitUntil { queuedPassWasCancelled != nil }
+        XCTAssertEqual(queuedPassWasCancelled, false)
+    }
+
+    func testApplyingAPolicyNotesTheRegistrationTime() async throws {
+        let defaults = AppSupport.defaults
+        let saved = defaults.object(forKey: TickerWakeCheck.registeredKey)
+        addTeardownBlock { @MainActor in
+            defaults.set(saved, forKey: TickerWakeCheck.registeredKey)
+        }
+        defaults.removeObject(forKey: TickerWakeCheck.registeredKey)
+        let store = makeStore(registrar: StubTickerRegistrar(status: .notRegistered))
+        writeManagedPolicy()
+
+        await store.applyAutomationPolicy()
+
+        XCTAssertNotNil(TickerWakeCheck.registeredAt())
+    }
+
     /// An upgrade launch registers the item and reads quiet, and the next timed pass is half an
     /// hour off: a look is queued all the same.
     func testTheFirstPassQueuesALookEvenWhenItReadsQuiet() async throws {

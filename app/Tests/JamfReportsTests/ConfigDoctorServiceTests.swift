@@ -1301,7 +1301,12 @@ final class ConfigDoctorServiceTests: XCTestCase {
 
     func testTheAppSaysASilentItemOnlyWhenTheWindowDoes() throws {
         let held = [try XCTUnwrap(AutomationHealth.silentTicker(.silent))]
-        // The strip says "cannot be checked" with the same kind of issue.
+        let unset = [try XCTUnwrap(AutomationHealth.silentTicker(.notRegistered))]
+        let locked = [try XCTUnwrap(AutomationHealth.silentTicker(.notWritable("x")))]
+        // What the window publishes for an item that is not registered by its status.
+        let off = AutomationHealth.evaluate(
+            inputs: [], tickerStatus: .notRegistered, wantsTicker: true)
+        // The strip says "cannot be checked" for this one.
         let cannotCheck = [try XCTUnwrap(AutomationHealth.silentTicker(.unreadable))]
         let cases: [(TickerWakeCheck.Verdict, [AutomationHealthIssue], TickerWakeCheck.Verdict)] = [
             (.silent, [], .quiet), (.noEvidence, [], .quiet),
@@ -1311,6 +1316,11 @@ final class ConfigDoctorServiceTests: XCTestCase {
             (.quiet, held, .quiet),
             // Said at once on both screens.
             (.notAllowed, [], .notAllowed), (.unreadable, [], .unreadable),
+            (.schedulesUnreadable, [], .schedulesUnreadable), (.noAnswer, [], .noAnswer),
+            // Watched: nothing until the window says it, then what the window says.
+            (.notRegistered, [], .quiet), (.notRegistered, unset, .notRegistered),
+            (.notRegistered, off, .notRegistered),
+            (.notWritable("x"), [], .quiet), (.notWritable("x"), locked, .notWritable("x")),
         ]
         for (raw, issues, said) in cases {
             XCTAssertEqual(

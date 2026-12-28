@@ -232,7 +232,7 @@ struct GlobalHealthBanner: View {
         }
         // Neither the schedule list nor a silent background item has a Doctor entry: Automation
         // is where schedules are seen.
-        if scheduleStoreUnreadable || automation.contains(where: { $0.kind == .tickerSilent }),
+        if scheduleStoreUnreadable || automation.contains(where: \.reportsSilentItem),
            sharedConfig.isEmpty, !automationFolderRefused,
            !freshness.contains(where: { $0.kind == .failing }) {
             return .openAutomation
@@ -268,7 +268,7 @@ struct GlobalHealthBanner: View {
     ) -> Bool {
         !attention.isEmpty && sharedConfig.isEmpty && !automationFolderRefused
             && !scheduleStoreUnreadable && !freshness.contains { $0.kind == .failing }
-            && !automation.contains { $0.kind == .tickerSilent }
+            && !automation.contains(where: \.reportsSilentItem)
     }
 
     /// Whether the first-sight review is the headline: it ranks below every other entry, since
@@ -352,6 +352,11 @@ struct GlobalHealthBanner: View {
         let stale = freshness.filter { $0.kind == .stale && !$0.neverCollected }
         let neverCollected = freshness.filter { $0.kind == .stale && $0.neverCollected }
 
+        // A headline about something else must not hide that nothing is starting.
+        let stopped = automation.first { $0.kind == .tickerDisabled || $0.kind == .tickerSilent }
+        func andStopped(_ detail: String) -> String {
+            stopped.map { "\(detail) \($0.rowDetail)" } ?? detail
+        }
         if !failing.isEmpty {
             return Headline(
                 icon: "exclamationmark.triangle.fill",
@@ -359,7 +364,7 @@ struct GlobalHealthBanner: View {
                 text: failing.count == 1
                     ? L("1 data source is failing to collect")
                     : L("\(failing.count) data sources are failing to collect"),
-                detail: L("\(kindList(failing)) — \(failingReason(failing))")
+                detail: andStopped(L("\(kindList(failing)) — \(failingReason(failing))"))
             )
         }
         // Below failing collects, above everything else: a config.yaml that cannot be read stops
@@ -372,7 +377,7 @@ struct GlobalHealthBanner: View {
                 text: sharedFolderUnlisted
                     ? L("The workspace's folder cannot be listed")
                     : L("config.yaml could not be read"),
-                detail: sharedFolderUnlisted ? sharedConfigUnreadable : L("\(sharedConfigUnreadable) Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value.")
+                detail: andStopped(sharedFolderUnlisted ? sharedConfigUnreadable : L("\(sharedConfigUnreadable) Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value."))
             )
         }
         if !sharedConfig.isEmpty {
@@ -383,7 +388,7 @@ struct GlobalHealthBanner: View {
                 icon: "lock.trianglebadge.exclamationmark",
                 tone: .warn,
                 text: L("Shared config needs confirming on this Mac"),
-                detail: heldDetail(named: named, reviews: firstSightReview.count)
+                detail: andStopped(heldDetail(named: named, reviews: firstSightReview.count))
             )
         }
         if automationFolderRefused {
@@ -391,20 +396,23 @@ struct GlobalHealthBanner: View {
                 icon: "link",
                 tone: .warn,
                 text: L("The automation folder is a link"),
-                detail: L("Alert records are kept on this Mac; Run History is not written until the link is removed")
+                detail: andStopped(L("Alert records are kept on this Mac; Run History is not written until the link is removed"))
             )
         }
         // Hand-built schedules do not run and the background item is left as it is until the
         // file reads: the same weight as a linked automation folder. It outranks "Automation is
         // off" (both open Automation), so that fact goes in the detail instead of waiting.
         if let scheduleStoreUnreadable {
-            let off = automation.contains { $0.kind == .tickerDisabled }
-            let silent = automation.contains { $0.kind == .tickerSilent && $0.reason == nil }
+            let off = stopped?.kind == .tickerDisabled
+            let silent = stopped?.kind == .tickerSilent
+            let notSetUp = stopped?.ticker == .notRegistered
             return Headline(
                 icon: "calendar.badge.exclamationmark",
                 tone: .warn,
                 text: L("schedules.json could not be read"),
-                detail: off ? L("""
+                detail: notSetUp ? andStopped(L("""
+                    \(scheduleStoreUnreadable) Until it reads, hand-built schedules do not run.
+                    """)) : off ? L("""
                     \(scheduleStoreUnreadable) Until it reads, hand-built schedules do not run, \
                     and \(ProductName.display) is not allowed to run in the background.
                     """) : silent ? L("""
@@ -418,14 +426,16 @@ struct GlobalHealthBanner: View {
             )
         }
         // Nothing scheduled is starting: above what a past run logged.
-        if let silent = automation.first(where: { $0.kind == .tickerSilent }) {
+        if let silent = automation.first(where: \.reportsSilentItem) {
+            let verdict = silent.ticker ?? .silent
+            let notSetUp = verdict == .notRegistered
+            let uncheckable = silent.kind == .tickerUncheckable
             return Headline(
                 icon: "calendar.badge.exclamationmark",
                 tone: .warn,
-                text: silent.reason == nil
-                    ? L("Scheduled runs are not starting") : L("Scheduled runs cannot be checked"),
-                detail: silent.reason.map(LShown)
-                    ?? L("Restart this Mac, then open \(ProductName.display).")
+                text: uncheckable ? L("Scheduled runs cannot be checked")
+                    : notSetUp ? (verdict.detail ?? "") : L("Scheduled runs are not starting"),
+                detail: uncheckable ? silent.rowDetail : (verdict.fix ?? "")
             )
         }
         // A warning a run logged that the admin has to fix: below what stops runs, above
@@ -463,12 +473,13 @@ struct GlobalHealthBanner: View {
             )
         }
         // A disabled background item is not a run that failed: nothing was allowed to run.
-        if automation.contains(where: { $0.kind == .tickerDisabled }) {
+        if let off = automation.first(where: { $0.kind == .tickerDisabled }) {
+            let notSetUp = off.ticker == .notRegistered ? off.ticker : nil
             return Headline(
                 icon: "calendar.badge.exclamationmark",
                 tone: .warn,
-                text: L("Automation is off"),
-                detail: notAllowed
+                text: notSetUp?.detail ?? L("Automation is off"),
+                detail: notSetUp?.fix ?? notAllowed
             )
         }
         if !automation.isEmpty {

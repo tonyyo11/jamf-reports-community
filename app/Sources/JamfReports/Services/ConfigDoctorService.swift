@@ -25,6 +25,8 @@ struct DoctorRow: Identifiable, Sendable, Equatable {
     /// The other Macs' names the row prints, so output that leaves the app can hide them
     /// (`CheckMasker`); empty for every row but the shared-workspace ones and the conflict copies.
     var names: [String] = []
+    /// A stable, unlocalized word for why the row is there, for `check --json`; nil for most.
+    var reason: String?
 }
 
 /// One part of a row, such as a single drifted key, with its own button.

@@ -117,6 +117,24 @@ final class RenameUpgradeTests: XCTestCase {
         XCTAssertEqual(storedPath, new.resolvingSymlinksInPath().path, "still on record")
     }
 
+    /// Moving the record unregisters and registers: the time silence is counted from stays,
+    /// and an item that has none gets one.
+    func testMovingTheRecordKeepsTheRegistrationTime() throws {
+        try leaveLink()
+        let earlier = Date(timeIntervalSinceNow: -3_600)
+        defaults.set(earlier, forKey: TickerWakeCheck.registeredKey)
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar)
+        XCTAssertEqual([registrar.unregisterCalls, registrar.registerCalls], [1, 1])
+        XCTAssertEqual(TickerWakeCheck.registeredAt(defaults), earlier)
+
+        defaults.removeObject(forKey: TickerWakeCheck.registeredKey)
+        defaults.removeObject(forKey: RenameUpgrade.recordPathKey)
+        try leaveLink()
+        move(registrar)
+        XCTAssertNotNil(TickerWakeCheck.registeredAt(defaults))
+    }
+
     /// Another account's runs start by the old name until it opens the app, and it cannot be
     /// asked: the link stays.
     func testTheLinkStaysWhileAnotherAccountHasUsedTheApp() throws {

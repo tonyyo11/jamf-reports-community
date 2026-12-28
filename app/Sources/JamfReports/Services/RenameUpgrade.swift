@@ -246,7 +246,10 @@ enum RenameUpgrade {
             defer { if case .acquired(let hold)? = claim { hold.release() } }
             // Read again under the lock: what is wanted (nil, unknown, counts as wanted) and
             // what Login Items says may have changed since the first read.
-            guard wanted() != false, registrar.status == status else { return false }
+            guard wanted() != false, registrar.status == status else {
+                AppLogger.schedule.notice("the background item changed: left for the next launch")
+                return false
+            }
             defaults.set(true, forKey: pendingKey)
             do {
                 if status == .enabled { try registrar.unregister() }

@@ -183,10 +183,11 @@ struct CollectingStatus: Equatable, Sendable {
     /// One summary of overdue and failing scheduled runs (the 2.6 dead-man switch wording).
     /// Background running off outranks every schedule; overdue outranks failing.
     static func scheduleFaultText(_ issues: [AutomationHealthIssue], now: Date) -> String {
-        if issues.contains(where: { $0.kind == .tickerDisabled }) {
+        if let off = issues.first(where: { $0.kind == .tickerDisabled }) {
+            if off.ticker == .notRegistered { return off.rowDetail }
             return L("Automation is off — \(ProductName.display) is not allowed to run in the background. Open Automation to fix it.")
         }
-        if let silent = issues.first(where: { $0.kind == .tickerSilent }) {
+        if let silent = issues.first(where: \.reportsSilentItem) {
             return silent.rowDetail
         }
         let overdue = issues.filter { $0.kind == .overdue }

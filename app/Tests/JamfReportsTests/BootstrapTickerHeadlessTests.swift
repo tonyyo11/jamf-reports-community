@@ -26,6 +26,20 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
         XCTAssertEqual(registrar.registerCalls, 1)
     }
 
+    /// Managed automation that has never run has only this time to count silence from.
+    func testAnEnabledItemWithNoRegistrationTimeGetsOne() {
+        wantTheTicker()
+        let defaults = AppSupport.defaults
+        let saved = defaults.object(forKey: TickerWakeCheck.registeredKey)
+        addTeardownBlock { defaults.set(saved, forKey: TickerWakeCheck.registeredKey) }
+        defaults.removeObject(forKey: TickerWakeCheck.registeredKey)
+
+        WorkspaceStore.bootstrapTickerHeadless(
+            registrar: StubTickerRegistrar(status: .enabled))
+
+        XCTAssertNotNil(TickerWakeCheck.registeredAt())
+    }
+
     func testAnItemTheOperatorHasNotApprovedIsNotRegisteredOver() {
         wantTheTicker()
         let registrar = StubTickerRegistrar(status: .requiresApproval)
@@ -68,6 +82,7 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
 
     /// The line `schedules list` prints after its table reads the status too.
     func testTheWakeCheckLineDoesNotWaitForAStatusThatNeverAnswers() {
+        wantTheTicker()
         let registrar = NeverAnsweringRegistrar(holdsStatus: true)
         addTeardownBlock { registrar.release() }
         let began = ContinuousClock.now

@@ -15,7 +15,7 @@ struct TickerSilenceWatch: Sendable {
         awake: SuspendingClock.Instant = SuspendingClock().now,
         wall: ContinuousClock.Instant = ContinuousClock().now
     ) -> (verdict: TickerWakeCheck.Verdict, began: Bool) {
-        guard verdict == .silent || verdict == .noEvidence else {
+        guard verdict.isWatched else {
             start = nil
             // Not being allowed is said at once by the "disabled" issue, and an unreadable
             // record does not get better by waiting.

@@ -17,7 +17,9 @@ final class TickerSilenceWatchTests: XCTestCase {
     }
 
     func testSilenceIsActedOnOnlyAfterItHasBeenWatchedAwake() {
-        for silent in [TickerWakeCheck.Verdict.silent, .noEvidence] {
+        for silent in [
+            TickerWakeCheck.Verdict.silent, .noEvidence, .notRegistered, .notWritable("x"),
+        ] {
             var watch = TickerSilenceWatch()
             XCTAssertEqual(pass(&watch, silent, at: 0), .quiet)
             XCTAssertEqual(pass(&watch, silent, at: 599), .quiet)

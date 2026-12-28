@@ -44,17 +44,22 @@ protocol TickerRegistrar: Sendable {
 }
 
 extension TickerRegistrar {
-    /// Registers, and notes when the item became enabled, which silence is counted from
-    /// (`TickerWakeCheck`). A call that changes nothing notes nothing: an item stuck
-    /// unavailable is registered again by every command.
+    /// Registers, and notes the registration time, which silence is counted from
+    /// (`TickerWakeCheck`): when none is recorded, or when the item became enabled and the app
+    /// was not moving its own record (`RenameUpgrade` unregisters and registers again, which
+    /// must not start the count again). A time already there is otherwise kept: every command
+    /// registers, and an item stuck unavailable is registered again by each one.
     func registerNoting(
         in defaults: UserDefaults = AppSupport.defaults, now: Date = Date()
     ) throws {
         let before = status
         try register()
-        if before != .enabled, status == .enabled {
-            defaults.set(now, forKey: TickerWakeCheck.registeredKey)
+        guard status == .enabled else { return }
+        if let noted = TickerWakeCheck.registeredAt(defaults), noted <= now,
+           before == .enabled || defaults.bool(forKey: RenameUpgrade.pendingKey) {
+            return
         }
+        defaults.set(now, forKey: TickerWakeCheck.registeredKey)
     }
 }
 
