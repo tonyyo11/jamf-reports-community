@@ -590,12 +590,17 @@ struct GlobalHealthBanner: View {
 
 #Preview("Scheduled runs not starting, and a record that cannot be read") {
     VStack(spacing: 24) {
-        ForEach([TickerWakeCheck.Verdict.silent, .unreadable], id: \.self) { verdict in
+        ForEach([TickerWakeCheck.Verdict.silent, .notRegistered, .unreadable], id: \.self) {
             GlobalHealthBanner(
                 freshnessIssues: [],
-                automationIssues: AutomationHealth.silentTicker(verdict).map { [$0] } ?? [],
+                automationIssues: AutomationHealth.silentTicker($0).map { [$0] } ?? [],
                 isRemediating: false, onOpenAutomation: {})
         }
+        // Another headline keeps the stopped item's sentence.
+        GlobalHealthBanner(
+            freshnessIssues: [],
+            automationIssues: AutomationHealth.silentTicker(.silent).map { [$0] } ?? [],
+            isRemediating: false, automationFolderRefused: true, onOpenAutomation: {})
     }
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
     .background(Theme.Colors.winBG)
