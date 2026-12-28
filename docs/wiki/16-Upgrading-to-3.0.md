@@ -41,6 +41,13 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   `/Applications/JamfReports.app` where it is until Junco has been opened once in each account
   with scheduled runs; Junco removes it when it can. If it is removed first, those runs stop and
   nothing says so until Junco is opened; open it, then restart the Mac.
+  Junco does not see an account that keeps its workspaces in a folder of its own ([What changes
+  on first launch](#what-changes-on-first-launch)), so the link can go when an administrator
+  opens Junco or runs a command in another account before that account has opened it. Open
+  Junco in that account first and check that its background item has moved
+  ([Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)
+  shows how). Until you can, an empty folder named `Jamf-Reports`, owned by that account, in its
+  home folder under `/Users` keeps the link.
   After installing by dragging from the disk image, the old copy stays, until a
   3.0 package is installed. Until it is removed, either copy can start the scheduled runs, and both
   can, so one workspace can get two runs. The
@@ -86,9 +93,11 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 ## What changes on first launch
 
 - **A warning when scheduled runs are not starting.** When the background item is off, not set up,
-  or has not woken for more than ten minutes, the app's health strip and Automation screen say so (the app first watches
-  for ten minutes), Config Doctor lists it, and `jamf-reports schedules list` prints a
-  `[warn] ticker:` line. The advice is to restart the Mac and then open Junco, to turn Junco on
+  or has not woken for more than ten minutes, the app's health strip and Automation screen say so,
+  Config Doctor lists it, and `jamf-reports schedules list` prints a
+  `[warn] ticker:` line. The app says at once that an item is off or not registered in Login
+  Items; for one that is on but not waking it first watches for ten minutes, which
+  `schedules list` and `check` do not. The advice is to restart the Mac and then open Junco, to turn Junco on
   under Login Items, or to open Junco, depending on which it is. `jamf-reports check` reports it as a warning with the finding id
   `automation.background_item`; its exit status does not change. A line without `[warn]` does not show that runs work: for ten minutes after
   the item is first set up, a stuck one reads the same as a working one. With nobody
