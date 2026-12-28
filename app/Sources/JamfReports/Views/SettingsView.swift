@@ -73,8 +73,13 @@ struct SettingsView: View {
     @State private var workspaceRootChoices = 0
     @State private var pendingSharedRoot: URL? = nil
 
-    init(bundleMessage: ProfileSaveNote? = nil) {
+    init(
+        bundleMessage: ProfileSaveNote? = nil,
+        cliReport: (message: String, command: String?)? = nil
+    ) {
         _diagnosticBundleMessage = State(initialValue: bundleMessage)
+        _cliInstallMessage = State(initialValue: cliReport?.message)
+        _cliInstallCommand = State(initialValue: cliReport?.command)
     }
 
     var body: some View {
@@ -1382,6 +1387,21 @@ struct SidebarVisibilityCard: View {
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 2600)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
+}
+
+/// A long result of Install command-line tool: one name linked, one by hand, another tool first.
+#Preview("Settings: command-line tool, by hand beside another tool") {
+    let name = ProductName.token
+    let binary = URL(fileURLWithPath: "/Applications/\(name).app/Contents/MacOS/\(name)")
+    let folder = URL(fileURLWithPath: "/usr/local/bin", isDirectory: true)
+    pagePreview(SettingsView(cliReport: CLIInstaller.report([
+        CLIInstaller.LinkResult(
+            name: "junco", outcome: .alreadyInstalled(path: "/usr/local/bin/junco"),
+            shadow: "/opt/homebrew/bin/junco"),
+        CLIInstaller.LinkResult(
+            name: "jamf-reports", outcome: .manual(command: CLIInstaller.manualCommand(
+                source: binary, targetDir: folder))),
+    ])))
 }
 
 #Preview("Settings: token line, server not reached") {

@@ -283,8 +283,9 @@ enum CLIInstaller {
         let byHand = commands.isEmpty ? nil
             : L("The app can't write to /usr/local/bin. Run this in Terminal to finish installing:")
         var seen = Set<String>()
-        let sentences = [success(results)] + results.map(refusal) + [byHand]
-            + results.map(shadowNote) + [copiedCommandNote(results)]
+        // The sentence that gives the command is last, next to the command it introduces.
+        let sentences = [success(results)] + results.map(refusal) + results.map(shadowNote)
+            + [copiedCommandNote(results), byHand]
         let message = sentences.compactMap { $0 }.filter { seen.insert($0).inserted }
         return (message.joined(separator: "\n"),
                 commands.isEmpty ? nil : commands.joined(separator: "; "))

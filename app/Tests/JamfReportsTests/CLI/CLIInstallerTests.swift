@@ -360,6 +360,78 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertTrue(aFile.message.contains(copied), aFile.message)
     }
 
+    func testTheButtonLooksForAnEarlierToolUnderEachName() throws {
+        let first = try binFolder("first"), bin = try binFolder()
+        let tool = try plantTool("junco", in: first)
+
+        let results = CLIInstaller.installCommands(
+            source: source, targetDir: bin,
+            sharedDir: tmp.appendingPathComponent("shared", isDirectory: true),
+            searchPath: "\(first.path):\(bin.path)")
+
+        XCTAssertEqual(results.map(\.shadow), [tool, nil])
+    }
+
+    /// The line is pasted some time after it is shown: it is run here with a `sudo` that only
+    /// passes through. Each name keeps its own guard, and the second runs when the first fails.
+    func testTheOneLineForBothNamesRunsEachCommandByItself() throws {
+        let tools = try binFolder("tools")
+        let sudo = tools.appendingPathComponent("sudo")
+        try Data("#!/bin/sh\nexec \"$@\"\n".utf8).write(to: sudo)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: sudo.path)
+        let appSource = URL(fileURLWithPath:
+            "/Applications/JamfReportsL1-\(UUID().uuidString).app/Contents/MacOS/JamfReports")
+        let old = "/Applications/Gone-\(UUID().uuidString).app/Contents/MacOS/JamfReports"
+        let bin = try binFolder()
+        let junco = bin.appendingPathComponent("junco")
+        let former = bin.appendingPathComponent(CLIInstaller.linkName)
+        try plant(former, pointingAt: URL(fileURLWithPath: old))
+        try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: bin.path)
+        addTeardownBlock {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o755], ofItemAtPath: bin.path)
+        }
+        let line = try XCTUnwrap(CLIInstaller.report(CLIInstaller.installCommands(
+            source: appSource, targetDir: bin,
+            sharedDir: tmp.appendingPathComponent("shared", isDirectory: true),
+            searchPath: bin.path)).command)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bin.path)
+        XCTAssertFalse(line.contains("\n"), line)
+
+        func runLine() throws {
+            let shell = Process()
+            shell.executableURL = URL(fileURLWithPath: "/bin/zsh")
+            shell.arguments = ["-f", "-c", line]
+            // No /usr/bin: the real sudo is then never found, stub or not.
+            shell.environment = ["PATH": "\(tools.path):/bin"]
+            shell.standardError = Pipe()
+            try shell.run()
+            shell.waitUntilExit()
+        }
+
+        try runLine()
+        XCTAssertEqual(try target(of: junco), appSource.path)
+        XCTAssertEqual(try target(of: former), appSource.path)
+
+        try FileManager.default.removeItem(at: junco)
+        try Data("mine".utf8).write(to: junco)
+        try FileManager.default.removeItem(at: former)
+        try FileManager.default.createSymbolicLink(
+            atPath: former.path, withDestinationPath: old)
+        try runLine()
+        XCTAssertEqual(try String(contentsOf: junco, encoding: .utf8), "mine")
+        XCTAssertEqual(try target(of: former), appSource.path, "the second still ran")
+    }
+
+    func testTheSentenceThatGivesTheCommandIsTheLastOne() {
+        let report = CLIInstaller.report([
+            result("junco", .manual(command: "sudo one"), shadow: "/opt/x/junco"),
+            result("jamf-reports", .manual(command: "sudo two")),
+        ])
+
+        XCTAssertTrue(report.message.hasSuffix("finish installing:"), report.message)
+    }
+
     // MARK: - Whose link is it
 
     private static let ourIdentifier = "com.tonyyo.jamfreports"

@@ -2,9 +2,9 @@ import Foundation
 
 /// The product's name as people read it: a sentence on screen, a report title, a notification.
 /// Every such use reads it here, so a rename is one value. What software keys on (the bundle and
-/// package identifiers, the tick label, the workspace and log folders, defaults keys, the
-/// `jamf-reports` command and the `jamf_report_` file names) keeps its own literal and is not
-/// this name; `ProductNameScanTests` fails on a new literal use of the name outside this file.
+/// package identifiers, the tick label, the workspace and log folders, defaults keys, the older
+/// `jamf-reports` command name and the `jamf_report_` file names) keeps its own literal and is
+/// not this name; `ProductNameScanTests` fails on a new literal use of the name outside this file.
 enum ProductName {
     /// The name in prose and titles: "Welcome to Junco."
     static let display = "Junco"
