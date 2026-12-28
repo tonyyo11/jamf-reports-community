@@ -75,11 +75,15 @@ struct TickState: Codable, Sendable {
     /// that save would stop every scheduled run (`TickLoop.runDue` skips a start it cannot save).
     static func read(url: URL = TickState.defaultURL) -> (state: TickState, damaged: Data?) {
         guard let data = try? Data(contentsOf: url) else { return (TickState(), nil) }
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .iso8601
-        do { return (try decoder.decode(TickState.self, from: data), nil) } catch {
+        do { return (try decode(data), nil) } catch {
             return (TickState(), data)
         }
+    }
+
+    static func decode(_ data: Data) throws -> TickState {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return try decoder.decode(TickState.self, from: data)
     }
 
     func save(url: URL = TickState.defaultURL) throws {

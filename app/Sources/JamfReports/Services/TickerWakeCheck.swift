@@ -50,12 +50,17 @@ enum TickerWakeCheck {
     /// The tick's stamps, or nil when a file is there and cannot be read or decoded.
     /// `TickState.load` reads both as empty, which here would read as "never woke".
     static func readState(at url: URL = TickState.defaultURL) -> TickState? {
-        do { _ = try Data(contentsOf: url) } catch CocoaError.fileReadNoSuchFile {
+        do {
+            return try TickState.decode(BoundedFile.read(url, limit: stateLimit))
+        } catch BoundedFile.Failure.unreadable(let code) where code == ENOENT {
             return TickState()
-        } catch { return nil }
-        let read = TickState.read(url: url)
-        return read.damaged == nil ? read.state : nil
+        } catch {
+            return nil
+        }
     }
+
+    /// Far past what the tick writes: a few stamps for each schedule.
+    private static let stateLimit = 4 * 1024 * 1024
 
     /// The one `ticker:` line, without a newline; `[warn]` where `verdict` finds something.
     static func line(
