@@ -31,7 +31,10 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   `/Applications/JamfReports.app` is a link that leads to `Junco.app`; the install can succeed
   without making it. If it is not there, or the Mac has already been restarted, open Junco and
   then restart the Mac. Opening Junco alone is not always enough. A normal upgrade leaves the link.
-- **Open Junco once after installing, before you restart the Mac.** Leave
+- **Open Junco once after installing.** After a package install, scheduled runs go on through
+  the link at the old name, across a restart too, and opening Junco finishes the move. If you
+  dragged Junco in from the disk image and removed the old app, open Junco before you restart the
+  Mac: a restart first can leave scheduled runs stopped. Leave
   `/Applications/JamfReports.app` where it is until Junco has been opened once in each account
   with scheduled runs; Junco removes it when it can. If it is removed first, those runs stop and
   nothing says so until Junco is opened; open it, then restart the Mac.
