@@ -17,6 +17,14 @@ reviews:
         - "AGENTS.md"
         - files: "docs/superpowers/review-checklist.md"
           applyTo: "**/*"
+    # The merge-risk rating shows on every PR; this is what blocks a release here.
+    merge_risk_instructions: >-
+      Rate high: a change that can delete, overwrite or stop producing a user's data (snapshots,
+      daily summaries, backups, reports, config.yaml, schedules); one that can let a credential,
+      server name or device detail into a log, webhook card, diagnostic bundle or report; one that
+      can crash the app or stop unattended runs; and one that can print a wrong figure, above all
+      unread or uncollected data shown as zero. Rate low: wording, documentation, tests and
+      layout, unless a document tells an administrator to run a command or remove a file.
   auto_review:
     drafts: false
     # Most PRs target the release branch (dev/x-y-z) and upper gh-stack layers target
@@ -30,3 +38,15 @@ reviews:
     summary:
       # The default rewrites the PR description; keep the summary in CodeRabbit's own comment.
       placement: walkthrough
+    # Lists the ignored files, the tools that ran and the comments held back.
+    review_details: true
+    # One maintainer: suggested labels and reviewers add nothing.
+    metadata:
+      labels:
+        mode: "off"
+      reviewers:
+        mode: "off"
+  tools:
+    swiftlint:
+      # CodeRabbit looks for a SwiftLint config only at the repo root.
+      config_file: app/.swiftlint.yml
