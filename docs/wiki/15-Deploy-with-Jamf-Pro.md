@@ -206,9 +206,12 @@ finding `automation.background_item`:
 /Applications/Junco.app/Contents/MacOS/Junco check --profile <profile> --json
 ```
 
-The finding's `severity` is `warn` and it does not change the exit status. A stuck item and a
-turned-off one both raise it. It is not raised when Login Items does not answer or `schedules.json`
-cannot be read; `jamf-reports schedules list` prints a `[warn] ticker:` line for those two.
+The finding's `severity` is `warn` and it does not change the exit status. A stuck item, a turned-off
+one and a record of the last background run that cannot be read all raise it. It is not raised when
+Login Items does not answer or `schedules.json` cannot be read; `jamf-reports schedules list` prints a
+`[warn] ticker:` line for those two. A command run from `Junco.app` can itself set the background
+item up again, and for ten minutes after that the finding is not raised, so run the check on a
+schedule rather than once.
 
 ## Updating
 
@@ -231,7 +234,7 @@ anything else that still installs 2.12.0, before or together with the 3.0 deploy
 **A Mac where the install left no link.** If the installer log says
 `junco-rename: no link left, moved back to /Applications/JamfReports.app`, the old app is where it
 was and its scheduled runs go on; both apps are installed, and the next 3.0 package install tries
-again. If the line ends `left in /Applications/Junco.app`, nothing is at the old name: install the
+again. If the line ends `left in` and a path, nothing is at the old name: install the
 package again before you restart the Mac, then check that `/Applications/JamfReports.app` is a link
 that leads to `Junco.app` (`ls -l` on it ends with `-> Junco.app`). The install can succeed without
 making the link. If it is not there, or the Mac has already been restarted, open `Junco.app` and
