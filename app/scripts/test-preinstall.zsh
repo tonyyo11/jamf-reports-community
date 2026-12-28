@@ -816,6 +816,32 @@ unfunction /bin/mv
 check "only what was moved goes back, 3: the folder stays" test -f "$root/other/app/marker"
 check "only what was moved goes back, 3: nothing is held" holding_is_empty
 
+fresh_root
+make_app "$old" com.example.other
+mkdir "$root/other"
+function /bin/mv {
+  command /bin/mv "$@" || return
+  [[ ${argv[-1]} == $old ]] || return 0
+  command /bin/mv "$old" "$root/other/app" && command /bin/ln -s "$root/other" "$old"
+}
+run
+unfunction /bin/mv
+check "only what was moved goes back, 4: the folder stays" test -d "$root/other/app"
+check "only what was moved goes back, 4: nothing is held" holding_is_empty
+
+fresh_root
+make_app "$old"
+mkdir "$root/other"
+function /bin/mv {
+  command /bin/mv "$@" || return
+  [[ ${argv[-1]} == $new ]] || return 0
+  command /bin/mv "$new" "$root/other/app" && command /bin/ln -s "$root/other" "$new"
+}
+run
+unfunction /bin/mv
+check "only what was moved goes back, 5: the folder stays" test -d "$root/other/app"
+check "only what was moved goes back, 5: nothing is held" holding_is_empty
+
 renamed_then_restarted
 function /bin/ln { return 1; }
 run
