@@ -1,6 +1,7 @@
 #!/bin/zsh -f
 # Renames an installed 2.x JamfReports.app to Junco.app before the payload is written, or removes
-# one put back beside Junco.app, so one app remains. Reads only the target volume and never fails
+# one put back beside Junco.app, so one app remains; where no link can be left at the old name,
+# the old app stays and both are installed. Reads only the target volume and never fails
 # the install: a failed script would mark the whole install failed for the management server's
 # policy.
 # build-pkg.sh replaces the team identifier below when it stages this folder.

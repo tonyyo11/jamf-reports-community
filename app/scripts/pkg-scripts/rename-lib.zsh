@@ -64,9 +64,14 @@ jr_rename_old() {
     jr_put_back "$new/app" "$old" "something appeared at ${new}"
   else
     jr_log "renamed ${old} to ${new}"
-    jr_repoint "$link" "$old" "$new"
-    # Without the link the empty holding folder stays, so a later install tries it again.
-    jr_leave_link "$old" "$new" || return 0
+    # Without the link the runs naming the old path have nothing to start, so the app goes back
+    # and the payload installs beside it. Where it cannot go back, the empty holding folder
+    # stays, so a later install makes the link.
+    if jr_leave_link "$old" "$new"; then
+      jr_repoint "$link" "$old" "$new"
+    else
+      jr_put_back "$new" "$old" "no link left" || { jr_repoint "$link" "$old" "$new"; return 0; }
+    fi
   fi
   /bin/rmdir "$stage" 2>/dev/null
   return 0
@@ -141,7 +146,8 @@ jr_unused() {
 }
 
 # jr_finish_earlier <old app> <new app> <command link> <holding folder> <team id>: a run that a
-# restart cut short, or one that could not leave its link, leaves its holding folder behind. One
+# restart cut short, or one that could neither leave its link nor put the app back, leaves its
+# holding folder behind. One
 # that still holds our app, with nothing at the old name, gives it back and the run goes on. An
 # empty one, with our app already at the new name, still owes the two links.
 jr_finish_earlier() {
@@ -199,12 +205,13 @@ jr_leave_link() {
   fi
 }
 
-# jr_put_back <held app> <old app> <why>
+# jr_put_back <held app> <old app> <why>: false when the app stays where it was.
 jr_put_back() {
   if [[ ! -e $2 && ! -L $2 ]] && /bin/mv -h "$1" "$2"; then
     jr_log "$3, moved back to $2"
   else
     jr_log "$3, left in $1"
+    return 1
   fi
 }
 

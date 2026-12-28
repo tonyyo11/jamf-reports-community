@@ -716,24 +716,39 @@ check "an old name taken after the rename: the holding folder is kept" holding_i
 run
 check "a later install drops the empty holding folder" holding_is_empty
 
-# A link that fails after a rename leaves the empty holding folder, so a later install tries it.
+# No link after a rename, and the old name still free: the app goes back, so the runs naming it
+# start and the payload installs beside it.
 fresh_root
 make_app "$old"
+print -r -- mine > "$old/marker"
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
 function /bin/ln { return 1; }
 run
 unfunction /bin/ln
-check "a rename with no link: the app is at the new name" is_app "$new"
-check "a rename with no link: the old name is free" absent "$old"
-check "a rename with no link: the holding folder is kept" holding_is_kept
-run
-check "a later install makes the link" is_link_to "$old" Junco.app
-check "a later install: nothing is left held" holding_is_empty
+check "a rename with no link: the old app is back" is_app "$old"
+check "a rename with no link: it is the same app" test "$(<"$old/marker")" = mine
+check "a rename with no link: nothing is at the new name" absent "$new"
+check "a rename with no link: nothing is held" holding_is_empty
+check "a rename with no link: the command link still reads the old path" \
+  is_link_to "$link" "$old/Contents/MacOS/JamfReports"
+check "a rename with no link is logged" logged "no link left, moved back to ${old}"
 
-# The link failing twice running still leaves the sign that a third install reads.
+# The move back fails too: the app stays at the new name, the command link follows it, and the
+# empty holding folder is the sign the next install reads.
 fresh_root
 make_app "$old"
-function /bin/ln { return 1; }
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
+function /bin/ln { [[ ${argv[-1]} == $old ]] && return 1; command /bin/ln "$@"; }
+function /bin/mv { [[ ${argv[-1]} == $old ]] && return 1; command /bin/mv "$@"; }
 run
+unfunction /bin/mv
+check "no link and no move back: the app is at the new name" is_app "$new"
+check "no link and no move back: the old name is free" absent "$old"
+check "no link and no move back: the command link follows the app" \
+  is_link_to "$link" "$new/Contents/MacOS/JamfReports"
+check "no link and no move back is logged" logged "no link left, left in ${new}"
+check "no link and no move back: the holding folder is kept" holding_is_kept
+# Twice running still leaves the sign that a third install reads.
 run
 unfunction /bin/ln
 check "two links that fail: the holding folder is kept" holding_is_kept
