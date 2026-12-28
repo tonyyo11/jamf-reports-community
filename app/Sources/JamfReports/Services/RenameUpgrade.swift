@@ -244,7 +244,7 @@ enum RenameUpgrade {
             defaults.set(true, forKey: pendingKey)
             do {
                 if status == .enabled { try registrar.unregister() }
-                try registrar.register()
+                try registrar.registerNoting(in: defaults)
             } catch {
                 let reason = error.englishDescription
                 fputs("[warn] could not register the background item again: \(reason)\n", stderr)

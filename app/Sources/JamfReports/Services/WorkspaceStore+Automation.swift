@@ -454,7 +454,7 @@ extension WorkspaceStore {
             // choice — the GUI banner is where that gets surfaced, not here.
             guard registrar.status != .requiresApproval else { return }
             do {
-                try registrar.register()
+                try registrar.registerNoting()
             } catch {
                 fputs(
                     "[warn] could not register the background item: "
@@ -615,7 +615,7 @@ extension WorkspaceStore {
             let before = registrar.status
             do {
                 if wants {
-                    if before != .requiresApproval { try registrar.register() }
+                    if before != .requiresApproval { try registrar.registerNoting() }
                 } else if mode == .apply {
                     // First: the call throws for an item that is not registered. Left set, a
                     // later command-line run would take it for an unfinished move and register

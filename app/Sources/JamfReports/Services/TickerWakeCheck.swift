@@ -6,6 +6,12 @@ import Foundation
 enum TickerWakeCheck {
     /// Two `StartInterval`s (300 s each): a working agent has woken inside this.
     static let staleAfter: TimeInterval = 600
+    static let registeredKey = "tickerRegisteredAt"
+
+    /// When the item was last made enabled on this Mac, or nil.
+    static func registeredAt(_ defaults: UserDefaults = AppSupport.defaults) -> Date? {
+        defaults.object(forKey: registeredKey) as? Date
+    }
 
     /// `noEvidence` is no stamp and no schedule file to date: only the window, which has
     /// watched, may warn on it. `notAllowed` is silence that Login Items explains.
@@ -107,7 +113,8 @@ enum TickerWakeCheck {
         blocked: Date? = TickLock.latestBlocked(),
         now: Date = Date(),
         policy: AutomationPolicy = AutomationPolicy.current(),
-        registered: Date? = nil,
+        registered: Date? = registeredAt(),
+        // Not `CLIBridge.tickLock`, which is main-actor state: `report` runs from a `defer`.
         lockHeld: Bool = TickLock(url: TickLock.defaultURL).isHeldByAnotherLiveProcess(),
         bundled: Bool = SMAppServiceRegistrar.isBundled()
     ) -> (verdict: Verdict, line: String) {

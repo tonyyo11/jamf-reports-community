@@ -115,4 +115,40 @@ final class TickerWakeCheckTests: XCTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: file.path)
         XCTAssertNil(TickerWakeCheck.readState(at: file))
     }
+
+    /// Silence counts from the day the item was last made enabled. A call that changes nothing
+    /// must note nothing: an item stuck unavailable is registered again by every command.
+    func testARegistrationIsNotedOnlyWhenTheItemBecomesEnabled() throws {
+        func noted(_ before: TickerStatus, _ after: TickerStatus) throws -> Date? {
+            let defaults = try XCTUnwrap(
+                InMemoryDefaults(suiteName: "wake-check-\(UUID().uuidString)"))
+            try StubTickerRegistrar(status: before, registers: after)
+                .registerNoting(in: defaults, now: now)
+            return TickerWakeCheck.registeredAt(defaults)
+        }
+        XCTAssertEqual(try noted(.notRegistered, .enabled), now)
+        XCTAssertNil(try noted(.enabled, .enabled))
+        XCTAssertNil(try noted(.unavailable, .unavailable))
+        XCTAssertNil(try noted(.notRegistered, .requiresApproval))
+    }
+
+    func testTheReadingCountsFromTheNotedRegistration() {
+        let defaults = AppSupport.defaults
+        let saved = defaults.object(forKey: TickerWakeCheck.registeredKey)
+        defer { defaults.set(saved, forKey: TickerWakeCheck.registeredKey) }
+        var state = TickState()
+        state.lastWake = now.addingTimeInterval(-3_600)
+        var policy = AutomationPolicy()
+        policy.isManaged = true
+        func verdict() -> TickerWakeCheck.Verdict {
+            TickerWakeCheck.reading(
+                registrar: StubTickerRegistrar(status: .enabled), state: state,
+                storeURL: URL(fileURLWithPath: "/nonexistent/schedules.json"), blocked: nil,
+                now: now, policy: policy, lockHeld: false).verdict
+        }
+        defaults.removeObject(forKey: TickerWakeCheck.registeredKey)
+        XCTAssertEqual(verdict(), .silent)
+        defaults.set(now.addingTimeInterval(-60), forKey: TickerWakeCheck.registeredKey)
+        XCTAssertEqual(verdict(), .quiet)
+    }
 }
