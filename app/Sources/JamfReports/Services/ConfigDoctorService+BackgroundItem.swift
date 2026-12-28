@@ -16,6 +16,15 @@ extension ConfigDoctorService {
         return TickerWakeCheck.reading().verdict
     }
 
+    /// What Config Doctor says in the app: a silent item only when the window says it too
+    /// (`TickerSilenceWatch`, read from the issue it published). `check` has no window.
+    static func verdictBesideTheWindow(
+        _ raw: TickerWakeCheck.Verdict, issues: [AutomationHealthIssue]
+    ) -> TickerWakeCheck.Verdict {
+        guard raw == .silent || raw == .noEvidence else { return raw }
+        return issues.contains { $0.kind == .tickerSilent } ? .silent : .quiet
+    }
+
     /// The background item has not run scheduled work. A warning, so `check` still exits 0:
     /// nothing in the workspace is wrong.
     static func backgroundItemRows(_ verdict: TickerWakeCheck.Verdict) -> [DoctorRow] {

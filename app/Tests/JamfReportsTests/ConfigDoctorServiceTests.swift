@@ -1298,6 +1298,23 @@ final class ConfigDoctorServiceTests: XCTestCase {
             XCTAssertTrue(row.items.isEmpty)
         }
     }
+
+    func testTheAppSaysASilentItemOnlyWhenTheWindowDoes() throws {
+        let held = [try XCTUnwrap(AutomationHealth.silentTicker(.silent))]
+        let cases: [(TickerWakeCheck.Verdict, [AutomationHealthIssue], TickerWakeCheck.Verdict)] = [
+            (.silent, [], .quiet), (.noEvidence, [], .quiet),
+            (.silent, held, .silent), (.noEvidence, held, .silent),
+            // It has run since the window looked, so there is nothing to restart for.
+            (.quiet, held, .quiet),
+            // Said at once on both screens.
+            (.notAllowed, [], .notAllowed), (.unreadable, [], .unreadable),
+        ]
+        for (raw, issues, said) in cases {
+            XCTAssertEqual(
+                ConfigDoctorService.verdictBesideTheWindow(raw, issues: issues), said,
+                "\(raw), window holds \(issues.count)")
+        }
+    }
 }
 
 // MARK: - EAResultRow test fixtures

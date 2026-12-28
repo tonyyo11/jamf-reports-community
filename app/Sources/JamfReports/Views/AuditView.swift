@@ -604,7 +604,11 @@ struct AuditView: View {
         switch index { case 0: lastAuditDate; case 1: lastHygieneDate; default: nil }
     }
 
-    private var doctorTaskKey: String { "\(workspace.profile)|\(selectedTab == 2)" }
+    /// Reloads too when the window's watch over the background item concludes or clears.
+    private var doctorTaskKey: String {
+        let silent = AutomationHealthModel.shared.issues.contains { $0.kind == .tickerSilent }
+        return "\(workspace.profile)|\(selectedTab == 2)|\(silent)"
+    }
 
     private func loadDoctorReport() {
         let ticket = doctorReads.begin()
@@ -613,11 +617,17 @@ struct AuditView: View {
             return
         }
         let profile = workspace.profile
+        let issues = AutomationHealthModel.shared.issues
         doctorReport = nil
         Task {
             // run() touches the filesystem (config + EA results); keep it off the
             // main actor so a large ea-results JSON never blocks the UI.
-            let report = await Task.detached { ConfigDoctorService.run(profile: profile) }.value
+            let report = await Task.detached {
+                ConfigDoctorService.run(profile: profile, ticker: {
+                    ConfigDoctorService.verdictBesideTheWindow(
+                        ConfigDoctorService.liveBackgroundItemVerdict(), issues: issues)
+                })
+            }.value
             guard workspace.profile == profile, selectedTab == 2,
                   doctorReads.isLatest(ticket) else { return }
             doctorReport = report
