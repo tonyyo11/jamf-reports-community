@@ -326,12 +326,23 @@ catch-up as one built in the GUI, and shows up in the dead-man switch.
 within 5 minutes` when the status is `enabled`, and `schedules list` and `capabilities` print one
 `ticker:` line, all on stderr, so the tab-separated list on stdout is unchanged. The line names the
 last time the background item woke; a wake that a long run holding the lock turned away counts,
-a Run now (`schedules run`) that it turned away does not. It starts with `[warn]` when the last
-wake is more than ten minutes old (or none is recorded and nothing else has run the schedules)
-and the stored schedules are older than ten minutes; a run you started yourself does not stand
-in for a wake once one is recorded. macOS has registered the item but not started it, and
-logging out and in (or restarting) is the fix. A schedule just added has had no chance to wake, so it does not warn. With no hand-built
-schedule and managed automation off, nothing needs the item, so the line is only its status.
+a Run now (`schedules run`) that it turned away does not. `[warn]` means one of these:
+
+- **Stopped:** the item is on, its last wake is more than ten minutes old (or none is recorded
+  and nothing else has run the schedules), and neither the stored schedules nor the item's setup
+  is newer than that. A run you started yourself does not stand in for a wake once one is
+  recorded. Restart the Mac, then open Junco.
+- **Off** in Login Items: turn Junco on under Login Items › Allow in the Background.
+- **Not set up:** open Junco. If the line stays, check that Junco is on under Login Items, then
+  restart the Mac.
+- **Cannot be checked:** Login Items did not answer, the record of the last run cannot be read
+  or written, or, with nothing above to report, `schedules.json` cannot be read. The line says
+  which, and gives no advice.
+
+`check` and `schedules list` do not wait as the app does, so just after a start or a wake they
+can warn about a run that is only not due yet: act when two runs at least fifteen minutes apart
+both warn. With no hand-built schedule and managed automation off, nothing needs the item, so
+the line is only its status.
 
 ## Examples
 

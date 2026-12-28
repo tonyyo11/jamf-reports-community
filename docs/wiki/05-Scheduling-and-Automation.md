@@ -69,8 +69,11 @@ the excluded-profiles list), the Automation screen carries three operational sec
 - **Automation Health** — a dead-man switch. It lists any managed or hand-built schedule
   that is **overdue** (should have fired and produced nothing) or **failing** (its last
   run reported failure, or it cannot run, at all or on its schedule, as one whose time the app cannot read), or reports
-  "All scheduled runs on time." If the background item
-  itself is turned off, this collapses to one **Background item disabled** issue instead —
+  "All scheduled runs on time." If Login Items has the background item off or not
+  registered, this collapses to one issue: **Background item disabled** when it is off,
+  **Background item**, marked *Not starting*, when it is not set up. An item that is on but has
+  stopped waking, or whose record cannot be read or written, adds a **Background item** issue
+  (*Not starting* or *Cannot check*) beside the schedules' own —
   see [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust) for the exact rules.
   The same wording leads the Overview's collecting line, which also says when the next run is
   due or that no schedule is set.

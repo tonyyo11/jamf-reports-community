@@ -310,9 +310,12 @@ The flag is on 1.18 through 1.29; the layout on 1.18 was not verified.
 
 #### Background item: is it running scheduled work?
 
-`TickerWakeCheck.verdict` is the one rule; the app's window, Config Doctor, `check`,
-`schedules list` and the webhook path all read it and never derive it again. It decides in this
-order, and the first that applies is the answer:
+`TickerWakeCheck.verdict` is the one rule; the app's window, Config Doctor, `check` and
+`schedules list` read it and never derive it again. The webhook path does not: its
+"Automation is off" card follows the `.tickerDisabled` issue from `AutomationHealth.evaluate`
+(something is scheduled, and Login Items has the item off, or not registered while nothing holds
+the tick lock). The app's health pass sends it and the tick never does, so a stuck item sends no
+card. The rule decides in this order, and the first that applies is the answer:
 
 1. Nothing is wanted (no managed automation, no schedule): quiet.
 2. Login Items says the item is off (`notAllowed`) or was never registered (`notRegistered`,

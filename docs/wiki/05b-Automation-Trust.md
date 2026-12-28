@@ -191,10 +191,17 @@ it on and the per-schedule state resumes on the next check. This applies only wh
 is scheduled: with managed automation off and no hand-built schedules, the background item
 is unregistered on purpose and nothing is reported.
 
+An item that Login Items reports as not registered collapses the same way, to a **Background
+item** issue marked *Not starting*, with the same button; it says to open the app. An item that is
+on but has stopped waking leaves the schedules' rows in place and adds a **Background item**
+issue, *Not starting*,
+once the app has watched it for ten minutes: restart the Mac, then open the app. A record of the
+last run that cannot be read or written adds a *Cannot check* issue, with no advice to restart.
+
 ### Where it surfaces
 
 - **Overview collecting line** — when any schedule is overdue or failing (or the background
-  item is disabled), the Overview's one-line collecting status says so, with an **Open
+  item is off, not set up, stopped or cannot be checked), the Overview's one-line collecting status says so, with an **Open
   Automation** action. It keeps saying so while a collect runs or when no data has been
   collected yet, as a second sentence after that status.
 - **Automation Health section** — the Automation screen lists each overdue/failing schedule
@@ -228,14 +235,15 @@ its own marker (`ticker-off-notify`), so it still goes out on a day the digest a
 
 ### The honest limitation
 
-The one case nothing can check is the background item itself being off — Login Items never
-approved it, or the operator turned it off — on a Mac where nobody ever opens the app to see
-the disabled-item banner. For that case, an **external monitor** (an MDM extension attribute
-on Background Task Management state, a heartbeat check, or a report-freshness alert on the
-output directory) is the only cover. Once the item is registered and approved, the dead-man
-switch itself runs every five minutes regardless of the GUI, so this is now a narrower gap
-than "every scheduled run happened to stop" — it is specifically "the one thing that runs
-everything else was never allowed to run at all."
+Nothing reports by itself a background item that does not run (off, not set up or stopped) on a
+Mac where nobody opens the app or runs a command. The app, `jamf-reports check` and
+`schedules list` can tell, but someone or something has to run them, and a stopped item sends
+no webhook card. For that case use an **external monitor**: the `check` script on
+[Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro),
+a heartbeat check, an MDM extension attribute on Background Task Management state, or a
+report-freshness alert on the output directory. While the item runs, the dead-man switch runs
+every five minutes whether or not the app is open, so the gap is the one thing that runs
+everything else not running.
 
 The same gap opens when nobody is logged in. The background item is a per-user launch agent
 and the dead-man switch runs inside it, so a Mac at the login window runs nothing and reports
