@@ -313,7 +313,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Command-line tool"))
                 Text(
-                    "Install a `jamf-reports` command so you can generate reports, collect snapshots, and back up from Terminal or a script — the same engine the app uses. This links the app into a directory on your PATH; the app never uses administrator rights."
+                    "Install the `junco` command so you can generate reports, collect snapshots, and back up from Terminal or a script — the same engine the app uses. This links the app into a directory on your PATH as `junco`, and as `jamf-reports` for scripts written before 3.0; the app never uses administrator rights."
                 )
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -324,8 +324,8 @@ struct SettingsView: View {
                         installCommandLineTool()
                     }
                     .disabled(isInstallingCLI)
-                    .help("Create a `jamf-reports` symlink in /usr/local/bin, or show the command to run if it isn't writable.")
-                    .accessibilityHint("Installs the jamf-reports command-line tool.")
+                    .help("Create the `junco` and `jamf-reports` symlinks in /usr/local/bin, or show the command to run if it isn't writable.")
+                    .accessibilityHint("Installs the junco command-line tool.")
                 }
 
                 if let msg = cliInstallMessage {
@@ -353,9 +353,7 @@ struct SettingsView: View {
         Task {
             // Folders on disk are read, so not on the main actor.
             let report = await Task.detached {
-                CLIInstaller.report(CLIInstaller.install(), shadow: CLIInstaller.shadowingTool(
-                    named: CLIInstaller.linkName, installedIn: CLIInstaller.defaultTargetDir,
-                    searchPath: CLIInstaller.terminalSearchPath()))
+                CLIInstaller.report(CLIInstaller.installCommands())
             }.value
             cliInstallMessage = report.message
             cliInstallCommand = report.command
@@ -873,7 +871,7 @@ struct SettingsView: View {
     /// The app is also the `jamf-reports` command-line tool (one binary, installed from the
     /// Command-line tool card above); jamf-cli, which supplies the data, is separate.
     nonisolated static var commandLineBlurb: String {
-        L("This app includes its own jamf-reports command-line tool, so reports, collection, backups and diagnostics can be scripted. Both use the same config.yaml and report engine. The fleet data comes from jamf-cli, which is installed separately.")
+        L("This app includes its own junco command-line tool, so reports, collection, backups and diagnostics can be scripted. Both use the same config.yaml and report engine. The fleet data comes from jamf-cli, which is installed separately.")
     }
 
     private var skipExpensiveCollectionsSubtitle: String {

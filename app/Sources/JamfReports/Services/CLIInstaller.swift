@@ -1,8 +1,8 @@
 import Foundation
 
-/// Installs a `jamf-reports` symlink into a PATH directory pointing at this
+/// Installs the `junco` and `jamf-reports` symlinks into a PATH directory pointing at this
 /// app's in-bundle executable, so the GUI binary doubles as the included CLI
-/// (the `code`/`subl` pattern). When invoked as `jamf-reports <subcommand>`,
+/// (the `code`/`subl` pattern). When invoked by either name with a subcommand,
 /// `runJamfReports()` routes to the CLI before any GUI init.
 ///
 /// A link is replaced only when it is ours (see `isOurs`); a link to anything else is left alone,
@@ -239,34 +239,120 @@ enum CLIInstaller {
          systemSearchPath(etc: etc)].joined(separator: ":")
     }
 
-    /// What the Settings card shows after an install: the message, and the command to copy when
-    /// one is offered. `shadow` is the same-named tool that may run instead of the link.
-    static func report(_ outcome: Outcome, shadow: String?) -> (message: String, command: String?) {
-        let note = shadow.map {
-            "\n" + L("""
-                Another \(linkName) is at \($0). \
-                Terminal may run that one instead of this app’s link.
-                """)
-        } ?? ""
-        switch outcome {
-        case let .installed(path):
-            return (L("Installed — open a new Terminal and run `jamf-reports --help`. (\(path))")
-                + note, nil)
-        case let .alreadyInstalled(path):
-            return (L("Already installed at \(path).") + note, nil)
+    /// The two names the button makes, the current one first.
+    static let commandNames = [ProductName.command, linkName]
+
+    /// What one name got. `shadow` is a same-named tool that runs first; `fileAtName` says a
+    /// file or folder, not a link, sits at the name.
+    struct LinkResult: Equatable {
+        let name: String
+        let outcome: Outcome
+        var shadow: String?
+        var fileAtName = false
+    }
+
+    /// The Settings button: each name judged, guarded and reported by itself, so a refusal on one
+    /// does not stop the other.
+    static func installCommands(
+        ownBundleIdentifier: String? = Bundle.main.bundleIdentifier,
+        source: URL? = sourceBinary(),
+        targetDir: URL = defaultTargetDir,
+        sharedDir: URL = defaultTargetDir,
+        searchPath: String = terminalSearchPath()
+    ) -> [LinkResult] {
+        let fm = FileManager.default
+        return commandNames.map { name in
+            let outcome = install(
+                name: name, ownBundleIdentifier: ownBundleIdentifier, source: source,
+                targetDir: targetDir, sharedDir: sharedDir)
+            let dest = targetDir.appendingPathComponent(name).path
+            return LinkResult(
+                name: name, outcome: outcome,
+                shadow: shadowingTool(named: name, installedIn: targetDir, searchPath: searchPath),
+                fileAtName: fm.fileExists(atPath: dest)
+                    && (try? fm.destinationOfSymbolicLink(atPath: dest)) == nil)
+        }
+    }
+
+    /// What the Settings card shows after an install: one message, each sentence once, and one
+    /// line to copy for the names that have to be linked by hand.
+    static func report(_ results: [LinkResult]) -> (message: String, command: String?) {
+        let commands = results.compactMap { result -> String? in
+            if case let .manual(command) = result.outcome { command } else { nil }
+        }
+        let byHand = commands.isEmpty ? nil
+            : L("The app can't write to /usr/local/bin. Run this in Terminal to finish installing:")
+        var seen = Set<String>()
+        let sentences = [success(results)] + results.map(refusal) + [byHand]
+            + results.map(shadowNote) + [copiedCommandNote(results)]
+        let message = sentences.compactMap { $0 }.filter { seen.insert($0).inserted }
+        return (message.joined(separator: "\n"),
+                commands.isEmpty ? nil : commands.joined(separator: "; "))
+    }
+
+    /// Said once, naming the first name that worked.
+    private static func success(_ results: [LinkResult]) -> String? {
+        var installed = false
+        var first: (name: String, path: String)?
+        for result in results {
+            switch result.outcome {
+            case let .installed(path):
+                installed = true
+                first = first ?? (result.name, path)
+            case let .alreadyInstalled(path):
+                first = first ?? (result.name, path)
+            case .manual, .failed, .leftAlone:
+                break
+            }
+        }
+        guard let first else { return nil }
+        return installed
+            ? L("Installed — open a new Terminal and run `\(first.name) --help`. (\(first.path))")
+            : L("Already installed at \(first.path).")
+    }
+
+    private static func refusal(_ result: LinkResult) -> String? {
+        switch result.outcome {
         case let .leftAlone(path, pointsTo):
             // Another program wrote the link's text, and it may hold line breaks or overrides.
             let shown = SecurityPolicyConfigLoader.stripped(pointsTo)
-            return (L("""
+            return L("""
                 \(path) already points to \(shown), so it was left alone. \
                 Remove it yourself if you want this app's link there.
-                """), nil)
-        case let .manual(command):
-            return (L("The app can't write to /usr/local/bin. Run this in Terminal to finish installing:")
-                    + note, command)
+                """)
         case let .failed(reason):
-            return (L("Couldn't install: \(reason)"), nil)
+            return L("Couldn't install: \(reason)")
+        case .installed, .alreadyInstalled, .manual:
+            return nil
         }
+    }
+
+    private static func shadowNote(_ result: LinkResult) -> String? {
+        switch result.outcome {
+        case .installed, .alreadyInstalled, .manual:
+            return result.shadow.map {
+                L("""
+                Another \(result.name) is at \($0). \
+                Terminal may run that one instead of this app’s link.
+                """)
+            }
+        case .leftAlone, .failed:
+            return nil
+        }
+    }
+
+    /// The app's screens give commands that begin with `junco`: said when that would start
+    /// something else.
+    private static func copiedCommandNote(_ results: [LinkResult]) -> String? {
+        let taken = results.contains { result in
+            guard result.name == ProductName.command else { return false }
+            if case .leftAlone = result.outcome { return true }
+            return result.shadow != nil || result.fileAtName
+        }
+        return taken ? L("""
+            Commands copied from this app begin with junco, so they would start that other tool, \
+            not this app.
+            """) : nil
     }
 
     /// The search path a login shell starts with: `/etc/paths`, then `/etc/paths.d/*` in name

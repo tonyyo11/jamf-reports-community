@@ -20,6 +20,9 @@ enum ProductName {
     /// macOS keeps the name its record was made with.
     static let listedName = "JamfReports"
 
+    /// The command's name. `jamf-reports`, its name before 3.0, works as before until 4.0.
+    static let command = "junco"
+
     /// The program's file name before 3.0, which a command link made by an earlier version
     /// still carries. Not the display name either.
     static let formerExecutableName = "JamfReports"

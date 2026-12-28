@@ -206,7 +206,7 @@ struct CustomizeView: View {
                 // its hyphens, and it must copy exactly as shown.
                 ScrollView(.horizontal) {
                     Mono(
-                        text: "jamf-reports generate "
+                        text: "\(ProductName.command) generate "
                             + ProfileName.profileOption(workspace.profile)
                             + " --template executive",
                         size: 11,

@@ -16,9 +16,9 @@ struct JamfReportsCLI: AsyncParsableCommand {
     /// `junco` in any case (the program's own path ends in `Junco`), else `jamf-reports`.
     /// `argv[0]` only chooses between the two words and is never printed.
     static func commandName(startedAs argv0: String?) -> String {
-        guard let argv0, (argv0 as NSString).lastPathComponent.lowercased() == "junco"
-        else { return "jamf-reports" }
-        return "junco"
+        guard let argv0, (argv0 as NSString).lastPathComponent.lowercased() == ProductName.command
+        else { return CLIInstaller.linkName }
+        return ProductName.command
     }
 
     /// The word for this process.

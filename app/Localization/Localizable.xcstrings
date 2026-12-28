@@ -58127,6 +58127,46 @@
         }
       }
     },
+    "Commands copied from this app begin with junco, so they would start that other tool, not this app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dieser App kopierte Befehle beginnen mit junco und würden daher jenes andere Programm starten, nicht diese App."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los comandos que se copian desde esta app empiezan por junco, así que iniciarían esa otra herramienta y no esta app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les commandes copiées depuis cette app commencent par junco : elles lanceraient donc cet autre outil, et non cette app."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I comandi copiati da questa app iniziano con junco, quindi avvierebbero quell’altro strumento e non questa app."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリからコピーするコマンドはjuncoで始まるため、このアプリではなくその別のツールが起動します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os comandos copiados deste app começam com junco, portanto iniciariam essa outra ferramenta, não este app."
+          }
+        }
+      }
+    },
     "Comments inside the blocks this screen edits are not kept. A copy of the file as it was is at %@." : {
       "localizations" : {
         "de" : {
@@ -68840,46 +68880,6 @@
         }
       }
     },
-    "Create a `jamf-reports` symlink in /usr/local/bin, or show the command to run if it isn't writable." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Legt einen `jamf-reports`-Symlink in /usr/local/bin an oder zeigt den auszuführenden Befehl, falls das Verzeichnis nicht beschreibbar ist."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crea un enlace simbólico `jamf-reports` en /usr/local/bin o muestra el comando que debe ejecutar si no se puede escribir."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Créez un lien symbolique `jamf-reports` dans /usr/local/bin, ou affichez la commande à exécuter s’il n’est pas accessible en écriture."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Crea un collegamento simbolico `jamf-reports` in /usr/local/bin oppure mostra il comando da eseguire se la cartella non è scrivibile."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "/usr/local/binに`jamf-reports`シンボリックリンクを作成します。書き込めない場合は実行するコマンドを表示します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cria um link simbólico `jamf-reports` em /usr/local/bin ou mostra o comando a executar se a pasta não permitir gravação."
-          }
-        }
-      }
-    },
     "Create an integration in Jamf Account under Integrations, then add it with Settings → Add connection and choose Platform API. That routes Jamf Pro API traffic through the gateway and unlocks the Platform commands these sheets use." : {
       "localizations" : {
         "de" : {
@@ -68916,6 +68916,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Crie uma integração no Jamf Account, em Integrations, e depois adicione-a com Ajustes → Adicionar conexão, escolhendo Platform API. Isso encaminha o tráfego da API do Jamf Pro pelo gateway e libera os comandos da Platform usados por estas planilhas."
+          }
+        }
+      }
+    },
+    "Create the `junco` and `jamf-reports` symlinks in /usr/local/bin, or show the command to run if it isn't writable." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Legt die Symlinks `junco` und `jamf-reports` in /usr/local/bin an oder zeigt den auszuführenden Befehl, falls das Verzeichnis nicht beschreibbar ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea los enlaces simbólicos `junco` y `jamf-reports` en /usr/local/bin o muestra el comando que debe ejecutar si no se puede escribir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Créez les liens symboliques `junco` et `jamf-reports` dans /usr/local/bin, ou affichez la commande à exécuter s’il n’est pas accessible en écriture."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Crea i collegamenti simbolici `junco` e `jamf-reports` in /usr/local/bin oppure mostra il comando da eseguire se la cartella non è scrivibile."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "/usr/local/binに`junco`と`jamf-reports`のシンボリックリンクを作成します。書き込めない場合は実行するコマンドを表示します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cria os links simbólicos `junco` e `jamf-reports` em /usr/local/bin ou mostra o comando a executar se a pasta não permitir gravação."
           }
         }
       }
@@ -94379,46 +94419,6 @@
         }
       }
     },
-    "Install a `jamf-reports` command so you can generate reports, collect snapshots, and back up from Terminal or a script — the same engine the app uses. This links the app into a directory on your PATH; the app never uses administrator rights." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installieren Sie den Befehl `jamf-reports`, um Berichte zu erstellen, Snapshots zu erfassen und Backups aus dem Terminal oder einem Skript zu erstellen – mit derselben Engine wie die App. Dabei wird die App in ein Verzeichnis in Ihrem PATH verknüpft; die App verwendet nie Administratorrechte."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instale un comando `jamf-reports` para poder generar informes, recopilar instantáneas y hacer copias de seguridad desde Terminal o un script, con el mismo motor que usa la app. Esto enlaza la app en un directorio de su PATH; la app nunca usa derechos de administrador."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installe une commande `jamf-reports` pour que vous puissiez générer des rapports, collecter des instantanés et sauvegarder depuis Terminal ou un script — avec le même moteur que l’app. Cela lie l’app à un dossier de votre PATH ; l’app n’utilise jamais de droits d’administrateur."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Installa un comando `jamf-reports` per generare report, raccogliere snapshot ed eseguire backup da Terminale o da uno script, con lo stesso motore dell’app. Collega l’app a una cartella del PATH; l’app non usa mai i diritti di amministratore."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "`jamf-reports`コマンドをインストールすると、Terminalやスクリプトからレポートの生成、スナップショットの収集、バックアップを実行できます。アプリと同じエンジンを使用します。アプリをPATH上のフォルダにリンクします。アプリが管理者権限を使用することはありません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instale um comando `jamf-reports` para gerar relatórios, coletar snapshots e fazer backup pelo Terminal ou por um script — com o mesmo mecanismo que o app usa. Isso vincula o app a um diretório do seu PATH; o app nunca usa direitos de administrador."
-          }
-        }
-      }
-    },
     "Install command-line tool" : {
       "localizations" : {
         "de" : {
@@ -94539,6 +94539,46 @@
         }
       }
     },
+    "Install the `junco` command so you can generate reports, collect snapshots, and back up from Terminal or a script — the same engine the app uses. This links the app into a directory on your PATH as `junco`, and as `jamf-reports` for scripts written before 3.0; the app never uses administrator rights." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installieren Sie den Befehl `junco`, um Berichte zu erstellen, Snapshots zu erfassen und Backups aus dem Terminal oder einem Skript zu erstellen – mit derselben Engine wie die App. Dabei wird die App in einem Verzeichnis in Ihrem PATH als `junco` verknüpft und für Skripte, die vor 3.0 geschrieben wurden, auch als `jamf-reports`; die App verwendet nie Administratorrechte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instale un comando `junco` para poder generar informes, recopilar instantáneas y hacer copias de seguridad desde Terminal o un script, con el mismo motor que usa la app. Esto enlaza la app en un directorio de su PATH como `junco`, y como `jamf-reports` para los scripts escritos antes de 3.0; la app nunca usa derechos de administrador."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installe une commande `junco` pour que vous puissiez générer des rapports, collecter des instantanés et sauvegarder depuis Terminal ou un script — avec le même moteur que l’app. Cela lie l’app à un dossier de votre PATH sous le nom `junco`, et sous `jamf-reports` pour les scripts écrits avant la version 3.0 ; l’app n’utilise jamais de droits d’administrateur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Installa un comando `junco` per generare report, raccogliere snapshot ed eseguire backup da Terminale o da uno script, con lo stesso motore dell’app. Collega l’app a una cartella del PATH come `junco`, e come `jamf-reports` per gli script scritti prima della 3.0; l’app non usa mai i diritti di amministratore."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "`junco`コマンドをインストールすると、Terminalやスクリプトからレポートの生成、スナップショットの収集、バックアップを実行できます。アプリと同じエンジンを使用します。アプリをPATH上のフォルダに`junco`としてリンクし、3.0より前に書かれたスクリプトのために`jamf-reports`としてもリンクします。アプリが管理者権限を使用することはありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instale um comando `junco` para gerar relatórios, coletar snapshots e fazer backup pelo Terminal ou por um script — com o mesmo mecanismo que o app usa. Isso vincula o app a um diretório do seu PATH como `junco`, e como `jamf-reports` para scripts escritos antes da 3.0; o app nunca usa direitos de administrador."
+          }
+        }
+      }
+    },
     "Installed" : {
       "localizations" : {
         "de" : {
@@ -94619,82 +94659,88 @@
         }
       }
     },
-    "Installed — open a new Terminal and run `jamf-reports --help`. (%@)" : {
+    "Installed — open a new Terminal and run `%@ --help`. (%@)" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installiert – öffnen Sie ein neues Terminal und führen Sie `jamf-reports --help` aus. (%@)"
+            "value" : "Installiert – öffnen Sie ein neues Terminal und führen Sie `%@ --help` aus. (%@)"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Installed — open a new Terminal and run `%1$@ --help`. (%2$@)"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Instalado: abra una nueva ventana de Terminal y ejecute `jamf-reports --help`. (%@)"
+            "value" : "Instalado: abra una nueva ventana de Terminal y ejecute `%@ --help`. (%@)"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installé — ouvrez un nouveau Terminal et exécutez `jamf-reports --help`. (%@)"
+            "value" : "Installé — ouvrez un nouveau Terminal et exécutez `%@ --help`. (%@)"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installato: aprire un nuovo Terminale ed eseguire `jamf-reports --help`. (%@)"
+            "value" : "Installato: aprire un nuovo Terminale ed eseguire `%@ --help`. (%@)"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "インストール済み — 新しいTerminalを開いて`jamf-reports --help`を実行してください。（%@）"
+            "value" : "インストール済み — 新しいTerminalを開いて`%@ --help`を実行してください。（%@）"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Instalado — abra um novo Terminal e execute `jamf-reports --help`. (%@)"
+            "value" : "Instalado — abra um novo Terminal e execute `%@ --help`. (%@)"
           }
         }
       }
     },
-    "Installs the jamf-reports command-line tool." : {
+    "Installs the junco command-line tool." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installiert das Befehlszeilenprogramm jamf-reports."
+            "value" : "Installiert das Befehlszeilenprogramm junco."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Instala la herramienta de línea de comandos jamf-reports."
+            "value" : "Instala la herramienta de línea de comandos junco."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installe l’outil en ligne de commande jamf-reports."
+            "value" : "Installe l’outil en ligne de commande junco."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Installa lo strumento a riga di comando jamf-reports."
+            "value" : "Installa lo strumento a riga di comando junco."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf-reportsコマンドラインツールをインストールします。"
+            "value" : "juncoコマンドラインツールをインストールします。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Instala a ferramenta de linha de comando jamf-reports."
+            "value" : "Instala a ferramenta de linha de comando junco."
           }
         }
       }
@@ -176997,42 +177043,42 @@
         }
       }
     },
-    "This app includes its own jamf-reports command-line tool, so reports, collection, backups and diagnostics can be scripted. Both use the same config.yaml and report engine. The fleet data comes from jamf-cli, which is installed separately." : {
+    "This app includes its own junco command-line tool, so reports, collection, backups and diagnostics can be scripted. Both use the same config.yaml and report engine. The fleet data comes from jamf-cli, which is installed separately." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diese App enthält ein eigenes Befehlszeilenwerkzeug jamf-reports, sodass Berichte, Erfassung, Backups und Diagnosen per Skript ausgeführt werden können. Beide verwenden dieselbe config.yaml und dieselbe Berichts-Engine. Die Flottendaten stammen aus jamf-cli, das separat installiert wird."
+            "value" : "Diese App enthält ein eigenes Befehlszeilenwerkzeug junco, sodass Berichte, Erfassung, Backups und Diagnosen per Skript ausgeführt werden können. Beide verwenden dieselbe config.yaml und dieselbe Berichts-Engine. Die Flottendaten stammen aus jamf-cli, das separat installiert wird."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esta app incluye su propia herramienta de línea de comandos jamf-reports, con la que se pueden automatizar informes, recopilación, copias de seguridad y diagnósticos. Ambas usan el mismo config.yaml y el mismo motor de informes. Los datos de la flota proceden de jamf-cli, que se instala por separado."
+            "value" : "Esta app incluye su propia herramienta de línea de comandos junco, con la que se pueden automatizar informes, recopilación, copias de seguridad y diagnósticos. Ambas usan el mismo config.yaml y el mismo motor de informes. Los datos de la flota proceden de jamf-cli, que se instala por separado."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette app inclut son propre outil en ligne de commande jamf-reports, afin que les rapports, la collecte, les sauvegardes et les diagnostics puissent être scriptés. Les deux utilisent le même config.yaml et le même moteur de rapports. Les données du parc proviennent de jamf-cli, qui s’installe séparément."
+            "value" : "Cette app inclut son propre outil en ligne de commande junco, afin que les rapports, la collecte, les sauvegardes et les diagnostics puissent être scriptés. Les deux utilisent le même config.yaml et le même moteur de rapports. Les données du parc proviennent de jamf-cli, qui s’installe séparément."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questa app include il proprio strumento a riga di comando jamf-reports, quindi report, raccolta, backup e diagnostica possono essere automatizzati. Entrambi usano lo stesso config.yaml e lo stesso motore dei report. I dati del parco dispositivi provengono da jamf-cli, installato separatamente."
+            "value" : "Questa app include il proprio strumento a riga di comando junco, quindi report, raccolta, backup e diagnostica possono essere automatizzati. Entrambi usano lo stesso config.yaml e lo stesso motore dei report. I dati del parco dispositivi provengono da jamf-cli, installato separatamente."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このアプリには専用のコマンドラインツールjamf-reportsが含まれており、レポート、収集、バックアップ、診断をスクリプトで実行できます。どちらも同じconfig.yamlとレポートエンジンを使います。フリートのデータは別途インストールするjamf-cliから取得します。"
+            "value" : "このアプリには専用のコマンドラインツールjuncoが含まれており、レポート、収集、バックアップ、診断をスクリプトで実行できます。どちらも同じconfig.yamlとレポートエンジンを使います。フリートのデータは別途インストールするjamf-cliから取得します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este app inclui sua própria ferramenta de linha de comando jamf-reports, para que relatórios, coleta, backups e diagnósticos possam ser automatizados por script. Ambos usam o mesmo config.yaml e o mesmo mecanismo de relatórios. Os dados da frota vêm do jamf-cli, que é instalado separadamente."
+            "value" : "Este app inclui sua própria ferramenta de linha de comando junco, para que relatórios, coleta, backups e diagnósticos possam ser automatizados por script. Ambos usam o mesmo config.yaml e o mesmo mecanismo de relatórios. Os dados da frota vêm do jamf-cli, que é instalado separadamente."
           }
         }
       }
@@ -180103,42 +180149,42 @@
         }
       }
     },
-    "To undo this, stop treating it as shared in Config Doctor, or run jamf-reports treat-as-shared --undo." : {
+    "To undo this, stop treating it as shared in Config Doctor, or run %@ treat-as-shared --undo." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zum Rückgängigmachen beenden Sie die Behandlung als geteilt in Config Doctor oder führen jamf-reports treat-as-shared --undo aus."
+            "value" : "Zum Rückgängigmachen beenden Sie die Behandlung als geteilt in Config Doctor oder führen %@ treat-as-shared --undo aus."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para deshacerlo, deje de tratarlo como compartido en Config Doctor o ejecute jamf-reports treat-as-shared --undo."
+            "value" : "Para deshacerlo, deje de tratarlo como compartido en Config Doctor o ejecute %@ treat-as-shared --undo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pour l’annuler, cessez de le traiter comme partagé dans Config Doctor, ou exécutez jamf-reports treat-as-shared --undo."
+            "value" : "Pour l’annuler, cessez de le traiter comme partagé dans Config Doctor, ou exécutez %@ treat-as-shared --undo."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Per annullare, smetta di trattarlo come condiviso in Config Doctor oppure esegua jamf-reports treat-as-shared --undo."
+            "value" : "Per annullare, smetta di trattarlo come condiviso in Config Doctor oppure esegua %@ treat-as-shared --undo."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "元に戻すには、Config Doctorで共有として扱うのをやめるか、jamf-reports treat-as-shared --undo を実行してください。"
+            "value" : "元に戻すには、Config Doctorで共有として扱うのをやめるか、%@ treat-as-shared --undo を実行してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para desfazer, pare de tratá-lo como compartilhado no Config Doctor ou execute jamf-reports treat-as-shared --undo."
+            "value" : "Para desfazer, pare de tratá-lo como compartilhado no Config Doctor ou execute %@ treat-as-shared --undo."
           }
         }
       }

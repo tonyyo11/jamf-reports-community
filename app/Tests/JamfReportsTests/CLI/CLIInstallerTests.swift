@@ -159,9 +159,7 @@ final class CLIInstallerTests: XCTestCase {
             "(cliInstallMessage, cliInstallCommand) = (nil, nil)\nTask {",
             """
             let report = await Task.detached {
-            CLIInstaller.report(CLIInstaller.install(), shadow: CLIInstaller.shadowingTool(
-            named: CLIInstaller.linkName, installedIn: CLIInstaller.defaultTargetDir,
-            searchPath: CLIInstaller.terminalSearchPath()))
+            CLIInstaller.report(CLIInstaller.installCommands())
             }.value
             cliInstallMessage = report.message
             cliInstallCommand = report.command
@@ -170,6 +168,196 @@ final class CLIInstallerTests: XCTestCase {
         ] {
             XCTAssertTrue(code.contains(lines), lines)
         }
+    }
+
+    // MARK: - Both names
+
+    private func result(
+        _ name: String, _ outcome: CLIInstaller.Outcome, shadow: String? = nil,
+        fileAtName: Bool = false
+    ) -> CLIInstaller.LinkResult {
+        CLIInstaller.LinkResult(
+            name: name, outcome: outcome, shadow: shadow, fileAtName: fileAtName)
+    }
+
+    private func count(_ part: String, in text: String) -> Int {
+        text.components(separatedBy: part).count - 1
+    }
+
+    private func both(into bin: URL, shared: URL? = nil) -> [CLIInstaller.LinkResult] {
+        CLIInstaller.installCommands(
+            source: source, targetDir: bin,
+            sharedDir: shared ?? tmp.appendingPathComponent("shared", isDirectory: true),
+            searchPath: bin.path)
+    }
+
+    private let copied = "Commands copied from this app begin with junco"
+
+    func testTheButtonMakesBothNamesAndJuncoFirst() throws {
+        let bin = try binFolder()
+
+        let results = both(into: bin)
+
+        XCTAssertEqual(results.map(\.name), ["junco", "jamf-reports"])
+        for name in ["junco", "jamf-reports"] {
+            XCTAssertEqual(
+                try target(of: bin.appendingPathComponent(name)),
+                source.resolvingSymlinksInPath().path, name)
+        }
+    }
+
+    func testEachNameIsTakenWhileTheOtherIsFree() throws {
+        for (taken, free) in [("junco", "jamf-reports"), ("jamf-reports", "junco")] {
+            let bin = try binFolder("bin-\(taken)")
+            try plant(
+                bin.appendingPathComponent(taken), pointingAt: URL(fileURLWithPath: "/bin/ls"))
+
+            let results = both(into: bin)
+
+            XCTAssertEqual(
+                results.first { $0.name == taken }?.outcome,
+                .leftAlone(path: bin.appendingPathComponent(taken).path, pointsTo: "/bin/ls"))
+            XCTAssertEqual(
+                results.first { $0.name == free }?.outcome,
+                .installed(path: bin.appendingPathComponent(free).path))
+            XCTAssertEqual(try target(of: bin.appendingPathComponent(taken)), "/bin/ls")
+        }
+    }
+
+    func testAFileAtTheNameIsMarkedAndALinkIsNot() throws {
+        let bin = try binFolder()
+        try Data("mine".utf8).write(to: bin.appendingPathComponent("junco"))
+
+        let results = both(into: bin)
+
+        XCTAssertEqual(results.map(\.fileAtName), [true, false])
+    }
+
+    func testACopyOutsideApplicationsIsRefusedInOneSentence() throws {
+        let shared = try binFolder("shared")
+
+        let report = CLIInstaller.report(both(into: shared, shared: shared))
+
+        XCTAssertEqual(count("/Applications", in: report.message), 1, report.message)
+        XCTAssertNil(report.command)
+    }
+
+    func testASuccessIsSaidOnceAndNamesTheFirstNameThatWorked() {
+        let junco = "/usr/local/bin/junco", old = "/usr/local/bin/jamf-reports"
+        let fresh = CLIInstaller.report([
+            result("junco", .installed(path: junco)),
+            result("jamf-reports", .installed(path: old)),
+        ])
+        XCTAssertEqual(
+            fresh.message,
+            "Installed — open a new Terminal and run `junco --help`. (\(junco))")
+        XCTAssertNil(fresh.command)
+
+        let upgraded = CLIInstaller.report([
+            result("junco", .alreadyInstalled(path: junco)),
+            result("jamf-reports", .installed(path: old)),
+        ])
+        XCTAssertEqual(upgraded.message, fresh.message)
+
+        let again = CLIInstaller.report([
+            result("junco", .alreadyInstalled(path: junco)),
+            result("jamf-reports", .alreadyInstalled(path: old)),
+        ])
+        XCTAssertEqual(again.message, "Already installed at \(junco).")
+    }
+
+    func testOneNameLeftAloneIsSaidBesideTheOtherSuccess() {
+        let junco = "/usr/local/bin/junco", old = "/usr/local/bin/jamf-reports"
+        let oldTaken = CLIInstaller.report([
+            result("junco", .installed(path: junco)),
+            result("jamf-reports", .leftAlone(path: old, pointsTo: "/opt/other")),
+        ])
+        XCTAssertTrue(oldTaken.message.contains("run `junco --help`"), oldTaken.message)
+        XCTAssertTrue(oldTaken.message.contains("\(old) already points to /opt/other"))
+        XCTAssertFalse(oldTaken.message.contains(copied), oldTaken.message)
+
+        let juncoTaken = CLIInstaller.report([
+            result("junco", .leftAlone(path: junco, pointsTo: "/opt/other")),
+            result("jamf-reports", .installed(path: old)),
+        ])
+        XCTAssertTrue(
+            juncoTaken.message.contains("run `jamf-reports --help`"), juncoTaken.message)
+        XCTAssertTrue(juncoTaken.message.contains("\(junco) already points to /opt/other"))
+        XCTAssertTrue(juncoTaken.message.contains(copied), juncoTaken.message)
+    }
+
+    func testAnInstalledNameBesideOneByHandOffersThatCommand() {
+        let report = CLIInstaller.report([
+            result("junco", .alreadyInstalled(path: "/usr/local/bin/junco")),
+            result("jamf-reports", .manual(command: "sudo two")),
+        ])
+
+        XCTAssertTrue(
+            report.message.hasPrefix("Already installed at /usr/local/bin/junco."), report.message)
+        XCTAssertTrue(report.message.contains("The app can't write"), report.message)
+        XCTAssertEqual(report.command, "sudo two")
+    }
+
+    func testBothByHandAreOneLineJuncoFirstAndOneSentence() {
+        let report = CLIInstaller.report([
+            result("junco", .manual(command: "sudo one")),
+            result("jamf-reports", .manual(command: "sudo two")),
+        ])
+
+        XCTAssertEqual(report.command, "sudo one; sudo two")
+        XCTAssertEqual(count("The app can't write", in: report.message), 1, report.message)
+        XCTAssertFalse(report.message.contains("Installed"), report.message)
+    }
+
+    func testANameLeftAloneGetsNoCommandAndIsNamed() {
+        let report = CLIInstaller.report([
+            result("junco", .leftAlone(path: "/usr/local/bin/junco", pointsTo: "/opt/other")),
+            result("jamf-reports", .manual(command: "sudo two")),
+        ])
+
+        XCTAssertEqual(report.command, "sudo two")
+        XCTAssertTrue(report.message.contains("/usr/local/bin/junco already points to"))
+        XCTAssertTrue(report.message.contains(copied), report.message)
+    }
+
+    func testTheSameFailureIsSaidOnceAndNeverAsSuccess() {
+        let report = CLIInstaller.report([
+            result("junco", .failed(reason: "no room")),
+            result("jamf-reports", .failed(reason: "no room")),
+        ])
+        XCTAssertEqual(report.message, "Couldn't install: no room")
+
+        let one = CLIInstaller.report([
+            result("junco", .failed(reason: "no room")),
+            result("jamf-reports", .installed(path: "/usr/local/bin/jamf-reports")),
+        ])
+        XCTAssertTrue(one.message.contains("Couldn't install: no room"), one.message)
+        XCTAssertFalse(one.message.contains(copied), "nothing else is at junco: \(one.message)")
+    }
+
+    func testAnEarlierToolIsNamedForItsOwnName() {
+        let junco = "/usr/local/bin/junco", old = "/usr/local/bin/jamf-reports"
+        let ahead = CLIInstaller.report([
+            result("junco", .installed(path: junco), shadow: "/opt/x/junco"),
+            result("jamf-reports", .installed(path: old)),
+        ])
+        XCTAssertTrue(ahead.message.contains("Another junco is at /opt/x/junco."), ahead.message)
+        XCTAssertTrue(ahead.message.contains(copied), ahead.message)
+
+        let oldOnly = CLIInstaller.report([
+            result("junco", .installed(path: junco)),
+            result("jamf-reports", .installed(path: old), shadow: "/opt/x/jamf-reports"),
+        ])
+        XCTAssertTrue(
+            oldOnly.message.contains("Another jamf-reports is at /opt/x/jamf-reports."),
+            oldOnly.message)
+        XCTAssertFalse(oldOnly.message.contains(copied), oldOnly.message)
+
+        let aFile = CLIInstaller.report([
+            result("junco", .failed(reason: "exists"), fileAtName: true),
+            result("jamf-reports", .installed(path: old)),
+        ])
+        XCTAssertTrue(aFile.message.contains(copied), aFile.message)
     }
 
     // MARK: - Whose link is it
@@ -799,26 +987,28 @@ final class CLIInstallerTests: XCTestCase {
     }
 
     func testTheCardOffersNoCommandOverAnotherLinkAndNamesAnEarlierTool() {
-        let kept = CLIInstaller.report(
-            .leftAlone(path: "/usr/local/bin/jamf-reports", pointsTo: "/opt/other"), shadow: nil)
+        func one(
+            _ outcome: CLIInstaller.Outcome, shadow: String? = nil
+        ) -> (message: String, command: String?) {
+            CLIInstaller.report([result("jamf-reports", outcome, shadow: shadow)])
+        }
+        let kept = one(.leftAlone(path: "/usr/local/bin/jamf-reports", pointsTo: "/opt/other"))
         XCTAssertNil(kept.command)
         XCTAssertTrue(kept.message.contains("/opt/other"), kept.message)
-        let done = CLIInstaller.report(
+        let done = one(
             .installed(path: "/usr/local/bin/jamf-reports"), shadow: "/opt/x/jamf-reports")
         XCTAssertNil(done.command)
         XCTAssertTrue(done.message.contains("/opt/x/jamf-reports"), done.message)
-        XCTAssertEqual(CLIInstaller.report(.manual(command: "sudo x"), shadow: nil).command,
-                       "sudo x")
-        let byHand = CLIInstaller.report(
-            .manual(command: "sudo x"), shadow: "/opt/x/jamf-reports")
+        XCTAssertEqual(one(.manual(command: "sudo x")).command, "sudo x")
+        let byHand = one(.manual(command: "sudo x"), shadow: "/opt/x/jamf-reports")
         XCTAssertTrue(byHand.message.contains("/opt/x/jamf-reports"), byHand.message)
     }
 
     /// The other link's text is shown beside a `sudo` command, so it is shown as plain text.
     func testTheOtherLinksTextIsShownWithoutControlCharacters() {
-        let message = CLIInstaller.report(.leftAlone(
+        let message = CLIInstaller.report([result("jamf-reports", .leftAlone(
             path: "/usr/local/bin/jamf-reports", pointsTo: "/opt/o\u{202E}th\ner"
-        ), shadow: nil).message
+        ))]).message
         XCTAssertTrue(message.contains("/opt/other"), message)
         XCTAssertFalse(message.contains("\u{202E}"), message)
     }
