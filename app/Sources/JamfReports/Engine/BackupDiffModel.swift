@@ -748,7 +748,7 @@ enum BackupDiffModel {
                 from: lineEnds, options: [],
                 range: NSRange(location: start, length: stop - start)).location
             let last = lineEnd == NSNotFound ? stop : lineEnd
-            let isBegun = stands(keyStart, at: start, in: text)
+            let isBegun = hasKeyBody(from: start, to: last, in: text)
             var end = isBegun ? last : start
             if lineEnd != NSNotFound {
                 // A script that only looks for the mark has more on its line, and so has a key
@@ -767,6 +767,27 @@ enum BackupDiffModel {
         return parts
     }
 
+    /// Whether a key stands on the line of its BEGIN: right behind it, or after blanks and
+    /// written-out tabs and line ends, however many. A loop, since a pattern without a limit
+    /// gives up on a long run.
+    private static func hasKeyBody(from start: Int, to stop: Int, in text: NSString) -> Bool {
+        var place = start
+        while place < stop {
+            let unit = text.character(at: place)
+            if unit == 0x5C {
+                while place < stop, text.character(at: place) == 0x5C { place += 1 }
+                guard place < stop, writtenOut.contains(text.character(at: place)) else {
+                    return false
+                }
+            } else if unit != 0x20, unit != 0x09 {
+                break
+            }
+            place += 1
+        }
+        guard stop - place >= 40 else { return false }
+        return (place..<place + 40).allSatisfy { base64.contains(text.character(at: $0)) }
+    }
+
     /// Where the lines of base64 from `start` on end, quotes and backslashes around them aside.
     /// The first has at least `least` characters; `nil` is for a key that began before `start`.
     private static func endOfKeyLines(
@@ -781,8 +802,8 @@ enum BackupDiffModel {
             defer { place += units.count + 1 }
             let first = units.firstIndex { !keyEdges.contains($0) } ?? units.count
             let content = String(decoding: units[first...], as: UTF16.self)
-            if content.isEmpty || (least != nil && (content.hasPrefix("Proc-Type:")
-                || content.hasPrefix("DEK-Info:"))) {
+            if content.isEmpty || content.hasPrefix("Proc-Type:")
+                || content.hasPrefix("DEK-Info:") {
                 continue
             }
             let run = units[first...].prefix { base64.contains($0) }
@@ -790,12 +811,24 @@ enum BackupDiffModel {
             if least == 40, !content.hasPrefix("M"), !content.hasPrefix("b3Bl") { break }
             // A script's word can stand behind a key.
             guard run.count >= least ?? 16 || (least == nil && run.last == 0x3D) else { break }
+            // Nor is the name that the next key is the value of a line of this one.
+            if place + units.count == stop, stands(keyBegin, at: stop, in: text),
+               isNameOfValue(content) { break }
             end = place + run.endIndex
             least = nil
             let isWhole = units[run.endIndex...].allSatisfy { keyEdges.contains($0) }
             guard run.last != 0x3D, isWhole || run.count >= 40 else { break }
         }
         return end
+    }
+
+    /// Whether `line` is a password's name and what stands between it and its value. No name is
+    /// as long as a key's line.
+    private static func isNameOfValue(_ line: String) -> Bool {
+        let whole = NSRange(line.startIndex..., in: line)
+        guard let name = valueName?.firstMatch(in: line, options: .anchored, range: whole)
+        else { return false }
+        return isSensitiveLeafKey((line as NSString).substring(with: name.range(at: 1)))
     }
 
     private static func stands(
@@ -812,9 +845,10 @@ enum BackupDiffModel {
     ]).first
     private static let keyBegin = compiled(["-----BEGIN [A-Z ]{0,40}PRIVATE KEY-----"]).first
     private static let keyEnd = compiled(["-----END [A-Z ]{0,40}PRIV"]).first
-    /// A key on the line of its BEGIN, right behind it or after blanks or written-out line ends.
-    private static let keyStart = compiled([#"(?:\\[nr]|[ \t]){0,4}+[A-Za-z0-9+/=]{40}"#]).first
+    private static let valueName = compiled([#"([A-Za-z0-9]{1,39})[ \t]*[:=][ \t]*[\\"']*$"#]).first
     private static let keyGaps = Set(" \t\\".utf16)
+    /// The letters that a backslash makes a tab or a line end.
+    private static let writtenOut = Set("nrt".utf16)
     private static let keyEdges = Set(" \t\\\"'".utf16)
     private static let base64 = Set(
         "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=".utf16)
