@@ -352,10 +352,11 @@ struct GlobalHealthBanner: View {
         let stale = freshness.filter { $0.kind == .stale && !$0.neverCollected }
         let neverCollected = freshness.filter { $0.kind == .stale && $0.neverCollected }
 
-        // A headline about something else must not hide that nothing is starting.
+        // A headline about something else must not hide that nothing is starting. Its own line:
+        // not every detail above it ends with a full stop.
         let stopped = automation.first { $0.kind == .tickerDisabled || $0.kind == .tickerSilent }
         func andStopped(_ detail: String) -> String {
-            stopped.map { "\(detail) \($0.rowDetail)" } ?? detail
+            stopped.map { "\(detail)\n\($0.rowDetail)" } ?? detail
         }
         if !failing.isEmpty {
             return Headline(

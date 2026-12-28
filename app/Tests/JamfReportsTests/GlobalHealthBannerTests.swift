@@ -619,7 +619,10 @@ final class GlobalHealthBannerTests: XCTestCase {
             ]
             for headline in headlines {
                 let detail = try XCTUnwrap(headline?.detail)
-                XCTAssertTrue(detail.contains(sentence), "\(headline?.text ?? ""): \(detail)")
+                XCTAssertTrue(
+                    detail.split(separator: "\n").last?.contains(sentence) == true,
+                    "\(headline?.text ?? ""): \(detail)")
+                XCTAssertTrue(detail.contains("\n"), "on its own line: \(detail)")
             }
         }
     }
