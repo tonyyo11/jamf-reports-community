@@ -69,8 +69,9 @@ Coordination turns itself on when the workspace is on a synced volume. Two
 guards then run:
 
 - **Freshness.** A scheduled collect stands down when another Mac collected
-  inside `min_collect_interval_hours`, naming which one and when. Pressing
-  Refresh in the app always collects anyway — an explicit request wins.
+  inside `min_collect_interval_hours`, naming which one and when. A collect
+  you start in the app (such as **Refresh all** or **Collect now**) goes ahead anyway — an explicit request
+  wins.
 - **Claims.** Each run publishes a short lease at
   `automation/.workspace-claim.json` naming the host, the operation and an
   expiry, so a second machine can see one is already working. A machine that

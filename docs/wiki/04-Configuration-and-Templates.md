@@ -324,7 +324,8 @@ shared_workspace:
   digit in a *shared* file would otherwise stand every Mac down for days with no failure
   to see — only an absence of runs.
 
-Pressing **Refresh** in the app always collects regardless of the freshness window. See
+A collect you start in the app, such as **Refresh all** in the toolbar or **Collect now** on a banner,
+is not held back by the freshness window. See
 [Security & Operational Considerations](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations)
 for the full picture, including what a shared folder costs you in readable device data.
 

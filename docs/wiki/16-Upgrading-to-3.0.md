@@ -264,17 +264,27 @@ sudo ln -sfn /Applications/JamfReports.app/Contents/MacOS/JamfReports /usr/local
    matches the old text:
    - the title cell of the workbook's **Cover** sheet (`Jamf Reports · Fleet Posture Report`) and
      the workbook's application property (`JamfReports`);
-   - the HTML report's footer, and its title where no organization name is set (`Jamf Reports`);
+   - the HTML report's footer, and its title where no organization name is set (`Jamf Reports`). The
+     footer also showed `tonyyo11/jamf-reports-community` as text; now the name is the link and the
+     address is not written out, so a printed copy or a PDF shows only the name;
    - `generator` in a run manifest and the `generator:` line of a `.manifest.txt`
      (`JamfReports <version>`);
    - webhook cards: the name above the title (`JAMF REPORTS` in Teams, `Jamf Reports` in Slack) and
      the footer (`Jamf Reports application notification`);
+   - the **Automation** fact of the "Automation is off" card at full detail:
+     in 2.12.0 it began `JamfReports is not allowed to run in the background`; it now begins with
+     the new name and ends by saying what Login Items may list;
    - lines of the run log that name the app, and the first line of a crash log
      (`Jamf Reports — Uncaught Exception`).
 
    While Macs on 2.12 and 3.0 report to the same place, match both. Identifiers, folders, the
    `jamf-reports` command and `jamf_report_` file names are as they were. On a Mac that ran 2.12,
    Login Items may still list the background item as `JamfReports`.
+
+   The example settings profile and the debug logging profile have new display names:
+   `Jamf Reports settings` is now `Junco settings`, and `JamfReports — Debug Logging` is now
+   `Junco — Debug Logging`. Their identifiers are the same. If you deploy the new file, a group or
+   search keyed on the old profile name can miss it.
 
 10. The app's own requests now send `Junco` as their `User-Agent` and `*` as `Accept-Language`.
     Change a proxy or gateway rule keyed on the old text, and allow both while Macs on 2.12
