@@ -226,16 +226,19 @@ struct CheckJSON: Encodable {
         let warn: Int
         let fail: Int
     }
-    /// Every finding carries the same five keys: `fix` reads null for a row with no repair, so a
-    /// script reads one shape.
+    /// Every finding carries the same six keys: `fix` reads null for a row with no repair, and
+    /// `reason` for a row with no fixed word for why, so a script reads one shape.
     struct Finding: Encodable {
         let id: String
         let severity: String
         let title: String
         let detail: String
         let fix: String?
+        let reason: String?
 
-        private enum CodingKeys: String, CodingKey { case id, severity, title, detail, fix }
+        private enum CodingKeys: String, CodingKey {
+            case id, severity, title, detail, fix, reason
+        }
 
         func encode(to encoder: Encoder) throws {
             var container = encoder.container(keyedBy: CodingKeys.self)
@@ -244,6 +247,7 @@ struct CheckJSON: Encodable {
             try container.encode(title, forKey: .title)
             try container.encode(detail, forKey: .detail)
             try container.encode(fix, forKey: .fix)
+            try container.encode(reason, forKey: .reason)
         }
     }
     let profile: String
@@ -296,7 +300,7 @@ struct CheckJSON: Encodable {
                         id: masker.maskID(row.id, parts: row.idParts, names: row.names),
                         severity: row.severity.rawValue,
                         title: shared(row.title), detail: shared(row.detail),
-                        fix: row.hint.map(shared)
+                        fix: row.hint.map(shared), reason: row.reason
                     )
                 },
             notes: masker.gap.map { [$0] }

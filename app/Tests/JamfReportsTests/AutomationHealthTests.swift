@@ -632,4 +632,53 @@ final class AutomationHealthTests: XCTestCase {
         )
         XCTAssertEqual(issues.map(\.kind), [.overdue])
     }
+
+    func testASilentOrUnreadableTickerIsOneIssueAndTheRestAreNone() throws {
+        let silent = try XCTUnwrap(AutomationHealth.silentTicker(.silent))
+        XCTAssertEqual(silent.kind, .tickerSilent)
+        XCTAssertEqual(silent.label, AutomationHealth.tickerLabel)
+        XCTAssertNil(silent.reason)
+        XCTAssertTrue(silent.rowDetail.contains("Restart this Mac"), silent.rowDetail)
+        XCTAssertEqual(AutomationHealth.silentTicker(.noEvidence)?.kind, .tickerSilent)
+        for verdict in [TickerWakeCheck.Verdict.unreadable, .notWritable(".tick.lock")] {
+            let issue = try XCTUnwrap(AutomationHealth.silentTicker(verdict))
+            XCTAssertEqual(issue.kind, .tickerUncheckable)
+            XCTAssertTrue(issue.rowDetail.contains("cannot be"), issue.rowDetail)
+            XCTAssertFalse(
+                issue.rowDetail.localizedCaseInsensitiveContains("restart"), issue.rowDetail)
+        }
+        let unset = try XCTUnwrap(AutomationHealth.silentTicker(.notRegistered))
+        XCTAssertEqual(unset.kind, .tickerSilent)
+        XCTAssertTrue(unset.rowDetail.contains("not set up"), unset.rowDetail)
+        for said in [
+            TickerWakeCheck.Verdict.quiet, .notAllowed, .schedulesUnreadable, .noAnswer,
+        ] {
+            XCTAssertNil(AutomationHealth.silentTicker(said), "\(said) is said elsewhere")
+        }
+    }
+
+    /// "Not allowed" is Login Items' answer; an item that was never registered says that, and
+    /// waits out a registration that holds the lock.
+    func testAnUnregisteredItemIsNotCalledNotAllowed() throws {
+        func off(_ status: TickerStatus, lockHeld: Bool = false) -> AutomationHealthIssue? {
+            AutomationHealth.evaluate(
+                inputs: [], tickerStatus: status, wantsTicker: true, lockHeld: lockHeld).first
+        }
+        let unset = try XCTUnwrap(off(.notRegistered))
+        XCTAssertEqual(unset.kind, .tickerDisabled, "the webhook card stays")
+        XCTAssertTrue(unset.rowDetail.contains("not set up"), unset.rowDetail)
+        XCTAssertFalse(unset.rowDetail.contains("paused until"), unset.rowDetail)
+        XCTAssertNil(off(.notRegistered, lockHeld: true))
+        XCTAssertNotNil(off(.requiresApproval, lockHeld: true))
+
+        var policy = AutomationPolicy()
+        policy.isManaged = true
+        func note(_ status: TickerStatus, _ issues: [AutomationHealthIssue]) -> String? {
+            tickerOffNoteText(
+                policy: policy, hasHandBuilt: false, tickerStatus: status, issues: issues)
+        }
+        XCTAssertNil(note(.notRegistered, []), "no pass has said so yet")
+        XCTAssertEqual(note(.notRegistered, [unset]), unset.rowDetail)
+        XCTAssertEqual(note(.requiresApproval, [])?.contains("is not allowed"), true)
+    }
 }

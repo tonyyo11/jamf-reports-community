@@ -160,7 +160,12 @@ func runTick(
     // schedule just waits for its fire. A wake a long run turns away stamps `.tick.blocked`,
     // so the run's own length never reads as the Mac being off.
     state.lastTick = now
-    if !isRunNow { state.lastWake = now }
+    if !isRunNow {
+        state.lastWake = now
+    } else if let latest = blocked?.latest, latest <= now {
+        // A wake that was turned away is consumed here, and a Run now stamps none of its own.
+        state.lastWake = max(state.lastWake ?? .distantPast, latest)
+    }
     let copy = read.damaged.flatMap { copyDamagedState($0, of: environment.stateURL) }
     // At the end of the wake, and only while the file still holds what was copied: saves that all
     // fail would add a copy a wake, and one that fails here can be followed by one that works.
@@ -265,6 +270,9 @@ func runTick(
             environment.perMacCleanup(now)
         }
     }
+    // launchd skips a firing while this job runs, so a long wake would read as silence until the
+    // next one. Not once the lock is lost: another wake may be writing the file.
+    if hold.isHeld, !isRunNow { stampWake(environment.clock(), in: environment.stateURL) }
     // A Run now of a hand-built schedule the unreadable store hides ran nothing: the Schedules
     // screen prints this code as its result, so it is not a 0.
     if let nowLabel, stored == nil, !known.contains(nowLabel), result == 0 {
@@ -368,6 +376,14 @@ private func copyDamagedState(_ bytes: Data, of url: URL) -> URL? {
             "tick: no copy of the damaged state: \(error.englishDescription, privacy: .private)")
         return nil
     }
+}
+
+/// Stamps `lastWake` alone, on what the file holds now: the runs have saved over the state this
+/// wake started from. A file that cannot be read is left alone.
+private func stampWake(_ date: Date, in url: URL) {
+    guard var state = TickerWakeCheck.readState(at: url) else { return }
+    state.lastWake = date
+    saveLastTick(state, to: url)
 }
 
 private func saveLastTick(_ state: TickState, to url: URL) {

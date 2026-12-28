@@ -198,6 +198,33 @@ In the app:
 - When automation is on and the background item is off, the app shows **Background item
   disabled** with an **Open Login Items** button.
 
+To find Macs whose scheduled runs have stopped, run this from a management script as the signed-in
+user (the command refuses to run as root, and the background item is per user), and look for the
+finding `automation.background_item`:
+
+```bash
+/Applications/Junco.app/Contents/MacOS/Junco check --profile <profile> --json
+```
+
+The finding's `severity` is `warn` and it does not change the exit status. Its `reason` says which
+of these it is:
+
+| `reason` | What it means | Act on it |
+|---|---|---|
+| `not_starting` | The item is on but has not run | Yes: restart the Mac, then open Junco |
+| `not_allowed` | It is off under Login Items | Yes: turn Junco on there, or deploy the Login Items profile |
+| `not_registered` | It is not set up | Yes: open Junco in that account |
+| `record_unreadable` | The record of the last background run cannot be read | Look at the file; runs may be fine |
+| `record_not_writable` | A file of that record cannot be written | Look at the file named; runs are not recorded |
+| `schedules_unreadable` | `schedules.json` cannot be read | Look at the file; hand-built schedules do not run |
+| `login_items_no_answer` | Login Items did not answer | Run the check again later |
+
+Run the check on a schedule, and act when two runs at least fifteen minutes apart both report the
+same reason. A run in the first minutes after a Mac starts or wakes can report before the first
+scheduled wake, and for ten minutes after the background item is first set up a stuck one is not
+reported. A script that still runs the app's own path under the old name makes the next command set
+the item up again.
+
 ## Updating
 
 - **Jamf Reports:** upload the new `.pkg`, replace it in the policy, and flush the policy's
@@ -216,13 +243,16 @@ may be running, either copy fails the signature check or no link can be left, an
 back on purpose goes too. Retire or re-scope the policy, patch title or
 anything else that still installs 2.12.0, before or together with the 3.0 deployment.
 
-**A Mac where the install left no link.** If the installer log says
-`junco-rename: no link left` and nothing is at `/Applications/JamfReports.app`, install the package
-again before you restart the Mac, then check that `/Applications/JamfReports.app` is a link that
-leads to `Junco.app`: `ls -l` on it ends with `-> Junco.app`. The install can succeed without making
-the link. If it is not there, read the installer log for a `junco-rename: no link left` line, then
-open `Junco.app` and restart the Mac. Do the same if the Mac had already been restarted. Opening
-`Junco.app` alone is not always enough.
+**A Mac where the install left no link.** First look: `ls -l /Applications/JamfReports.app` ends with
+`-> Junco.app` when the link is there. If it is not, and the installer log says
+`junco-rename: no link left, moved back to /Applications/JamfReports.app`, the old app is where it
+was and its scheduled runs go on; both apps are installed, and the next 3.0 package install tries
+again. If the line ends `left in` and a path, the old app did not go back: move away anything at
+the old name that is not a link to `Junco.app`, install the
+package again before you restart the Mac, then check that `/Applications/JamfReports.app` is a link
+that leads to `Junco.app`. The install can succeed without
+making the link. If it is not there, or the Mac has already been restarted, open `Junco.app` and
+then restart the Mac. Opening `Junco.app` alone is not always enough.
 
 **A Mac that has both apps.** A 2.12.0 reinstall leaves both, and so does dragging `Junco.app`
 in beside the old app. A 3.0 package installed on such a Mac removes the old copy and leaves a
@@ -242,6 +272,10 @@ app=/Applications/JamfReports.app
 if [[ -d $app && ! -L $app ]]; then echo "<result>old copy</result>"
 else echo "<result>none</result>"; fi
 ```
+
+**Leave the link until each account has opened Junco once.** Do not remove
+`/Applications/JamfReports.app` by hand or from a script before then: scheduled runs stop, and
+nothing says so until Junco is opened. Open it, then restart the Mac.
 
 **Removing the old copy stops scheduled runs unless a link is left at the old name.** The script
 below leaves one, and scheduled runs then go on from `Junco.app`, before and after a restart, with

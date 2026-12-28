@@ -303,6 +303,23 @@ final class CollectingStatusTests: XCTestCase {
                 + RunFailureCause.signInRejected.text(operation: "Last run"))
     }
 
+    /// "Next due" stays while the item only cannot be checked, and an item that is not set up
+    /// is not called "not allowed".
+    func testTheItemsOtherAnswers() throws {
+        let cannot = try XCTUnwrap(AutomationHealth.silentTicker(.unreadable))
+        let unset = try XCTUnwrap(AutomationHealth.evaluate(
+            inputs: [], tickerStatus: .notRegistered, wantsTicker: true).first)
+        func facts(_ issue: AutomationHealthIssue) -> [String]? {
+            build { $0.nextDue = self.now.addingTimeInterval(60); $0.issues = [issue] }?.facts
+        }
+        XCTAssertEqual(facts(cannot)?.count, 1)
+        XCTAssertEqual(facts(unset), [])
+        XCTAssertEqual(
+            CollectingStatus.scheduleFaultText([unset], now: now), unset.rowDetail)
+        XCTAssertEqual(
+            CollectingStatus.scheduleFaultText([cannot], now: now), cannot.rowDetail)
+    }
+
     func testBackgroundRunningOffOutranksEverySchedule() {
         XCTAssertEqual(
             CollectingStatus.scheduleFaultText([issue(.overdue), issue(.tickerDisabled)], now: now),
@@ -324,5 +341,15 @@ final class CollectingStatusTests: XCTestCase {
         let now = Date(timeIntervalSince1970: 1_800_000_000)
         XCTAssertEqual(CollectingStatus.relative(now.addingTimeInterval(23), now: now),
                        CollectingStatus.relative(now, now: now))
+    }
+
+    func testRunsNotStartingIsTheFaultAndHidesTheNextDueDate() throws {
+        let silent = try XCTUnwrap(AutomationHealth.silentTicker(.silent))
+        let status = build {
+            $0.issues = [silent]
+            $0.nextDue = self.now.addingTimeInterval(60)
+        }
+        XCTAssertEqual(status?.leadText, silent.rowDetail)
+        XCTAssertEqual(status?.facts, [])
     }
 }

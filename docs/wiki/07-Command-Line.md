@@ -98,7 +98,9 @@ jamf-reports check --profile prod --json > check.json || echo "config needs atte
 
 The document carries `profile`, `passed`, a `counts` object
 (`pass`, `suggest`, `warn`, `fail`), and a `findings` array whose entries have
-`id`, `severity`, `title`, `detail`, and the same `fix` text a human sees.
+`id`, `severity`, `title`, `detail`, the same `fix` text a human sees, and `reason`, which is
+`null` except on the `automation.background_item` finding (see
+[Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)).
 When something that lists names to hide (a workspaces folder or a file) could not be read, or
 there are more than 200 workspaces, the document also carries `notes`, saying why some names
 may not be hidden; the text output of `check`,

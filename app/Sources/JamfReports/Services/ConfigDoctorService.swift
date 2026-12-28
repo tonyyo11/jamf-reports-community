@@ -25,6 +25,8 @@ struct DoctorRow: Identifiable, Sendable, Equatable {
     /// The other Macs' names the row prints, so output that leaves the app can hide them
     /// (`CheckMasker`); empty for every row but the shared-workspace ones and the conflict copies.
     var names: [String] = []
+    /// A stable, unlocalized word for why the row is there, for `check --json`; nil for most.
+    var reason: String?
 }
 
 /// One part of a row, such as a single drifted key, with its own button.
@@ -83,7 +85,8 @@ enum ConfigDoctorService {
     /// checks are skipped rather than crashing.
     static func run(
         profile: String, workspaceRoot: URL? = nil, includeProbes: Bool = true,
-        schedules: [Schedule]? = nil
+        schedules: [Schedule]? = nil,
+        ticker: () -> TickerWakeCheck.Verdict = { liveBackgroundItemVerdict() }
     ) -> DoctorReport {
         var config: ReportConfig?
         var parseError: String?
@@ -181,6 +184,7 @@ enum ConfigDoctorService {
             rows += legacyResidueRows(
                 profile: profile, config: config, parseError: parseError, workspace: workspace)
             rows += halfCopiedBackupRows(profile: profile)
+            rows += backgroundItemRows(ticker())
         }
         rows += evaluateCloudStorage(cloudStorageInputs(profile: profile, config: config))
         rows += evaluateWorkspaceContinuity(

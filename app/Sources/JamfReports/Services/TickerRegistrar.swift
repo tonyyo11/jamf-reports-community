@@ -43,6 +43,26 @@ protocol TickerRegistrar: Sendable {
     func openLoginItems()
 }
 
+extension TickerRegistrar {
+    /// Registers, and notes the registration time, which silence is counted from
+    /// (`TickerWakeCheck`): when none is recorded, or when the item became enabled and the app
+    /// was not moving its own record (`RenameUpgrade` unregisters and registers again, which
+    /// must not start the count again). A time already there is otherwise kept: every command
+    /// registers, and an item stuck unavailable is registered again by each one.
+    func registerNoting(
+        in defaults: UserDefaults = AppSupport.defaults, now: Date = Date()
+    ) throws {
+        let before = status
+        try register()
+        guard status == .enabled else { return }
+        if let noted = TickerWakeCheck.registeredAt(defaults), noted <= now,
+           before == .enabled || defaults.bool(forKey: RenameUpgrade.pendingKey) {
+            return
+        }
+        defaults.set(now, forKey: TickerWakeCheck.registeredKey)
+    }
+}
+
 struct SMAppServiceRegistrar: TickerRegistrar {
     static let plistName = "com.github.tonyyo11.jamf-reports-community.tick.plist"
 
@@ -122,8 +142,13 @@ final class StubTickerRegistrar: TickerRegistrar, Sendable {
         var registerError: (any Error)?
     }
     private let state: Mutex<State>
+    private let registers: TickerStatus
 
-    init(status: TickerStatus = .enabled) { state = Mutex(State(status: status)) }
+    /// `registers` is what a successful `register()` leaves the item reading.
+    init(status: TickerStatus = .enabled, registers: TickerStatus = .enabled) {
+        state = Mutex(State(status: status))
+        self.registers = registers
+    }
 
     var status: TickerStatus {
         get { state.withLock { $0.status } }
@@ -140,7 +165,7 @@ final class StubTickerRegistrar: TickerRegistrar, Sendable {
         try state.withLock { state in
             state.registerCalls += 1
             if let e = state.registerError { throw e }
-            state.status = .enabled
+            state.status = registers
         }
     }
 

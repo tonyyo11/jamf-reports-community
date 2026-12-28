@@ -604,7 +604,11 @@ struct AuditView: View {
         switch index { case 0: lastAuditDate; case 1: lastHygieneDate; default: nil }
     }
 
-    private var doctorTaskKey: String { "\(workspace.profile)|\(selectedTab == 2)" }
+    /// Reloads too when the window's watch over the background item concludes or clears.
+    private var doctorTaskKey: String {
+        let item = AutomationHealthModel.shared.issues.compactMap(\.ticker)
+        return "\(workspace.profile)|\(selectedTab == 2)|\(item)"
+    }
 
     private func loadDoctorReport() {
         let ticket = doctorReads.begin()
@@ -613,11 +617,17 @@ struct AuditView: View {
             return
         }
         let profile = workspace.profile
+        let issues = AutomationHealthModel.shared.issues
         doctorReport = nil
         Task {
             // run() touches the filesystem (config + EA results); keep it off the
             // main actor so a large ea-results JSON never blocks the UI.
-            let report = await Task.detached { ConfigDoctorService.run(profile: profile) }.value
+            let report = await Task.detached {
+                ConfigDoctorService.run(profile: profile, ticker: {
+                    ConfigDoctorService.verdictBesideTheWindow(
+                        ConfigDoctorService.liveBackgroundItemVerdict(), issues: issues)
+                })
+            }.value
             guard workspace.profile == profile, selectedTab == 2,
                   doctorReads.isLatest(ticket) else { return }
             doctorReport = report
@@ -3009,6 +3019,32 @@ private func unreadableConfigPreviewRow(_ error: ConfigLoader.LoadError) -> Doct
             DoctorRowView(
                 row: unreadableConfigPreviewRow(.encodingError(url)), onAction: { _ in })
             DoctorRowView(row: german, onAction: { _ in })
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+/// The three ways the row reads, and the German text of the longest for its length (a preview
+/// shows English). No row has a button: the fix is a restart or Login Items.
+#Preview("Config Doctor, scheduled runs not starting, with German text") {
+    let german = DoctorRow(
+        id: ConfigDoctorService.backgroundItemFindingID, severity: .warn,
+        title: "Hintergrundobjekt",
+        detail: "Geplante Läufe starten nicht, und \(ProductName.display) darf nicht im "
+            + "Hintergrund laufen.",
+        hint: "Aktivieren Sie die App unter Anmeldeobjekte › Im Hintergrund erlauben "
+            + "(dort steht sie möglicherweise als \(ProductName.listedName)).")
+    let verdicts: [TickerWakeCheck.Verdict] = [.silent, .notAllowed, .unreadable]
+    let rows = verdicts.flatMap(ConfigDoctorService.backgroundItemRows) + [german]
+    return Card(padding: 0) {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) {
+                DoctorRowView(row: $0.element, onAction: { _ in })
+            }
         }
     }
     .padding(.horizontal, Theme.Metrics.pagePadH)

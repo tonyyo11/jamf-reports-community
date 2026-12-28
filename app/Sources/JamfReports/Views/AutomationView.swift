@@ -87,15 +87,11 @@ struct AutomationView: View {
                 Card { Text("Automation is unavailable in demo mode.")
                     .foregroundStyle(Theme.Colors.fgMuted) }
             } else {
-                if tickerDisabledBannerShouldShow(
+                if let note = tickerOffNoteText(
                     policy: policy, hasHandBuilt: hasHandBuiltSchedule,
-                    tickerStatus: workspace.tickerStatus
+                    tickerStatus: workspace.tickerStatus,
+                    issues: workspace.automationHealthIssues
                 ) {
-                    let note = L("""
-                        Automation is off: \(ProductName.display) is not allowed to run in the \
-                        background. Turn it on under Login Items › Allow in the Background (Login \
-                        Items may list it as \(ProductName.listedName)).
-                        """)
                     InlineBanner(
                         icon: "exclamationmark.triangle", tone: .danger,
                         action: .init(label: L("Open Login Items")) {
@@ -106,7 +102,8 @@ struct AutomationView: View {
                         Text(note)
                             .font(.callout)
                     }
-                } else if workspace.tickerStatus == .unavailable {
+                } else if workspace.tickerStatus == .unavailable,
+                          !SMAppServiceRegistrar.isBundled() {
                     InlineBanner(icon: "hammer", tone: .info) {
                         Text("Ticker unavailable in this build — schedules run only via `JamfReports --tick` until the app is installed.")
                             .font(.callout)
@@ -589,16 +586,19 @@ private struct HealthCard: View {
         switch issue.kind {
         case .overdue: L("Overdue")
         case .failing: L("Failing")
-        case .tickerDisabled: L("Disabled")
+        case .tickerDisabled:
+            if issue.ticker == .notRegistered { L("Not starting") } else { L("Disabled") }
         case .warning: L("Warning")
+        case .tickerSilent: L("Not starting")
+        case .tickerUncheckable: L("Cannot check")
         }
     }
 
     private func healthIcon(_ issue: AutomationHealthIssue) -> String {
         switch issue.kind {
         case .overdue: "clock.badge.xmark"
-        case .failing, .tickerDisabled: "xmark.octagon"
-        case .warning: "exclamationmark.triangle"
+        case .failing, .tickerDisabled, .tickerSilent: "xmark.octagon"
+        case .warning, .tickerUncheckable: "exclamationmark.triangle"
         }
     }
 }
@@ -821,8 +821,32 @@ func tickerDisabledBannerShouldShow(
         && (tickerStatus == .requiresApproval || tickerStatus == .notRegistered)
 }
 
+/// The sentence of that banner, or nil for none. An item that is not registered says so only
+/// once a health pass has: the pass leaves it out while a registration holds the lock.
+func tickerOffNoteText(
+    policy: AutomationPolicy, hasHandBuilt: Bool, tickerStatus: TickerStatus,
+    issues: [AutomationHealthIssue]
+) -> String? {
+    guard tickerDisabledBannerShouldShow(
+        policy: policy, hasHandBuilt: hasHandBuilt, tickerStatus: tickerStatus)
+    else { return nil }
+    guard tickerStatus == .requiresApproval else {
+        return issues.first { $0.ticker == .notRegistered }?.rowDetail
+    }
+    return L("""
+        Automation is off: \(ProductName.display) is not allowed to run in the background. \
+        Turn it on under Login Items › Allow in the Background (Login Items may list it as \
+        \(ProductName.listedName)).
+        """)
+}
+
 #if DEBUG
 #Preview("Automation") { pagePreview(AutomationView()) }
+
+#Preview("Automation health: scheduled runs not starting") {
+    pagePreview(HealthCard(
+        issues: AutomationHealth.silentTicker(.silent).map { [$0] } ?? []).padding())
+}
 
 #Preview("Automation health: a linked workspaces folder") {
     let reason = "The workspaces folder is a link into shared storage, which a teammate could "

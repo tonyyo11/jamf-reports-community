@@ -2718,6 +2718,92 @@
         }
       }
     },
+    "%@ Until it reads, hand-built schedules do not run." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Bis die Datei gelesen werden kann, werden manuell erstellte Zeitpläne nicht ausgeführt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Hasta que se pueda leer, las programaciones creadas a mano no se ejecutan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Tant qu’il n’est pas lisible, les planifications créées manuellement ne s’exécutent pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Finché non sarà leggibile, le pianificazioni create manualmente non vengono eseguite."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ 読み込めるようになるまで、手動作成のスケジュールは実行されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Até que possa ser lido, os agendamentos criados manualmente não são executados."
+          }
+        }
+      }
+    },
+    "%@ Until it reads, hand-built schedules do not run. Scheduled runs are not starting: restart this Mac, then open %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Bis die Datei gelesen werden kann, werden manuell erstellte Zeitpläne nicht ausgeführt. Geplante Läufe starten nicht: Starten Sie diesen Mac neu und öffnen Sie dann %2$@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ Until it reads, hand-built schedules do not run. Scheduled runs are not starting: restart this Mac, then open %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Hasta que se pueda leer, las programaciones creadas a mano no se ejecutan. Las ejecuciones programadas no se inician: reinicie este Mac y, después, abra %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Tant qu’il n’est pas lisible, les planifications créées manuellement ne s’exécutent pas. Les exécutions planifiées ne démarrent pas : redémarrez ce Mac, puis ouvrez %2$@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Finché non sarà leggibile, le pianificazioni create manualmente non vengono eseguite. Le esecuzioni pianificate non si avviano: riavviare questo Mac, quindi aprire %2$@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 読み込めるようになるまで、手動作成のスケジュールは実行されません。スケジュール実行が開始されていません。このMacを再起動してから、%2$@を開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ Até que possa ser lido, os agendamentos criados manualmente não são executados. As execuções agendadas não estão iniciando: reinicie este Mac e depois abra o %2$@."
+          }
+        }
+      }
+    },
     "%@ Until it reads, runs on this Mac that need it stop, and every shared setting uses its safe value." : {
       "localizations" : {
         "de" : {
@@ -4140,6 +4226,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@ não pode ser gravado pela sua conta. Em uma pasta de equipe compartilhada, isso normalmente significa que você recebeu acesso de leitura em vez de edição."
+          }
+        }
+      }
+    },
+    "%@ cannot be written, so background runs are not recorded." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ kann nicht geschrieben werden, daher werden Läufe im Hintergrund nicht festgehalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede escribir %@, por lo que las ejecuciones en segundo plano no quedan registradas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’écrire %@ : les exécutions en arrière-plan ne sont donc pas enregistrées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile scrivere %@, quindi le esecuzioni in background non vengono registrate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@に書き込めないため、バックグラウンド実行は記録されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível gravar %@, por isso as execuções em segundo plano não são registradas."
           }
         }
       }
@@ -48343,6 +48469,46 @@
         }
       }
     },
+    "Background item" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hintergrundobjekt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elemento en segundo plano"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Élément en arrière-plan"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elemento in background"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "バックグラウンド項目"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Item em segundo plano"
+          }
+        }
+      }
+    },
     "Background item disabled" : {
       "localizations" : {
         "de" : {
@@ -52285,6 +52451,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Cancelar"
+          }
+        }
+      }
+    },
+    "Cannot check" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht prüfbar"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No comprobable"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vérification impossible"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non verificabile"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認できません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não verificável"
           }
         }
       }
@@ -104357,6 +104563,46 @@
         }
       }
     },
+    "Login Items did not answer, so the background item cannot be checked." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anmeldeobjekte hat nicht geantwortet, daher kann das Hintergrundobjekt nicht geprüft werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ítems de inicio no respondió, por lo que no se puede comprobar el elemento en segundo plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouverture n’a pas répondu : impossible de vérifier l’élément en arrière-plan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elementi login non ha risposto, quindi l’elemento in background non può essere verificato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン項目から応答がないため、バックグラウンド項目を確認できません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Itens de Início não respondeu, por isso não é possível verificar o item em segundo plano."
+          }
+        }
+      }
+    },
     "Login and logout hooks" : {
       "localizations" : {
         "de" : {
@@ -124562,6 +124808,46 @@
         }
       }
     },
+    "Not starting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Startet nicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se inicia"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne démarre pas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non si avvia"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "開始されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não está iniciando"
+          }
+        }
+      }
+    },
     "Not stopped: config.yaml cannot be read now. The Config Doctor row says why." : {
       "localizations" : {
         "de" : {
@@ -128382,6 +128668,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir detalhes de %@"
+          }
+        }
+      }
+    },
+    "Open %@. If this stays, check that %@ is on under Login Items › Allow in the Background, then restart this Mac." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie %1$@. Wenn das so bleibt, prüfen Sie, ob %2$@ unter Anmeldeobjekte › Im Hintergrund erlauben aktiviert ist, und starten Sie diesen Mac neu."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Open %1$@. If this stays, check that %2$@ is on under Login Items › Allow in the Background, then restart this Mac."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra %1$@. Si esto sigue igual, compruebe que %2$@ esté activado en Ítems de inicio › Permitir en segundo plano y, después, reinicie este Mac."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez %1$@. Si cela persiste, vérifiez que %2$@ est activé dans Ouverture › Autoriser en arrière-plan, puis redémarrez ce Mac."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprire %1$@. Se il problema persiste, controllare che %2$@ sia attivato in Elementi login › Consenti in background, quindi riavviare questo Mac."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@を開いてください。改善しない場合は、ログイン項目 › バックグラウンドで許可 で%2$@がオンになっていることを確認してから、このMacを再起動してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra o %1$@. Se isso continuar, verifique se o %2$@ está ativado em Itens de Início › Permitir em segundo plano e depois reinicie este Mac."
           }
         }
       }
@@ -146189,6 +146521,46 @@
         }
       }
     },
+    "Restart this Mac, then open %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starten Sie diesen Mac neu und öffnen Sie dann %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinicie este Mac y, después, abra %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Redémarrez ce Mac, puis ouvrez %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Riavviare questo Mac, quindi aprire %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このMacを再起動してから、%@を開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reinicie este Mac e depois abra o %@."
+          }
+        }
+      }
+    },
     "Restore a copy of the file, or use Restore default config in Config." : {
       "localizations" : {
         "de" : {
@@ -152405,6 +152777,166 @@
         }
       }
     },
+    "Scheduled runs are not starting" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplante Läufe starten nicht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las ejecuciones programadas no se inician"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les exécutions planifiées ne démarrent pas"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le esecuzioni pianificate non si avviano"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール実行が開始されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As execuções agendadas não estão iniciando"
+          }
+        }
+      }
+    },
+    "Scheduled runs are not starting, and %@ is not allowed to run in the background." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplante Läufe starten nicht, und %@ darf nicht im Hintergrund laufen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las ejecuciones programadas no se inician y %@ no tiene permiso para ejecutarse en segundo plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les exécutions planifiées ne démarrent pas et %@ n’est pas autorisé à s’exécuter en arrière-plan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le esecuzioni pianificate non si avviano e %@ non è autorizzato a funzionare in background."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール実行が開始されておらず、%@はバックグラウンドでの実行が許可されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As execuções agendadas não estão iniciando, e o %@ não tem permissão para ser executado em segundo plano."
+          }
+        }
+      }
+    },
+    "Scheduled runs are not starting." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplante Läufe starten nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las ejecuciones programadas no se inician."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les exécutions planifiées ne démarrent pas."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le esecuzioni pianificate non si avviano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール実行が開始されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As execuções agendadas não estão iniciando."
+          }
+        }
+      }
+    },
+    "Scheduled runs are not starting: the background item is not set up." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplante Läufe starten nicht: Das Hintergrundobjekt ist nicht eingerichtet."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las ejecuciones programadas no se inician: el elemento en segundo plano no está configurado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les exécutions planifiées ne démarrent pas : l’élément en arrière-plan n’est pas configuré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le esecuzioni pianificate non si avviano: l’elemento in background non è configurato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール実行が開始されていません。バックグラウンド項目が設定されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As execuções agendadas não estão iniciando: o item em segundo plano não está configurado."
+          }
+        }
+      }
+    },
     "Scheduled runs are paused until \"Allow in the Background\" is turned on in Login Items for %@ (Login Items may list it as %@)." : {
       "localizations" : {
         "de" : {
@@ -152481,6 +153013,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Essa cópia ainda pode iniciar as execuções agendadas"
+          }
+        }
+      }
+    },
+    "Scheduled runs cannot be checked" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geplante Läufe können nicht geprüft werden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pueden comprobar las ejecuciones programadas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de vérifier les exécutions planifiées"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile verificare le esecuzioni pianificate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スケジュール実行を確認できません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível verificar as execuções agendadas"
           }
         }
       }
@@ -173543,6 +174115,46 @@
         }
       }
     },
+    "The record of the last background run cannot be read." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Eintrag zum letzten Lauf im Hintergrund kann nicht gelesen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede leer el registro de la última ejecución en segundo plano."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible de lire l’enregistrement de la dernière exécution en arrière-plan."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere la registrazione dell’ultima esecuzione in background."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回のバックグラウンド実行の記録を読み込めません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível ler o registro da última execução em segundo plano."
+          }
+        }
+      }
+    },
     "The report was written without some of its data. The log above says what is missing." : {
       "localizations" : {
         "de" : {
@@ -181290,6 +181902,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desative-o removendo-o de collect_opt_in ou com o seu botão em Fontes de dados."
+          }
+        }
+      }
+    },
+    "Turn it on under Login Items › Allow in the Background (Login Items may list it as %@)." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktivieren Sie die App unter Anmeldeobjekte › Im Hintergrund erlauben (dort steht sie möglicherweise als %@)."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actívelo en Ítems de inicio › Permitir en segundo plano (allí puede aparecer como %@)."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activez-le dans Ouverture › Autoriser en arrière-plan (Ouverture peut l’afficher sous le nom %@)."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attivarla in Elementi login › Consenti in background (lì può comparire come %@)."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ログイン項目 › バックグラウンドで許可 でオンにしてください（ログイン項目では%@と表示される場合があります）。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ative em Itens de Início › Permitir em segundo plano (lá ele pode aparecer como %@)."
           }
         }
       }
@@ -207733,6 +208385,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não foi possível ler o schedules.json"
+          }
+        }
+      }
+    },
+    "schedules.json could not be read, so scheduled runs cannot be checked." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json konnte nicht gelesen werden, daher können geplante Läufe nicht geprüft werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer schedules.json, por lo que no se pueden comprobar las ejecuciones programadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json n’a pas pu être lu : impossible de vérifier les exécutions planifiées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere schedules.json, quindi le esecuzioni pianificate non possono essere verificate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "schedules.json を読み込めなかったため、スケジュール実行を確認できません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler o schedules.json, por isso não é possível verificar as execuções agendadas."
           }
         }
       }

@@ -548,4 +548,82 @@ final class GlobalHealthBannerTests: XCTestCase {
         XCTAssertNil(GlobalHealthBanner.headline(
             freshness: [], automation: [], firstSightReview: []))
     }
+
+    func testRunsNotStartingOutranksALoggedWarningAndOpensAutomation() throws {
+        let silent = try XCTUnwrap(AutomationHealth.silentTicker(.silent))
+        let attention = [AttentionItem(
+            code: .backupStale, message: "m", firstSeen: Date(), lastSeen: Date(),
+            count: 1, profile: "a", runLog: nil)]
+
+        let headline = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [silent], attention: attention))
+
+        XCTAssertEqual(headline.text, "Scheduled runs are not starting")
+        XCTAssertTrue(try XCTUnwrap(headline.detail).contains("Restart this Mac"))
+        XCTAssertEqual(GlobalHealthBanner.primaryAction(
+            freshness: [], canCollect: true, attention: attention, automation: [silent]),
+            .openAutomation)
+        XCTAssertFalse(GlobalHealthBanner.attentionLeads(
+            freshness: [], sharedConfig: [], automationFolderRefused: false,
+            attention: attention, automation: [silent]), "no Dismiss on a headline it is not")
+    }
+
+    func testAnUnreadableRecordIsItsOwnHeadlineAndAnUnreadableStoreStillNamesBoth() throws {
+        let unreadable = try XCTUnwrap(AutomationHealth.silentTicker(.unreadable))
+        let cannot = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [unreadable]))
+        XCTAssertEqual(cannot.text, "Scheduled runs cannot be checked")
+        XCTAssertFalse(
+            try XCTUnwrap(cannot.detail).localizedCaseInsensitiveContains("restart"),
+            cannot.detail ?? "")
+
+        let silent = try XCTUnwrap(AutomationHealth.silentTicker(.silent))
+        let store = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [silent], scheduleStoreUnreadable: "why."))
+        XCTAssertEqual(store.text, "schedules.json could not be read")
+        XCTAssertTrue(try XCTUnwrap(store.detail).contains("restart this Mac"), store.detail ?? "")
+    }
+
+    func testAnItemThatIsNotRegisteredIsHeadlinedAsNotSetUp() throws {
+        let off = AutomationHealth.evaluate(
+            inputs: [], tickerStatus: .notRegistered, wantsTicker: true)
+        let shown = try XCTUnwrap(GlobalHealthBanner.headline(freshness: [], automation: off))
+        XCTAssertTrue(shown.text.contains("not set up"), shown.text)
+        XCTAssertTrue(try XCTUnwrap(shown.detail).hasPrefix("Open "), shown.detail ?? "")
+
+        let store = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: off, scheduleStoreUnreadable: "why."))
+        XCTAssertTrue(try XCTUnwrap(store.detail).contains("not set up"), store.detail ?? "")
+        XCTAssertFalse(try XCTUnwrap(store.detail).contains("not allowed"), store.detail ?? "")
+    }
+
+    /// The headlines that outrank the item's own keep its sentence, so nothing hides that
+    /// nothing is starting.
+    func testAHeadlineAboutSomethingElseStillSaysTheItemIsStopped() throws {
+        let silent = try XCTUnwrap(AutomationHealth.silentTicker(.silent))
+        let off = AutomationHealth.evaluate(
+            inputs: [], tickerStatus: .requiresApproval, wantsTicker: true)
+        for (issues, sentence) in [
+            ([silent], "Scheduled runs are not starting."), (off, "paused until"),
+        ] {
+            let headlines = [
+                GlobalHealthBanner.headline(
+                    freshness: [freshness("security", .failing)], automation: issues),
+                GlobalHealthBanner.headline(
+                    freshness: [], automation: issues, sharedConfig: ["notify.url"]),
+                GlobalHealthBanner.headline(
+                    freshness: [], automation: issues, sharedConfig: ["notify.url"],
+                    sharedConfigUnreadable: "why."),
+                GlobalHealthBanner.headline(
+                    freshness: [], automation: issues, automationFolderRefused: true),
+            ]
+            for headline in headlines {
+                let detail = try XCTUnwrap(headline?.detail)
+                XCTAssertTrue(
+                    detail.split(separator: "\n").last?.contains(sentence) == true,
+                    "\(headline?.text ?? ""): \(detail)")
+                XCTAssertTrue(detail.contains("\n"), "on its own line: \(detail)")
+            }
+        }
+    }
 }

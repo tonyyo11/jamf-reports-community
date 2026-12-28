@@ -716,30 +716,131 @@ check "an old name taken after the rename: the holding folder is kept" holding_i
 run
 check "a later install drops the empty holding folder" holding_is_empty
 
-# A link that fails after a rename leaves the empty holding folder, so a later install tries it.
+# No link after a rename, and the old name still free: the app goes back, so the runs naming it
+# start and the payload installs beside it.
 fresh_root
 make_app "$old"
-function /bin/ln { return 1; }
+print -r -- mine > "$old/marker"
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
+# Only the link at the old name fails, so a re-point of the command link would still happen.
+function /bin/ln { [[ ${argv[-1]} == $old ]] && return 1; command /bin/ln "$@"; }
 run
 unfunction /bin/ln
-check "a rename with no link: the app is at the new name" is_app "$new"
-check "a rename with no link: the old name is free" absent "$old"
-check "a rename with no link: the holding folder is kept" holding_is_kept
-run
-check "a later install makes the link" is_link_to "$old" Junco.app
-check "a later install: nothing is left held" holding_is_empty
+check "a rename with no link: the old app is back" is_app "$old"
+check "a rename with no link: it is the same app" test "$(<"$old/marker")" = mine
+check "a rename with no link: nothing is at the new name" absent "$new"
+check "a rename with no link: nothing is held" holding_is_empty
+check "a rename with no link: the command link still reads the old path" \
+  is_link_to "$link" "$old/Contents/MacOS/JamfReports"
+check "a rename with no link is logged" logged "no link left, moved back to ${old}"
 
-# The link failing twice running still leaves the sign that a third install reads.
+# The move back fails too: the app stays at the new name, the command link follows it, and the
+# empty holding folder is the sign the next install reads.
 fresh_root
 make_app "$old"
-function /bin/ln { return 1; }
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
+function /bin/ln { [[ ${argv[-1]} == $old ]] && return 1; command /bin/ln "$@"; }
+function /bin/mv { [[ ${argv[-1]} == $old ]] && return 1; command /bin/mv "$@"; }
 run
+unfunction /bin/mv
+check "no link and no move back: the app is at the new name" is_app "$new"
+check "no link and no move back: the old name is free" absent "$old"
+check "no link and no move back: the command link follows the app" \
+  is_link_to "$link" "$new/Contents/MacOS/JamfReports"
+check "no link and no move back is logged" logged "no link left, left in ${new}"
+check "no link and no move back: the holding folder is kept" holding_is_kept
+# Twice running still leaves the sign that a third install reads.
 run
 unfunction /bin/ln
 check "two links that fail: the holding folder is kept" holding_is_kept
 run
 check "a third install makes the link" is_link_to "$old" Junco.app
 check "a third install: nothing is left held" holding_is_empty
+
+# Something else takes the new name before the move back: it stays where it is.
+for swapped in folder link; do
+  fresh_root
+  make_app "$old"
+  function /bin/ln {
+    [[ ${argv[-1]} == $old ]] || { command /bin/ln "$@"; return; }
+    /bin/mv "$new" "$root/aside"
+    if [[ $swapped == folder ]]; then mkdir "$new"; else command /bin/ln -s "$root/aside" "$new"; fi
+    return 1
+  }
+  run
+  unfunction /bin/ln
+  check "a ${swapped} at the new name is not moved to the old one" absent "$old"
+  check "a ${swapped} at the new name is logged" logged "no longer our app at ${new}, left"
+done
+
+# A folder takes the old name between the look and the move back: the app returns to the new one.
+fresh_root
+make_app "$old"
+function /bin/ln { [[ ${argv[-1]} == $old ]] && return 1; command /bin/ln "$@"; }
+function /bin/mv { [[ ${argv[-1]} == $old ]] && mkdir "$old"; command /bin/mv "$@"; }
+run
+unfunction /bin/ln /bin/mv
+check "a folder taking the old name: the app is at the new name" is_app "$new"
+check "a folder taking the old name: nothing is inside it" absent "$old/Junco.app"
+check "a folder taking the old name is logged" logged "something appeared at ${old}, left in"
+
+# Only what the script itself moved is moved back: the folder below stays where it is each time.
+with_folder() { mkdir -p "$1/app"; print -r -- keep > "$1/app/marker"; }
+
+fresh_root
+make_app "$old" com.example.other
+with_folder "$old"
+run
+check "only what was moved goes back, 1: the folder stays" test -f "$old/app/marker"
+check "only what was moved goes back, 1: nothing is held" holding_is_empty
+
+fresh_root
+make_app "$old"
+with_folder "$old"
+swap_for_link=1
+run
+swap_for_link=0
+check "only what was moved goes back, 2: the folder stays" test -f "$root/real.app/app/marker"
+check "only what was moved goes back, 2: nothing is held" holding_is_empty
+
+fresh_root
+make_app "$old"
+with_folder "$root/other"
+function /bin/mv {
+  command /bin/mv "$@" || return
+  [[ ${argv[-1]} == $new ]] || return 0
+  command /bin/mv "$new" "$root/aside" && command /bin/ln -s "$root/other" "$new"
+}
+run
+unfunction /bin/mv
+check "only what was moved goes back, 3: the folder stays" test -f "$root/other/app/marker"
+check "only what was moved goes back, 3: nothing is held" holding_is_empty
+
+fresh_root
+make_app "$old" com.example.other
+mkdir "$root/other"
+function /bin/mv {
+  command /bin/mv "$@" || return
+  [[ ${argv[-1]} == $old ]] || return 0
+  command /bin/mv "$old" "$root/other/app" && command /bin/ln -s "$root/other" "$old"
+}
+run
+unfunction /bin/mv
+check "only what was moved goes back, 4: the folder stays" test -d "$root/other/app"
+check "only what was moved goes back, 4: nothing is held" holding_is_empty
+
+fresh_root
+make_app "$old"
+mkdir "$root/other"
+function /bin/mv {
+  command /bin/mv "$@" || return
+  [[ ${argv[-1]} == $new ]] || return 0
+  command /bin/mv "$new" "$root/other/app" && command /bin/ln -s "$root/other" "$new"
+}
+run
+unfunction /bin/mv
+check "only what was moved goes back, 5: the folder stays" test -d "$root/other/app"
+check "only what was moved goes back, 5: nothing is held" holding_is_empty
 
 renamed_then_restarted
 function /bin/ln { return 1; }

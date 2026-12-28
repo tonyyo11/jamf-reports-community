@@ -308,6 +308,32 @@ The flag is on 1.18 through 1.29; the layout on 1.18 was not verified.
 
 **Convention:** New jamf-cli command wrappers go through the `CLICommand` enum and `CLIExecutor` protocol (`Services/CLICommand.swift`), not bespoke `CLIBridge` methods. Existing helpers (`generate`, `collect`, `audit`, `deviceDetail`, …) stay as-is (the hybrid scope: only new wrappers use the enum).
 
+#### Background item: is it running scheduled work?
+
+`TickerWakeCheck.verdict` is the one rule; the app's window, Config Doctor, `check`,
+`schedules list` and the webhook path all read it and never derive it again. It decides in this
+order, and the first that applies is the answer:
+
+1. Nothing is wanted (no managed automation, no schedule): quiet.
+2. Login Items says the item is off (`notAllowed`) or was never registered (`notRegistered`,
+   waived while a registration holds the tick lock). Decided whatever the stamps say, and shown at
+   once: `check` prints it, and the window raises its own disabled issue from the status.
+3. `tick-state.json` cannot be read: `unreadable`.
+4. A run holds the lock, the schedule file is under ten minutes old, or the newest of the last
+   wake, a turned-away wake and the registration time is: quiet.
+5. A file of the record cannot be written: `notWritable`. Else Login Items answering "not found"
+   is `notRegistered`, and an enabled item is stuck (`silent`) or has no evidence yet either way
+   (`noEvidence`).
+
+`reading` adds `schedulesUnreadable` and `noAnswer` (Login Items did not answer in time), which
+are never quiet where something is wanted. The registration time is written once and kept across
+an unregister and register pair, or each command would reset the clock it is measured by.
+
+The window says a watched verdict (`isWatched`) only after ten minutes of awake watching
+(`TickerSilenceWatch`), so a Mac that just woke is not reported, and Config Doctor in the app
+follows the window for those. `check` has no watch and reads Login Items and the files again, so
+the two can differ until the window's next look.
+
 #### Schedule mode contract (PR-20 / PR-21; backup added in v2.2.0)
 
 `Schedule.RunMode` has four cases; each is strict and operationally distinct.

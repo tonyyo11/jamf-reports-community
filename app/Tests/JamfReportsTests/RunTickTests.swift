@@ -162,6 +162,35 @@ final class RunTickTests: XCTestCase {
         XCTAssertEqual(TickState.load(url: env.stateURL).lastWake, now)
     }
 
+    /// launchd skips a firing while this job runs, so a long wake stamps again as it ends.
+    func testTheItemsOwnRunStampsTheWakeAgainWhenItEnds() async throws {
+        let time = Time(now)
+        let env = try environment(clock: { time.value }, perform: { _ in
+            time.value = time.value.addingTimeInterval(1_200)
+            return ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+
+        _ = await runTick(arguments: ["--tick"], environment: env)
+
+        let state = TickState.load(url: env.stateURL)
+        XCTAssertEqual(state.lastWake, now.addingTimeInterval(1_200))
+        XCTAssertEqual(state.lastTick, now, "the start, which the off period is read from")
+    }
+
+    /// The next run to take the lock consumes the refusal, and a Run now stamps no wake of its
+    /// own: without this, the wake a long app collect turned away would be lost.
+    func testARunNowKeepsTheWakeThatWasTurnedAway() async throws {
+        let env = try environment(perform: { _ in
+            ScheduleRunOutcome(exitCode: 0, incomplete: false)
+        })
+        TickLock.noteBlocked(url: env.blockedURL, now: now.addingTimeInterval(-120))
+
+        _ = await runTick(arguments: ["--tick", "--now", label], environment: env)
+
+        XCTAssertEqual(
+            TickState.load(url: env.stateURL).lastWake, now.addingTimeInterval(-120))
+    }
+
     /// A `--now` with no label is still a Run now, not the agent waking.
     func testABareNowStampsNoWake() async throws {
         let env = try environment(perform: { _ in
@@ -666,9 +695,9 @@ final class RunTickTests: XCTestCase {
         func text(managed: Bool) -> String {
             var policy = AutomationPolicy()
             policy.isManaged = managed
-            return TickerWakeCheck.text(
+            return TickerWakeCheck.reading(
                 registrar: StubTickerRegistrar(status: .enabled), state: state, storeURL: url,
-                blocked: nil, now: now, policy: policy)
+                blocked: nil, now: now, policy: policy).line
         }
         XCTAssertEqual(text(managed: false), "ticker: enabled", "no schedule, nothing needs it")
         XCTAssertTrue(text(managed: true).hasPrefix("[warn]"), "managed automation needs it")
@@ -708,6 +737,16 @@ final class RunTickTests: XCTestCase {
         XCTAssertTrue(text.contains { $0.hasPrefix("[error] tick: ") }, "\(text)")
         XCTAssertTrue(RunHistoryService.list(profile: "beta").isEmpty,
                       "the other workspace's history is untouched")
+    }
+}
+
+private final class Time: @unchecked Sendable {
+    private let lock = NSLock()
+    private var date: Date
+    init(_ date: Date) { self.date = date }
+    var value: Date {
+        get { lock.withLock { date } }
+        set { lock.withLock { date = newValue } }
     }
 }
 

@@ -332,9 +332,14 @@ final class ConfigUnreadableReasonTests: XCTestCase {
         XCTAssertEqual(found.compactMap { $0["id"] as? String }, ["a", "b", "c"], "no pass row")
         for finding in found {
             XCTAssertEqual(
-                Set(finding.keys), ["id", "severity", "title", "detail", "fix"], "\(finding)")
+                Set(finding.keys), ["id", "severity", "title", "detail", "fix", "reason"],
+                "\(finding)")
         }
         XCTAssertTrue(found[1]["fix"] is NSNull, "no repair reads null, not a missing key")
+        XCTAssertTrue(found[1]["reason"] is NSNull)
+        let item = try findings(
+            in: DoctorReport(rows: ConfigDoctorService.backgroundItemRows(.notAllowed)))
+        XCTAssertEqual(item.first?["reason"] as? String, "not_allowed")
     }
 
     private func findings(in report: DoctorReport) throws -> [[String: Any]] {

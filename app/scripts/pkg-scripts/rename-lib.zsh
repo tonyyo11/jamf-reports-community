@@ -17,6 +17,9 @@ jr_lsof_limit=30  # seconds without a line before the answer is given up on
 jr_ps() { /bin/ps -axo ucomm=; }
 jr_stage() { /usr/bin/mktemp -d "$1/junco.XXXXXX"; }
 
+# jr_id <path>: which item is there; the same before and after a move.
+jr_id() { /usr/bin/stat -f '%d:%i' "$1" 2>/dev/null; }
+
 # jr_verify_old <bundle> <team id>: intact, signed by Apple's chain for our team, and ours.
 jr_verify_old() {
   local requirement="identifier \"com.tonyyo.jamfreports\" and anchor apple generic"
@@ -27,7 +30,7 @@ jr_verify_old() {
 
 # jr_rename_old <target volume> <old app> <new app> <command link> <holding folder> <team id>
 jr_rename_old() {
-  local volume=$1 old=$2 new=$3 link=$4 holding=$5 team=$6 stage beside=0
+  local volume=$1 old=$2 new=$3 link=$4 holding=$5 team=$6 stage id beside=0
 
   [[ $volume == / ]] || { jr_log "not the startup volume, nothing to rename"; return 0; }
   jr_finish_earlier "$old" "$new" "$link" "$holding" "$team"
@@ -58,17 +61,25 @@ jr_rename_old() {
     jr_put_back "$stage/app" "$old" "not our app"
   elif (( beside )); then
     jr_remove_old "$stage/app" "$old" "$new" "$link"
-  elif ! /bin/mv -h "$stage/app" "$new"; then
+  elif ! { id=$(jr_id "$stage/app"); /bin/mv -h "$stage/app" "$new"; }; then
     jr_put_back "$stage/app" "$old" "could not rename"
-  elif [[ -e $new/app ]]; then
+  elif [[ -n $id && ! -L $new && $(jr_id "$new/app") == "$id" ]]; then
     jr_put_back "$new/app" "$old" "something appeared at ${new}"
   else
     jr_log "renamed ${old} to ${new}"
-    jr_repoint "$link" "$old" "$new"
-    # Without the link the empty holding folder stays, so a later install tries it again.
-    jr_leave_link "$old" "$new" || return 0
+    # Without the link the runs naming the old path have nothing to start, so the app goes back
+    # and the payload installs beside it. Where it cannot go back, the empty holding folder
+    # stays, so a later install makes the link.
+    if jr_leave_link "$old" "$new"; then
+      jr_repoint "$link" "$old" "$new"
+    elif [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team"; then
+      jr_put_back "$new" "$old" "no link left" || { jr_repoint "$link" "$old" "$new"; return 0; }
+    else
+      jr_log "no longer our app at ${new}, left"
+      return 0
+    fi
   fi
-  /bin/rmdir "$stage" 2>/dev/null
+  /bin/rmdir "$stage" 2>/dev/null || jr_log "the holding folder is left: ${stage}"
   return 0
 }
 
@@ -141,7 +152,8 @@ jr_unused() {
 }
 
 # jr_finish_earlier <old app> <new app> <command link> <holding folder> <team id>: a run that a
-# restart cut short, or one that could not leave its link, leaves its holding folder behind. One
+# restart cut short, or one that could neither leave its link nor put the app back, leaves its
+# holding folder behind. One
 # that still holds our app, with nothing at the old name, gives it back and the run goes on. An
 # empty one, with our app already at the new name, still owes the two links.
 jr_finish_earlier() {
@@ -183,7 +195,7 @@ jr_finish_earlier() {
       jr_log "an earlier run's holding folder is left: ${stage}"
       continue
     fi
-    /bin/rmdir "$stage" 2>/dev/null
+    /bin/rmdir "$stage" 2>/dev/null || jr_log "the holding folder is left: ${stage}"
     return 0
   done
 }
@@ -199,12 +211,20 @@ jr_leave_link() {
   fi
 }
 
-# jr_put_back <held app> <old app> <why>
+# jr_put_back <held app> <old app> <why>: false when the app stays where it was.
 jr_put_back() {
+  local id=$(jr_id "$1")
   if [[ ! -e $2 && ! -L $2 ]] && /bin/mv -h "$1" "$2"; then
+    # Something that took the old name between the look and the move has the app inside it.
+    if [[ -n $id && ! -L $2 && $(jr_id "$2/${1:t}") == "$id" ]]; then
+      /bin/mv -h "$2/${1:t}" "$1"
+      jr_log "$3, something appeared at $2, left in $1"
+      return 1
+    fi
     jr_log "$3, moved back to $2"
   else
     jr_log "$3, left in $1"
+    return 1
   fi
 }
 

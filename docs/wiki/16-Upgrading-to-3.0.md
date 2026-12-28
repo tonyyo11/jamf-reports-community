@@ -22,18 +22,25 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   go on. It leaves the old copy when that copy or `Junco.app` fails the signature check, as a
   damaged copy or one you built yourself does, or when the old app may be running: quit it, let
   any run finish, and install the package again. When it cannot leave the link, it does not
-  delete the old copy either: the copy goes back to its name unless something else has taken it.
-  The installer log says why, on a line beginning `junco-rename:`. If a restart interrupts the
-  install, install the package again; that finishes the rename.
-  If the installer log says `junco-rename: no link left` and nothing is at the old name, install
-  the package again before you restart the Mac, then check that `/Applications/JamfReports.app` is
-  a link that leads to `Junco.app`; the install can succeed without making it. If it is not there,
-  read the installer log for a `junco-rename: no link left` line, then open Junco and restart the
-  Mac. Do the same if the Mac had already been restarted. Opening Junco alone is not always
-  enough. `jamf-reports schedules list` can print a `[warn] ticker:` line that says to log out
-  and in, or restart, when no wake of the background item has been recorded for ten minutes. A
-  line without `[warn]` does not show that runs work: with only managed schedules it may never
-  warn. A normal upgrade leaves the link.
+  delete the old app either: the app goes back to its name unless something else has taken it, so
+  its scheduled runs go on beside Junco. The installer log says why, on a line beginning
+  `junco-rename:`. If a restart interrupts the install, install the package again; that finishes
+  the rename.
+  If the installer log says `junco-rename: no link left` and the old app is not back at its name,
+  the move back failed too. Move away anything at the old name that is not a link to `Junco.app`,
+  install the package again before you restart the Mac, then check that
+  `/Applications/JamfReports.app` is a link that leads to `Junco.app`; the install can succeed
+  without making it. If it is not there, or the Mac has already been restarted, open Junco and
+  then restart the Mac. Opening Junco alone is not always enough. A normal upgrade leaves the link.
+- **Open Junco once after installing.** After a package install, scheduled runs go on through
+  the link at the old name, across a restart too, while that link is in place. Opening Junco
+  finishes the move, and so does any `jamf-reports` command other than `verify`, help and
+  `--version`, run from the new path. If you
+  dragged Junco in from the disk image and removed the old app, open Junco before you restart the
+  Mac: a restart first can leave scheduled runs stopped. Leave
+  `/Applications/JamfReports.app` where it is until Junco has been opened once in each account
+  with scheduled runs; Junco removes it when it can. If it is removed first, those runs stop and
+  nothing says so until Junco is opened; open it, then restart the Mac.
   After installing by dragging from the disk image, the old copy stays, until a
   3.0 package is installed. Until it is removed, either copy can start the scheduled runs, and both
   can, so one workspace can get two runs. The
@@ -78,6 +85,15 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 
 ## What changes on first launch
 
+- **A warning when scheduled runs are not starting.** When the background item is off, not set up,
+  or has not woken for more than ten minutes, the app's health strip and Automation screen say so (the app first watches
+  for ten minutes), Config Doctor lists it, and `jamf-reports schedules list` prints a
+  `[warn] ticker:` line. The advice is to restart the Mac and then open Junco, to turn Junco on
+  under Login Items, or to open Junco, depending on which it is. `jamf-reports check` reports it as a warning with the finding id
+  `automation.background_item`; its exit status does not change. A line without `[warn]` does not show that runs work: for ten minutes after
+  the item is first set up, a stuck one reads the same as a working one. With nobody
+  opening the app or running a command, nothing can report a stuck item except a receiver that
+  alerts when the daily heartbeat is missing (`notify.heartbeat`, off by default).
 - **The old name.** After the package upgrade, `/Applications/JamfReports.app` is a link to
   the new file, so scheduled runs can go on with nobody
   at the Mac. The first time an administrator

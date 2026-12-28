@@ -113,13 +113,11 @@ struct SchedulesView: View {
     /// Why nothing runs on its own, when the background item is off. Demo mode says nothing of
     /// this Mac.
     private var tickerOffNote: String? {
-        let off = !workspace.demoMode && tickerDisabledBannerShouldShow(
+        guard !workspace.demoMode else { return nil }
+        return tickerOffNoteText(
             policy: AutomationPolicy.parse(automationPolicyRaw),
             hasHandBuilt: !workspace.schedules.isEmpty,
-            tickerStatus: workspace.tickerStatus)
-        return off
-            ? L("Automation is off: \(ProductName.display) is not allowed to run in the background. Turn it on under Login Items › Allow in the Background (Login Items may list it as \(ProductName.listedName)).")
-            : nil
+            tickerStatus: workspace.tickerStatus, issues: workspace.automationHealthIssues)
     }
 
     private var unreadableTimes: [TimeProblem] {
@@ -156,7 +154,8 @@ struct SchedulesView: View {
                     Text(note)
                         .font(.callout)
                 }
-            } else if !workspace.demoMode && workspace.tickerStatus == .unavailable {
+            } else if !workspace.demoMode && workspace.tickerStatus == .unavailable,
+                          !SMAppServiceRegistrar.isBundled() {
                 InlineBanner(icon: "hammer", tone: .info) {
                     Text("Ticker unavailable in this build — schedules run only via `JamfReports --tick` until the app is installed.")
                         .font(.callout)
