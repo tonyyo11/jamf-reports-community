@@ -1363,7 +1363,8 @@ func runTreatAsShared(
     // and the other workspaces' names before the first one prints, and leaves what config.yaml
     // says readable: those values are what the list asks a person to review.
     prepareCheckLines(for: profile, showingConfigValues: true)
-    let checkCommand = "jamf-reports check \(ProfileName.profileOption(profile))"
+    let checkCommand =
+        "\(JamfReportsCLI.startedName) check \(ProfileName.profileOption(profile))"
     guard ProfileService.isValid(profile), let workspace = ProfileService.workspaceURL(for: profile)
     else {
         checkLine("[error] No workspace for profile '\(ConfigSchema.displayText(profile))'",
@@ -1423,7 +1424,8 @@ private func runStopTreatingAsShared(
     profile: String, workspace: URL, apply: Bool, appSupport: URL
 ) -> Int32 {
     let name = ConfigSchema.displayText(profile)
-    let checkCommand = "jamf-reports check \(ProfileName.profileOption(profile))"
+    let checkCommand =
+        "\(JamfReportsCLI.startedName) check \(ProfileName.profileOption(profile))"
     let plan: SharedConfigPin.StopTreatingAsShared?
     do {
         plan = try SharedConfigPin.previewStopTreatingAsShared(
@@ -1558,7 +1560,7 @@ func runSchoolCheck(profile: String) -> Int32 {
         guard ProfileProductType.detect(from: config, profile: profile).type == .jamfSchool else {
             checkLine("[error] '\(ConfigSchema.displayText(profile))' is not a Jamf School "
                 + "workspace (school_cli.enabled is not set in its config.yaml); use "
-                + "`jamf-reports check` instead", to: .standardError)
+                + "`\(JamfReportsCLI.startedName) check` instead", to: .standardError)
             return 1
         }
         checkLine("[ok] config.yaml decoded successfully")
@@ -1649,7 +1651,7 @@ package func runJamfReports() async {
         var argv: [UnsafeMutablePointer<CChar>?] = CommandLine.arguments.map { strdup($0) } + [nil]
         execv(realPath, &argv)
         fputs("[warn] could not run \(realPath): \(String(cString: strerror(errno))); "
-            + "preferences are read from the jamf-reports domain\n", stderr)
+            + "preferences are read from the \(JamfReportsCLI.startedName) domain\n", stderr)
     }
 
     // Every entry resolves the workspace root and AppSupport for the running user, so root would

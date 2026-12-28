@@ -931,3 +931,25 @@ row_U8() {
   expect_log '\[warn\] CSV folder not written: '
   expect_no_log '\[partial\]'
 }
+
+# ---- The command's name ---------------------------------------------------------------------
+# Help and usage are built once per process, so only a run through a link of that name shows them.
+
+jt_row N1 "started through a link named junco, usage, help and the check pointer say junco"
+row_N1() {
+  jt_new N1
+  jt_stage_base
+  ln -s -- "${JT_BIN}" "${ROW_ROOT}/junco"
+  local JT_BIN="${ROW_ROOT}/junco"
+  jt_run --help
+  expect_exit 0
+  expect_log '^USAGE: junco '
+  jt_run help generate
+  expect_exit 0
+  expect_log '^USAGE: junco generate '
+  print -- "jamf_cli: broken" >"${WS}/config.yaml"
+  jt_run generate --profile "${JT_PROFILE}"
+  expect_exit 1
+  expect_log 'junco check --profile'
+  expect_no_log 'jamf-reports (check|generate) '
+}
