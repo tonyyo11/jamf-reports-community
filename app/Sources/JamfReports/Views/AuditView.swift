@@ -606,7 +606,7 @@ struct AuditView: View {
 
     /// Reloads too when the window's watch over the background item concludes or clears.
     private var doctorTaskKey: String {
-        let silent = AutomationHealthModel.shared.issues.contains { $0.kind == .tickerSilent }
+        let silent = ConfigDoctorService.windowSaysSilent(AutomationHealthModel.shared.issues)
         return "\(workspace.profile)|\(selectedTab == 2)|\(silent)"
     }
 

@@ -22,7 +22,12 @@ extension ConfigDoctorService {
         _ raw: TickerWakeCheck.Verdict, issues: [AutomationHealthIssue]
     ) -> TickerWakeCheck.Verdict {
         guard raw == .silent || raw == .noEvidence else { return raw }
-        return issues.contains { $0.kind == .tickerSilent } ? .silent : .quiet
+        return windowSaysSilent(issues) ? .silent : .quiet
+    }
+
+    /// The window also files an unreadable record under `.tickerSilent`, with a reason.
+    static func windowSaysSilent(_ issues: [AutomationHealthIssue]) -> Bool {
+        issues.contains { $0.kind == .tickerSilent && $0.reason == nil }
     }
 
     /// The background item has not run scheduled work. A warning, so `check` still exits 0:

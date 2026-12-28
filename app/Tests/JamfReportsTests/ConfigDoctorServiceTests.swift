@@ -1301,9 +1301,12 @@ final class ConfigDoctorServiceTests: XCTestCase {
 
     func testTheAppSaysASilentItemOnlyWhenTheWindowDoes() throws {
         let held = [try XCTUnwrap(AutomationHealth.silentTicker(.silent))]
+        // The strip says "cannot be checked" with the same kind of issue.
+        let cannotCheck = [try XCTUnwrap(AutomationHealth.silentTicker(.unreadable))]
         let cases: [(TickerWakeCheck.Verdict, [AutomationHealthIssue], TickerWakeCheck.Verdict)] = [
             (.silent, [], .quiet), (.noEvidence, [], .quiet),
             (.silent, held, .silent), (.noEvidence, held, .silent),
+            (.silent, cannotCheck, .quiet),
             // It has run since the window looked, so there is nothing to restart for.
             (.quiet, held, .quiet),
             // Said at once on both screens.
