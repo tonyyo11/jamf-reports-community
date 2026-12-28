@@ -46,8 +46,7 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   opens Junco or runs a command in another account before that account has opened it. Open
   Junco in that account first and check that its background item has moved
   ([Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)
-  shows how). Until you can, an empty folder named `Jamf-Reports`, owned by that account, in its
-  home folder under `/Users` keeps the link.
+  shows how).
   After installing by dragging from the disk image, the old copy stays, until a
   3.0 package is installed. Until it is removed, either copy can start the scheduled runs, and both
   can, so one workspace can get two runs. The
