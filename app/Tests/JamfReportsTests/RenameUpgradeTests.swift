@@ -65,17 +65,43 @@ final class RenameUpgradeTests: XCTestCase {
         (try? FileManager.default.destinationOfSymbolicLink(atPath: old.path)) != nil
     }
 
-    private func move(_ registrar: StubTickerRegistrar, from executable: URL? = nil) {
+    private func move(
+        _ registrar: StubTickerRegistrar, from executable: URL? = nil,
+        wanted: () -> Bool? = { true }
+    ) {
         let running = new.resolvingSymlinksInPath()
         RenameUpgrade.moveTickerRecord(
             running: running,
             launchedFrom: (executable ?? running.appendingPathComponent("Contents/MacOS/x")).path,
             oldApp: old, homes: homes, agents: agents, commandLink: commandLink,
             registrar: registrar, defaults: defaults,
-            lock: lock)
+            lock: lock, wanted: wanted)
     }
 
     private var storedPath: String? { defaults.string(forKey: RenameUpgrade.recordPathKey) }
+
+    /// Registering an item nothing wants would start a background item out of nowhere.
+    func testAnItemNothingWantsIsNotRegisteredAgainAndTheLinkStays() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar, wanted: { false })
+        XCTAssertEqual(registrar.unregisterCalls + registrar.registerCalls, 0)
+        XCTAssertTrue(linkExists)
+        XCTAssertNil(storedPath)
+
+        move(registrar, wanted: { nil })
+        XCTAssertEqual(registrar.registerCalls, 1, "unknown reads as wanted")
+    }
+
+    /// The claim and the read of what is wanted take time, and only an item that still reads
+    /// as it did may be unregistered.
+    func testAStatusThatChangedBeforeTheRegistrationStopsIt() throws {
+        try leaveLink()
+        let registrar = StubTickerRegistrar(status: .enabled)
+        move(registrar, wanted: { registrar.status = .requiresApproval; return true })
+        XCTAssertEqual(registrar.unregisterCalls + registrar.registerCalls, 0)
+        XCTAssertTrue(linkExists)
+    }
 
     func testAnEnabledItemIsRegisteredAgainAndTheLinkRemoved() throws {
         try leaveLink()
@@ -279,7 +305,7 @@ final class RenameUpgradeTests: XCTestCase {
             RenameUpgrade.moveTickerRecord(
                 running: app ?? running, launchedFrom: (executable ?? own).path, oldApp: old,
                 homes: homes, agents: agents, commandLink: commandLink,
-            registrar: registrar, defaults: fresh, lock: lock)
+            registrar: registrar, defaults: fresh, lock: lock, wanted: { true })
 
             XCTAssertEqual(
                 fresh.string(forKey: RenameUpgrade.recordPathKey), keeps ? running.path : nil,
@@ -561,7 +587,7 @@ final class RenameUpgradeTests: XCTestCase {
             launchedFrom: running.appendingPathComponent("Contents/MacOS/x").path,
             oldApp: old, homes: homes, agents: agents, commandLink: commandLink,
             registrar: registrar, defaults: defaults,
-            lock: lock)
+            lock: lock, wanted: { true })
         XCTAssertEqual(
             try FileManager.default.destinationOfSymbolicLink(atPath: old.path), "/usr/bin")
     }
@@ -684,7 +710,7 @@ final class RenameUpgradeTests: XCTestCase {
         let registrar = StubTickerRegistrar(status: .enabled)
         RenameUpgrade.moveTickerRecord(
             running: elsewhere, launchedFrom: elsewhere.path, oldApp: old,
-            registrar: registrar, defaults: defaults, lock: lock)
+            registrar: registrar, defaults: defaults, lock: lock, wanted: { true })
         XCTAssertEqual(registrar.unregisterCalls, 0)
     }
 
@@ -1127,6 +1153,8 @@ final class RenameUpgradeTests: XCTestCase {
         for line in [
             "afterRemoval: @MainActor () async -> Bool = { await registerFromRunningBundle() }",
             "moveTickerRecord(running: running, launchedFrom: launchedFrom)",
+            // The default's body; naming its type here trips `MainActorSetUpScanTests`.
+            ".currentWantsTicker() }",
             "oldApp: URL = oldApp, homes: URL = homesFolder,",
             "agents: URL = LaunchAgentService.agentsDir,",
             "commandLink: URL = CLIInstaller.defaultTargetDir",

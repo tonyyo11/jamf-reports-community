@@ -90,7 +90,8 @@ enum RenameUpgrade {
             .appendingPathComponent(CLIInstaller.linkName),
         registrar: any TickerRegistrar = SMAppServiceRegistrar(),
         defaults: UserDefaults = AppSupport.defaults,
-        lock: TickLock = TickLock(url: TickLock.defaultURL)
+        lock: TickLock = TickLock(url: TickLock.defaultURL),
+        wanted: () -> Bool? = { WorkspaceStore.currentWantsTicker() }
     ) {
         // The version first: a sweep in another process forgets the record and then writes over
         // the old version, so reading in the other order can miss both.
@@ -123,7 +124,8 @@ enum RenameUpgrade {
         guard linkIsOurs || (attributes == nil && !moved) else { return }
 
         if !moved {
-            guard registerAgain(registrar, defaults: defaults, lock: lock) else { return }
+            guard registerAgain(registrar, defaults: defaults, lock: lock, wanted: wanted)
+            else { return }
             keepRecord(running.path, in: defaults)
             if let linkDate { defaults.set(linkDate, forKey: recordLinkKey) }
         }
@@ -226,7 +228,8 @@ enum RenameUpgrade {
     /// Makes the record from where the app now is. False when that could not be done, so the
     /// next launch tries again. `lock` is nil when the caller already holds it.
     private static func registerAgain(
-        _ registrar: any TickerRegistrar, defaults: UserDefaults, lock: TickLock?
+        _ registrar: any TickerRegistrar, defaults: UserDefaults, lock: TickLock?,
+        wanted: () -> Bool? = { nil }
     ) -> Bool {
         let status = registrar.status
         switch status {
@@ -241,6 +244,9 @@ enum RenameUpgrade {
                 return false
             }
             defer { if case .acquired(let hold)? = claim { hold.release() } }
+            // Read again under the lock: what is wanted (nil, unknown, counts as wanted) and
+            // what Login Items says may have changed since the first read.
+            guard wanted() != false, registrar.status == status else { return false }
             defaults.set(true, forKey: pendingKey)
             do {
                 if status == .enabled { try registrar.unregister() }
