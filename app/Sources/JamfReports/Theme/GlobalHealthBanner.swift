@@ -230,13 +230,11 @@ struct GlobalHealthBanner: View {
            !freshness.contains(where: { $0.kind == .failing }) {
             return .openConfigDoctor
         }
-        // The schedule list has no Doctor entry: Automation is where schedules are seen.
-        if scheduleStoreUnreadable, sharedConfig.isEmpty, !automationFolderRefused,
+        // Neither the schedule list nor a silent background item has a Doctor entry: Automation
+        // is where schedules are seen.
+        if scheduleStoreUnreadable || automation.contains(where: { $0.kind == .tickerSilent }),
+           sharedConfig.isEmpty, !automationFolderRefused,
            !freshness.contains(where: { $0.kind == .failing }) {
-            return .openAutomation
-        }
-        if automation.contains(where: { $0.kind == .tickerSilent }), sharedConfig.isEmpty,
-           !automationFolderRefused, !freshness.contains(where: { $0.kind == .failing }) {
             return .openAutomation
         }
         if attentionLeads(

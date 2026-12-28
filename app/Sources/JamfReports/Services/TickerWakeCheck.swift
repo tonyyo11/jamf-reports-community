@@ -80,11 +80,11 @@ enum TickerWakeCheck {
         let recorded = [state?.lastWake, blocked].compactMap { past($0, now) }.max()
         let wake = recorded.map { "last wake \($0.formatted(.iso8601))" }
         let none = wake ?? "no wake recorded"
-        switch verdict(
+        let said = verdict(
             status: status, state: state, storeModified: storeModified, now: now,
             blocked: blocked, wantsTicker: wantsTicker, registered: registered,
             lockHeld: lockHeld, bundled: bundled)
-        {
+        switch said {
         case .quiet, .noEvidence:
             return "\(prefix), \(wake ?? "no wake recorded yet")"
         case .unreadable:

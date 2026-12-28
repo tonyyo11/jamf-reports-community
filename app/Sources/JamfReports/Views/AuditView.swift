@@ -3034,8 +3034,8 @@ private func unreadableConfigPreviewRow(_ error: ConfigLoader.LoadError) -> Doct
     let german = DoctorRow(
         id: ConfigDoctorService.backgroundItemFindingID, severity: .warn,
         title: "Hintergrundobjekt",
-        detail: "Geplante Läufe starten nicht, und \(ProductName.display) darf nicht im Hintergrund "
-            + "laufen.",
+        detail: "Geplante Läufe starten nicht, und \(ProductName.display) darf nicht im "
+            + "Hintergrund laufen.",
         hint: "Aktivieren Sie die App unter Anmeldeobjekte › Im Hintergrund erlauben "
             + "(dort steht sie möglicherweise als \(ProductName.listedName)).")
     let verdicts: [TickerWakeCheck.Verdict] = [.silent, .notAllowed, .unreadable]
