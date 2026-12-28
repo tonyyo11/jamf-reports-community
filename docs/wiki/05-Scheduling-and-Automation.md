@@ -156,7 +156,7 @@ the reason (launchd did not confirm, or the run was refused or did not finish). 
 back later (Migration Assistant, a profile) is retired again at the schedule's next successful
 run.
 
-The Automation screen's **consolidation card**, "Schedules now run by JamfReports," lists a
+The Automation screen's **consolidation card**, "Schedules now run by Junco," lists a
 legacy file the background item has not retired yet, when it is at `<label>.plist` (the one
 name the retire reads; Config Doctor names a file under another name), its schedule is on in the
 app and it runs at the same times. Select it and confirm to retire it now. While the background
@@ -414,7 +414,9 @@ waiting a whole extra cycle. To force fresh data on demand:
 
 - **Refresh all** — the toolbar refresh button re-collects every tier now, without the per-device
   commands while **Skip expensive collections** is on.
-- **Collect now** — each dashboard's freshness banner re-collects just that page's tier(s).
+- **Collect now** — each dashboard's freshness banner re-collects just that page's tier(s). With
+  **Skip expensive collections** on, it leaves out the per-device commands, and so does the health
+  strip's **Collect now**: both use the same collect as **Refresh all**.
 - **Catch-up on wake** — when managed freshness is on, launching or waking the Mac after a
   missed scheduled run collects that day's freshness snapshot if it hasn't happened yet
   (a no-op if it already ran today). This is a GUI-only backstop, separate from the

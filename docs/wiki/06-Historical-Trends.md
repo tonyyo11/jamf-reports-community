@@ -141,15 +141,16 @@ What follows from such a point:
 - A scheduled **Refresh + Generate** run judges its metric alerts on today's point, also when that
   point came from saved data. A Generate-only run judges none.
 - Later that day, a collection of every tier that is not forced is skipped as already collected: a
-  **Refresh + Generate** schedule's, for one, or `jamf-reports collect` with neither `--tiers` nor
-  `--force`. So an early report can make that day's schedule skip its collection. Managed
-  Automation's runs collect by tier and are not stopped by this check.
+  **Refresh + Generate** schedule's, for one, or `jamf-reports collect --profile <name>` with neither
+  `--tiers` nor `--force`. So an early report can make that day's schedule skip its collection. Managed
+  Automation's runs collect by tier and are not stopped by this check, and neither are the
+  background item's 1, 2 and 4 hour retries of a run that failed or came back incomplete.
 - The background item stops its hourly retries: see
   [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 
 To collect anyway, use **Refresh all** in the window toolbar, or run
-`jamf-reports collect --force`. The **Refresh** button on Overview or Fleet only re-reads what is
-on disk. **Data Sources** shows the date of each source's newest saved copy.
+`jamf-reports collect --profile <name> --force`. The **Refresh** button on Overview or Fleet
+only re-reads what is on disk. **Data Sources** shows the date of each source's newest saved copy.
 
 ## Two historical stores
 
