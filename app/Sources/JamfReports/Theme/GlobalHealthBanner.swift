@@ -70,7 +70,7 @@ struct GlobalHealthBanner: View {
                     freshness: freshnessIssues, sharedConfig: sharedConfigKeys,
                     automationFolderRefused: automationFolderRefused,
                     scheduleStoreUnreadable: scheduleStoreUnreadable != nil,
-                    attention: attentionItems)
+                    attention: attentionItems, automation: automationIssues)
                     ? onDismissAttention.map { _ in dismissNamed } : nil
             )
         }
@@ -135,7 +135,7 @@ struct GlobalHealthBanner: View {
                             freshness: freshnessIssues, sharedConfig: sharedConfigKeys,
                             automationFolderRefused: automationFolderRefused,
                             scheduleStoreUnreadable: scheduleStoreUnreadable != nil,
-                            attention: attentionItems)))
+                            attention: attentionItems, automation: automationIssues)))
                 }
             )
         case .collectNow:
@@ -235,6 +235,10 @@ struct GlobalHealthBanner: View {
            !freshness.contains(where: { $0.kind == .failing }) {
             return .openAutomation
         }
+        if automation.contains(where: { $0.kind == .tickerSilent }), sharedConfig.isEmpty,
+           !automationFolderRefused, !freshness.contains(where: { $0.kind == .failing }) {
+            return .openAutomation
+        }
         if attentionLeads(
             freshness: freshness, sharedConfig: sharedConfig,
             automationFolderRefused: automationFolderRefused,
@@ -262,10 +266,11 @@ struct GlobalHealthBanner: View {
     nonisolated static func attentionLeads(
         freshness: [DataFreshnessIssue], sharedConfig: [String],
         automationFolderRefused: Bool, scheduleStoreUnreadable: Bool = false,
-        attention: [AttentionItem]
+        attention: [AttentionItem], automation: [AutomationHealthIssue] = []
     ) -> Bool {
         !attention.isEmpty && sharedConfig.isEmpty && !automationFolderRefused
             && !scheduleStoreUnreadable && !freshness.contains { $0.kind == .failing }
+            && !automation.contains { $0.kind == .tickerSilent }
     }
 
     /// Whether the first-sight review is the headline: it ranks below every other entry, since
@@ -396,6 +401,7 @@ struct GlobalHealthBanner: View {
         // off" (both open Automation), so that fact goes in the detail instead of waiting.
         if let scheduleStoreUnreadable {
             let off = automation.contains { $0.kind == .tickerDisabled }
+            let silent = automation.contains { $0.kind == .tickerSilent && $0.reason == nil }
             return Headline(
                 icon: "calendar.badge.exclamationmark",
                 tone: .warn,
@@ -403,10 +409,25 @@ struct GlobalHealthBanner: View {
                 detail: off ? L("""
                     \(scheduleStoreUnreadable) Until it reads, hand-built schedules do not run, \
                     and \(ProductName.display) is not allowed to run in the background.
+                    """) : silent ? L("""
+                    \(scheduleStoreUnreadable) Until it reads, hand-built schedules do not run. \
+                    Scheduled runs are not starting: restart this Mac, then open \
+                    \(ProductName.display).
                     """) : L("""
                     \(scheduleStoreUnreadable) Until it reads, hand-built schedules do not run \
                     and the background item is left as it is.
                     """)
+            )
+        }
+        // Nothing scheduled is starting: above what a past run logged.
+        if let silent = automation.first(where: { $0.kind == .tickerSilent }) {
+            return Headline(
+                icon: "calendar.badge.exclamationmark",
+                tone: .warn,
+                text: silent.reason == nil
+                    ? L("Scheduled runs are not starting") : L("Scheduled runs cannot be checked"),
+                detail: silent.reason.map(LShown)
+                    ?? L("Restart this Mac, then open \(ProductName.display).")
             )
         }
         // A warning a run logged that the admin has to fix: below what stops runs, above
@@ -556,6 +577,20 @@ struct GlobalHealthBanner: View {
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
+}
+
+#Preview("Scheduled runs not starting, and a record that cannot be read") {
+    VStack(spacing: 24) {
+        ForEach([TickerWakeCheck.Verdict.silent, .unreadable], id: \.self) { verdict in
+            GlobalHealthBanner(
+                freshnessIssues: [],
+                automationIssues: AutomationHealth.silentTicker(verdict).map { [$0] } ?? [],
+                isRemediating: false, onOpenAutomation: {})
+        }
+    }
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
 }
 
 #Preview("First-sight review waiting") {

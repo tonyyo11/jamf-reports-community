@@ -1219,6 +1219,75 @@ final class AutomationPolicyHealthPassTests: XCTestCase {
         XCTAssertTrue(fact.value.hasPrefix("\(ProductName.display) is not allowed"), fact.value)
         XCTAssertTrue(fact.value.contains("(Login Items may list it as JamfReports)"), fact.value)
     }
+
+    /// The window warns only once it has watched: the first pass starts the watch, and a pass
+    /// ten awake minutes later says it, without the "Automation is off" card.
+    func testAPassSaysRunsAreNotStartingOnlyAfterTheWatchAndSendsNoCard() async throws {
+        let defaults = AppSupport.defaults
+        let registered = defaults.object(forKey: TickerWakeCheck.registeredKey)
+        defaults.removeObject(forKey: TickerWakeCheck.registeredKey)
+        addTeardownBlock { @MainActor in
+            defaults.set(registered, forKey: TickerWakeCheck.registeredKey)
+            AutomationHealthModel.shared.tickerWatch = TickerSilenceWatch()
+            AutomationHealthModel.shared.tickerLook?.cancel()
+            AutomationHealthModel.shared.tickerLook = nil
+        }
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: -3_600)],
+            ofItemAtPath: ScheduleStore.defaultURL.path)
+        let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        AutomationHealthModel.shared.tickerWatch = TickerSilenceWatch()
+
+        await store.refreshAutomationHealth()
+        XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [])
+
+        var watched = TickerSilenceWatch()
+        _ = watched.observe(
+            .silent, newest: nil, awake: SuspendingClock().now.advanced(by: .seconds(-700)),
+            wall: ContinuousClock().now.advanced(by: .seconds(-700)))
+        AutomationHealthModel.shared.tickerWatch = watched
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [.tickerSilent])
+        XCTAssertTrue(WebhookCapture.posted.isEmpty)
+    }
+
+    /// A turned-off item has one issue, whatever its record says.
+    func testATurnedOffItemGetsNoSecondIssueFromAnUnreadableRecord() async throws {
+        let state = TickState.defaultURL
+        try Data("not a state file".utf8).write(to: state)
+        addTeardownBlock { try? FileManager.default.removeItem(at: state) }
+        let store = makeStore(registrar: StubTickerRegistrar(status: .requiresApproval))
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [.tickerDisabled])
+    }
+
+    /// An upgrade launch registers the item and reads quiet, and the next timed pass is half an
+    /// hour off: a look is queued all the same.
+    func testTheFirstPassQueuesALookEvenWhenItReadsQuiet() async throws {
+        let defaults = AppSupport.defaults
+        let registered = defaults.object(forKey: TickerWakeCheck.registeredKey)
+        defaults.set(Date(), forKey: TickerWakeCheck.registeredKey)
+        addTeardownBlock { @MainActor in
+            defaults.set(registered, forKey: TickerWakeCheck.registeredKey)
+            AutomationHealthModel.shared.tickerWatch = TickerSilenceWatch()
+            AutomationHealthModel.shared.tickerLook?.cancel()
+            AutomationHealthModel.shared.tickerLook = nil
+        }
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: -3_600)],
+            ofItemAtPath: ScheduleStore.defaultURL.path)
+        let store = makeStore(registrar: StubTickerRegistrar(status: .enabled))
+        AutomationHealthModel.shared.tickerWatch = TickerSilenceWatch()
+        AutomationHealthModel.shared.tickerLook = nil
+
+        await store.refreshAutomationHealth()
+
+        XCTAssertEqual(AutomationHealthModel.shared.issues.map(\.kind), [])
+        XCTAssertNotNil(AutomationHealthModel.shared.tickerLook)
+    }
 }
 
 /// Holds `register()` at a known point until the test lets it go.

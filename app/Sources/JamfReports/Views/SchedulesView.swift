@@ -156,7 +156,10 @@ struct SchedulesView: View {
                     Text(note)
                         .font(.callout)
                 }
-            } else if !workspace.demoMode && workspace.tickerStatus == .unavailable {
+            } else if !workspace.demoMode && workspace.tickerStatus == .unavailable,
+                          !workspace.automationHealthIssues.contains(where: {
+                              $0.kind == .tickerSilent
+                          }) {
                 InlineBanner(icon: "hammer", tone: .info) {
                     Text("Ticker unavailable in this build — schedules run only via `JamfReports --tick` until the app is installed.")
                         .font(.callout)

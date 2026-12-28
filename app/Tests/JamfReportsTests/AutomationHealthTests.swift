@@ -632,4 +632,18 @@ final class AutomationHealthTests: XCTestCase {
         )
         XCTAssertEqual(issues.map(\.kind), [.overdue])
     }
+
+    func testASilentOrUnreadableTickerIsOneIssueAndTheRestAreNone() throws {
+        let silent = try XCTUnwrap(AutomationHealth.silentTicker(.silent))
+        XCTAssertEqual(silent.kind, .tickerSilent)
+        XCTAssertEqual(silent.label, AutomationHealth.tickerLabel)
+        XCTAssertNil(silent.reason)
+        XCTAssertTrue(silent.rowDetail.contains("Restart this Mac"), silent.rowDetail)
+        XCTAssertEqual(AutomationHealth.silentTicker(.noEvidence)?.kind, .tickerSilent)
+        let unreadable = try XCTUnwrap(AutomationHealth.silentTicker(.unreadable))
+        XCTAssertTrue(unreadable.rowDetail.contains("cannot be read"), unreadable.rowDetail)
+        XCTAssertFalse(unreadable.rowDetail.contains("Restart"), unreadable.rowDetail)
+        XCTAssertNil(AutomationHealth.silentTicker(.quiet))
+        XCTAssertNil(AutomationHealth.silentTicker(.notAllowed), "the disabled issue says it")
+    }
 }

@@ -113,7 +113,11 @@ struct CollectingStatus: Equatable, Sendable {
             lead: lead,
             leadText: leads ? (faultText ?? "") : leadText(lead),
             fault: leads ? nil : (lead == .collectingNow || lead == .neverCollected ? faultText : nil),
-            facts: facts(inputs, tickerOff: issues.contains { $0.kind == .tickerDisabled }),
+            facts: facts(
+                inputs,
+                tickerOff: issues.contains {
+                    $0.kind == .tickerDisabled || $0.kind == .tickerSilent
+                }),
             actions: actions(lead, hasFault: faultText != nil)
                 .filter { $0 != .openAutomation || inputs.canOpenAutomation },
             faultKeys: faultKeys)
@@ -181,6 +185,9 @@ struct CollectingStatus: Equatable, Sendable {
     static func scheduleFaultText(_ issues: [AutomationHealthIssue], now: Date) -> String {
         if issues.contains(where: { $0.kind == .tickerDisabled }) {
             return L("Automation is off — \(ProductName.display) is not allowed to run in the background. Open Automation to fix it.")
+        }
+        if let silent = issues.first(where: { $0.kind == .tickerSilent }) {
+            return silent.rowDetail
         }
         let overdue = issues.filter { $0.kind == .overdue }
         let failing = issues.filter { $0.kind == .failing }

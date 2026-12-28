@@ -1248,6 +1248,47 @@ final class ConfigDoctorServiceTests: XCTestCase {
                 "the snapshot carries hardware facts")
         }
     }
+
+    func testASilentItemIsOneWarningWithAFixedIdAndNothingElseIs() throws {
+        let silent = try XCTUnwrap(ConfigDoctorService.backgroundItemRows(.silent).first)
+        XCTAssertEqual(silent.id, "automation.background_item")
+        XCTAssertEqual(silent.severity, .warn)
+        XCTAssertTrue(try XCTUnwrap(silent.hint).contains("Restart this Mac"))
+        let off = try XCTUnwrap(ConfigDoctorService.backgroundItemRows(.notAllowed).first)
+        XCTAssertEqual(off.id, silent.id)
+        XCTAssertTrue(try XCTUnwrap(off.hint).contains("Login Items"))
+        XCTAssertNil(try XCTUnwrap(
+            ConfigDoctorService.backgroundItemRows(.unreadable).first).hint)
+        XCTAssertTrue(ConfigDoctorService.backgroundItemRows(.quiet).isEmpty)
+        XCTAssertTrue(ConfigDoctorService.backgroundItemRows(.noEvidence).isEmpty)
+    }
+
+    func testTheFullCheckAsksAboutTheBackgroundItemAndTheHeadlessOneDoesNot() {
+        var asked = 0
+        func ids(probes: Bool) -> [String] {
+            ConfigDoctorService.run(
+                profile: "no-such-workspace", includeProbes: probes,
+                ticker: { asked += 1; return .silent }
+            ).rows.map(\.id)
+        }
+        XCTAssertTrue(ids(probes: true).contains("automation.background_item"))
+        XCTAssertFalse(ids(probes: false).contains("automation.background_item"))
+        XCTAssertEqual(asked, 1, "the headless run must not ask Login Items")
+    }
+
+    /// What the wiki tells a management script to read: the id, the severity as `check --json`
+    /// emits it, and that this finding alone leaves the check passing (exit 0).
+    func testCheckJSONSaysTheBackgroundItemAsAWarningThatStillPasses() throws {
+        let report = DoctorReport(rows: ConfigDoctorService.backgroundItemRows(.silent))
+        let document = try CheckJSON.document(
+            profile: "acme", report: report, masker: CheckMasker())
+        let payload = try XCTUnwrap(JSONSerialization.jsonObject(
+            with: Data(document.utf8)) as? [String: Any])
+        XCTAssertEqual(payload["passed"] as? Bool, true)
+        let finding = try XCTUnwrap((payload["findings"] as? [[String: Any]])?.first)
+        XCTAssertEqual(finding["id"] as? String, "automation.background_item")
+        XCTAssertEqual(finding["severity"] as? String, "warn")
+    }
 }
 
 // MARK: - EAResultRow test fixtures

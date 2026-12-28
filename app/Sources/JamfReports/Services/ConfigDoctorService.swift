@@ -83,7 +83,8 @@ enum ConfigDoctorService {
     /// checks are skipped rather than crashing.
     static func run(
         profile: String, workspaceRoot: URL? = nil, includeProbes: Bool = true,
-        schedules: [Schedule]? = nil
+        schedules: [Schedule]? = nil,
+        ticker: () -> TickerWakeCheck.Verdict = { liveBackgroundItemVerdict() }
     ) -> DoctorReport {
         var config: ReportConfig?
         var parseError: String?
@@ -181,6 +182,7 @@ enum ConfigDoctorService {
             rows += legacyResidueRows(
                 profile: profile, config: config, parseError: parseError, workspace: workspace)
             rows += halfCopiedBackupRows(profile: profile)
+            rows += backgroundItemRows(ticker())
         }
         rows += evaluateCloudStorage(cloudStorageInputs(profile: profile, config: config))
         rows += evaluateWorkspaceContinuity(

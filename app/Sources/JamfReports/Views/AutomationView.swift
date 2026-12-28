@@ -106,7 +106,10 @@ struct AutomationView: View {
                         Text(note)
                             .font(.callout)
                     }
-                } else if workspace.tickerStatus == .unavailable {
+                } else if workspace.tickerStatus == .unavailable,
+                          !workspace.automationHealthIssues.contains(where: {
+                              $0.kind == .tickerSilent
+                          }) {
                     InlineBanner(icon: "hammer", tone: .info) {
                         Text("Ticker unavailable in this build — schedules run only via `JamfReports --tick` until the app is installed.")
                             .font(.callout)
@@ -591,13 +594,14 @@ private struct HealthCard: View {
         case .failing: L("Failing")
         case .tickerDisabled: L("Disabled")
         case .warning: L("Warning")
+        case .tickerSilent: L("Not starting")
         }
     }
 
     private func healthIcon(_ issue: AutomationHealthIssue) -> String {
         switch issue.kind {
         case .overdue: "clock.badge.xmark"
-        case .failing, .tickerDisabled: "xmark.octagon"
+        case .failing, .tickerDisabled, .tickerSilent: "xmark.octagon"
         case .warning: "exclamationmark.triangle"
         }
     }
@@ -823,6 +827,11 @@ func tickerDisabledBannerShouldShow(
 
 #if DEBUG
 #Preview("Automation") { pagePreview(AutomationView()) }
+
+#Preview("Automation health: scheduled runs not starting") {
+    pagePreview(HealthCard(
+        issues: AutomationHealth.silentTicker(.silent).map { [$0] } ?? []).padding())
+}
 
 #Preview("Automation health: a linked workspaces folder") {
     let reason = "The workspaces folder is a link into shared storage, which a teammate could "

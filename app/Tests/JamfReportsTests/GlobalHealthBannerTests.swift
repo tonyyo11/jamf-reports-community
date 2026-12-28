@@ -548,4 +548,37 @@ final class GlobalHealthBannerTests: XCTestCase {
         XCTAssertNil(GlobalHealthBanner.headline(
             freshness: [], automation: [], firstSightReview: []))
     }
+
+    func testRunsNotStartingOutranksALoggedWarningAndOpensAutomation() throws {
+        let silent = try XCTUnwrap(AutomationHealth.silentTicker(.silent))
+        let attention = [AttentionItem(
+            code: .backupStale, message: "m", firstSeen: Date(), lastSeen: Date(),
+            count: 1, profile: "a", runLog: nil)]
+
+        let headline = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [silent], attention: attention))
+
+        XCTAssertEqual(headline.text, "Scheduled runs are not starting")
+        XCTAssertTrue(try XCTUnwrap(headline.detail).contains("Restart this Mac"))
+        XCTAssertEqual(GlobalHealthBanner.primaryAction(
+            freshness: [], canCollect: true, attention: attention, automation: [silent]),
+            .openAutomation)
+        XCTAssertFalse(GlobalHealthBanner.attentionLeads(
+            freshness: [], sharedConfig: [], automationFolderRefused: false,
+            attention: attention, automation: [silent]), "no Dismiss on a headline it is not")
+    }
+
+    func testAnUnreadableRecordIsItsOwnHeadlineAndAnUnreadableStoreStillNamesBoth() throws {
+        let unreadable = try XCTUnwrap(AutomationHealth.silentTicker(.unreadable))
+        let cannot = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [unreadable]))
+        XCTAssertEqual(cannot.text, "Scheduled runs cannot be checked")
+        XCTAssertFalse(try XCTUnwrap(cannot.detail).contains("Restart"), cannot.detail ?? "")
+
+        let silent = try XCTUnwrap(AutomationHealth.silentTicker(.silent))
+        let store = try XCTUnwrap(GlobalHealthBanner.headline(
+            freshness: [], automation: [silent], scheduleStoreUnreadable: "why."))
+        XCTAssertEqual(store.text, "schedules.json could not be read")
+        XCTAssertTrue(try XCTUnwrap(store.detail).contains("restart this Mac"), store.detail ?? "")
+    }
 }

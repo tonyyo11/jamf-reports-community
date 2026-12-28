@@ -325,4 +325,14 @@ final class CollectingStatusTests: XCTestCase {
         XCTAssertEqual(CollectingStatus.relative(now.addingTimeInterval(23), now: now),
                        CollectingStatus.relative(now, now: now))
     }
+
+    func testRunsNotStartingIsTheFaultAndHidesTheNextDueDate() throws {
+        let silent = try XCTUnwrap(AutomationHealth.silentTicker(.silent))
+        let status = build {
+            $0.issues = [silent]
+            $0.nextDue = self.now.addingTimeInterval(60)
+        }
+        XCTAssertEqual(status?.leadText, silent.rowDetail)
+        XCTAssertEqual(status?.facts, [])
+    }
 }
