@@ -69,6 +69,8 @@ fresh_root() {
   old="$root/Applications/JamfReports.app"
   new="$root/Applications/Junco.app"
   link="$root/bin/jamf-reports"
+  junco_link="$root/bin/junco"
+  chmod 755 "$root/bin"
 }
 
 run() {  # [target volume]
@@ -102,6 +104,9 @@ check "the old app is renamed" is_app "$new"
 check "a link is left at the old name" is_link_to "$old" Junco.app
 check "the command link follows the app" is_link_to "$link" "$new/Contents/MacOS/JamfReports"
 check "nothing is left in the holding folder" holding_is_empty
+check "junco is added beside the command link" \
+  is_link_to "$junco_link" "$new/Contents/MacOS/Junco"
+check "adding junco is logged" logged "added ${junco_link}"
 # A second install of the same package finds a link at the old name.
 run
 check "a second run changes nothing" is_link_to "$old" Junco.app
@@ -166,6 +171,8 @@ check "an old copy beside the new app: the command link follows" \
   is_link_to "$link" "$new/Contents/MacOS/JamfReports"
 check "an old copy beside the new app: nothing is left held" holding_is_empty
 check "an old copy beside the new app is logged" logged "removed the old app"
+check "an old copy beside the new app: junco is added" \
+  is_link_to "$junco_link" "$new/Contents/MacOS/Junco"
 
 # What is at the new name is not our app: the old one is all there is, and it stays.
 kept() {  # <case> <new identifier> <new team>
@@ -520,11 +527,13 @@ make_app "$old"
 ln -s /usr/bin/true "$link"
 run
 check "a command link to another program stays" is_link_to "$link" /usr/bin/true
+check "a command link to another program: no junco" absent "$junco_link"
 
 fresh_root
 make_app "$old"
 run
 check "no command link: none is made" absent "$link"
+check "no command link: no junco" absent "$junco_link"
 
 fresh_root
 make_app "$old"
@@ -532,6 +541,7 @@ ln -s "$root/Other.app/Contents/MacOS/JamfReports" "$link"
 run
 check "a command link into another bundle stays" \
   is_link_to "$link" "$root/Other.app/Contents/MacOS/JamfReports"
+check "a command link into another bundle: no junco" absent "$junco_link"
 
 # Something takes the old name while the app is held: it is left where it is, never deleted.
 fresh_root
@@ -652,6 +662,8 @@ check "the links of an interrupted rename are made: old name" is_link_to "$old" 
 check "the links of an interrupted rename are made: command" \
   is_link_to "$link" "$new/Contents/MacOS/JamfReports"
 check "the links of an interrupted rename: nothing is left held" holding_is_empty
+check "the links of an interrupted rename: junco is added" \
+  is_link_to "$junco_link" "$new/Contents/MacOS/Junco"
 
 renamed_then_restarted com.example.other
 run
@@ -693,6 +705,7 @@ check "a folder appearing at the new name: the app is back" is_app "$old"
 check "a folder appearing at the new name: the command link stays" \
   is_link_to "$link" "$old/Contents/MacOS/JamfReports"
 check "a folder appearing at the new name is logged" logged "appeared at"
+check "a folder appearing at the new name: no junco" absent "$junco_link"
 
 fresh_root
 make_app "$old"
@@ -733,6 +746,7 @@ check "a rename with no link: nothing is held" holding_is_empty
 check "a rename with no link: the command link still reads the old path" \
   is_link_to "$link" "$old/Contents/MacOS/JamfReports"
 check "a rename with no link is logged" logged "no link left, moved back to ${old}"
+check "a rename with no link: no junco" absent "$junco_link"
 
 # The move back fails too: the app stays at the new name, the command link follows it, and the
 # empty holding folder is the sign the next install reads.
@@ -748,6 +762,8 @@ check "no link and no move back: the old name is free" absent "$old"
 check "no link and no move back: the command link follows the app" \
   is_link_to "$link" "$new/Contents/MacOS/JamfReports"
 check "no link and no move back is logged" logged "no link left, left in ${new}"
+check "no link and no move back: junco is added" \
+  is_link_to "$junco_link" "$new/Contents/MacOS/Junco"
 check "no link and no move back: the holding folder is kept" holding_is_kept
 # Twice running still leaves the sign that a third install reads.
 run
@@ -851,6 +867,173 @@ check "a finished rename with no link: the holding folder is kept" holding_is_ke
 fresh_root
 run
 check "nothing installed: nothing appears" absent "$new"
+
+# `junco` is added beside a command link of our 2.x app, and nowhere else.
+linked() { fresh_root; make_app "$old"; ln -s "$old/Contents/MacOS/JamfReports" "$link"; }
+beside_linked() { beside; ln -s "$old/Contents/MacOS/JamfReports" "$link"; }
+junco_is_ours() { is_link_to "$junco_link" "$new/Contents/MacOS/Junco"; }
+junco_lines() { [[ $(grep -c -- "$junco_link" "$root/log") == "$1" ]]; }
+follows() { is_link_to "$link" "$new/Contents/MacOS/JamfReports"; }
+
+# The old app is kept and still answers for `jamf-reports`: no `junco`.
+beside_linked
+exec {in_use}< "$old/Contents/MacOS/JamfReports"
+run
+exec {in_use}<&-
+check "an old copy in use: no junco" absent "$junco_link"
+beside_linked
+jr_lsof() { [[ ${argv[-1]} == "$root"/holding/* ]] && { print 4242; return 0; }; return 1; }
+run
+functions -c jr_lsof_real jr_lsof
+check "a run that starts during the move: no junco" absent "$junco_link"
+linked
+make_app "$new" com.example.other
+run
+check "another app at the new name: no junco" absent "$junco_link"
+fresh_root
+make_app "$old" com.example.other
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
+run
+check "an old app that is not ours: no junco" absent "$junco_link"
+linked
+chmod a-w "$root/Applications"
+run
+chmod u+w "$root/Applications"
+check "a move that fails: no junco" absent "$junco_link"
+
+beside
+ln -s "$new/Contents/MacOS/JamfReports" "$link"
+run
+check "a command link already on the new app adds nothing" absent "$junco_link"
+
+linked
+ln -s "$new/Contents/MacOS/Junco" "$junco_link"
+run
+check "junco already ours is left" junco_is_ours
+check "junco already ours is not mentioned" junco_lines 0
+check "junco already ours: the command link follows" follows
+
+# Something else has the name. The write is recorded: `ln` would refuse most of these by itself.
+for taken in file folder link dangling; do
+  linked
+  case $taken in
+    file) print -r -- mine > "$junco_link" ;;
+    folder) mkdir "$junco_link" ;;
+    link) ln -s /usr/bin/true "$junco_link" ;;
+    dangling) ln -s "$root/nowhere" "$junco_link" ;;
+  esac
+  function /bin/ln { [[ ${argv[-1]} == */junco ]] && : >> "$root/asked"; command /bin/ln "$@"; }
+  run
+  unfunction /bin/ln
+  check "a ${taken} at junco: no write is tried" test ! -e "$root/asked"
+  check "a ${taken} at junco is logged as in use" logged "${junco_link} is in use, left"
+  check "a ${taken} at junco: the command link follows" follows
+  case $taken in
+    file) check "a file at junco is unchanged" test "$(<"$junco_link")" = mine ;;
+    folder) check "a folder at junco stays empty" test -d "$junco_link" -a -z "$(ls -A "$junco_link")" ;;
+    link) check "a link at junco is unchanged" is_link_to "$junco_link" /usr/bin/true ;;
+    dangling) check "a dangling link at junco is unchanged" is_link_to "$junco_link" "$root/nowhere" ;;
+  esac
+done
+
+# Either folder above the command open to another account's writes.
+for open in "g+w bin" "o+w bin" "g+w ." "o+w ."; do
+  linked
+  chmod ${open% *} "$root/${open#* }"
+  run
+  check "${open}: no junco" absent "$junco_link"
+  check "${open} is logged" logged "is not only root's, no ${junco_link}"
+  check "${open}: the command link follows" follows
+done
+
+linked
+mv "$root/bin" "$root/real-bin"
+ln -s real-bin "$root/bin"
+run
+check "a linked command folder: no junco" absent "$root/real-bin/junco"
+check "a linked command folder is logged" logged "is not only root's, no ${junco_link}"
+
+linked
+mkdir -p "$root/real/bin"
+chmod 755 "$root/real" "$root/real/bin"
+mv "$link" "$root/real/bin/jamf-reports"
+ln -s real "$root/alias"
+link="$root/alias/bin/jamf-reports"
+junco_link="$root/alias/bin/junco"
+run
+check "a linked folder above the command folder: no junco" absent "$junco_link"
+check "a linked folder above is logged" logged "is not only root's, no ${junco_link}"
+
+# A folder of another account. The write only records: nothing may reach /usr/bin.
+if (( EUID )); then
+  fresh_root
+  function /bin/ln { : >> "$root/asked"; }
+  jr_add_command /usr/bin/jamf-reports "$new" > "$root/log" 2>&1
+  check "another account's folder: status 0" test $? -eq 0
+  unfunction /bin/ln
+  check "another account's folder: no write is tried" test ! -e "$root/asked"
+  check "another account's folder is logged" logged "is not only root's, no /usr/bin/junco"
+fi
+
+# A write that goes wrong is one line, and the command link is still re-pointed.
+linked
+function /bin/ln { [[ ${argv[-1]} == */junco ]] && return 1; command /bin/ln "$@"; }
+run
+unfunction /bin/ln
+check "a write of junco that fails is logged" logged "could not add ${junco_link}"
+check "a write of junco that fails is one line" junco_lines 1
+check "a write of junco that fails: the command link follows" follows
+check "a write of junco that fails: the app is renamed" is_app "$new"
+
+linked
+function /bin/ln { [[ ${argv[-1]} == */junco ]] && mkdir "${argv[-1]}"; command /bin/ln "$@"; }
+run
+unfunction /bin/ln
+check "a folder appearing at junco is not reported as added" logged "could not add ${junco_link}"
+
+linked
+mkdir "$root/other"
+function /bin/ln {
+  [[ ${argv[-1]} == */junco ]] && command /bin/ln -s "$root/other" "${argv[-1]}"
+  command /bin/ln "$@"
+}
+run
+unfunction /bin/ln
+check "a link to a folder appearing at junco is not followed" absent "$root/other/Junco"
+check "a link to a folder appearing at junco is logged" logged "could not add ${junco_link}"
+
+# A stop after the add and before the re-point, on the route that removes an old copy.
+added_then_stopped() {
+  held_by_a_restart
+  make_app "$new"
+  ln -s "$new/Contents/MacOS/Junco" "$junco_link"
+}
+added_then_stopped
+run
+check "a rerun after a stop finishes the removal" follows
+check "a rerun after a stop: junco stays" junco_is_ours
+check "a rerun after a stop says nothing of junco" junco_lines 0
+
+# The same stop, then a run of the old copy: it goes back and is kept, so the names differ.
+added_then_stopped
+jr_lsof() { print 4242; }
+run
+functions -c jr_lsof_real jr_lsof
+check "stopped then in use: the old app is kept" is_app "$old"
+check "stopped then in use: jamf-reports runs the old app" \
+  is_link_to "$link" "$old/Contents/MacOS/JamfReports"
+check "stopped then in use: junco runs the new one" junco_is_ours
+
+# The same stop on the rename route: the old name is a link by then, and a rerun changes nothing.
+fresh_root
+make_app "$new"
+ln -s Junco.app "$old"
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
+ln -s "$new/Contents/MacOS/Junco" "$junco_link"
+run
+check "a rerun on the rename route leaves the command link" \
+  is_link_to "$link" "$old/Contents/MacOS/JamfReports"
+check "a rerun on the rename route leaves junco" junco_is_ours
 
 # The script itself, beside a library that only prints what it is given: the target volume
 # is Installer's third argument, and the paths are the ones the app knows.
