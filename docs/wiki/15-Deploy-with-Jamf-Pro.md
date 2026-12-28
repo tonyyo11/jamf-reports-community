@@ -206,15 +206,24 @@ finding `automation.background_item`:
 /Applications/Junco.app/Contents/MacOS/Junco check --profile <profile> --json
 ```
 
-The finding's `severity` is `warn` and it does not change the exit status. A stuck item, a turned-off
-one and a record of the last background run that cannot be read all raise it. It is not raised when
-Login Items does not answer or `schedules.json` cannot be read; `jamf-reports schedules list` prints a
-`[warn] ticker:` line for those two.
+The finding's `severity` is `warn` and it does not change the exit status. Its `reason` says which
+of these it is:
 
-Run the check on a schedule, and act when two runs at least ten minutes apart both report the finding.
-A run in the first minutes after a Mac starts or wakes can report it before the first scheduled wake,
-and a command run from `Junco.app` can set the background item up again, after which the finding is
-not raised for ten minutes.
+| `reason` | What it means | Act on it |
+|---|---|---|
+| `not_starting` | The item is on but has not run | Yes: restart the Mac, then open Junco |
+| `not_allowed` | It is off under Login Items | Yes: turn Junco on there, or deploy the Login Items profile |
+| `not_registered` | It is not set up | Yes: open Junco in that account |
+| `record_unreadable` | The record of the last background run cannot be read | Look at the file; runs may be fine |
+| `record_not_writable` | A file of that record cannot be written | Look at the file named; runs are not recorded |
+| `schedules_unreadable` | `schedules.json` cannot be read | Look at the file; hand-built schedules do not run |
+| `login_items_no_answer` | Login Items did not answer | Run the check again later |
+
+Run the check on a schedule, and act when two runs at least fifteen minutes apart both report the
+same reason. A run in the first minutes after a Mac starts or wakes can report before the first
+scheduled wake, and for ten minutes after the background item is first set up a stuck one is not
+reported. A script that still runs the app's own path under the old name makes the next command set
+the item up again.
 
 ## Updating
 
@@ -234,12 +243,14 @@ may be running, either copy fails the signature check or no link can be left, an
 back on purpose goes too. Retire or re-scope the policy, patch title or
 anything else that still installs 2.12.0, before or together with the 3.0 deployment.
 
-**A Mac where the install left no link.** If the installer log says
+**A Mac where the install left no link.** First look: `ls -l /Applications/JamfReports.app` ends with
+`-> Junco.app` when the link is there. If it is not, and the installer log says
 `junco-rename: no link left, moved back to /Applications/JamfReports.app`, the old app is where it
 was and its scheduled runs go on; both apps are installed, and the next 3.0 package install tries
-again. If the line ends `left in` and a path, nothing is at the old name: install the
+again. If the line ends `left in` and a path, the old app did not go back: move away anything at
+the old name that is not a link to `Junco.app`, install the
 package again before you restart the Mac, then check that `/Applications/JamfReports.app` is a link
-that leads to `Junco.app` (`ls -l` on it ends with `-> Junco.app`). The install can succeed without
+that leads to `Junco.app`. The install can succeed without
 making the link. If it is not there, or the Mac has already been restarted, open `Junco.app` and
 then restart the Mac. Opening `Junco.app` alone is not always enough.
 

@@ -26,13 +26,16 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   its scheduled runs go on beside Junco. The installer log says why, on a line beginning
   `junco-rename:`. If a restart interrupts the install, install the package again; that finishes
   the rename.
-  If the installer log says `junco-rename: no link left` and nothing is at the old name, the move
-  back failed too. Install the package again before you restart the Mac, then check that
+  If the installer log says `junco-rename: no link left` and the old app is not back at its name,
+  the move back failed too. Move away anything at the old name that is not a link to `Junco.app`,
+  install the package again before you restart the Mac, then check that
   `/Applications/JamfReports.app` is a link that leads to `Junco.app`; the install can succeed
   without making it. If it is not there, or the Mac has already been restarted, open Junco and
   then restart the Mac. Opening Junco alone is not always enough. A normal upgrade leaves the link.
 - **Open Junco once after installing.** After a package install, scheduled runs go on through
-  the link at the old name, across a restart too, and opening Junco finishes the move. If you
+  the link at the old name, across a restart too, while that link is in place. Opening Junco
+  finishes the move, and so does any `jamf-reports` command other than `verify`, help and
+  `--version`, run from the new path. If you
   dragged Junco in from the disk image and removed the old app, open Junco before you restart the
   Mac: a restart first can leave scheduled runs stopped. Leave
   `/Applications/JamfReports.app` where it is until Junco has been opened once in each account
@@ -82,13 +85,13 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 
 ## What changes on first launch
 
-- **A warning when scheduled runs are not starting.** When the background item has not woken for
-  more than ten minutes, the app's health strip and Automation screen say so (the app first watches
+- **A warning when scheduled runs are not starting.** When the background item is off, not set up,
+  or has not woken for more than ten minutes, the app's health strip and Automation screen say so (the app first watches
   for ten minutes), Config Doctor lists it, and `jamf-reports schedules list` prints a
-  `[warn] ticker:` line. The advice is to restart the Mac and then open Junco, or to turn Junco on
-  under Login Items. `jamf-reports check` reports it as a warning with the finding id
-  `automation.background_item`; its exit status does not change. A line without `[warn]` does not show that runs work: on a Mac where the item
-  has never run and there are only managed schedules, the command line cannot tell. With nobody
+  `[warn] ticker:` line. The advice is to restart the Mac and then open Junco, to turn Junco on
+  under Login Items, or to open Junco, depending on which it is. `jamf-reports check` reports it as a warning with the finding id
+  `automation.background_item`; its exit status does not change. A line without `[warn]` does not show that runs work: for ten minutes after
+  the item is first set up, a stuck one reads the same as a working one. With nobody
   opening the app or running a command, nothing can report a stuck item except a receiver that
   alerts when the daily heartbeat is missing (`notify.heartbeat`, off by default).
 - **The old name.** After the package upgrade, `/Applications/JamfReports.app` is a link to
