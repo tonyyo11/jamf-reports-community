@@ -238,10 +238,10 @@ leave a conflict copy, which the app cannot prevent.
 
 The app registers one `SMAppService` background agent inside its own signed bundle — no
 separate, legacy-style file lives in the user's `~/Library/LaunchAgents` for it, and the
-running app never writes there. macOS shows it as **JamfReports** under **System Settings
-→ General → Login Items → Allow in the Background**, and posts a one-time "Background
-Items Added" notification the
-first time it registers.
+running app never writes there. macOS lists it under **System Settings
+→ General → Login Items → Allow in the Background** (on a Mac that ran 2.12 it may still be listed
+as **JamfReports**), and posts a one-time "Background Items Added" notification the first time it
+registers.
 
 The background item is registered when the app is launched from its bundle. Running the
 included CLI also attempts registration and runs the one-time import; if the CLI was
@@ -359,17 +359,25 @@ is no separate switch.
   and on the run that finishes the day, not on every piece in between.
 - **Jamf Protect on its own** (a Protect-only environment) is not continued: its collect has no
   cadence to skip what already landed, so a stopped run keeps the 1, 2, 4 hour retries.
-- **Refresh in the app** still stops whatever scheduled run holds the lock, between sources. A
-  refresh of every tier of the same workspace, such as the toolbar's **Refresh all**, collects
-  everything, so that run is not continued; a refresh of another workspace, or of only some
+- **A collect you start in the app** still stops whatever scheduled run holds the lock, between sources. A
+  refresh of every tier of the same workspace, such as the toolbar's **Refresh all**, takes that
+  run's place, so it is not continued; a refresh of another workspace, or of only some
   tiers, such as a freshness banner's **Collect now**, leaves the stopped run to be continued.
+  With **Skip expensive collections** on, Refresh all leaves out the per-device commands, and the run
+  it stopped is still not continued. To have Refresh all collect them, turn the setting off first (a
+  configuration profile can hold it on), or run `jamf-reports collect --profile <name> --force`,
+  which does not apply the setting.
   Known limit: a run that stops for a refresh of every tier of its workspace still reads OK and
   sends its success card, although it did not collect everything. A report run that stops before
   anything is saved, in a workspace that holds nothing yet, sends no card. The background item
   tries the
   schedule again, usually an hour after the run started, whether or not that refresh ran or
-  succeeded. A run started with **Run now** adds no retry of its own unless the schedule was
-  already due, and a run your own scheduler starts with `--scheduled-run` gets none.
+  succeeded; the retry does not apply **Skip expensive collections** and collects what is still due
+  (on a workspace several Macs share, it stands down if another Mac collected recently or is
+  collecting). A schedule that runs every day is retried only on the same local day, so after a run that started
+  late in the evening, what was missed can wait for the next scheduled time. A run started with
+  **Run now** adds no retry of its own unless the schedule was already due, and a run your own
+  scheduler starts with `--scheduled-run` gets none.
 - On a workspace several Macs share, only the Mac that started the day's collect continues it.
 - The app's own automatic collects (background refresh, the hourly repair, catch-up on wake) also
   stop at the budget but are not continued; the scheduled collect is.
@@ -404,12 +412,14 @@ data within its tier's window does not re-fetch. A tier counts as due up to an h
 scheduled run that starts a few minutes earlier than the last one still collects it instead of
 waiting a whole extra cycle. To force fresh data on demand:
 
-- **Refresh all** — the toolbar refresh button re-collects every tier now.
+- **Refresh all** — the toolbar refresh button re-collects every tier now, without the per-device
+  commands while **Skip expensive collections** is on.
 - **Collect now** — each dashboard's freshness banner re-collects just that page's tier(s).
 - **Catch-up on wake** — when managed freshness is on, launching or waking the Mac after a
   missed scheduled run collects that day's freshness snapshot if it hasn't happened yet
   (a no-op if it already ran today). This is a GUI-only backstop, separate from the
-  background item's own catch-up above.
+  background item's own catch-up above. If a collect you start in the app stops it, the catch-up
+  does not run again that day unless the app is relaunched.
 - **Collect now on the health strip** — when a data source is failing or far behind its
   cadence, the strip across the top of every screen offers to collect just the tiers
   behind it. See
@@ -430,10 +440,16 @@ down** when another Mac collected inside `shared_workspace.min_collect_interval_
 naming which machine and when, and each run publishes a short claim so a second machine
 can see one is already working. A run that stood down because another Mac holds a live claim is recorded as a partial run;
 one that stood down because a peer collected recently is not, though the tick keeps retrying
-while the day has no summary. Either way it does not update Trends, send a success notification, or evaluate metric alerts, because
-nothing new landed.
+while the day has no summary. Either way a run that only collects does not update Trends, send a
+success notification, or evaluate metric alerts, because nothing new landed. In a Jamf Pro
+workspace, a **Refresh + Generate** run that stood down because a peer collected recently still
+makes its report when the shared folder holds data: the report can add today's point to Trends,
+the run sends its success notification if notifications are on, and metric alerts stay held.
 
-Pressing **Refresh** in the app always collects regardless. Coordination covers every product of the
+A collect you start in the app, such as **Refresh all** in the toolbar or **Collect now** on a banner,
+is not held back by the freshness window, and beside another Mac's live claim it goes ahead with a
+warning. The **Refresh** buttons that reload a screen, such as the ones on Overview and Fleet,
+collect nothing. Coordination covers every product of the
 environment: the once-a-day guard and the shared-workspace claim run before any product, so a
 stand-down stops Jamf Pro, Jamf School and Jamf Protect together. Each Mac keeps its own background item and its own `schedules.json` — see
 [Security & Operational Considerations](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations)

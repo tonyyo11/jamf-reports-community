@@ -10,7 +10,7 @@ which you can also turn on later under Automation. It runs from the bundled back
 whether or not the app is open, as long as the Mac is awake and logged in. If the Mac was asleep
 at the scheduled time, its next wake takes that day's snapshot (see
 [Missed and on-demand runs](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation#missed-and-on-demand-runs));
-a day the Mac stayed off has none. Pressing Refresh in the app takes one too. A shared team
+a day the Mac stayed off has none. **Refresh all** in the toolbar takes one too. A shared team
 folder pools the history of several Macs: see
 [Shared workspace: several Macs, one history](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations#shared-workspace-several-macs-one-history)
 and
@@ -127,15 +127,19 @@ In a Jamf Pro workspace, a day can get its point, and its daily summary, from da
   can be up to seven days old; `0` sets no limit.
 - **A report before the day's collection.** No failure is needed: an Excel report made before
   anything has been collected that day can add the point the same way.
-- **A stopped collection.** A scheduled collection that is stopped before it has fetched anything,
-  for example by a refresh in the app, can add the point too. Overview and Trends then mark the
+- **A stopped collection.** A scheduled collection, or one the app starts by itself, that is
+  stopped before it has fetched anything, for example by a refresh you start, can add the point
+  too. Overview and Trends then mark the
   figures as cached while that day is the newest, and a later collection that day that brings in
   data replaces them. A point that nothing replaces that day stays.
 
 What follows from such a point:
 
-- Overview dates the last collection from when the newest daily summary was written, so it can say
-  the last collection was moments ago although nothing was collected then.
+- Overview dates the last collection, and Trends its freshness banner, from when the newest daily
+  summary was written. Overview can say the last collection was moments ago, and the banner can
+  clear, although nothing was collected then.
+- A scheduled **Refresh + Generate** run judges its metric alerts on today's point, also when that
+  point came from saved data. A Generate-only run judges none.
 - Later that day, a collection of every tier that is not forced is skipped as already collected: a
   **Refresh + Generate** schedule's, for one, or `jamf-reports collect` with neither `--tiers` nor
   `--force`. So an early report can make that day's schedule skip its collection. Managed

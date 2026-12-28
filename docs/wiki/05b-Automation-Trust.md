@@ -84,8 +84,10 @@ next collect fetches it.
 - **Same-day retries while the app is closed.** The background item retries a collect
   schedule that failed or came back incomplete — a source did not land — one hour after it
   started, then two hours after that, then four, and then waits for the schedule's next
-  time. A retry only re-collects what is still due, so sources that already landed are not
-  fetched again. If today's daily summary is still missing after those three retries, the
+  time. A schedule that runs every day is retried only on the same local day, so a run that started
+  late in the evening gets fewer of these retries, or none. A retry only re-collects what is still
+  due, so sources that already landed are not fetched again.
+  If today's daily summary is still missing after those three retries, the
   collect keeps retrying every hour until midnight, so a laptop that was off the VPN until
   the afternoon still gets its day; it stops sooner when every source failed in a way another
   try repeats (see the next item). It also stops once the day has
@@ -149,8 +151,9 @@ for three runs" always describes now rather than history — a source that recov
 its own count. A run where any source did not land records a `[partial]` line in its log,
 visible in Run History, and so does a device scan that could not write its data.
 
-A run where every source it tried failed writes no trend point for the day, rather than one
-built from cached snapshots and dated today. The next run that lands data writes it. A later
+A collect where every source it tried failed writes no trend point for the day, rather than one
+built from cached snapshots and dated today; an Excel report made that day can still add one
+([known limit](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends#known-limit-a-point-built-from-older-data)). The next run that lands data writes it. A later
 run that collects a source the day's point had to take from cache rebuilds that point, and
 sources an earlier run collected keep counting as collected today.
 
@@ -179,7 +182,8 @@ last-run result comes from the per-run status records the scheduled-run body wri
 
 ### When the background item itself is off
 
-If Login Items has the JamfReports background item turned off, or it was never approved,
+If Login Items has the app's background item turned off (on a Mac that ran 2.12 it may be listed
+as JamfReports), or it was never approved,
 no per-schedule state can be trusted — nothing is firing at all. Rather than reporting every
 schedule as overdue one at a time, this collapses to a single issue, **Background item
 disabled**, with an **Open Login Items** button that takes you straight to the toggle. Turn

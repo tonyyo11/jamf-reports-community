@@ -84,7 +84,8 @@ Otherwise, three steps set up new workspaces:
    selected profile, then collects for each one in turn, with a live count and a
    per-source list. When at least one workspace was created, **Continue to dashboard** saves
    the automation choice and opens the app; if macOS hasn't allowed the background item, a
-   notice says to allow JamfReports under **Login Items › Allow in the Background**. When no
+   notice says to turn on **Allow in the Background** in Login Items for Junco and that Login
+   Items may list it as JamfReports. When no
    workspace could be created, the button becomes **Try again** and your choices stay
    editable.
 

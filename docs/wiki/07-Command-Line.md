@@ -416,7 +416,7 @@ The background item is registered when something is scheduled: **Manage automati
 on, or a hand-built schedule exists. Launching the app from its bundle registers or
 unregisters it to match; a `jamf-reports` command only ever registers it, as noted above.
 If the CLI was installed as a symlink, confirm under **Login Items › Allow in the
-Background** that JamfReports is listed.
+Background** that the app is listed (on a Mac that ran 2.12 it may be listed as JamfReports).
 
 The background item is a per-user launch agent: it runs only while that person is logged in,
 and the dead-man switch runs inside the same process. A Mac sitting at the login window runs
