@@ -1289,6 +1289,15 @@ final class ConfigDoctorServiceTests: XCTestCase {
         XCTAssertEqual(finding["id"] as? String, "automation.background_item")
         XCTAssertEqual(finding["severity"] as? String, "warn")
     }
+
+    /// The fix is a restart or Login Items, not a config change: the row offers no button.
+    func testTheBackgroundItemRowOffersNoFixButton() throws {
+        for verdict in [TickerWakeCheck.Verdict.silent, .notAllowed, .unreadable] {
+            let row = try XCTUnwrap(ConfigDoctorService.backgroundItemRows(verdict).first)
+            XCTAssertNil(row.action)
+            XCTAssertTrue(row.items.isEmpty)
+        }
+    }
 }
 
 // MARK: - EAResultRow test fixtures

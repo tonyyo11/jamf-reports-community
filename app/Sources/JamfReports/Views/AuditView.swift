@@ -3018,6 +3018,32 @@ private func unreadableConfigPreviewRow(_ error: ConfigLoader.LoadError) -> Doct
     .preferredColorScheme(.dark)
 }
 
+/// The three ways the row reads, and the German text of the longest for its length (a preview
+/// shows English). No row has a button: the fix is a restart or Login Items.
+#Preview("Config Doctor, scheduled runs not starting, with German text") {
+    let german = DoctorRow(
+        id: ConfigDoctorService.backgroundItemFindingID, severity: .warn,
+        title: "Hintergrundobjekt",
+        detail: "Geplante Läufe starten nicht, und \(ProductName.display) darf nicht im Hintergrund "
+            + "laufen.",
+        hint: "Aktivieren Sie die App unter Anmeldeobjekte › Im Hintergrund erlauben "
+            + "(dort steht sie möglicherweise als \(ProductName.listedName)).")
+    let verdicts: [TickerWakeCheck.Verdict] = [.silent, .notAllowed, .unreadable]
+    let rows = verdicts.flatMap(ConfigDoctorService.backgroundItemRows) + [german]
+    return Card(padding: 0) {
+        VStack(spacing: 0) {
+            ForEach(Array(rows.enumerated()), id: \.offset) {
+                DoctorRowView(row: $0.element, onAction: { _ in })
+            }
+        }
+    }
+    .padding(.horizontal, Theme.Metrics.pagePadH)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .padding(.vertical)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
 private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
     HalfCopiedBackups.Found(folders: (1...count).map { index in
         HalfCopiedBackups.Folder(
