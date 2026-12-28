@@ -570,7 +570,9 @@ extension BackupDiffModelTests {
         for (start, unit, count) in [
             (#"{\"data\":\""#, "0123456789abcdef", 1 << 14), ("x ", #"\"token\":\"b\","#, 40_000),
             (#"{\"a\":\""#, #"\\"#, 24_000), ("", " ", 60_000),
-            ("x ", "//a:b@", 400_000),
+            // Half of what it was: 400,000 took 11.1 s before the names with a word behind them
+            // were read, and 14.4 s with them; 200,000 took 5.6 s and takes 7.8 s.
+            ("x ", "//a:b@", 200_000),
             ("", #"-----BEGIN PRIVATE KEY-----\n"#, 20_000), (#"echo \""#, "-H", 60_000),
             (#"echo \""#, "--header", 30_000), ("a", " ", 40_000),
             ("-----BEGIN PRIVATE KEY-----", " ", 400_000),

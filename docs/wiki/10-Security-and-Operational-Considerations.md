@@ -598,8 +598,8 @@ The diagnostic bundle includes:
   (`provider`, `detail`, `mode`, `type`, `tier`, levels and similar) as written; every other
   text value, such as a sheet, EA, agent, profile or folder name, replaced by
   `<string N chars>`. Comments are removed.
-- Recent logs (secrets, webhook URLs, phone numbers, the Jamf server address and the
-  profile's tenant and environment IDs removed)
+- Recent logs (secrets, private keys, webhook URLs, phone numbers, the Jamf server address and
+  the profile's tenant and environment IDs removed)
 - Recent daily summaries (`summary_<date>.json`), with PII redacted by stable hash
   placeholders such as `device-<8hex>` and `serial-<8hex>`
 - A workspace tree listing (paths visible, but no data)
@@ -614,14 +614,18 @@ team folder. A workspace folder that is a symbolic link (`automation`, `summarie
 and named in the bundle's manifest.
 
 Run History's **Copy log** and **Export log…**, and the export in Settings › Logging, apply
-the same redaction before the text reaches the clipboard or a file: secrets, webhook URLs
-(Slack, Teams, Teams Workflows, Power Automate), the Jamf server address and the profile's
+the same redaction before the text reaches the clipboard or a file: secrets, private keys,
+webhook URLs (Slack, Teams, Teams Workflows, Power Automate), the Jamf server address and the profile's
 tenant and environment IDs are removed. The server address is removed even for an
 on-premises host written without `https://` (for example `jss.example.org:8443`); it is read
 from the profile's entry in jamf-cli's config file. Phone numbers are masked too, in free
 text and under phone-number keys. The log on screen is not changed.
+`jamf-reports check` and `check --json`, the messages under Needs attention and the last Source
+timing result get this redaction too, so a word in them can read as hidden.
+This hides the common forms of a secret, not every one: read a log or a bundle before you
+share it. `REDACTED_REST` stands where the rest of a text could not be checked and was left out.
 Sharing text that was already shared once can give the placeholder for the account name in a
-home folder path a new number. Nothing more is shown.
+home folder path a new number.
 
 **IP addresses:** IPv4 addresses are redacted wherever they appear in the text, and so are
 the values of the last-reported-IP fields (`lastIpAddress`, `lastReportedIp`). That
