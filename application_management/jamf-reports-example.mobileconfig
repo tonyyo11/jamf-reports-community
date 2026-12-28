@@ -51,8 +51,9 @@
 								<!--
 									key:     skipExpensiveCollections
 									value:   boolean, default false
-									Leave the per-device commands out of collects started in the
-									app. Scheduled runs are not affected.
+									Leave the per-device commands out of collects the app runs while
+									open. Scheduled runs, and the app's catch-up and repair collects,
+									do not read it.
 								-->
 								<key>skipExpensiveCollections</key>
 								<false/>

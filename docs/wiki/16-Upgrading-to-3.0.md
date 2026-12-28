@@ -924,7 +924,8 @@ recounted.
 ## Known limits
 
 - In a Jamf Pro workspace, a day's point on Trends can be built from data saved
-  earlier, and Overview can then date the last collection to that moment. See
+  earlier. A summary written today from older data can make Overview report a recent collection
+  although nothing was collected then. See
   [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends#known-limit-a-point-built-from-older-data).
 - In a shared workspace, a Mac still on 2.12 does not show the **Needs attention** items that
   are new in 3.0, such as a data file that could not be read or was read only in part. Its next

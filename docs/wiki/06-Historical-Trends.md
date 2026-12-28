@@ -130,8 +130,11 @@ In a Jamf Pro workspace, a day can get its point, and its daily summary, from da
 - **A stopped collection.** A scheduled collection, or one the app starts by itself, that is
   stopped before it has fetched anything, for example by a refresh you start, can add the point
   too. Overview and Trends then mark the
-  figures as cached while that day is the newest, and a later collection that day that brings in
-  data replaces them. A point that nothing replaces that day stays.
+  figures as cached while that day is the newest. A later collection that day that brings in
+  data the point is built from replaces them. It does not when it reads no Macs (their saved data
+  is missing or older than `jamf_cli.max_cache_age_hours`) and the point counted Macs, even if it
+  brought in mobile device data. Nor does it, with **Leave unmanaged devices out** on, when it
+  cannot work out which Macs are unmanaged. A point that nothing replaces that day stays.
 
 What follows from such a point:
 
