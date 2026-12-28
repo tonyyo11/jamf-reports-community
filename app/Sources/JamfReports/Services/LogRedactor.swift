@@ -76,7 +76,8 @@ enum LogRedactor {
         // on the value to avoid matching example placeholders like `client_secret: x`.
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"(client_secret["']?\s*[:=]\s*["']?)([^"'\s,\}]{8,})(["']?)"#,
+                pattern: #"(client_secret["']?[\s]*[:=][\s]*["']?)"#
+                    + #"([^"'\s,\}]{8}[^"'\s,\}]*)(["']?)"#,
                 options: [.caseInsensitive]
             ),
             template: "$1REDACTED_CLIENT_SECRET$3"
@@ -86,7 +87,8 @@ enum LogRedactor {
         // values are not redacted to avoid eating example values like `client_id: dev`.
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"(client_id["']?\s*[:=]\s*["']?)([A-Fa-f0-9\-]{20,}|[A-Za-z0-9_\-]{16,64})(["']?)"#,
+                pattern: #"(client_id["']?[\s]*[:=][\s]*["']?)"#
+                    + #"([A-Fa-f0-9\-]{20}[A-Fa-f0-9\-]*|[A-Za-z0-9_\-]{16,64})(["']?)"#,
                 options: [.caseInsensitive]
             ),
             template: "$1REDACTED_CLIENT_ID$3"
@@ -96,7 +98,7 @@ enum LogRedactor {
         // 20-char floor mirrors the Python pattern.
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"(Bearer\s+)[A-Za-z0-9._\-+/=]{20,}"#,
+                pattern: #"(Bearer[\s]+)[A-Za-z0-9._\-+/=]{20}[A-Za-z0-9._\-+/=]*"#,
                 options: [.caseInsensitive]
             ),
             template: "$1REDACTED_BEARER"
@@ -105,7 +107,8 @@ enum LogRedactor {
         // JWTs — three base64url segments separated by dots, starting with `eyJ`.
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"#,
+                pattern: #"\beyJ[A-Za-z0-9_\-]{10}[A-Za-z0-9_\-]*\."#
+                    + #"[A-Za-z0-9_\-]{10}[A-Za-z0-9_\-]*\.[A-Za-z0-9_\-]{10}[A-Za-z0-9_\-]*\b"#,
                 options: []
             ),
             template: "REDACTED_JWT"
@@ -116,14 +119,14 @@ enum LogRedactor {
         // API responses, not in YAML config echoes.
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"("access_token"\s*:\s*")[^"]+(")"#,
+                pattern: #"("access_token"[\s]*:[\s]*")[^"]+(")"#,
                 options: []
             ),
             template: "$1REDACTED_ACCESS_TOKEN$2"
         ))
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"("refresh_token"\s*:\s*")[^"]+(")"#,
+                pattern: #"("refresh_token"[\s]*:[\s]*")[^"]+(")"#,
                 options: []
             ),
             template: "$1REDACTED_REFRESH_TOKEN$2"
@@ -134,7 +137,7 @@ enum LogRedactor {
         // example values like `Authorization: Basic short`.
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"(Authorization:\s+Basic\s+)[A-Za-z0-9+/=]{16,}"#,
+                pattern: #"(Authorization:[\s]+Basic[\s]+)[A-Za-z0-9+/=]{16}[A-Za-z0-9+/=]*"#,
                 options: [.caseInsensitive]
             ),
             template: "$1REDACTED_BASIC"
@@ -144,7 +147,7 @@ enum LogRedactor {
         // webhook_url config keys. Tenant identifiers travel in the path.
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"(webhook_url\s*[:=]\s*["']?)(https?://[^\s"',}]+)(["']?)"#,
+                pattern: #"(webhook_url[\s]*[:=][\s]*["']?)(https?://[^\s"',}]+)(["']?)"#,
                 options: [.caseInsensitive]
             ),
             template: "$1REDACTED_WEBHOOK_URL$3"
@@ -155,7 +158,7 @@ enum LogRedactor {
         // patterns below only know the usual ones.
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"(--notify(?:=|\s+)["']?)[^\s"']+"#, options: []),
+                pattern: #"(--notify(?:=|[\s]+)["']?)[^\s"']+"#, options: []),
             template: "$1REDACTED_WEBHOOK_URL"
         ))
 
@@ -183,7 +186,7 @@ enum LogRedactor {
         // One-char floor catches "password: x" as well as long values.
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"(password["']?\s*[:=]\s*["']?)([^"'\s,\}]{1,})(["']?)"#,
+                pattern: #"(password["']?[\s]*[:=][\s]*["']?)([^"'\s,\}]+)(["']?)"#,
                 options: [.caseInsensitive]
             ),
             template: "$1REDACTED_PASSWORD$3"
@@ -195,7 +198,7 @@ enum LogRedactor {
         // echo a YAML config or HTTP header. 8-char floor mirrors client_secret.
         built.append(Pattern(
             regex: try! NSRegularExpression(
-                pattern: #"(api_?key["']?\s*[:=]\s*["']?)([^"'\s,\}]{8,})(["']?)"#,
+                pattern: #"(api_?key["']?[\s]*[:=][\s]*["']?)([^"'\s,\}]{8}[^"'\s,\}]*)(["']?)"#,
                 options: [.caseInsensitive]
             ),
             template: "$1REDACTED_API_KEY$3"
@@ -457,10 +460,15 @@ enum LogRedactor {
 
     /// Where each rule of `redactedForSharing` for credentials finds a value in `text`, for a
     /// caller that hides other parts first: a line that has changed can lack the name a rule needs.
-    static func credentialParts(in text: String) -> [[NSRange]] {
-        let whole = NSRange(text.startIndex..., in: text)
-        return (patterns.map(\.regex) + DiagnosticRedactor.secretPatterns.map(\.0)).map { regex in
-            regex.matches(in: text, range: whole).map { match in
+    /// `unread` is what a rule did not read.
+    static func credentialParts(in text: String) -> (parts: [[NSRange]], unread: [NSRange]) {
+        var unread: [NSRange] = []
+        let rules = patterns.map(\.regex) + DiagnosticRedactor.secretPatterns.map(\.0)
+            + [secondTokenPattern]
+        let parts = rules.enumerated().map { index, regex in
+            let scan = RedactionScan.matches(of: regex, in: text, rule: "credentialParts \(index)")
+            if let part = scan.unread { unread.append(part) }
+            return scan.found.map { match in
                 // A rule keeps its first group if it has one, and its last where it has more.
                 let last = match.numberOfRanges - 1
                 let start = last > 0 ? NSMaxRange(match.range(at: 1)) : match.range.location
@@ -468,20 +476,23 @@ enum LogRedactor {
                 return NSRange(location: start, length: end - start)
             }
         }
+        return (parts, unread)
     }
+
+    /// What the second set of rules takes behind the mark of the first one's bearer token.
+    static let secondTokenPattern = RedactionScan.compiled(
+        #"(Bearer[\s]+[A-Za-z0-9._\-+/=]{20}[A-Za-z0-9._\-+/=]*[\s]+)"#
+            + #"[A-Za-z0-9._\-+/=]{20}[A-Za-z0-9._\-+/=]*"#,
+        [.caseInsensitive])
 
     /// Apply all credential patterns to a single line of text. Returns the
     /// redacted line; preserves input if no pattern matches.
     static func redact(_ text: String) -> String {
         var out = text
-        for pattern in patterns {
-            let range = NSRange(out.startIndex..<out.endIndex, in: out)
-            out = pattern.regex.stringByReplacingMatches(
-                in: out,
-                options: [],
-                range: range,
-                withTemplate: pattern.template
-            )
+        for (index, pattern) in patterns.enumerated() {
+            out = RedactionScan.replacing(
+                pattern.regex, in: out, withTemplate: pattern.template,
+                rule: "LogRedactor.patterns \(index)")
         }
         return out
     }

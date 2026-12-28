@@ -40,13 +40,15 @@ final class LogRedactorTests: XCTestCase {
             ("to https://hooks.slack.com/services/hunter2 x",
              "https://hooks.slack.com/services/hunter2"),
         ] {
-            let parts = LogRedactor.credentialParts(in: text).joined()
+            let parts = LogRedactor.credentialParts(in: text).parts.joined()
             XCTAssertEqual(
                 Set(parts.map { (text as NSString).substring(with: $0) }), [value], text)
             XCTAssertFalse(
                 LogRedactor.redactedForSharing(text, profile: nil).contains("hunter2"), text)
         }
-        XCTAssertTrue(LogRedactor.credentialParts(in: "nothing to hide: é 1").joined().isEmpty)
+        let nothing = LogRedactor.credentialParts(in: "nothing to hide: é 1")
+        XCTAssertTrue(nothing.parts.joined().isEmpty)
+        XCTAssertTrue(nothing.unread.isEmpty)
     }
 
     /// An address whose first part is longer than any valid one keeps its domain hidden.

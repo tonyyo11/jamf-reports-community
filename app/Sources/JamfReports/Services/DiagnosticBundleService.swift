@@ -244,11 +244,15 @@ final class DiagnosticRedactor {
     /// marker. Where it would split a chosen name or folder, the text ends there instead.
     /// `names` are further names the caller knows are in the text.
     func cutSystemSentences(_ text: String, names: [String] = []) -> String {
-        let full = NSRange(location: 0, length: (text as NSString).length)
-        let cuts = Self.systemSentence.matches(in: text, range: full)
+        let (cuts, unread) = RedactionScan.matches(of: Self.systemSentence, in: text)
+        if let unread, unread.length > 0 {
+            let read = (text as NSString).substring(to: unread.location)
+            return cutSystemSentences(read, names: names) + RedactionScan.unreadMark
+        }
         guard !cuts.isEmpty else { return text }
         func ranges(_ expression: NSRegularExpression, group: Int = 0) -> [NSRange] {
-            expression.matches(in: text, range: full).map { $0.range(at: group) }
+            let (found, unread) = RedactionScan.matches(of: expression, in: text)
+            return found.map { $0.range(at: group) } + (unread.map { [$0] } ?? [])
         }
         var expressions = loginRules.flatMap(\.expressions)
         expressions += [
@@ -352,16 +356,13 @@ final class DiagnosticRedactor {
     /// then enabled PII regexes, then any literals seeded from `jamf-cli-data/`.
     func redactText(_ text: String) -> String {
         // First, so no other pattern breaks the marker or runs on into the sentence.
-        var out = cutSystemSentences(text)
-        for (re, template) in Self.secretPatterns {
-            out = re.stringByReplacingMatches(
-                in: out, range: NSRange(location: 0, length: (out as NSString).length),
-                withTemplate: template)
+        var out = cutSystemSentences(Self.levellingKeys(in: text))
+        for (index, (regex, template)) in Self.secretPatterns.enumerated() {
+            out = RedactionScan.replacing(
+                regex, in: out, withTemplate: template, rule: "secretPatterns \(index)")
         }
         for re in Self.chosenFolderPatterns {
-            out = re.stringByReplacingMatches(
-                in: out, range: NSRange(location: 0, length: (out as NSString).length),
-                withTemplate: "$1REDACTED_FOLDER$2")
+            out = RedactionScan.replacing(re, in: out, withTemplate: "$1REDACTED_FOLDER$2")
         }
         // Before the serial pattern, which would otherwise cut a UUID's last segment out of it.
         out = redactScopeIDs(in: out)
@@ -415,7 +416,157 @@ final class DiagnosticRedactor {
         out = redactPlanLogins(in: out)
         out = redactWorkspaceNames(in: out)
         // What the name seeds leave: a login too short to seed, or one that is a log word.
-        return loginRules.reduce(out) { $1.hiding(inText: $0) }
+        out = loginRules.reduce(out) { $1.hiding(inText: $0) }
+        // After every other rule, since a mark in place of a value can take the name one needs.
+        // Only here and not in `LogRedactor.redact`, which writes to run logs: this rule can hide
+        // too much, and text is redacted there before it comes here.
+        return Self.hidingNamedCredentials(in: out)
+    }
+
+    /// `text` with the long lines of its private keys made one letter, but for their start. The
+    /// rules between here and the last one can take part of such a line for a serial or a name,
+    /// and then it is no key's line any more.
+    private static func levellingKeys(in text: String) -> String {
+        let keys = BackupDiffModel.privateKeys(in: text as NSString).parts
+        guard !keys.isEmpty else { return text }
+        var units = Array(text.utf16)
+        for key in keys {
+            // What stands behind a key is no part of its range, and is looked at.
+            let scan = RedactionScan.matches(
+                of: keyLine, in: text, options: .withTransparentBounds, range: key)
+            for match in scan.found {
+                let end = NSMaxRange(match.range)
+                for place in match.range.location + 4..<end { units[place] = 0x78 }
+            }
+            // All of what was not read, line ends too.
+            for place in scan.unread.flatMap({ Range($0) }) ?? 0..<0 { units[place] = 0x78 }
+        }
+        return String(decoding: units, as: UTF16.self)
+    }
+
+    /// A line of a key, for as long as nothing on it is a name that a later rule reads.
+    static let keyLine = RedactionScan.compiled(
+        #"(?:(?<=\\[nrt])|(?<![A-Za-z0-9+/\\]))[A-Za-z0-9+/]{40}(?>[A-Za-z0-9+/]*)"#
+            + #"(?<!(?i:bearer|basic))(?![_.-]|</key>|[\\]*["']?[\s]*[:=])"#)
+
+    /// A name and what stands before its value: `name=`, `name:` and a quoted key, a plist pair
+    /// (the one that takes its value along), an option and a shell default. What stands behind
+    /// the others is read by `NamedCredentials`.
+    static let credentialNames: [NSRegularExpression?] = [
+        #"(?<![\w.-])(?:--?)?([A-Za-z_](?>[\w.-]*))["']?[\s]*[:=][\s]*"#,
+        #"(?<![\w.-])([A-Za-z_](?>[\w.-]*))</key>[\s]*<string>((?>[^<\r\n]+))"#,
+        #"(?<!\S)--?([A-Za-z_](?>[\w.-]*))(?>[ \t]+)(?!-)"#,
+        #"\$\{([A-Za-z_](?>[\w]*)):?[-=]"#
+    ].map { RedactionScan.compiled($0) }
+
+    /// Hides each value whose name says it is a credential, by the key rule of the backup
+    /// comparison, and each private key as the comparison finds it. All read the same text, so
+    /// that none takes a name from another; what one of them did not read is withheld.
+    static func hidingNamedCredentials(
+        in text: String, names: [NSRegularExpression?] = credentialNames
+    ) -> String {
+        var values = NamedCredentials(text)
+        let whole = values.whole
+        let keys = BackupDiffModel.privateKeys(in: whole)
+        var found = (keys.parts + keys.lineEnds).filter {
+            // A key that is hidden already keeps its mark.
+            !["<redacted>", "REDACTED_CREDENTIAL"].contains(whole.substring(with: $0))
+        }
+        for (index, pattern) in names.enumerated() {
+            found += values.found(by: pattern, rule: "credentialNames \(index)")
+        }
+        found.sort { $0.location < $1.location }
+        let stop = values.unread ?? whole.length
+        var out = ""
+        var end = 0
+        for value in found where NSMaxRange(value) > end && value.location < stop {
+            if value.location >= end {
+                out += whole.substring(with: NSRange(location: end, length: value.location - end))
+                    + "REDACTED_CREDENTIAL"
+            }
+            end = NSMaxRange(value)
+        }
+        if end < stop { out += whole.substring(with: NSRange(location: end, length: stop - end)) }
+        return values.unread == nil ? out : out + RedactionScan.unreadMark
+    }
+
+    /// The values behind the names of one text. They are looked at and not taken, since a
+    /// harmless one can hold a name of its own, so many names can stand in one value: its end is
+    /// kept, and looked for once.
+    struct NamedCredentials {
+        let text: String
+        let whole: NSString
+        /// Where the first part begins that an expression did not read.
+        private(set) var unread: Int?
+        private var run = NSRange(location: 0, length: 0)
+
+        init(_ text: String) {
+            self.text = text
+            whole = text as NSString
+        }
+
+        /// One value in quotes, and one without. A mark is not hidden again.
+        static let quoted = RedactionScan.compiled(
+            #""(?!REDACTED_[A-Z_]+"|<redacted>")((?>(?:\\.|[^"\\\r\n]){1,500})++)""#
+                + #"|'(?!REDACTED_[A-Z_]+'|<redacted>')((?>[^'\r\n]+))'"#)
+        static let bare = RedactionScan.compiled(
+            #"(?>(?:[^"'\s,}<]|<(?!/?[\w:.-]+>)){1,500})++"#)
+
+        mutating func found(by pattern: NSRegularExpression?, rule: String) -> [NSRange] {
+            let scan = RedactionScan.matches(of: pattern, in: text, rule: rule)
+            note(scan.unread)
+            return scan.found.compactMap { match in
+                let name = whole.substring(with: match.range(at: 1))
+                // The name first, with a value that is no yes or no.
+                guard BackupDiffModel.isCredential(name, holding: "x"),
+                      let value = match.numberOfRanges > 2
+                        ? match.range(at: 2) : value(at: NSMaxRange(match.range)),
+                      value.length >= 8 || name.lowercased().contains("passw"),
+                      BackupDiffModel.isCredential(name, holding: start(of: value))
+                else { return nil }
+                return value
+            }
+        }
+
+        private mutating func value(at start: Int) -> NSRange? {
+            guard start < whole.length else { return nil }
+            var from = start
+            if [0x22, 0x27].contains(whole.character(at: start)) {
+                if let match = read(Self.quoted, at: start) {
+                    return match.range(at: match.range(at: 1).location == NSNotFound ? 2 : 1)
+                }
+                from += 1
+            }
+            let near = NSRange(location: from, length: min(10, whole.length - from))
+            guard !["REDACTED", "<redacted>"].contains(where: {
+                whole.range(of: $0, options: [.anchored, .literal], range: near).length > 0
+            }) else { return nil }
+            if from < run.location || from >= NSMaxRange(run) {
+                guard let match = read(Self.bare, at: from) else { return nil }
+                run = match.range
+            }
+            return NSRange(location: from, length: NSMaxRange(run) - from)
+        }
+
+        private mutating func read(
+            _ pattern: NSRegularExpression?, at place: Int
+        ) -> NSTextCheckingResult? {
+            let scan = RedactionScan.matches(
+                of: pattern, in: text, options: .anchored,
+                range: NSRange(location: place, length: whole.length - place))
+            note(scan.unread)
+            return scan.found.first
+        }
+
+        private mutating func note(_ part: NSRange?) {
+            if let part { unread = min(unread ?? part.location, part.location) }
+        }
+
+        /// Enough of a long value to tell that it is no yes or no.
+        private func start(of value: NSRange) -> String {
+            guard value.length > 1_000 else { return whole.substring(with: value) }
+            return whole.substring(with: NSRange(location: value.location, length: 1_000)) + "…"
+        }
     }
 
     /// The two run-log lines that print a login, whatever its length or whether anything seeds
@@ -446,7 +597,8 @@ final class DiagnosticRedactor {
             var out: [String: Any] = [:]
             for (key, val) in dict {
                 let keyLower = key.lowercased()
-                if Self.sensitiveJSONKeys.contains(keyLower) {
+                if Self.sensitiveJSONKeys.contains(keyLower)
+                    || !(val is NSNumber) && BackupDiffModel.isCredential(key, holding: val) {
                     out[key] = "REDACTED_\(keyLower.uppercased())"
                     continue
                 }
@@ -740,23 +892,17 @@ final class DiagnosticRedactor {
     }
 
     /// Replace every match using a closure over the capture groups (group 0 is
-    /// the whole match). Replaces in reverse so ranges stay valid mid-edit.
+    /// the whole match).
     private func replaceMatches(
-        _ regex: NSRegularExpression, in text: String, _ transform: ([String?]) -> String
+        _ regex: NSRegularExpression, in text: String, rule: String = #function,
+        _ transform: ([String?]) -> String
     ) -> String {
-        let ns = text as NSString
-        let matches = regex.matches(in: text, range: NSRange(location: 0, length: ns.length))
-        guard !matches.isEmpty else { return text }
-        let mutable = NSMutableString(string: text)
-        for match in matches.reversed() {
-            var groups: [String?] = []
-            for index in 0..<match.numberOfRanges {
+        RedactionScan.replacing(regex, in: text, rule: rule) { match, whole in
+            transform((0..<match.numberOfRanges).map { index in
                 let range = match.range(at: index)
-                groups.append(range.location == NSNotFound ? nil : ns.substring(with: range))
-            }
-            mutable.replaceCharacters(in: match.range, with: transform(groups))
+                return range.location == NSNotFound ? nil : whole.substring(with: range)
+            })
         }
-        return mutable as String
     }
 
     private static func buildSecretPatterns() -> [(NSRegularExpression, String)] {
@@ -764,25 +910,30 @@ final class DiagnosticRedactor {
         func add(_ pattern: String, _ template: String, ci: Bool = true) {
             patterns.append((mustCompile(pattern, ci ? [.caseInsensitive] : []), template))
         }
-        add(#"(client_secret["']?\s*[:=]\s*["']?)([^"'\s,}]{8,})(["']?)"#,
+        add(#"(client_secret["']?[\s]*[:=][\s]*["']?)([^"'\s,}]{8}[^"'\s,}]*)(["']?)"#,
             "$1REDACTED_CLIENT_SECRET$3")
-        add(#"(client_id["']?\s*[:=]\s*["']?)([A-Fa-f0-9\-]{20,}|[A-Za-z0-9_\-]{16,64})(["']?)"#,
+        add(#"(client_id["']?[\s]*[:=][\s]*["']?)"#
+            + #"([A-Fa-f0-9\-]{20}[A-Fa-f0-9\-]*|[A-Za-z0-9_\-]{16,64})(["']?)"#,
             "$1REDACTED_CLIENT_ID$3")
-        add(#"(Bearer\s+)[A-Za-z0-9._\-+/=]{20,}"#, "$1REDACTED_BEARER")
-        add(#"\beyJ[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\.[A-Za-z0-9_\-]{10,}\b"#,
+        add(#"(Bearer[\s]+)[A-Za-z0-9._\-+/=]{20}[A-Za-z0-9._\-+/=]*"#, "$1REDACTED_BEARER")
+        add(#"\beyJ[A-Za-z0-9_\-]{10}[A-Za-z0-9_\-]*\."#
+            + #"[A-Za-z0-9_\-]{10}[A-Za-z0-9_\-]*\.[A-Za-z0-9_\-]{10}[A-Za-z0-9_\-]*\b"#,
             "REDACTED_JWT", ci: false)
-        add(#"("access_token"\s*:\s*")[^"]+(")"#, "$1REDACTED_ACCESS_TOKEN$2", ci: false)
-        add(#"("refresh_token"\s*:\s*")[^"]+(")"#, "$1REDACTED_REFRESH_TOKEN$2", ci: false)
-        add(#"(password["']?\s*[:=]\s*["']?)([^"'\s,}]{1,})(["']?)"#, "$1REDACTED_PASSWORD$3")
-        add(#"(api_?key["']?\s*[:=]\s*["']?)([^"'\s,}]{8,})(["']?)"#, "$1REDACTED_API_KEY$3")
+        add(#"("access_token"[\s]*:[\s]*")[^"]+(")"#, "$1REDACTED_ACCESS_TOKEN$2", ci: false)
+        add(#"("refresh_token"[\s]*:[\s]*")[^"]+(")"#, "$1REDACTED_REFRESH_TOKEN$2", ci: false)
+        add(#"(password["']?[\s]*[:=][\s]*["']?)([^"'\s,}]+)(["']?)"#, "$1REDACTED_PASSWORD$3")
+        add(#"(api_?key["']?[\s]*[:=][\s]*["']?)"#
+            + #"([^"'\s,}]{8}[^"'\s,}]*)(["']?)"#,
+            "$1REDACTED_API_KEY$3")
         // Key name and separator, then the value; the lookahead skips an already-masked value.
         // A name is taken whole, from its first letter only: from each `token` in it, or with a
         // `\w*` before it, a long run of letters is read again and again (21 s for 8 KB).
-        add(#"((?:(?<!\w)(?=\w*?(?:token|private_key))\w++|\bpat)["']?\s*[:=]\s*["']?)"#
-            + #"(?!REDACTED)([^"'\s,}]{8,})(["']?)"#,
+        add(#"((?:(?<!\w)(?=\w*?(?:token|private_key))(?>[\w]+)|\bpat)["']?[\s]*[:=][\s]*["']?)"#
+            + #"(?!REDACTED)([^"'\s,}]{8}[^"'\s,}]*)(["']?)"#,
             "$1REDACTED_TOKEN$3")
-        add(#"(Authorization:\s*Basic\s+)[A-Za-z0-9+/=]{8,}"#, "$1REDACTED_BASIC_CREDENTIAL")
-        add(#"(webhook_url\s*[:=]\s*["']?)(https?://[^\s"',}]+)(["']?)"#,
+        add(#"(Authorization:[\s]*Basic[\s]+)[A-Za-z0-9+/=]{8}[A-Za-z0-9+/=]*"#,
+            "$1REDACTED_BASIC_CREDENTIAL")
+        add(#"(webhook_url[\s]*[:=][\s]*["']?)(https?://[^\s"',}]+)(["']?)"#,
             "$1REDACTED_WEBHOOK_URL$3")
         // An incoming-webhook URL is itself a posting credential, and the SECRET
         // IS THE PATH — the later hostname pass masks only scheme+host, which
@@ -796,9 +947,9 @@ final class DiagnosticRedactor {
         // Any other endpoint an operator configures: a bare `url` key holding an
         // https value. `\b` keeps this off `webhook_url`/`base_url` (no word
         // boundary after an underscore), so it lands on `notify.url` and peers.
-        add(#"(\burl\s*[:=]\s*["']?)(https?://[^\s"',}]+)(["']?)"#, "$1REDACTED_URL$3")
+        add(#"(\burl[\s]*[:=][\s]*["']?)(https?://[^\s"',}]+)(["']?)"#, "$1REDACTED_URL$3")
         // `output.timestamp_authority`, an address that can carry a token like the webhook's.
-        add(#"(\btimestamp_authority\s*[:=]\s*["']?)(https?://[^\s"',}]+)(["']?)"#,
+        add(#"(\btimestamp_authority[\s]*[:=][\s]*["']?)(https?://[^\s"',}]+)(["']?)"#,
             "$1REDACTED_URL$3")
         return patterns
     }
@@ -1343,12 +1494,9 @@ enum DiagnosticBundleService {
     /// characters. `multi` and `tick` are the labels with no profile part.
     static func hidingLegacyLabelProfiles(in text: String) -> String {
         let prefix = NSRegularExpression.escapedPattern(for: LaunchAgentWriter.labelPrefix)
-        guard let pattern = try? NSRegularExpression(
-            pattern: "(\(prefix)\\.)(?!(?:multi|tick)(?![A-Za-z0-9_%-]))[A-Za-z0-9_%-]+")
-        else { return text }
-        return pattern.stringByReplacingMatches(
-            in: text, range: NSRange(text.startIndex..., in: text),
-            withTemplate: "$1workspace-redacted")
+        let pattern = RedactionScan.compiled(
+            "(\(prefix)\\.)(?!(?:multi|tick)(?![A-Za-z0-9_%-]))[A-Za-z0-9_%-]+")
+        return RedactionScan.replacing(pattern, in: text, withTemplate: "$1workspace-redacted")
     }
 
     // MARK: - Collectors

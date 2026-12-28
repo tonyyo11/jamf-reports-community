@@ -446,7 +446,9 @@ final class RunHistoryTailRedactionTests: XCTestCase {
     private func logCutAfterBearer() -> Data {
         let limit = 5 * 1024 * 1024
         let kept = token + "\n"
-        let rest = String(repeating: "y", count: limit - kept.utf8.count - 4) + "\n"
+        // Words, since one long word behind a bearer token is taken for a token too.
+        let count = limit - kept.utf8.count - 4
+        let rest = String(repeating: "yyy ", count: count / 4 + 1).prefix(count) + "\n"
         return Data(("first line\nAuthorization: Bearer\n" + kept + rest).utf8)
     }
 

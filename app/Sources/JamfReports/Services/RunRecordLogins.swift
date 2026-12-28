@@ -107,9 +107,7 @@ struct RunRecordLogins: Sendable {
             options: .regularExpression)
         let start = marker?.upperBound ?? line.startIndex
         let rest = rules.reduce(String(line[start...])) { text, rule in
-            rule.expression.stringByReplacingMatches(
-                in: text, range: NSRange(text.startIndex..., in: text),
-                withTemplate: rule.placeholder)
+            RedactionScan.replacing(rule.expression, in: text, withTemplate: rule.placeholder)
         }
         return String(line[..<start]) + rest
     }
