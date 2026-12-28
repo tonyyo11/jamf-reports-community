@@ -209,9 +209,12 @@ finding `automation.background_item`:
 The finding's `severity` is `warn` and it does not change the exit status. A stuck item, a turned-off
 one and a record of the last background run that cannot be read all raise it. It is not raised when
 Login Items does not answer or `schedules.json` cannot be read; `jamf-reports schedules list` prints a
-`[warn] ticker:` line for those two. A command run from `Junco.app` can itself set the background
-item up again, and for ten minutes after that the finding is not raised, so run the check on a
-schedule rather than once.
+`[warn] ticker:` line for those two.
+
+Run the check on a schedule, and act when two runs at least ten minutes apart both report the finding.
+A run in the first minutes after a Mac starts or wakes can report it before the first scheduled wake,
+and a command run from `Junco.app` can set the background item up again, after which the finding is
+not raised for ten minutes.
 
 ## Updating
 
