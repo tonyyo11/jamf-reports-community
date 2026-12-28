@@ -16,7 +16,7 @@ in the repository, with example files ready to upload to Jamf Pro.
 | `AIPolicy` | String | absent | `off` turns every AI feature off; `onDevice` allows only on-device Apple models. Any other value reads as `off`. |
 | `checkForAppUpdates` | Boolean | `true` | Daily check for a newer stable release. |
 | `autoUpdateJamfCLI` | Boolean | `false` | Install jamf-cli updates at launch. |
-| `skipExpensiveCollections` | Boolean | `false` | Leave per-device commands out of collects the app runs while open. |
+| `skipExpensiveCollections` | Boolean | `false` | Leave per-device commands out of collects the app runs while open. Scheduled runs, and the app's catch-up and repair collects, do not read it. |
 | `workspacesRootPath` | String | `~/Jamf-Reports` | The folder that holds every workspace. Absolute path only. |
 | `defaultTrendRange` | String | `W4` | The range Overview and Trends open on. |
 | `groupSmallOSVersions` | Boolean | `true` | Show the six macOS versions with the most Macs, and the newest, on the version donuts, with the rest in one Other slice. |
