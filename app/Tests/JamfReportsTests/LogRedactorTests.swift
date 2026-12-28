@@ -477,24 +477,31 @@ final class LogRedactorTests: XCTestCase {
 }
 
 extension XCTestCase {
-    /// `read` on `start` and `count` of `unit`, in steps that double up to there. It fails at the
-    /// first step over `limit` and goes no further, so a search whose time grows with the square
-    /// of the length ends soon after the limit. The time is this thread's processor time, which
-    /// other work on the machine does not lengthen.
+    /// `read` on `start` and `count` of `unit`, in steps that double up to there. A step over
+    /// `limit` fails when it took more than 16 times as long as the one an eighth its length:
+    /// one reading takes 8 times as long, a search from each character 64 times. It goes no
+    /// further then, so such a search ends soon after the limit. A slow machine slows both steps
+    /// alike. The time is this thread's processor time, which other work on the machine does not
+    /// lengthen.
     func assertReadOnce(
         _ start: String, _ unit: String, count: Int, within limit: Duration,
         file: StaticString = #filePath, line: UInt = #line, _ read: (String) -> Void
     ) {
+        var earlier: [Duration] = []
         for halvings in (0...6).reversed() {
             let text = start + String(repeating: unit, count: count >> halvings)
             let started = clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID)
             read(text)
             let took = Duration.nanoseconds(
                 clock_gettime_nsec_np(CLOCK_THREAD_CPUTIME_ID) - started)
-            guard took < limit else {
+            let eighth = earlier.dropLast(2).last
+            guard took < limit || eighth.map({ took < $0 * 16 }) == true else {
                 return XCTFail(
-                    "\(took) for \(count >> halvings) of \(unit)", file: file, line: line)
+                    "\(took) for \(count >> halvings) of \(unit), "
+                        + "\(eighth.map { "\($0)" } ?? "no step") for an eighth of it",
+                    file: file, line: line)
             }
+            earlier.append(took)
         }
     }
 }
