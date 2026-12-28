@@ -17,6 +17,9 @@ jr_lsof_limit=30  # seconds without a line before the answer is given up on
 jr_ps() { /bin/ps -axo ucomm=; }
 jr_stage() { /usr/bin/mktemp -d "$1/junco.XXXXXX"; }
 
+# jr_id <path>: which item is there; the same before and after a move.
+jr_id() { /usr/bin/stat -f '%d:%i' "$1" 2>/dev/null; }
+
 # jr_verify_old <bundle> <team id>: intact, signed by Apple's chain for our team, and ours.
 jr_verify_old() {
   local requirement="identifier \"com.tonyyo.jamfreports\" and anchor apple generic"
@@ -27,7 +30,7 @@ jr_verify_old() {
 
 # jr_rename_old <target volume> <old app> <new app> <command link> <holding folder> <team id>
 jr_rename_old() {
-  local volume=$1 old=$2 new=$3 link=$4 holding=$5 team=$6 stage beside=0
+  local volume=$1 old=$2 new=$3 link=$4 holding=$5 team=$6 stage id beside=0
 
   [[ $volume == / ]] || { jr_log "not the startup volume, nothing to rename"; return 0; }
   jr_finish_earlier "$old" "$new" "$link" "$holding" "$team"
@@ -58,9 +61,9 @@ jr_rename_old() {
     jr_put_back "$stage/app" "$old" "not our app"
   elif (( beside )); then
     jr_remove_old "$stage/app" "$old" "$new" "$link"
-  elif ! /bin/mv -h "$stage/app" "$new"; then
+  elif ! { id=$(jr_id "$stage/app"); /bin/mv -h "$stage/app" "$new"; }; then
     jr_put_back "$stage/app" "$old" "could not rename"
-  elif [[ -e $new/app ]]; then
+  elif [[ -n $id && ! -L $new && $(jr_id "$new/app") == "$id" ]]; then
     jr_put_back "$new/app" "$old" "something appeared at ${new}"
   else
     jr_log "renamed ${old} to ${new}"
@@ -210,9 +213,10 @@ jr_leave_link() {
 
 # jr_put_back <held app> <old app> <why>: false when the app stays where it was.
 jr_put_back() {
+  local id=$(jr_id "$1")
   if [[ ! -e $2 && ! -L $2 ]] && /bin/mv -h "$1" "$2"; then
     # Something that took the old name between the look and the move has the app inside it.
-    if [[ -e $2/${1:t} ]]; then
+    if [[ -n $id && ! -L $2 && $(jr_id "$2/${1:t}") == "$id" ]]; then
       /bin/mv -h "$2/${1:t}" "$1"
       jr_log "$3, something appeared at $2, left in $1"
       return 1

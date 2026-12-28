@@ -784,6 +784,38 @@ check "a folder taking the old name: the app is at the new name" is_app "$new"
 check "a folder taking the old name: nothing is inside it" absent "$old/Junco.app"
 check "a folder taking the old name is logged" logged "something appeared at ${old}, left in"
 
+# Only what the script itself moved is moved back: the folder below stays where it is each time.
+with_folder() { mkdir -p "$1/app"; print -r -- keep > "$1/app/marker"; }
+
+fresh_root
+make_app "$old" com.example.other
+with_folder "$old"
+run
+check "only what was moved goes back, 1: the folder stays" test -f "$old/app/marker"
+check "only what was moved goes back, 1: nothing is held" holding_is_empty
+
+fresh_root
+make_app "$old"
+with_folder "$old"
+swap_for_link=1
+run
+swap_for_link=0
+check "only what was moved goes back, 2: the folder stays" test -f "$root/real.app/app/marker"
+check "only what was moved goes back, 2: nothing is held" holding_is_empty
+
+fresh_root
+make_app "$old"
+with_folder "$root/other"
+function /bin/mv {
+  command /bin/mv "$@" || return
+  [[ ${argv[-1]} == $new ]] || return 0
+  command /bin/mv "$new" "$root/aside" && command /bin/ln -s "$root/other" "$new"
+}
+run
+unfunction /bin/mv
+check "only what was moved goes back, 3: the folder stays" test -f "$root/other/app/marker"
+check "only what was moved goes back, 3: nothing is held" holding_is_empty
+
 renamed_then_restarted
 function /bin/ln { return 1; }
 run
