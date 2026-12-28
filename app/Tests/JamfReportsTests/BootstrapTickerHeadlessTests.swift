@@ -72,7 +72,7 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
         addTeardownBlock { registrar.release() }
         let began = ContinuousClock.now
 
-        let text = TickerWakeCheck.text(registrar: registrar, waitingUpTo: 1)
+        let text = TickerWakeCheck.reading(registrar: registrar, waitingUpTo: 1).line
 
         XCTAssertLessThan(began.duration(to: .now), .seconds(LoginItemsCall.limit - 5), "the read is bounded")
         XCTAssertEqual(text, "[warn] ticker: Login Items did not answer in 1 s")
@@ -86,20 +86,20 @@ final class BootstrapTickerHeadlessTests: XCTestCase {
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
         addTeardownBlock { try? FileManager.default.removeItem(at: url) }
 
-        let text = TickerWakeCheck.text(
+        let text = TickerWakeCheck.reading(
             registrar: StubTickerRegistrar(status: .enabled), storeURL: url, blocked: nil,
-            policy: AutomationPolicy())
+            policy: AutomationPolicy()).line
 
         XCTAssertTrue(
             text.hasPrefix("[warn] ticker: enabled; schedules.json is not a regular file"), text)
     }
 
     func testTheWakeCheckLineStillReportsAStatusThatAnswers() {
-        let text = TickerWakeCheck.text(
+        let text = TickerWakeCheck.reading(
             registrar: StubTickerRegistrar(status: .enabled), waitingUpTo: 5, state: TickState(),
             storeURL: FileManager.default.temporaryDirectory
                 .appendingPathComponent("jrc-no-store-\(UUID().uuidString).json"),
-            blocked: nil, policy: AutomationPolicy())
+            blocked: nil, policy: AutomationPolicy()).line
 
         XCTAssertTrue(text.hasPrefix("ticker: enabled"), text)
     }

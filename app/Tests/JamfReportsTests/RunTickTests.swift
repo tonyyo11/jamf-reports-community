@@ -666,9 +666,9 @@ final class RunTickTests: XCTestCase {
         func text(managed: Bool) -> String {
             var policy = AutomationPolicy()
             policy.isManaged = managed
-            return TickerWakeCheck.text(
+            return TickerWakeCheck.reading(
                 registrar: StubTickerRegistrar(status: .enabled), state: state, storeURL: url,
-                blocked: nil, now: now, policy: policy)
+                blocked: nil, now: now, policy: policy).line
         }
         XCTAssertEqual(text(managed: false), "ticker: enabled", "no schedule, nothing needs it")
         XCTAssertTrue(text(managed: true).hasPrefix("[warn]"), "managed automation needs it")
