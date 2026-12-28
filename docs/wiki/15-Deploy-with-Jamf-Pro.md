@@ -198,6 +198,18 @@ In the app:
 - When automation is on and the background item is off, the app shows **Background item
   disabled** with an **Open Login Items** button.
 
+To find Macs whose scheduled runs have stopped, run this from a management script as the signed-in
+user (the command refuses to run as root, and the background item is per user), and look for the
+finding `automation.background_item`:
+
+```bash
+/Applications/Junco.app/Contents/MacOS/Junco check --profile <profile> --json
+```
+
+The finding's `severity` is `warn` and it does not change the exit status. A stuck item and a
+turned-off one both raise it. It is not raised when Login Items does not answer or `schedules.json`
+cannot be read; `jamf-reports schedules list` prints a `[warn] ticker:` line for those two.
+
 ## Updating
 
 - **Jamf Reports:** upload the new `.pkg`, replace it in the policy, and flush the policy's
@@ -217,12 +229,13 @@ back on purpose goes too. Retire or re-scope the policy, patch title or
 anything else that still installs 2.12.0, before or together with the 3.0 deployment.
 
 **A Mac where the install left no link.** If the installer log says
-`junco-rename: no link left` and nothing is at `/Applications/JamfReports.app`, install the package
-again before you restart the Mac, then check that `/Applications/JamfReports.app` is a link that
-leads to `Junco.app`: `ls -l` on it ends with `-> Junco.app`. The install can succeed without making
-the link. If it is not there, read the installer log for a `junco-rename: no link left` line, then
-open `Junco.app` and restart the Mac. Do the same if the Mac had already been restarted. Opening
-`Junco.app` alone is not always enough.
+`junco-rename: no link left, moved back to /Applications/JamfReports.app`, the old app is where it
+was and its scheduled runs go on; both apps are installed, and the next 3.0 package install tries
+again. If the line ends `left in /Applications/Junco.app`, nothing is at the old name: install the
+package again before you restart the Mac, then check that `/Applications/JamfReports.app` is a link
+that leads to `Junco.app` (`ls -l` on it ends with `-> Junco.app`). The install can succeed without
+making the link. If it is not there, or the Mac has already been restarted, open `Junco.app` and
+then restart the Mac. Opening `Junco.app` alone is not always enough.
 
 **A Mac that has both apps.** A 2.12.0 reinstall leaves both, and so does dragging `Junco.app`
 in beside the old app. A 3.0 package installed on such a Mac removes the old copy and leaves a
@@ -242,6 +255,10 @@ app=/Applications/JamfReports.app
 if [[ -d $app && ! -L $app ]]; then echo "<result>old copy</result>"
 else echo "<result>none</result>"; fi
 ```
+
+**Leave the link until each account has opened Junco once.** Do not remove
+`/Applications/JamfReports.app` by hand or from a script before then: scheduled runs stop, and
+nothing says so until Junco is opened. Open it, then restart the Mac.
 
 **Removing the old copy stops scheduled runs unless a link is left at the old name.** The script
 below leaves one, and scheduled runs then go on from `Junco.app`, before and after a restart, with
