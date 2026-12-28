@@ -69,11 +69,14 @@ jr_rename_old() {
     # stays, so a later install makes the link.
     if jr_leave_link "$old" "$new"; then
       jr_repoint "$link" "$old" "$new"
-    else
+    elif [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team"; then
       jr_put_back "$new" "$old" "no link left" || { jr_repoint "$link" "$old" "$new"; return 0; }
+    else
+      jr_log "no longer our app at ${new}, left"
+      return 0
     fi
   fi
-  /bin/rmdir "$stage" 2>/dev/null
+  /bin/rmdir "$stage" 2>/dev/null || jr_log "the holding folder is left: ${stage}"
   return 0
 }
 
@@ -189,7 +192,7 @@ jr_finish_earlier() {
       jr_log "an earlier run's holding folder is left: ${stage}"
       continue
     fi
-    /bin/rmdir "$stage" 2>/dev/null
+    /bin/rmdir "$stage" 2>/dev/null || jr_log "the holding folder is left: ${stage}"
     return 0
   done
 }
@@ -208,6 +211,12 @@ jr_leave_link() {
 # jr_put_back <held app> <old app> <why>: false when the app stays where it was.
 jr_put_back() {
   if [[ ! -e $2 && ! -L $2 ]] && /bin/mv -h "$1" "$2"; then
+    # Something that took the old name between the look and the move has the app inside it.
+    if [[ -e $2/${1:t} ]]; then
+      /bin/mv -h "$2/${1:t}" "$1"
+      jr_log "$3, something appeared at $2, left in $1"
+      return 1
+    fi
     jr_log "$3, moved back to $2"
   else
     jr_log "$3, left in $1"

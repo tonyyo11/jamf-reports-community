@@ -722,7 +722,8 @@ fresh_root
 make_app "$old"
 print -r -- mine > "$old/marker"
 ln -s "$old/Contents/MacOS/JamfReports" "$link"
-function /bin/ln { return 1; }
+# Only the link at the old name fails, so a re-point of the command link would still happen.
+function /bin/ln { [[ ${argv[-1]} == $old ]] && return 1; command /bin/ln "$@"; }
 run
 unfunction /bin/ln
 check "a rename with no link: the old app is back" is_app "$old"
@@ -755,6 +756,33 @@ check "two links that fail: the holding folder is kept" holding_is_kept
 run
 check "a third install makes the link" is_link_to "$old" Junco.app
 check "a third install: nothing is left held" holding_is_empty
+
+# Something else takes the new name before the move back: it stays where it is.
+for swapped in folder link; do
+  fresh_root
+  make_app "$old"
+  function /bin/ln {
+    [[ ${argv[-1]} == $old ]] || { command /bin/ln "$@"; return; }
+    /bin/mv "$new" "$root/aside"
+    if [[ $swapped == folder ]]; then mkdir "$new"; else command /bin/ln -s "$root/aside" "$new"; fi
+    return 1
+  }
+  run
+  unfunction /bin/ln
+  check "a ${swapped} at the new name is not moved to the old one" absent "$old"
+  check "a ${swapped} at the new name is logged" logged "no longer our app at ${new}, left"
+done
+
+# A folder takes the old name between the look and the move back: the app returns to the new one.
+fresh_root
+make_app "$old"
+function /bin/ln { [[ ${argv[-1]} == $old ]] && return 1; command /bin/ln "$@"; }
+function /bin/mv { [[ ${argv[-1]} == $old ]] && mkdir "$old"; command /bin/mv "$@"; }
+run
+unfunction /bin/ln /bin/mv
+check "a folder taking the old name: the app is at the new name" is_app "$new"
+check "a folder taking the old name: nothing is inside it" absent "$old/Junco.app"
+check "a folder taking the old name is logged" logged "something appeared at ${old}, left in"
 
 renamed_then_restarted
 function /bin/ln { return 1; }
