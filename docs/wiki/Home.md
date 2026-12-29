@@ -1,6 +1,6 @@
 # jamf-reports-community
 
-Fleet reporting for Jamf Pro and Jamf School — a native macOS app. This wiki is the full
+Fleet Reporting for the Jamf Platform — a native macOS app. This wiki is the full
 setup and operating guide; the [README](https://github.com/tonyyo11/jamf-reports-community)
 is the short overview.
 
