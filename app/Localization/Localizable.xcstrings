@@ -58167,6 +58167,46 @@
         }
       }
     },
+    "Commands copied from this app begin with junco, which was not installed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aus dieser App kopierte Befehle beginnen mit junco, das nicht installiert wurde."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los comandos que se copian desde esta app empiezan por junco, que no se ha instalado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les commandes copiées depuis cette app commencent par junco, qui n’a pas été installé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I comandi copiati da questa app iniziano con junco, che non è stato installato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このアプリからコピーするコマンドはjuncoで始まりますが、それはインストールされませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os comandos copiados deste app começam com junco, que não foi instalado."
+          }
+        }
+      }
+    },
     "Comments inside the blocks this screen edits are not kept. A copy of the file as it was is at %@." : {
       "localizations" : {
         "de" : {

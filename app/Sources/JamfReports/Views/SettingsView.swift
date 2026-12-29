@@ -1404,6 +1404,26 @@ struct SidebarVisibilityCard: View {
     ])))
 }
 
+#Preview("Settings: command-line tool, junco not installed") {
+    pagePreview(SettingsView(cliReport: CLIInstaller.report([
+        CLIInstaller.LinkResult(
+            name: "junco",
+            outcome: .failed(reason: "could not create /usr/local/bin/junco: read-only")),
+        CLIInstaller.LinkResult(
+            name: "jamf-reports", outcome: .installed(path: "/usr/local/bin/jamf-reports"))
+    ])))
+}
+
+#Preview("Settings: command-line tool, another junco first") {
+    pagePreview(SettingsView(cliReport: CLIInstaller.report([
+        CLIInstaller.LinkResult(
+            name: "junco", outcome: .installed(path: "/usr/local/bin/junco"),
+            shadow: "/opt/homebrew/bin/junco"),
+        CLIInstaller.LinkResult(
+            name: "jamf-reports", outcome: .installed(path: "/usr/local/bin/jamf-reports"))
+    ])))
+}
+
 #Preview("Settings: token line, server not reached") {
     TokenStatusLine(status: .unreachable(profile: "example"), now: Date())
         .padding(20)

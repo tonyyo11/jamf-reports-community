@@ -332,7 +332,60 @@ final class CLIInstallerTests: XCTestCase {
             result("jamf-reports", .installed(path: "/usr/local/bin/jamf-reports")),
         ])
         XCTAssertTrue(one.message.contains("Couldn't install: no room"), one.message)
-        XCTAssertFalse(one.message.contains(copied), "nothing else is at junco: \(one.message)")
+        XCTAssertFalse(one.message.contains("that other tool"), one.message)
+    }
+
+    func testAJuncoThatFailsBesideTheOtherNameIsSaidForEach() {
+        let old = "/usr/local/bin/jamf-reports", why = "could not create /usr/local/bin/junco: no"
+        let worked: [CLIInstaller.Outcome] = [
+            .installed(path: old), .alreadyInstalled(path: old),
+        ]
+        for outcome in worked {
+            let message = CLIInstaller.report([
+                result("junco", .failed(reason: why)), result("jamf-reports", outcome),
+            ]).message
+            XCTAssertTrue(message.contains("jamf-reports"), message)
+            XCTAssertTrue(message.contains("Couldn't install: \(why)"), message)
+            XCTAssertTrue(message.contains("\(copied), which was not installed."), message)
+        }
+
+        let neither = CLIInstaller.report([
+            result("junco", .failed(reason: why)),
+            result("jamf-reports", .failed(reason: "no room")),
+        ]).message
+        XCTAssertFalse(neither.contains(copied), neither)
+
+        let oldFailed = CLIInstaller.report([
+            result("junco", .installed(path: "/usr/local/bin/junco")),
+            result("jamf-reports", .failed(reason: "no room")),
+        ]).message
+        XCTAssertFalse(oldFailed.contains(copied), oldFailed)
+    }
+
+    func testTheHintNeverNamesACommandAnotherToolAnswers() {
+        let junco = "/usr/local/bin/junco", old = "/usr/local/bin/jamf-reports"
+        func message(juncoShadow: String?, oldShadow: String?, already: Bool = false) -> String {
+            CLIInstaller.report([
+                result(
+                    "junco",
+                    already ? .alreadyInstalled(path: junco) : .installed(path: junco),
+                    shadow: juncoShadow),
+                result("jamf-reports", .installed(path: old), shadow: oldShadow),
+            ]).message
+        }
+        for already in [false, true] {
+            let shadowed = message(
+                juncoShadow: "/opt/x/junco", oldShadow: nil, already: already)
+            XCTAssertTrue(shadowed.contains("run `jamf-reports --help`. (\(old))"), shadowed)
+            XCTAssertFalse(shadowed.contains("run `junco --help`"), shadowed)
+        }
+        let both = message(juncoShadow: "/opt/x/junco", oldShadow: "/opt/x/jamf-reports")
+        XCTAssertTrue(both.contains("run `\(junco) --help`"), both)
+        XCTAssertFalse(both.contains("run `junco --help`"), both)
+        XCTAssertFalse(both.contains("run `jamf-reports --help`"), both)
+
+        let oldOnly = message(juncoShadow: nil, oldShadow: "/opt/x/jamf-reports")
+        XCTAssertTrue(oldOnly.contains("run `junco --help`. (\(junco))"), oldOnly)
     }
 
     func testAnEarlierToolIsNamedForItsOwnName() {

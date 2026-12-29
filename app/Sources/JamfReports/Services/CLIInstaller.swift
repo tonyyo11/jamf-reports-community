@@ -316,22 +316,26 @@ extension CLIInstaller {
     /// Said once, naming the first name that worked.
     private static func success(_ results: [LinkResult]) -> String? {
         var installed = false
-        var first: (name: String, path: String)?
+        var worked: [(name: String, path: String, shadowed: Bool)] = []
         for result in results {
             switch result.outcome {
             case let .installed(path):
                 installed = true
-                first = first ?? (result.name, path)
+                worked.append((result.name, path, result.shadow != nil))
             case let .alreadyInstalled(path):
-                first = first ?? (result.name, path)
+                worked.append((result.name, path, result.shadow != nil))
             case .manual, .failed, .leftAlone:
                 break
             }
         }
-        guard let first else { return nil }
-        return installed
-            ? L("Installed — open a new Terminal and run `\(first.name) --help`. (\(first.path))")
-            : L("Already installed at \(first.path).")
+        guard let first = worked.first else { return nil }
+        guard installed else { return L("Already installed at \(first.path).") }
+        // The command shown to try is never one that another tool answers first: the next name,
+        // or else the link by its full path.
+        let clear = worked.first { !$0.shadowed }
+        let command = clear?.name ?? first.path
+        let path = clear?.path ?? first.path
+        return L("Installed — open a new Terminal and run `\(command) --help`. (\(path))")
     }
 
     private static func refusal(_ result: LinkResult) -> String? {
@@ -365,16 +369,17 @@ extension CLIInstaller {
     }
 
     /// The app's screens give commands that begin with `junco`: said when that would start
-    /// something else.
+    /// something else, or when only the other name was installed.
     private static func copiedCommandNote(_ results: [LinkResult]) -> String? {
-        let taken = results.contains { result in
-            guard result.name == ProductName.command else { return false }
-            if case .leftAlone = result.outcome { return true }
-            return result.shadow != nil || result.fileAtName
-        }
-        return taken ? L("""
+        guard let junco = results.first(where: { $0.name == ProductName.command })
+        else { return nil }
+        let other = L("""
             Commands copied from this app begin with junco, so they would start that other tool, \
             not this app.
-            """) : nil
+            """)
+        if case .leftAlone = junco.outcome { return other }
+        if junco.shadow != nil || junco.fileAtName { return other }
+        guard case .failed = junco.outcome, success(results) != nil else { return nil }
+        return L("Commands copied from this app begin with junco, which was not installed.")
     }
 }
