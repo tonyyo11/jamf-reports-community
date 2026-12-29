@@ -328,6 +328,9 @@ expect "build-app.sh names Junco as CFBundleExecutable" yes "$(
   grep -A1 -F '<key>CFBundleExecutable</key>' "${APP_DIR}/build-app.sh" \
     | grep -qF '<string>Junco</string>' && echo yes || echo no)"
 
+# With --known-bad this check must fail: a run that passes with it has stopped checking.
+[[ "${1:-}" == --known-bad ]] && expect "known bad case (--known-bad)" 0 1
+
 # --- Summary -------------------------------------------------------------------
 total=$((passed + failed))
 if (( failed > 0 )); then

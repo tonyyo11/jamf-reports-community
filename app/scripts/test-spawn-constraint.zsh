@@ -136,5 +136,8 @@ expect "the other copy holds a file for the link" "yes" \
   "$([ -f "$deref" ] && [ ! -L "$deref" ] && echo yes || echo no)"
 expect "seal of a copy with the link turned into a file" "1" "$(seal "${work}/Deref.app")"
 
+# With --known-bad this check must fail: a run that passes with it has stopped checking.
+[[ "${1:-}" == --known-bad ]] && expect "known bad case (--known-bad)" 0 1
+
 printf '%d passed, %d failed\n' "$passed" "$failed"
 (( failed == 0 ))

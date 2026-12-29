@@ -124,6 +124,27 @@ jobs:
         timeout-minutes: 5
         run: zsh app/scripts/test-preinstall.zsh
 
+      # Each self-test has one case that must fail, behind --known-bad: a self-test that passes
+      # with it on has stopped running its checks. All of them run on macOS.
+      - name: Test that each script self-test can fail
+        if: matrix.os == 'macos-15'
+        timeout-minutes: 5
+        shell: zsh {0}
+        run: |
+          failed=0
+          for f in app/scripts/test-*.zsh; do
+            out=$(zsh "$f" --known-bad 2>&1)
+            rc=$?
+            if (( rc != 0 )) && print -r -- "$out" | grep -qE '^FAIL:? +known bad case'; then
+              print "ok   $f --known-bad exited $rc"
+            else
+              print "::error::$f --known-bad exited $rc without failing its known bad case"
+              print -r -- "$out" | tail -n 20
+              failed=1
+            fi
+          done
+          exit $failed
+
       # The damaged-workspace journey table runs the built CLI on staged workspaces (cached
       # snapshots only: no jamf-cli, no network) and checks each run's exit code, files and log.
       # The binary is the one the build step just made.
