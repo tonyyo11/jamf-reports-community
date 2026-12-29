@@ -79383,7 +79383,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Chaque jour ouvré à %@"
+            "value" : "Du lundi au vendredi à %@"
           }
         },
         "it" : {
@@ -114346,7 +114346,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucune donnée collectée ne se situe dans cette période : il n’y a rien à signaler."
+            "value" : "Aucune donnée collectée ne se situe dans cette période : il n’y a rien à inclure dans le rapport."
           }
         },
         "it" : {
@@ -171994,7 +171994,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La dernière sauvegarde n’a pas de partie Jamf Pro : elle a été ignorée. L’Historique des exécutions en donne la raison ; Diff compare les sauvegardes Jamf Pro et ignore celle-ci."
+            "value" : "La dernière sauvegarde n’a pas de partie Jamf Pro : elle a été ignorée. L’Historique des exécutions en donne la raison ; la comparaison porte sur les sauvegardes Jamf Pro et ignore celle-ci."
           }
         },
         "it" : {
@@ -172034,7 +172034,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La dernière sauvegarde n’a pas de partie Jamf Pro : elle a été ignorée. manifest.json, dans le dossier de la sauvegarde, en donne la raison ; Diff compare les sauvegardes Jamf Pro et ignore celle-ci."
+            "value" : "La dernière sauvegarde n’a pas de partie Jamf Pro : elle a été ignorée. manifest.json, dans le dossier de la sauvegarde, en donne la raison ; la comparaison porte sur les sauvegardes Jamf Pro et ignore celle-ci."
           }
         },
         "it" : {
@@ -172234,7 +172234,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La partie Jamf Pro de la dernière sauvegarde a échoué ; elle ne contient donc que ce que Jamf Protect a exporté. L’Historique des exécutions indique l’erreur ; Diff compare les sauvegardes Jamf Pro et ignore celle-ci."
+            "value" : "La partie Jamf Pro de la dernière sauvegarde a échoué ; elle ne contient donc que ce que Jamf Protect a exporté. L’Historique des exécutions indique l’erreur ; la comparaison porte sur les sauvegardes Jamf Pro et ignore celle-ci."
           }
         },
         "it" : {
@@ -172274,7 +172274,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La partie Jamf Pro de la dernière sauvegarde a échoué ; elle ne contient donc que ce que Jamf Protect a exporté. L’erreur s’est affichée sous « Sortie de la sauvegarde » ; si elle n’y est plus, réessayez avec « Nouvelle sauvegarde ». Diff compare les sauvegardes Jamf Pro et ignore celle-ci."
+            "value" : "La partie Jamf Pro de la dernière sauvegarde a échoué ; elle ne contient donc que ce que Jamf Protect a exporté. L’erreur s’est affichée sous « Sortie de la sauvegarde » ; si elle n’y est plus, réessayez avec « Nouvelle sauvegarde ». La comparaison porte sur les sauvegardes Jamf Pro et ignore celle-ci."
           }
         },
         "it" : {
