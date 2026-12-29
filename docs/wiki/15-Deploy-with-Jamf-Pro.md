@@ -293,7 +293,7 @@ nobody opening it. Without the link they stop: the scheduled start fails, and a 
 not bring them back. Each person then opens `Junco.app` and restarts the Mac (seen on macOS 26).
 
 The app removes the link when an administrator who has had scheduled runs set up opens it, or
-runs a `jamf-reports` command other than `verify`, help and `--version` from the new path. Either
+runs a `junco` or `jamf-reports` command other than `verify`, help and `--version` from the new path. Either
 one moves only that account's background item. So it keeps the link where another account
 has used the app (its home holds a `Jamf-Reports` folder), where a home folder cannot be looked
 into, or where a configuration profile sets the workspace folder and there is a second account. An

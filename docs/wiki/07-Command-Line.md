@@ -1,6 +1,7 @@
 # Command Line
 
-The app ships an included `jamf-reports` command-line interface. It is the same
+The app ships an included command-line interface, `junco` (also `jamf-reports` until
+4.0; the examples below that use that name work with either). It is the same
 binary as the GUI — when you run it with a recognized subcommand it executes
 headlessly; with no arguments it opens the app. An unknown first word (one not
 starting with `-`) prints an error and exits non-zero; a flag the system adds
@@ -10,10 +11,12 @@ output matches what the app produces.
 Use it to script report generation, collect snapshots on a schedule of your own,
 or wire report generation into other automation.
 
-## Installing the `jamf-reports` command
+## Installing the `junco` command
 
 Open **Settings → Command-line tool → Install command-line tool**. The app links
-itself into `/usr/local/bin/jamf-reports` (on the default `PATH`).
+itself into `/usr/local/bin/junco` and `/usr/local/bin/jamf-reports` (on the default
+`PATH`). Each name is handled on its own, so one that belongs to another tool is left
+alone and the other is still made.
 
 The app must be in `/Applications`, because every account on the Mac runs what that name points at.
 From anywhere else the button makes no link and shows no command, and says to move `Junco.app`
@@ -21,21 +24,22 @@ there first. On a Mac that several people use, or one under management, install 
 package before installing the command.
 
 The app never uses administrator rights. If `/usr/local/bin` isn't writable by
-your account, the button shows the exact command to run yourself, for example:
+your account, the button shows the exact command to run yourself, one line with a part
+for each name, for example:
 
 ```sh
-sudo mkdir -p '/usr/local/bin' && sudo ln -sn '/Applications/Junco.app/Contents/MacOS/Junco' '/usr/local/bin/jamf-reports'
+sudo mkdir -p '/usr/local/bin' && sudo ln -sn '/Applications/Junco.app/Contents/MacOS/Junco' '/usr/local/bin/junco'; sudo mkdir -p '/usr/local/bin' && sudo ln -sn '/Applications/Junco.app/Contents/MacOS/Junco' '/usr/local/bin/jamf-reports'
 ```
 
-The app replaces only a link of its own. Anything else at that name is left alone,
-and the app says so. It also says when another `jamf-reports` may run instead of the
-new link: it looks in `/opt/homebrew/bin`, `/opt/homebrew/sbin`, `~/.local/bin` and
+The app replaces only a link of its own. Anything else at either name is left alone,
+and the app says so. It also says when another `junco` or `jamf-reports` may run instead of
+the new link: it looks in `/opt/homebrew/bin`, `/opt/homebrew/sbin`, `~/.local/bin` and
 `~/bin`, which shell setups often put ahead, then along the system path.
 
 Open a new Terminal window afterward so the updated `PATH` takes effect, then:
 
 ```sh
-jamf-reports --help
+junco --help
 ```
 
 ## Commands
@@ -433,7 +437,7 @@ catch-up, and covers it with the dead-man switch.
 
 The background item is registered when something is scheduled: **Manage automation** is
 on, or a hand-built schedule exists. Launching the app from its bundle registers or
-unregisters it to match; a `jamf-reports` command only ever registers it, as noted above.
+unregisters it to match; a `junco` or `jamf-reports` command only ever registers it, as noted above.
 If the CLI was installed as a symlink, confirm under **Login Items › Allow in the
 Background** that the app is listed (on a Mac that ran 2.12 it may be listed as JamfReports).
 
