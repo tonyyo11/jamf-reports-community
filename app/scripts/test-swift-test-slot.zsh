@@ -400,5 +400,8 @@ mkdir -m 755 "${tmp}/open-slots"
 expect "a slot folder this user owns ends up private" "700 700" \
   "$(stat -f %Lp "${tmp}/open-slots") $(stat -f %Lp "${tmp}/fresh-slots")"
 
+# With --known-bad this check must fail: a run that passes with it has stopped checking.
+[[ "${1:-}" == --known-bad ]] && expect "known bad case (--known-bad)" 0 1
+
 printf '%d passed, %d failed\n' "${passed}" "${failed}"
 ((failed == 0))

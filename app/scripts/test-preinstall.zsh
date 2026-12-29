@@ -63,8 +63,12 @@ make_app() {  # <path> [identifier] [team]
   print -r -- app > "$1/Contents/MacOS/JamfReports"
 }
 
+# Every fake root is made in one folder, which goes when the script ends.
+roots=$(mktemp -d "${TMPDIR:-/tmp}/preinstall.XXXXXX") || exit 1
+trap 'rm -rf "$roots"' EXIT
+
 fresh_root() {
-  root=$(mktemp -d "${TMPDIR:-/tmp}/preinstall.XXXXXX") || exit 1
+  root=$(mktemp -d "$roots/root.XXXXXX") || exit 1
   mkdir -p "$root/Applications" "$root/bin" "$root/holding"
   old="$root/Applications/JamfReports.app"
   new="$root/Applications/Junco.app"
@@ -1139,6 +1143,9 @@ cp "${HERE}/pkg-scripts/preinstall" "$root/preinstall"
 zsh -f "$root/preinstall" pkg /Applications / > "$root/log" 2>&1
 check "a missing library: the script exits 0" test $? -eq 0
 check "a missing library is logged" logged "library missing"
+
+# With --known-bad this check must fail: a run that passes with it has stopped checking.
+[[ "${1:-}" == --known-bad ]] && check "known bad case (--known-bad)" false
 
 if (( failures )); then
   print -r -- "test-preinstall: ${failures} failed"

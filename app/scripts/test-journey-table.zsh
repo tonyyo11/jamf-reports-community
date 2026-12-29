@@ -337,6 +337,9 @@ row_P() { jt_new P; jt_run exit3; expect_workbook; expect_exit 0; expect_log "ne
 [[ ${rc} == 0 && "${out}" == *"xfail P"* ]]
 check "a known-red row's stated failures match in any order" $?
 
+# With --known-bad this check must fail: a run that passes with it has stopped checking.
+[[ "${1:-}" == --known-bad ]] && check "known bad case (--known-bad)" 1
+
 trash "${work}" 2>/dev/null
 ((failures == 0)) && print "journey table self-test: all cases held" || print "journey table self-test: ${failures} failed"
 ((failures == 0))
