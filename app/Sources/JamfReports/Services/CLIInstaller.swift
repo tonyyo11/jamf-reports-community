@@ -316,14 +316,14 @@ extension CLIInstaller {
     /// Said once, naming the first name that worked.
     private static func success(_ results: [LinkResult]) -> String? {
         var installed = false
-        var worked: [(name: String, path: String, shadowed: Bool)] = []
+        var worked: [(link: LinkResult, path: String)] = []
         for result in results {
             switch result.outcome {
             case let .installed(path):
                 installed = true
-                worked.append((result.name, path, result.shadow != nil))
+                worked.append((result, path))
             case let .alreadyInstalled(path):
-                worked.append((result.name, path, result.shadow != nil))
+                worked.append((result, path))
             case .manual, .failed, .leftAlone:
                 break
             }
@@ -332,8 +332,8 @@ extension CLIInstaller {
         guard installed else { return L("Already installed at \(first.path).") }
         // The command shown to try is never one that another tool answers first: the next name,
         // or else the link by its full path.
-        let clear = worked.first { !$0.shadowed }
-        let command = clear?.name ?? first.path
+        let clear = worked.first { $0.link.shadow == nil }
+        let command = clear?.link.name ?? first.path
         let path = clear?.path ?? first.path
         return L("Installed — open a new Terminal and run `\(command) --help`. (\(path))")
     }

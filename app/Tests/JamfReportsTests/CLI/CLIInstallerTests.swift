@@ -335,7 +335,7 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertFalse(one.message.contains("that other tool"), one.message)
     }
 
-    func testAJuncoThatFailsBesideTheOtherNameIsSaidForEach() {
+    func testAFailedNameBesideTheOtherOneIsSaidForEach() {
         let old = "/usr/local/bin/jamf-reports", why = "could not create /usr/local/bin/junco: no"
         let worked: [CLIInstaller.Outcome] = [
             .installed(path: old), .alreadyInstalled(path: old),
