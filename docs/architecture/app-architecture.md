@@ -657,5 +657,5 @@ annotation.
 
 `school-check` is first-class; School feedback comes through GitHub issues.
 `school-scaffold` was removed after 2.8.0: the `school_columns` block it wrote had
-no reader. Install the `jamf-reports` symlink via `CLIInstaller` (Settings →
+no reader. Install the `junco` and `jamf-reports` symlinks via `CLIInstaller` (Settings →
 "Command-line tool"). User guide: `docs/wiki/07-Command-Line.md`.
