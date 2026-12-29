@@ -953,3 +953,56 @@ row_N1() {
   expect_log 'junco check --profile'
   expect_no_log 'jamf-reports (check|generate) '
 }
+
+jt_row N2 "started as junco, the School, shared-workspace and HTML pointers say junco"
+row_N2() {
+  jt_new N2
+  jt_stage_base
+  ln -s -- "${JT_BIN}" "${ROW_ROOT}/junco"
+  local JT_BIN="${ROW_ROOT}/junco"
+  jt_run school-check --profile "${JT_PROFILE}"
+  expect_exit 1
+  expect_log '`junco check` instead'
+  jt_run treat-as-shared --profile "${JT_PROFILE}"
+  expect_exit 0
+  expect_log 'run junco treat-as-shared --undo'
+  printf '\xff\xfe' >"${WS}/config.yaml"
+  jt_run treat-as-shared --profile "${JT_PROFILE}"
+  expect_exit 1
+  expect_log '`junco check --profile'
+  jt_config "${JT_SCHOOL_CONFIG}"
+  jt_run html --profile "${JT_PROFILE}"
+  expect_exit_not 0
+  expect_log 'use `junco generate`'
+  # Stopping looks at config.yaml only where there is a pin.
+  jt_config "output:\n  timestamp_outputs: false"
+  jt_run treat-as-shared --profile "${JT_PROFILE}" --apply
+  expect_exit 0
+  printf '\xff\xfe' >"${WS}/config.yaml"
+  jt_run treat-as-shared --profile "${JT_PROFILE}" --undo
+  expect_exit 1
+  expect_log '`junco check --profile'
+}
+
+# The bundle's own version shows that the run started over from inside the app. Its program is
+# not named junco, so that only the name the run was started by can say so.
+jt_row N3 "through a link into an app bundle, the name junco is kept when the run starts over"
+row_N3() {
+  jt_new N3
+  local contents="${ROW_ROOT}/Probe.app/Contents"
+  mkdir -p -- "${contents}/MacOS"
+  ln -- "${JT_BIN}" "${contents}/MacOS/Probe" || { jt_skip "no hard link to the binary"; return }
+  print -r -- '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
+<key>CFBundleIdentifier</key><string>test.junco.journey</string>
+<key>CFBundleExecutable</key><string>Probe</string>
+<key>CFBundleShortVersionString</key><string>9.9.9</string>
+</dict></plist>' >"${contents}/Info.plist"
+  ln -s -- "${contents}/MacOS/Probe" "${ROW_ROOT}/junco"
+  local JT_BIN="${ROW_ROOT}/junco"
+  jt_run --version
+  expect_exit 0
+  expect_log '^9\.9\.9'
+  jt_run --help
+  expect_exit 0
+  expect_log '^USAGE: junco '
+}
