@@ -239,6 +239,28 @@ enum CLIInstaller {
          systemSearchPath(etc: etc)].joined(separator: ":")
     }
 
+    /// The search path a login shell starts with: `/etc/paths`, then `/etc/paths.d/*` in name
+    /// order (what `path_helper` reads). An app launched from Finder has a shorter one and cannot
+    /// see what a shell profile adds, so a tool put on the path there is not found.
+    static func systemSearchPath(etc: String = "/etc") -> String {
+        func entries(_ file: URL) -> [String] {
+            let data = (try? BoundedFile.read(file, limit: 1 << 16)) ?? Data()
+            return String(decoding: data, as: UTF8.self)
+                .split(whereSeparator: \.isNewline)
+                .map { $0.trimmingCharacters(in: .whitespaces) }
+                .filter { !$0.isEmpty }
+        }
+        let root = URL(fileURLWithPath: etc, isDirectory: true)
+        let listed = FileManager.snapshotFolderEntries(in: root.appendingPathComponent("paths.d"))
+        let dropIns = (listed ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
+        return dropIns.reduce(entries(root.appendingPathComponent("paths"))) { $0 + entries($1) }
+            .joined(separator: ":")
+    }
+}
+
+// MARK: - Both names
+
+extension CLIInstaller {
     /// The two names the button makes, the current one first.
     static let commandNames = [ProductName.command, linkName]
 
@@ -260,7 +282,7 @@ enum CLIInstaller {
         sharedDir: URL = defaultTargetDir,
         searchPath: String = terminalSearchPath()
     ) -> [LinkResult] {
-        let fm = FileManager.default
+        let files = FileManager.default
         return commandNames.map { name in
             let outcome = install(
                 name: name, ownBundleIdentifier: ownBundleIdentifier, source: source,
@@ -269,8 +291,8 @@ enum CLIInstaller {
             return LinkResult(
                 name: name, outcome: outcome,
                 shadow: shadowingTool(named: name, installedIn: targetDir, searchPath: searchPath),
-                fileAtName: fm.fileExists(atPath: dest)
-                    && (try? fm.destinationOfSymbolicLink(atPath: dest)) == nil)
+                fileAtName: files.fileExists(atPath: dest)
+                    && (try? files.destinationOfSymbolicLink(atPath: dest)) == nil)
         }
     }
 
@@ -354,23 +376,5 @@ enum CLIInstaller {
             Commands copied from this app begin with junco, so they would start that other tool, \
             not this app.
             """) : nil
-    }
-
-    /// The search path a login shell starts with: `/etc/paths`, then `/etc/paths.d/*` in name
-    /// order (what `path_helper` reads). An app launched from Finder has a shorter one and cannot
-    /// see what a shell profile adds, so a tool put on the path there is not found.
-    static func systemSearchPath(etc: String = "/etc") -> String {
-        func entries(_ file: URL) -> [String] {
-            let data = (try? BoundedFile.read(file, limit: 1 << 16)) ?? Data()
-            return String(decoding: data, as: UTF8.self)
-                .split(whereSeparator: \.isNewline)
-                .map { $0.trimmingCharacters(in: .whitespaces) }
-                .filter { !$0.isEmpty }
-        }
-        let root = URL(fileURLWithPath: etc, isDirectory: true)
-        let listed = FileManager.snapshotFolderEntries(in: root.appendingPathComponent("paths.d"))
-        let dropIns = (listed ?? []).sorted { $0.lastPathComponent < $1.lastPathComponent }
-        return dropIns.reduce(entries(root.appendingPathComponent("paths"))) { $0 + entries($1) }
-            .joined(separator: ":")
     }
 }

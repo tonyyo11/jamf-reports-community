@@ -1400,7 +1400,7 @@ struct SidebarVisibilityCard: View {
             shadow: "/opt/homebrew/bin/junco"),
         CLIInstaller.LinkResult(
             name: "jamf-reports", outcome: .manual(command: CLIInstaller.manualCommand(
-                source: binary, targetDir: folder))),
+                source: binary, targetDir: folder)))
     ])))
 }
 

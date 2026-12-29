@@ -313,15 +313,16 @@ final class RootGuardTests: XCTestCase {
     /// The CLI speaks the name it was started by: the last part of `argv[0]`, and nothing else
     /// of it.
     func testTheCommandWordFollowsTheNameTheRunWasStartedBy() {
+        let name = ProductName.token
         for started in [
-            "junco", "Junco", "/usr/local/bin/junco", "./junco",
-            "/Applications/Junco.app/Contents/MacOS/Junco",
+            "junco", name, "/usr/local/bin/junco", "./junco",
+            "/Applications/\(name).app/Contents/MacOS/\(name)",
         ] {
             XCTAssertEqual(JamfReportsCLI.commandName(startedAs: started), "junco", started)
         }
         for started in [
             "jamf-reports", "/usr/local/bin/jamf-reports", ".build/debug/JamfReports",
-            "/Applications/Junco.app/Contents/MacOS/JamfReports", "/x/junco/xctest", "junco-old",
+            "/Applications/\(name).app/Contents/MacOS/JamfReports", "/x/junco/xctest", "junco-old",
             "",
         ] {
             XCTAssertEqual(

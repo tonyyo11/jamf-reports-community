@@ -193,7 +193,7 @@ final class CLIInstallerTests: XCTestCase {
 
     private let copied = "Commands copied from this app begin with junco"
 
-    func testTheButtonMakesBothNamesAndJuncoFirst() throws {
+    func testTheButtonMakesBothNamesTheNewOneFirst() throws {
         let bin = try binFolder()
 
         let results = both(into: bin)
@@ -298,7 +298,7 @@ final class CLIInstallerTests: XCTestCase {
         XCTAssertEqual(report.command, "sudo two")
     }
 
-    func testBothByHandAreOneLineJuncoFirstAndOneSentence() {
+    func testBothByHandAreOneLineNewNameFirstAndOneSentence() {
         let report = CLIInstaller.report([
             result("junco", .manual(command: "sudo one")),
             result("jamf-reports", .manual(command: "sudo two")),
