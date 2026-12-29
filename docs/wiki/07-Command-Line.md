@@ -112,20 +112,24 @@ may not be hidden; the text output of `check`,
 
 `check`, `check --json` and `school-check` hide what the app knows to hide in what they print:
 
-- passwords, tokens and keys;
+- passwords, tokens and keys, private keys included;
+- webhook URLs;
 - the Jamf hosts the app knows, a proxy's host, and the webhook and time-stamp authority hosts
   from `config.yaml` or this Mac's saved settings;
+- the host in a web address, and `jamfcloud` names;
 - environment and tenant IDs;
 - the workspace's other jamf-cli logins, the prefix its report files start with and the profile
   name inside a schedule's label;
 - the other workspaces' names, and the other Macs' names that a shared workspace's rows print;
-- the user name in a home folder path, email and IP addresses and serial numbers.
+- the user name in a home folder path, the organization part of a synced folder's name and the
+  folder names in folder warnings;
+- email addresses, IPv4 addresses, phone numbers and serial numbers;
+- macOS's own file-error sentences, cut to the error code.
 
-The profile you check and its workspace name otherwise stay readable. `treat-as-shared`, whose
-output is for you to review, leaves what `config.yaml` and this Mac's saved settings say
-readable. A name the app cannot tell from any other word, such as an extension attribute called
-`Payroll`, stays readable in the `id` and in the title, so read the output before you keep it in a
-CI log or paste it into an issue.
+This hides the common forms, not every secret: read the output before you keep it in a CI log or
+paste it into an issue. So that you can review them, `treat-as-shared` shows the webhook and
+time-stamp authority hosts, the report file prefix and the other jamf-cli logins `config.yaml`
+names. It hides the rest of this list, so a value it lists can show as a placeholder.
 
 A finding's `id` keeps its fixed words (`shared_config.drift`) and hides the name it is about, an
 extension attribute, security agent or baseline name, when the app knows to hide that name. The
@@ -284,9 +288,11 @@ A few behaviors worth knowing:
 - `junco` refuses to run as root, on every command, and exits 1. Its workspaces,
   credentials and background item belong to a user. Only `help`, `--help`, `-h` and `--version`
   as the first word are allowed, so a version extension attribute still works. From a Jamf
-  policy, run it as the logged-in user: `launchctl asuser <uid> sudo -H -u <user> junco
-  …` (`-H` sets `HOME` to that user's, which jamf-cli reads). `sudo junco schedules
-  --help` is refused, because `schedules` is the first word.
+  policy, run it as the logged-in user, by the program's full path, since a Mac that got only
+  the package may have no `junco` command: `launchctl asuser <uid> sudo -H -u <user>
+  /Applications/Junco.app/Contents/MacOS/Junco …` (`-H` sets `HOME` to that user's, which
+  jamf-cli reads). `sudo junco schedules --help` is refused, because `schedules` is the first
+  word.
 
 ### Templates
 
@@ -430,7 +436,8 @@ junco collect --profile my-tenant; rc=$?
 ```
 
 From a Jamf policy, which runs as root, run the CLI as the logged-in user with
-`launchctl asuser <uid> sudo -H -u <user> junco …` and exit with its code. A `7` then
+`launchctl asuser <uid> sudo -H -u <user>
+/Applications/Junco.app/Contents/MacOS/Junco …` and exit with its code. A `7` then
 shows as a failed policy with the `[partial]` line in the policy log; that is intended. A
 script that wants partial to pass maps `7` to `0` itself.
 
@@ -459,9 +466,10 @@ no schedule and reports nothing. Turn on `notify.heartbeat: true` and have the w
 receiver alert when a day's heartbeat card is missing; it is the one signal that still works
 when the Mac cannot speak.
 
-An organisation that runs its own agent instead of the bundled item calls `junco
---tick` (not `--scheduled-run`) every five minutes. That gets the item's own catch-up, overdue
-digest and heartbeat. The agent must be a per-user LaunchAgent, not a LaunchDaemon: the
+An organisation that runs its own agent instead of the bundled item calls
+`/Applications/Junco.app/Contents/MacOS/Junco --tick` (not `--scheduled-run`) every five
+minutes. That gets the item's own catch-up, overdue digest and heartbeat.
+The agent must be a per-user LaunchAgent, not a LaunchDaemon: the
 app's workspaces and credentials belong to a user, not to root. `--scheduled-run` sends no heartbeat, since it would fire on
 every run of every schedule and answer "the scheduler ran" rather than "the app's own
 scheduler is alive". A schedule you instead build yourself

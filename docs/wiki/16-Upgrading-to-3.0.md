@@ -4,9 +4,10 @@ For anyone who runs 2.12 today. It says what changed, what to do and what to exp
 other wiki pages have the full detail.
 
 The command is `junco` from 3.0; `jamf-reports`, its name before, keeps working until 4.0.
-If you had `jamf-reports` and `junco` is not found (after an upgrade by dragging the app, or
-where the package could not add it), type `jamf-reports` until you have used **Install
-command-line tool**.
+If `junco` is not found, use **Settings → Command-line tool → Install command-line tool**. Until
+you have, a `jamf-reports` you already had runs 3.0 where the package pointed it at `Junco.app`
+and could not add `junco`. After a drag install, or where the package left the old app in place,
+it can still start the 2.12 copy, or nothing once that copy is gone.
 
 The requirements did not change: macOS 15 or later on Apple silicon, and jamf-cli 1.29.0 or
 later. Some new features need a newer jamf-cli; action logs need 1.40.0.
@@ -489,10 +490,10 @@ read", "Jamf Pro backup" and "Changes".
 - `junco check` now tells apart two security agents, or two mSCP baselines, whose long
   names read alike once cut: the later one ends with ` (2)`, as on the screens. A script that
   matches a check line by name sees the new ending.
-- `junco check`, `check --json` and `school-check` now hide hosts, the workspace's other
-  logins, other workspaces' names, home folder user names, email and IP addresses and serial
-  numbers in what they print. 2.12 did not hide them. The profile you check and its workspace
-  name stay readable.
+- `junco check`, `check --json` and `school-check` now hide hosts, tenant and environment IDs,
+  the workspace's other logins, other workspaces' and Macs' names, home folder user names,
+  synced and warned folder names, email and IPv4 addresses, phone numbers, serial numbers and
+  the sentences macOS writes for file errors in what they print. 2.12 did not hide them.
   A script that matches a line by one of these no longer finds it. See
   [what is hidden](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line#gating-a-job-on-config-health).
 - `junco check` has new finding ids. Four are failures, so the command exits `1`:

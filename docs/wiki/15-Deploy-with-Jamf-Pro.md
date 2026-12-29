@@ -35,9 +35,9 @@ lists the privilege for each area, and gives step-by-step instructions for both 
 
 For a direct connection, the role and client look like this:
 
-![A Jamf Pro API role named Jamf Reports (read only), with Read privileges only](images/deploy/api-role.png)
+![A Jamf Pro API role with Read privileges only, shown under the app's earlier name](images/deploy/api-role.png)
 
-![A Jamf Pro API client named Jamf Reports, using that role, with no client secret generated yet](images/deploy/api-client.png)
+![A Jamf Pro API client using that role, with no client secret generated yet, shown under the app's earlier name](images/deploy/api-client.png)
 
 Generate the client secret when the person who will connect is ready to enter it, and give it
 to them directly. The app hands it to jamf-cli, which stores it in the keychain.
@@ -62,7 +62,7 @@ shasum -a 256 Junco-3.0.0.pkg
 In Jamf Pro, go to **Settings › Computer management › Packages**, choose **New**, and upload
 each package. The package's SHA-256 hash in Jamf Pro should match the release's checksum file.
 
-![The JamfReports-2.12.0.pkg package in Jamf Pro, with its SHA-256 hash](images/deploy/package.png)
+![The 2.12.0 package in Jamf Pro with its SHA-256 hash, under the app's earlier name](images/deploy/package.png)
 
 ## 3. Install them with a policy
 
@@ -79,7 +79,7 @@ each package. The package's SHA-256 hash in Jamf Pro should match the release's 
 The Junco package does not replace a newer version that is already installed: the policy
 reports success and the newer app stays.
 
-![The Install Jamf Reports policy's Packages payload, installing jamf-cli and then Jamf Reports](images/deploy/policy-packages.png)
+![A policy's Packages payload installing jamf-cli and then the app's 2.12.0 package, under the earlier name](images/deploy/policy-packages.png)
 
 ## 4. Set the app's settings (optional)
 
@@ -139,13 +139,15 @@ off and no schedules, the app registers nothing.
 The background item is a per-user launch agent, so it runs only while someone is logged in to
 that Mac. A Mac at the login window runs no schedule and reports nothing. Turn on
 `notify.heartbeat: true` (daily heartbeat card) and alert in the receiver when a day's card is
-missing. If you run your own agent that calls `junco --tick`
-(`jamf-reports`, its name before 3.0, works until 4.0), make it a per-user
+missing. If you run your own agent that calls
+`/Applications/Junco.app/Contents/MacOS/Junco --tick`, make it a per-user
 LaunchAgent, not a LaunchDaemon.
 
-A Jamf policy script runs as root, and `junco` refuses root (exit 1, except `--help` and
-`--version`). Run it as the logged-in user: `launchctl asuser <uid> sudo -H -u <user>
-junco …`.
+A Jamf policy script runs as root, and the `junco` command (`jamf-reports`, its name before 3.0,
+works until 4.0) refuses root (exit 1, except `--help` and `--version`). Run it as the logged-in
+user, by the program's full path, since a Mac that got only the package may have no `junco`
+command: `launchctl asuser <uid> sudo -H -u <user>
+/Applications/Junco.app/Contents/MacOS/Junco …`.
 
 ## 6. First launch on each Mac
 

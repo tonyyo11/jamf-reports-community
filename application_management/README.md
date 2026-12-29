@@ -14,7 +14,8 @@ com.tonyyo.jamfreports
 ```
 
 This is the app's bundle identifier. The app, its bundled background item (the `--tick` run
-every five minutes) and the included `jamf-reports` command all read this domain. The command
+every five minutes) and the included `junco` command (`jamf-reports`, its name before 3.0,
+works until 4.0) all read this domain. The command
 is a link to the app's executable; started through the link, it runs the executable inside
 the app, so it sees the same preferences and profiles.
 
