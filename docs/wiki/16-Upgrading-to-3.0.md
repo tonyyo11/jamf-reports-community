@@ -314,8 +314,8 @@ sudo ln -sfn /Applications/JamfReports.app/Contents/MacOS/JamfReports /usr/local
      (`Jamf Reports — Uncaught Exception`).
 
    While Macs on 2.12 and 3.0 report to the same place, match both. Identifiers, folders and
-   `jamf_report_` file names are as they were, and the `jamf-reports` command works as before,
-   with `junco` new beside it. On a Mac that ran 2.12,
+   `jamf_report_` file names are as they were, and the `jamf-reports` command keeps working
+   until 4.0, with `junco` new beside it. On a Mac that ran 2.12,
    Login Items may still list the background item as `JamfReports`.
 
    The example settings profile and the debug logging profile have new display names:
