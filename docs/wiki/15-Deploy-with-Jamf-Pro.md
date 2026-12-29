@@ -350,7 +350,9 @@ working once the link is removed. In a link of your own that leads there, change
 to `Junco.app`, keep the rest of the path, and check that the new path is there. Or install the
 command again from **Settings**: it points `junco` and `jamf-reports` in `/usr/local/bin`
 straight at the app, or, where your account cannot write there, shows the `sudo` commands that do. It never changes a link
-of your own that has another name or sits in another folder, or a job or script.
+of your own that has another name or sits in another folder, or a job or script. It handles
+each name on its own, so one can be left as it was: check both afterwards with
+`ls -l /usr/local/bin/junco /usr/local/bin/jamf-reports`.
 
 A file the first command lists may run at times the app's schedule does not: add the runs you still
 want to the app, or decide to drop them, before you delete it. Then an administrator may remove the
@@ -402,7 +404,8 @@ Do not run the `ln` line on its own where the old name is still there: it then p
 the app.
 
 If someone installed the command-line tool and `/usr/local/bin/jamf-reports` still points into
-`JamfReports.app`, it works only through that link: have them install it again from **Settings**.
+`JamfReports.app`, it works only through that link: have them install it again from **Settings**,
+then check both names with the `ls -l` line above.
 
 ## Removing it
 

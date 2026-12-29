@@ -156,7 +156,10 @@ A collect where every source it tried failed writes no trend point for the day, 
 built from cached snapshots and dated today; an Excel report made that day can still add one
 ([known limit](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends#known-limit-a-point-built-from-older-data)). The next run that lands data writes it. A later
 run that collects a source the day's point had to take from cache rebuilds that point, and
-sources an earlier run collected keep counting as collected today.
+sources an earlier run collected keep counting as collected today. In a Jamf Pro workspace a
+later run does not rebuild a point that counted Macs when it read none itself, or, with
+**Leave unmanaged devices out** on, when it cannot work out which Macs are unmanaged
+([Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends)).
 
 ## The dead-man switch
 

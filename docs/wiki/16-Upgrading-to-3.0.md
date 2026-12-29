@@ -69,7 +69,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   which leaves a link at the old name. Where the old copy goes and no link is left there, open
   `Junco.app` after the removal, then restart the Mac: scheduled runs can stay stopped until both
   are done (seen on macOS 26). If you use `jamf-reports` in Terminal, install the command-line tool
-  again in **Settings** after the old copy is gone; that also makes `junco`.
+  again in **Settings** after the old copy is gone; that also makes `junco`. It handles each
+  name on its own, so check both with `ls -l /usr/local/bin/junco /usr/local/bin/jamf-reports`:
+  each should point into `Junco.app`.
 - **Remove an older copy soon.** Runs from a 2.12 copy use the same workspace and can change
   what 3.0 shows. 2.12 does not know the settings 3.0 added, so its figures can include
   unmanaged Macs that you leave out. The daily summaries it writes lack what 3.0 added, and it
@@ -342,11 +344,16 @@ launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
 
 A Mac has `/usr/local/bin/jamf-reports` only where someone installed the command-line tool in
 **Settings** or made the link by hand; the package does not create it. A package that updates such a
-link also adds `/usr/local/bin/junco`, where nothing has that name and `/usr/local` and
-`/usr/local/bin` are owned by root, with no write permission for group or others. Where
+link also tries to add `/usr/local/bin/junco`. It does so only where nothing has that name
+and `/usr/local` and `/usr/local/bin` are owned by root, with no write permission for group or
+others. Where
 `jamf-reports` is there, these two examples can call it by that full path in place of the path inside the app. Such a script stays as
 it is on a way back to 2.12.0, once the link is pointed at the app again
 ([Going back to 2.12.0](#going-back-to-2120)).
+
+The installer log (`/var/log/install.log`) says what the package did, on lines that begin
+`junco-rename:`. Where `junco` is missing after an install, choose **Settings → Command-line
+tool → Install command-line tool**.
 
 `junco help`, `--help`, `-h` and `--version` work as root. `--version` is new in 3.0 (it
 exited 64 before), so a version extension attribute can use it once every Mac is on 3.0. Until then,
@@ -482,6 +489,12 @@ read", "Jamf Pro backup" and "Changes".
 - `junco check` now tells apart two security agents, or two mSCP baselines, whose long
   names read alike once cut: the later one ends with ` (2)`, as on the screens. A script that
   matches a check line by name sees the new ending.
+- `junco check`, `check --json` and `school-check` now hide hosts, the workspace's other
+  logins, other workspaces' names, home folder user names, email and IP addresses and serial
+  numbers in what they print. 2.12 did not hide them. The profile you check and its workspace
+  name stay readable.
+  A script that matches a line by one of these no longer finds it. See
+  [what is hidden](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line#gating-a-job-on-config-health).
 - `junco check` has new finding ids. Four are failures, so the command exits `1`:
   `environment.no_login`, `environment.other_login`, `backups.folder_unusable` (a backup
   schedule on this Mac covers the workspace, a Jamf Pro backup is expected, and `backups` is a

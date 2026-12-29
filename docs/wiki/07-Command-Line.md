@@ -109,11 +109,23 @@ When something that lists names to hide (a workspaces folder or a file) could no
 there are more than 200 workspaces, the document also carries `notes`, saying why some names
 may not be hidden; the text output of `check`,
 `school-check` and `treat-as-shared` prints the same as a `[warn]` line.
-A Mac user name, a host or an address that the app knows to hide is hidden in that text, as in
-the text output: the Jamf hosts and logins it holds, the other workspaces' names and the shapes of
-a home folder, an email or IP address and a serial number. A name it cannot tell from any other word, such as an
-extension attribute called `Payroll`, stays readable in the `id` and in the title, so read the
-output before you keep it in a CI log or paste it into an issue.
+
+`check`, `check --json` and `school-check` hide what the app knows to hide in what they print:
+
+- passwords, tokens and keys;
+- the Jamf hosts the app knows, a proxy's host, and the webhook and time-stamp authority hosts
+  from `config.yaml` or this Mac's saved settings;
+- environment and tenant IDs;
+- the workspace's other jamf-cli logins, the prefix its report files start with and the profile
+  name inside a schedule's label;
+- the other workspaces' names, and the other Macs' names that a shared workspace's rows print;
+- the user name in a home folder path, email and IP addresses and serial numbers.
+
+The profile you check and its workspace name otherwise stay readable. `treat-as-shared`, whose
+output is for you to review, leaves what `config.yaml` and this Mac's saved settings say
+readable. A name the app cannot tell from any other word, such as an extension attribute called
+`Payroll`, stays readable in the `id` and in the title, so read the output before you keep it in a
+CI log or paste it into an issue.
 
 A finding's `id` keeps its fixed words (`shared_config.drift`) and hides the name it is about, an
 extension attribute, security agent or baseline name, when the app knows to hide that name. The
