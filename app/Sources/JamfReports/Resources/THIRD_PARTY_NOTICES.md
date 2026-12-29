@@ -22,7 +22,7 @@ below.
 - License: Apache License 2.0 with Runtime Library Exception. The license text
   is at
   https://github.com/apple/swift-argument-parser/blob/1.8.2/LICENSE.txt
-- Used for: parsing the arguments of the included `jamf-reports` command-line
+- Used for: parsing the arguments of the included `junco` command-line
   interface.
 
 ### IBM Plex Mono
