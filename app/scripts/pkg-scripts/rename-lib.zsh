@@ -2,8 +2,9 @@
 # run them against a fake root. build-pkg.sh copies this folder into the package.
 #
 # The script runs as root. It names only the paths it is given, and `junco` beside the command
-# link, and reports every outcome as one line in the installer log. The one thing it deletes is a checked old copy of this app, from its
-# own holding folder, when the new app is already installed.
+# link, and reports every outcome as one line in the installer log. The one thing it deletes is
+# a checked old copy of this app, from its own holding folder, when the new app is already
+# installed.
 
 jr_log() { print -r -- "junco-rename: $*"; }
 
@@ -256,7 +257,8 @@ jr_no_junco() {
 
 # jr_add_command <command link> <new app>: the `junco` command beside our 2.x one. Only where
 # nothing has the name, and both folders above the link are the running account's (root's under
-# Installer) and closed to other writers. It replaces, moves and removes nothing.
+# Installer), with no write permission for group or others. It replaces, moves and removes
+# nothing.
 jr_add_command() {
   local name=${1:h}/junco target=$2/Contents/MacOS/Junco folder mode
   [[ -L $name && $(/usr/bin/readlink "$name") == "$target" ]] && return 0

@@ -945,7 +945,7 @@ for taken in file folder link dangling; do
   esac
 done
 
-# Either folder above the command open to another account's writes.
+# Either folder above the command writable by group or others.
 for open in "g+w bin" "o+w bin" "g+w ." "o+w ."; do
   linked
   chmod ${open% *} "$root/${open#* }"
