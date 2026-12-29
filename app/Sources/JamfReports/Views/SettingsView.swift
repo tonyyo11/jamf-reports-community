@@ -873,7 +873,7 @@ struct SettingsView: View {
         ManagedPreference.isForced("skipExpensiveCollections")
     }
 
-    /// The app is also the `jamf-reports` command-line tool (one binary, installed from the
+    /// The app is also the `junco` command-line tool (one binary, installed from the
     /// Command-line tool card above); jamf-cli, which supplies the data, is separate.
     nonisolated static var commandLineBlurb: String {
         L("This app includes its own junco command-line tool, so reports, collection, backups and diagnostics can be scripted. Both use the same config.yaml and report engine. The fleet data comes from jamf-cli, which is installed separately.")

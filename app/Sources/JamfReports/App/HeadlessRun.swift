@@ -1604,7 +1604,7 @@ func schoolSnapshotLines(
 
 // MARK: - Included CLI dispatch
 
-/// Run the included `jamf-reports` CLI for `arguments` (subcommand + its args,
+/// Run the included `junco` CLI for `arguments` (subcommand + its args,
 /// binary name already dropped).
 ///
 /// Isolated in an `@available`-annotated function on purpose: ArgumentParser's

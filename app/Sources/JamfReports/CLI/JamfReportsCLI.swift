@@ -1,7 +1,7 @@
 import ArgumentParser
 import Foundation
 
-/// Root of the included `jamf-reports` command-line interface (v2.4.0). The same
+/// Root of the included `junco` command-line interface (v2.4.0). The same
 /// binary launches the GUI on no-args; `runJamfReports()` routes here when
 /// `routesToCLI` accepts the first argument. Each subcommand is a thin shell over
 /// an existing engine entry point. xlsx + HTML only — PDF stays a GUI feature

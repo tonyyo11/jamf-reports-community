@@ -157,7 +157,7 @@ func scheduledRunEcho(_ line: CLIBridge.LogLine, verbose: Bool) -> String? {
 // MARK: - Scheduled-run trust signals (webhook digests + metric alerts)
 
 /// Reusable trust machinery shared by the headless `--scheduled-run` path
-/// (`App/HeadlessRun.swift`) and the included `jamf-reports` CLI (`CLI/ReportCommands`).
+/// (`App/HeadlessRun.swift`) and the included `junco` CLI (`CLI/ReportCommands`).
 ///
 /// Extracted verbatim from HeadlessRun.swift so a self-scheduled CLI `collect`/
 /// `generate` surfaces the same signals a scheduled run does. Every member is
@@ -1200,7 +1200,7 @@ final class CollectHonestyWatcher: Sendable {
 // MARK: - Included-CLI run signals
 
 /// Bundles the best-effort trust signals — a Run History recorder, the webhook
-/// digest, and (for collect) metric alerts — for an included `jamf-reports`
+/// digest, and (for collect) metric alerts — for an included `junco`
 /// CLI `collect`/`generate` run, so a self-scheduled CLI job surfaces the same
 /// machinery a scheduled run does.
 ///
