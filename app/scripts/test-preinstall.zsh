@@ -92,6 +92,10 @@ absent() { [[ ! -e $1 && ! -L $1 ]]; }
 holding_is_empty() { [[ -z "$(ls -A "$root/holding")" ]]; }
 holding_is_kept() { [[ -n "$(find "$root/holding" -name 'junco.*' -type d -empty)" ]]; }
 logged() { grep -q -- "$1" "$root/log"; }
+no_junco_lines() { [[ $(grep -c -- 'no junco added' "$root/log") == "$1" ]]; }
+skipped_as_not_ours() {
+  logged "no junco added beside ${link}: it does not point to ${old}/Contents/MacOS/JamfReports"
+}
 held_app() {
   [[ -n "$(find "$root/holding" -path '*/junco.*/app/Contents/MacOS/JamfReports')" ]]
 }
@@ -111,6 +115,7 @@ check "adding junco is logged" logged "added ${junco_link}"
 run
 check "a second run changes nothing" is_link_to "$old" Junco.app
 check "a second run says why" logged "no app folder"
+check "a second run, both names there: no word of junco" no_junco_lines 0
 
 # The whole text: by its parts, an "or" in place of an "and" would pass.
 fresh_root
@@ -528,12 +533,14 @@ ln -s /usr/bin/true "$link"
 run
 check "a command link to another program stays" is_link_to "$link" /usr/bin/true
 check "a command link to another program: no junco" absent "$junco_link"
+check "a command link to another program: the skip is logged" skipped_as_not_ours
 
 fresh_root
 make_app "$old"
 run
 check "no command link: none is made" absent "$link"
 check "no command link: no junco" absent "$junco_link"
+check "no command link: no word of junco" no_junco_lines 0
 
 fresh_root
 make_app "$old"
@@ -542,6 +549,7 @@ run
 check "a command link into another bundle stays" \
   is_link_to "$link" "$root/Other.app/Contents/MacOS/JamfReports"
 check "a command link into another bundle: no junco" absent "$junco_link"
+check "a command link into another bundle: the skip is logged" skipped_as_not_ours
 
 # Something takes the old name while the app is held: it is left where it is, never deleted.
 fresh_root
@@ -905,6 +913,7 @@ beside
 ln -s "$new/Contents/MacOS/JamfReports" "$link"
 run
 check "a command link already on the new app adds nothing" absent "$junco_link"
+check "a command link already on the new app: the skip is logged" skipped_as_not_ours
 
 linked
 ln -s "$new/Contents/MacOS/Junco" "$junco_link"
@@ -1001,6 +1010,62 @@ run
 unfunction /bin/ln
 check "a link to a folder appearing at junco is not followed" absent "$root/other/Junco"
 check "a link to a folder appearing at junco is logged" logged "could not add ${junco_link}"
+
+# With the old app gone, a `jamf-reports` link that has no `junco` beside it is told why.
+old_app_gone() {
+  fresh_root
+  make_app "$new"
+  ln -s "$old/Contents/MacOS/JamfReports" "$link"
+}
+old_app_gone
+run
+check "old app gone: the skip is logged" \
+  logged "no junco added beside ${link}: no app folder at ${old}"
+check "old app gone: one line" no_junco_lines 1
+check "old app gone: no junco" absent "$junco_link"
+old_app_gone
+rm "$link"
+print -r -- mine > "$link"
+run
+check "a file at jamf-reports: no word of junco" no_junco_lines 0
+for taken in file dangling; do
+  old_app_gone
+  case $taken in
+    file) print -r -- mine > "$junco_link" ;;
+    dangling) ln -s "$root/nowhere" "$junco_link" ;;
+  esac
+  run
+  check "old app gone, a ${taken} at junco: no word of junco" no_junco_lines 0
+done
+
+# The finisher has its say about `junco`; the look for the old app after it adds none.
+renamed_then_restarted_early
+ln -s /usr/bin/true "$link"
+run
+check "a finished run, a link not ours: the skip is logged" skipped_as_not_ours
+check "a finished run, a link not ours: one line" no_junco_lines 1
+
+renamed_then_restarted_early
+ln -s "$old/Contents/MacOS/JamfReports" "$link"
+chmod g+w "$root/bin"
+run
+check "a finished run, an open folder: the folder is the reason" \
+  logged "is not only root's, no ${junco_link}"
+check "a finished run, an open folder: no second reason" no_junco_lines 0
+
+# A mode that cannot be read is its own reason, and nothing is written.
+linked
+function /usr/bin/stat {
+  [[ $# == 3 && $2 == '%Lp' && $3 == "$root/bin" ]] && return 1
+  command /usr/bin/stat "$@"
+}
+function /bin/ln { [[ ${argv[-1]} == */junco ]] && : >> "$root/asked"; command /bin/ln "$@"; }
+run
+unfunction /usr/bin/stat /bin/ln
+check "an unreadable mode is the reason" \
+  logged "cannot read the mode of ${root}/bin, no ${junco_link}"
+check "an unreadable mode: no write is tried" test ! -e "$root/asked"
+check "an unreadable mode: the command link follows" follows
 
 # A folder at the old name when the link is made: no link is there, so none is reported.
 folder_at_the_old_name() {
