@@ -42,6 +42,9 @@ Open a new Terminal window afterward so the updated `PATH` takes effect, then:
 junco --help
 ```
 
+If Settings reports a different name or a full path as installed, use that in place of `junco`:
+a name that belongs to another tool is left alone.
+
 ## Commands
 
 Every command operates on a workspace **profile** (the same profiles the app
