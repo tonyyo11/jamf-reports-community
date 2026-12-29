@@ -339,6 +339,12 @@ a Run now (`schedules run`) that it turned away does not. `[warn]` means one of 
   or written, or, with nothing above to report, `schedules.json` cannot be read. The line says
   which, and gives no advice.
 
+When `schedules.json` cannot be read, `schedules list` stops before that line: it prints
+`error:` with the reason on stderr, prints no list and exits 1. With **Manage automation**
+off, a `[warn] schedules.json cannot be read; …` line comes first. Neither starts with
+`[warn] ticker:`, so a script that watches for that should also treat a non-zero exit as a
+failure. `capabilities` still prints its `ticker:` line.
+
 `check` and `schedules list` do not wait as the app does, so just after a start or a wake they
 can warn about a run that is only not due yet: act when two runs at least fifteen minutes apart
 both warn. With no hand-built schedule and managed automation off, nothing needs the item, so

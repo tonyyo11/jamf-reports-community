@@ -240,10 +240,12 @@ Mac where nobody opens the app or runs a command. The app, `jamf-reports check` 
 `schedules list` can tell, but someone or something has to run them, and a stopped item sends
 no webhook card. For that case use an **external monitor**: the `check` script on
 [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro),
-a heartbeat check, an MDM extension attribute on Background Task Management state, or a
-report-freshness alert on the output directory. While the item runs, the dead-man switch runs
-every five minutes whether or not the app is open, so the gap is the one thing that runs
-everything else not running.
+a heartbeat check, or a report-freshness alert on the output directory. An MDM extension
+attribute on Background Task Management state can also find an item that is off or not set
+up. It misses a stopped one, because Login Items can show the item as enabled while it is
+never started: for that case rely on one of the other three. While the item runs, the
+dead-man switch runs every five minutes whether or not the app is open, so the gap is the
+one thing that runs everything else not running.
 
 The same gap opens when nobody is logged in. The background item is a per-user launch agent
 and the dead-man switch runs inside it, so a Mac at the login window runs nothing and reports
