@@ -62,8 +62,9 @@ checkout's; otherwise the script exits 2, for a temp folder too.
 
 ## The damaged-workspace journey table
 
-`app/scripts/journey-table.zsh` runs the built `jamf-reports` CLI on workspaces staged in a stated
-condition and checks, for each, the exit code, what is and is not on disk, and what the run log
+`app/scripts/journey-table.zsh` runs the built `junco` CLI (`jamf-reports`, its name before 3.0,
+works until 4.0) on workspaces staged in a stated condition and checks, for each, the exit code,
+what is and is not on disk, and what the run log
 says. Unit tests pin the pieces; this pins the whole run from the binary, where "a run ends clean,
 or writes nothing, when a file cannot be read" shows. Each row is a function in
 `app/scripts/journey-table/rows.zsh`: build the workspace (a cached-snapshot workspace only, so no

@@ -256,7 +256,8 @@ branding:
 #   that profile's HTML report beside it, with the same name and a .html
 #   extension, from the same report template's sections. That covers the app's
 #   Generate buttons, scheduled runs that generate (jamf-cli-only
-#   and jamf-cli-full) and `jamf-reports generate`. The fleet and
+#   and jamf-cli-full) and `junco generate` (`jamf-reports`, its name
+#   before 3.0, works until 4.0). The fleet and
 #   period workbooks and Jamf School workbooks are not included. A run that
 #   already writes the HTML report as a format of its own writes that one only.
 #   If the HTML report cannot be written the workbook stays, and the log gets one
@@ -374,7 +375,7 @@ protect:
 # a scheduled or command-line backup that this Mac made with its Jamf Pro part, the
 # next 3 scheduled or command-line backups that write files there still run (each Mac
 # counts its own; a
-# jamf-reports backup you type counts, New Backup does not; a run that writes no file
+# junco backup you type counts, New Backup does not; a run that writes no file
 # normally gets its turn back), then Jamf Pro is skipped (the run is Partial) until
 # you choose. Elsewhere, including a workspace backed up here only by the command,
 # it is skipped from the first run.
@@ -929,7 +930,7 @@ output:
   # below 1 is read as 1. A run is a workbook: the HTML report that
   # html.with_workbook writes beside it (same name, .html) moves with it and is
   # not counted. An HTML report with no workbook of that name, such as the
-  # Generate sheet's HTML format or `jamf-reports html` output, is never moved.
+  # Generate sheet's HTML format or `junco html` output, is never moved.
   keep_latest_runs: 10
 
   # What every generated report's file name starts with: jamf_report_<profile>_<date>
@@ -944,7 +945,7 @@ output:
   # named like the workbook with _csv added (jamf_report_prod_2026-10-04_091500_csv). The
   # folder is written from the same tabs as the workbook, so sheets.only / skip /
   # order apply to it, and it moves to archive_dir with its workbook. Off by default.
-  # The Generate sheet's "CSV folder" format and `jamf-reports generate --csv-folder`
+  # The Generate sheet's "CSV folder" format and `junco generate --csv-folder`
   # write it for one run. With this setting a folder that cannot be written is one [warn]
   # line in the run log; with --csv-folder the run also exits 7 (partial).
   csv_folder: false
@@ -966,7 +967,7 @@ output:
   # named after the workbook: the size and SHA-256 of the workbook, its HTML report,
   # each file of its CSV folder, and the HTML, PDF and CSV formats Generate wrote with
   # it (chart PNGs and the period and fleet reports are not listed).
-  # `jamf-reports verify <manifest>` recomputes them. Set timestamp_authority to an
+  # `junco verify <manifest>` recomputes them. Set timestamp_authority to an
   # RFC 3161 time-stamp authority's https:// address to have each manifest
   # timestamped: the manifest's SHA-256, a random number and fixed request headers
   # (User-Agent "Junco") are sent there, nothing else, and the signed reply is

@@ -496,6 +496,8 @@ read", "Jamf Pro backup" and "Changes".
   the sentences macOS writes for file errors in what they print. 2.12 did not hide them.
   A script that matches a line by one of these no longer finds it. See
   [what is hidden](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line#gating-a-job-on-config-health).
+  **Names that could not be hidden**, under [What to expect](#what-to-expect), says when some
+  names may not be.
 - `junco check` has new finding ids. Four are failures, so the command exits `1`:
   `environment.no_login`, `environment.other_login`, `backups.folder_unusable` (a backup
   schedule on this Mac covers the workspace, a Jamf Pro backup is expected, and `backups` is a
