@@ -27,7 +27,8 @@ Build target: macOS Sequoia 15 or later, Swift 6 strict concurrency.
   through the same path (`--tick --now <label>`).
 - **External scheduler** (`--scheduled-run --mode <mode>`): the same headless
   run, for a scheduler you manage yourself.
-- **`jamf-reports` CLI**: the same binary run from a terminal; a recognized subcommand
+- **`junco` CLI** (`jamf-reports`, its name before 3.0, works until 4.0):
+  the same binary run from a terminal; a recognized subcommand
   (`generate`, `html`, `collect`, `backup`, `schedules`, and others) runs headlessly.
 
 ### Key services
@@ -40,7 +41,7 @@ Build target: macOS Sequoia 15 or later, Swift 6 strict concurrency.
 | `WorkspacePaths` | Typed, profile-validated path constants under `~/Jamf-Reports/<profile>/`. All path construction goes through here. |
 | `ProfileService` / `ProfileName` | Accept every jamf-cli profile name except an empty one, one with control characters, a leading or trailing space, or an over-long one (2.8.3). Paths and schedule labels never take the raw name; they go through `ProfileName.pathComponent` and `labelComponent`. Resolves workspace URLs, discovers local profiles. |
 | `ConfigService` | Reads and writes `config.yaml` within a profile workspace. Only rewrites managed top-level keys and re-reads the rest, so unrelated/unmanaged config is preserved verbatim. |
-| `ScaffoldService` | Writes the minimal `config.yaml` a new workspace starts from, and proposes custom EAs from a Jamf Pro CSV export read once (`jamf-reports scaffold --csv`). No column mapping is written or read (2.11). |
+| `ScaffoldService` | Writes the minimal `config.yaml` a new workspace starts from, and proposes custom EAs from a Jamf Pro CSV export read once (`junco scaffold --csv`). No column mapping is written or read (2.11). |
 | `DiagnosticBundleService` | Stages recent logs, last-N summaries, redacted config, a workspace tree, and version metadata into a zip under `~/Jamf-Reports/<profile>/diagnostics/`. Powers Settings → "Generate diagnostic bundle now". Never executes any external script. |
 | `ScheduleStore` / `TickScheduler` / `TickerRegistrar` | `ScheduleStore` holds hand-built schedules in `~/Library/Application Support/JamfReports/schedules.json`; managed schedules are derived from the Automation policy on every tick. `TickScheduler.due` decides what runs. `TickerRegistrar` wraps `SMAppService` for the one bundled background item. The app writes no plist and no longer touches `~/Library/LaunchAgents`; `LaunchAgentService` only reads a legacy plist once for import. |
 
