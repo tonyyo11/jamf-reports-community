@@ -30,7 +30,7 @@ final class SettingsHelpTextTests: XCTestCase {
     func testTheOpenSourceCardDoesNotCallTheCommandLineToolIndependent() {
         let text = SettingsView.commandLineBlurb
         XCTAssertFalse(text.contains("ships independently"))
-        XCTAssertTrue(text.contains("includes its own jamf-reports command-line tool"))
+        XCTAssertTrue(text.contains("includes its own junco command-line tool"))
         XCTAssertTrue(text.contains("jamf-cli, which is installed separately"))
     }
 }

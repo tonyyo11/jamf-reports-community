@@ -175,7 +175,9 @@ The package installs `Junco.app` to `/Applications`. Its one script, `preinstall
 (`scripts/pkg-scripts/`, tested by `scripts/test-preinstall.zsh`), renames an installed
 2.x `JamfReports.app` to `Junco.app` first, after checking it is intact and signed by
 `TEAM_ID`, leaves a link at the old name so that scheduled runs go on, and re-points
-`/usr/local/bin/jamf-reports` when it names the old copy. Where `Junco.app` is already there,
+`/usr/local/bin/jamf-reports` when it names the old copy. Beside that link it adds
+`/usr/local/bin/junco`, only where nothing has the name and `/usr/local` and `/usr/local/bin` are
+owned by root, with no write permission for group or others. Where `Junco.app` is already there,
 it deletes the checked old copy instead, once the old name has its link. It leaves the copy where
 a process has it open, where any process runs a program of that name, or where `lsof` or `ps`
 cannot say. It deletes nothing else

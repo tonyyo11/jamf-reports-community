@@ -34,7 +34,7 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   then restart the Mac. Opening Junco alone is not always enough. A normal upgrade leaves the link.
 - **Open Junco once after installing.** After a package install, scheduled runs go on through
   the link at the old name, across a restart too, while that link is in place. Opening Junco
-  finishes the move, and so does any `jamf-reports` command other than `verify`, help and
+  finishes the move, and so does any `junco` or `jamf-reports` command other than `verify`, help and
   `--version`, run from the new path. If you
   dragged Junco in from the disk image and removed the old app, open Junco before you restart the
   Mac: a restart first can leave scheduled runs stopped. Leave
@@ -64,7 +64,7 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   which leaves a link at the old name. Where the old copy goes and no link is left there, open
   `Junco.app` after the removal, then restart the Mac: scheduled runs can stay stopped until both
   are done (seen on macOS 26). If you use `jamf-reports` in Terminal, install the command-line tool
-  again in **Settings** after the old copy is gone.
+  again in **Settings** after the old copy is gone; that also makes `junco`.
 - **Remove an older copy soon.** Runs from a 2.12 copy use the same workspace and can change
   what 3.0 shows. 2.12 does not know the settings 3.0 added, so its figures can include
   unmanaged Macs that you leave out. The daily summaries it writes lack what 3.0 added, and it
@@ -105,7 +105,7 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 - **The old name.** After the package upgrade, `/Applications/JamfReports.app` is a link to
   the new file, so scheduled runs can go on with nobody
   at the Mac. The first time an administrator
-  who has had scheduled runs set up opens the app, or runs a `jamf-reports` command other than
+  who has had scheduled runs set up opens the app, or runs a `junco` or `jamf-reports` command other than
   `verify`, help and `--version` from the new path,
   the app can register the background item again and then removes the link, unless it sees
   that another account on the Mac has used the app, or your `~/Library/LaunchAgents` or the
@@ -196,7 +196,7 @@ and once `Junco.app` is removed none starts, also after another restart. Do all 
    [[ -d $app && ! -L $app && -x $app/Contents/MacOS/JamfReports ]] && echo ok
    ```
 
-5. Remove `/Applications/Junco.app`. Until it is gone, a `jamf-reports` command moves scheduled
+5. Remove `/Applications/Junco.app`. Until it is gone, a `junco` or `jamf-reports` command moves scheduled
    runs to 3.0 again. `verify`, `help` or `--version` as the first word, a mistyped word and a run
    as root do not.
 6. In each of those accounts, open the app, turn off **Manage automation** and remove your own
@@ -229,6 +229,10 @@ For anything else, a file or a link to another place, stop and leave it. To poin
 sudo ln -sfn /Applications/JamfReports.app/Contents/MacOS/JamfReports /usr/local/bin/jamf-reports
 ```
 
+2.12.0 has no `junco` command, so `/usr/local/bin/junco`, where you have it, leads nowhere once
+`Junco.app` is gone. Look with `ls -l /usr/local/bin/junco`; if it ends in a path inside
+`Junco.app`, remove it with `sudo rm /usr/local/bin/junco`.
+
 ## What can break automation
 
 **Do this before you upgrade a fleet:**
@@ -245,7 +249,7 @@ sudo ln -sfn /Applications/JamfReports.app/Contents/MacOS/JamfReports /usr/local
 6. In a script or policy that names `/Applications/JamfReports.app`, change `JamfReports.app` to
    `Junco.app`, keep the rest of the path, and check that the new path is there. The
    link at the old name does not last: it goes when an administrator who has had scheduled runs
-   set up opens Junco, or runs a `jamf-reports` command other than `verify`, help and
+   set up opens Junco, or runs a `junco` or `jamf-reports` command other than `verify`, help and
    `--version` from the new path. From then on a call to the old path fails. It stays on a Mac
    where the app
    sees that another account has used it, cannot look into a home folder, or finds a second account
@@ -301,8 +305,9 @@ sudo ln -sfn /Applications/JamfReports.app/Contents/MacOS/JamfReports /usr/local
    - lines of the run log that name the app, and the first line of a crash log
      (`Jamf Reports — Uncaught Exception`).
 
-   While Macs on 2.12 and 3.0 report to the same place, match both. Identifiers, folders, the
-   `jamf-reports` command and `jamf_report_` file names are as they were. On a Mac that ran 2.12,
+   While Macs on 2.12 and 3.0 report to the same place, match both. Identifiers, folders and
+   `jamf_report_` file names are as they were, and the `jamf-reports` command works as before,
+   with `junco` new beside it. On a Mac that ran 2.12,
    Login Items may still list the background item as `JamfReports`.
 
    The example settings profile and the debug logging profile have new display names:
@@ -331,8 +336,10 @@ launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
 ```
 
 A Mac has `/usr/local/bin/jamf-reports` only where someone installed the command-line tool in
-**Settings** or made the link by hand; the package does not create it. Where it is there, these two
-examples can call it by that full path in place of the path inside the app. Such a script stays as
+**Settings** or made the link by hand; the package does not create it. A package that updates such a
+link also adds `/usr/local/bin/junco`, where nothing has that name and `/usr/local` and
+`/usr/local/bin` are owned by root, with no write permission for group or others. Where
+`jamf-reports` is there, these two examples can call it by that full path in place of the path inside the app. Such a script stays as
 it is on a way back to 2.12.0, once the link is pointed at the app again
 ([Going back to 2.12.0](#going-back-to-2120)).
 

@@ -17,7 +17,7 @@ struct EmptyStateView: View {
     /// maps). `collect` has no default profile, so the profile is always named.
     nonisolated static func collectCommand(profile: String, kinds: [String]) -> String {
         let tiers = Set(kinds.compactMap(CollectionTier.tier(forReport:)))
-        let command = "jamf-reports collect \(ProfileName.profileOption(profile))"
+        let command = "\(ProductName.command) collect \(ProfileName.profileOption(profile))"
         guard !tiers.isEmpty else { return command }
         let list = CollectionTier.allCases.filter(tiers.contains).map(\.rawValue)
         return command + " --tiers " + list.joined(separator: ",")

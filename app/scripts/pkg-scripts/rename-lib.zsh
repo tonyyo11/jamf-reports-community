@@ -1,9 +1,10 @@
 # The functions of the package's preinstall, kept apart so scripts/test-preinstall.zsh can
 # run them against a fake root. build-pkg.sh copies this folder into the package.
 #
-# The script runs as root. It names only the paths it is given and reports every outcome as one
-# line in the installer log. The one thing it deletes is a checked old copy of this app, from its
-# own holding folder, when the new app is already installed.
+# The script runs as root. It names only the paths it is given, and `junco` beside the command
+# link, and reports every outcome as one line in the installer log. The one thing it deletes is
+# a checked old copy of this app, from its own holding folder, when the new app is already
+# installed.
 
 jr_log() { print -r -- "junco-rename: $*"; }
 
@@ -31,10 +32,15 @@ jr_verify_old() {
 # jr_rename_old <target volume> <old app> <new app> <command link> <holding folder> <team id>
 jr_rename_old() {
   local volume=$1 old=$2 new=$3 link=$4 holding=$5 team=$6 stage id beside=0
+  jr_repointed=0  # set by jr_repoint, which says what it does about `junco`
 
   [[ $volume == / ]] || { jr_log "not the startup volume, nothing to rename"; return 0; }
   jr_finish_earlier "$old" "$new" "$link" "$holding" "$team"
-  [[ -d $old && ! -L $old ]] || { jr_log "no app folder at ${old}"; return 0; }
+  [[ -d $old && ! -L $old ]] || {
+    jr_log "no app folder at ${old}"
+    (( jr_repointed )) || jr_no_junco "$link" "no app folder at ${old}"
+    return 0
+  }
   if [[ -e $new || -L $new ]]; then
     [[ -d $new && ! -L $new ]] && jr_verify_old "$new" "$team" \
       || { jr_log "something is already at ${new}, ${old} left"; return 0; }
@@ -203,7 +209,7 @@ jr_finish_earlier() {
 # jr_leave_link <old app> <new app>: scheduled runs keep the old path until the app is opened
 # once, so leave a link there. False when there is none.
 jr_leave_link() {
-  if [[ ! -e $1 && ! -L $1 ]] && /bin/ln -sh "${2:t}" "$1"; then
+  if [[ ! -e $1 && ! -L $1 ]] && /bin/ln -sh "${2:t}" "$1" && [[ -L $1 ]]; then
     jr_log "left a link at $1"
   else
     jr_log "no link left at $1"
@@ -232,10 +238,42 @@ jr_put_back() {
 # bundle, matched on its exact text without following it.
 jr_repoint() {
   local executable=Contents/MacOS/JamfReports
-  [[ -L $1 && $(/usr/bin/readlink "$1") == "$2/$executable" ]] || return 0
+  jr_repointed=1
+  [[ -L $1 && $(/usr/bin/readlink "$1") == "$2/$executable" ]] \
+    || { jr_no_junco "$1" "it does not point to $2/$executable"; return 0; }
+  jr_add_command "$1" "$3"
   if /bin/ln -sfn "$3/$executable" "$1"; then
     jr_log "re-pointed $1"
   else
     jr_log "could not re-point $1"
+  fi
+}
+
+# jr_no_junco <command link> <why>: one line where a `jamf-reports` link gets no `junco` beside it.
+jr_no_junco() {
+  [[ -L $1 && ! -e ${1:h}/junco && ! -L ${1:h}/junco ]] || return 0
+  jr_log "no junco added beside $1: $2"
+}
+
+# jr_add_command <command link> <new app>: the `junco` command beside our 2.x one. Only where
+# nothing has the name, and both folders above the link are the running account's (root's under
+# Installer), with no write permission for group or others. It replaces, moves and removes
+# nothing.
+jr_add_command() {
+  local name=${1:h}/junco target=$2/Contents/MacOS/Junco folder mode
+  [[ -L $name && $(/usr/bin/readlink "$name") == "$target" ]] && return 0
+  [[ ! -e $name && ! -L $name ]] || { jr_log "${name} is in use, left"; return 0; }
+  for folder in "${1:h:h}" "${1:h}"; do
+    mode=$(/usr/bin/stat -f '%Lp' "$folder") \
+      || { jr_log "cannot read the mode of ${folder}, no ${name}"; return 0; }
+    [[ ! -L $folder && -O $folder ]] && (( ! (8#$mode & 8#022) )) \
+      || { jr_log "${folder} is not only root's, no ${name}"; return 0; }
+  done
+  # -h: a link put at the name since the look is not followed into a folder.
+  if /bin/ln -sh "$target" "$name" && [[ -L $name && $(/usr/bin/readlink "$name") == "$target" ]]
+  then
+    jr_log "added ${name}"
+  else
+    jr_log "could not add ${name}"
   fi
 }

@@ -144,6 +144,7 @@ struct LocalizationCatalogTests {
     }
 
     static let protectedTerms = [
+        "junco",
         "Jamf Pro", "Jamf Protect", "Jamf School", "Jamf Account", "Jamf Cloud", "jamf-cli",
         "jamf-reports", "Jamf Reports", "Jamf Security Cloud", "FileVault", "Gatekeeper", "SIP",
         "XProtect", "mSCP", "config.yaml", "macOS", "iPadOS", "iOS", "Homebrew", "GitHub", "OAuth2",

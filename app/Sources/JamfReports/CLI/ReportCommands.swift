@@ -255,7 +255,7 @@ struct Html: AsyncParsableCommand {
         guard ProfileProductType.detect(from: config, profile: profile).type == .jamfSchool
         else { return nil }
         return "'\(profile)' is a Jamf School workspace, which has no HTML report; "
-            + "use `jamf-reports generate` for the School workbook"
+            + "use `\(JamfReportsCLI.startedName) generate` for the School workbook"
     }
 
     func run() async throws {

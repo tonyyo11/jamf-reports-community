@@ -310,6 +310,35 @@ final class RootGuardTests: XCTestCase {
         XCTAssertFalse(body[..<places[1]].contains("return"))
     }
 
+    /// The CLI speaks the name it was started by: the last part of `argv[0]`, and nothing else
+    /// of it.
+    func testTheCommandWordFollowsTheNameTheRunWasStartedBy() {
+        let name = ProductName.token
+        for started in [
+            "junco", name, "/usr/local/bin/junco", "./junco",
+            "/Applications/\(name).app/Contents/MacOS/\(name)",
+        ] {
+            XCTAssertEqual(JamfReportsCLI.commandName(startedAs: started), "junco", started)
+        }
+        for started in [
+            "jamf-reports", "/usr/local/bin/jamf-reports", ".build/debug/JamfReports",
+            "/Applications/\(name).app/Contents/MacOS/JamfReports", "/x/junco/xctest", "junco-old",
+            "",
+        ] {
+            XCTAssertEqual(
+                JamfReportsCLI.commandName(startedAs: started), "jamf-reports", started)
+        }
+        XCTAssertEqual(JamfReportsCLI.commandName(startedAs: nil), "jamf-reports")
+    }
+
+    func testTheRootRefusalNamesTheCommandTheRunWasStartedBy() {
+        XCTAssertEqual(
+            JamfReportsCLI.rootRefusal(
+                effectiveUID: 0, arguments: ["/usr/local/bin/junco", "collect"]),
+            "error: junco runs as the logged-in user, not root. From a Jamf policy, "
+                + "run it with: launchctl asuser <uid> sudo -H -u <user> junco …")
+    }
+
     func testOnlyASubcommandOtherThanVerifyRegistersTheBackgroundItem() {
         for arg in JamfReportsCLI.subcommandNames where arg != "verify" {
             XCTAssertTrue(JamfReportsCLI.registersBackgroundItem(arg), arg)

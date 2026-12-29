@@ -897,7 +897,7 @@ final class DataFolderRefusalTests: XCTestCase {
         XCTAssertTrue(text.contains { $0.contains("Data folder not read") }, "\(text)")
         XCTAssertTrue(text.contains { $0.contains("jamf_cli.data_dir is not used") }, "\(text)")
         XCTAssertFalse(text.contains { $0.contains("Collect now") }, "\(text)")
-        XCTAssertFalse(text.contains { $0.contains("jamf-reports collect") }, "\(text)")
+        XCTAssertFalse(text.contains { $0.contains("junco collect") }, "\(text)")
     }
 
     func testDDMBlueprintsOffersNoCollectForARefusedFolder() async throws {

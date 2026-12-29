@@ -293,7 +293,7 @@ nobody opening it. Without the link they stop: the scheduled start fails, and a 
 not bring them back. Each person then opens `Junco.app` and restarts the Mac (seen on macOS 26).
 
 The app removes the link when an administrator who has had scheduled runs set up opens it, or
-runs a `jamf-reports` command other than `verify`, help and `--version` from the new path. Either
+runs a `junco` or `jamf-reports` command other than `verify`, help and `--version` from the new path. Either
 one moves only that account's background item. So it keeps the link where another account
 has used the app (its home holds a `Jamf-Reports` folder), where a home folder cannot be looked
 into, or where a configuration profile sets the workspace folder and there is a second account. An
@@ -304,7 +304,9 @@ It also keeps the link while that account still uses the old name: a file in its
 Doctor lists, or a job you wrote), a file there that cannot be read, or a
 `/usr/local/bin/jamf-reports` that still points into `JamfReports.app`. Once none of those is left,
 opening the app, or such a command, removes the link. The app reads only that command link's own text, and does not see
-a job or script kept anywhere else. Before you open 3.0 or run a command from it, change `JamfReports.app` to `Junco.app` in a
+a job or script kept anywhere else. It does not read a `junco` link either: one made by hand
+into `JamfReports.app` stops working when the old name goes, and **Install command-line tool**
+points it at the app again. Before you open 3.0 or run a command from it, change `JamfReports.app` to `Junco.app` in a
 link, job or script of your own, keep the rest of the path, and check that the new path is there.
 
 Before you remove the link, check each account that had scheduled runs. In that account, quit
@@ -325,27 +327,28 @@ folder in the path included, since a link of your own in between hides the old n
 
 ```zsh
 grep -rl 'JamfReports\.app' ~/Library/LaunchAgents
-p=/usr/local/bin/jamf-reports
-n=0
-while (( n++ < 40 )); do
-  p=/${(j:/:)${(s:/:)p}}
-  q= link=
-  for c in ${(s:/:)p}; do
-    q+=/$c
-    if [[ -L $q ]]; then link=$q; break; fi
+for p in /usr/local/bin/jamf-reports /usr/local/bin/junco; do
+  n=0
+  while (( n++ < 40 )); do
+    p=/${(j:/:)${(s:/:)p}}
+    q= link=
+    for c in ${(s:/:)p}; do
+      q+=/$c
+      if [[ -L $q ]]; then link=$q; break; fi
+    done
+    [[ -n $link ]] || break
+    t=$(/usr/bin/readlink $link); echo $t
+    rest=${p#$link}
+    [[ $t == /* ]] && p=$t$rest || p=${link:h}/$t$rest
   done
-  [[ -n $link ]] || break
-  t=$(/usr/bin/readlink $link); echo $t
-  rest=${p#$link}
-  [[ $t == /* ]] && p=$t$rest || p=${link:h}/$t$rest
 done
 ```
 
 A line that names `JamfReports.app` means the command still goes through the old name and stops
 working once the link is removed. In a link of your own that leads there, change `JamfReports.app`
 to `Junco.app`, keep the rest of the path, and check that the new path is there. Or install the
-command again from **Settings**: it points `/usr/local/bin/jamf-reports` straight at the app, or,
-where your account cannot write there, shows the `sudo` command that does. It never changes a link
+command again from **Settings**: it points `junco` and `jamf-reports` in `/usr/local/bin`
+straight at the app, or, where your account cannot write there, shows the `sudo` commands that do. It never changes a link
 of your own that has another name or sits in another folder, or a job or script.
 
 A file the first command lists may run at times the app's schedule does not: add the runs you still
@@ -417,9 +420,15 @@ sudo pkgutil --forget com.tonyyo.jamfreports.pkg
 jamf-cli's package receipt is `com.jamf.concepts.jamf-cli`; leave jamf-cli installed if other
 tools use it.
 
-3. If someone installed the command-line tool from Settings, remove its link. Check first
-   that it is the app's: `ls -l /usr/local/bin/jamf-reports` should point into
-   `Junco.app`, or `JamfReports.app` for a copy from before 3.0.
+3. Remove the command links, `junco` and `jamf-reports`, where someone installed the
+   command-line tool from Settings or a package added them. Check each first:
+   `ls -l /usr/local/bin/junco /usr/local/bin/jamf-reports` should show it pointing into
+   `Junco.app`, or into `JamfReports.app` for a copy from before 3.0. Run the line for each name
+   that does.
+
+```bash
+sudo rm /usr/local/bin/junco
+```
 
 ```bash
 sudo rm /usr/local/bin/jamf-reports

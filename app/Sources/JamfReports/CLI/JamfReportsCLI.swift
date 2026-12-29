@@ -12,8 +12,20 @@ import Foundation
 /// it ArgumentParser's async runtime refuses to dispatch `run()`.
 @available(macOS 10.15, macCatalyst 13, iOS 13, tvOS 13, watchOS 6, *)
 struct JamfReportsCLI: AsyncParsableCommand {
+    /// The command word for what the CLI prints: `junco` when the last part of `argv[0]` is
+    /// `junco` in any case (the program's own path ends in `Junco`), else `jamf-reports`.
+    /// `argv[0]` only chooses between the two words and is never printed.
+    static func commandName(startedAs argv0: String?) -> String {
+        guard let argv0, (argv0 as NSString).lastPathComponent.lowercased() == ProductName.command
+        else { return CLIInstaller.linkName }
+        return ProductName.command
+    }
+
+    /// The word for this process.
+    static let startedName = commandName(startedAs: CommandLine.arguments.first)
+
     static let configuration = CommandConfiguration(
-        commandName: "jamf-reports",
+        commandName: startedName,
         abstract: "Generate Jamf Pro and Jamf School fleet reports from the command line.",
         version: AppVersionState.currentVersion,
         subcommands: [
@@ -79,8 +91,9 @@ struct JamfReportsCLI: AsyncParsableCommand {
     /// Stays English: it is CLI output, outside the catalog.
     static func rootRefusal(effectiveUID: uid_t, arguments: [String]) -> String? {
         guard effectiveUID == 0, !isHelpOrVersion(arguments.dropFirst().first) else { return nil }
-        return "error: jamf-reports runs as the logged-in user, not root. From a Jamf policy, "
-            + "run it with: launchctl asuser <uid> sudo -H -u <user> jamf-reports …"
+        let name = commandName(startedAs: arguments.first)
+        return "error: \(name) runs as the logged-in user, not root. From a Jamf policy, "
+            + "run it with: launchctl asuser <uid> sudo -H -u <user> \(name) …"
     }
 
     /// Writes the root refusal and returns the status to exit with; nil when the run may go on.
@@ -579,7 +592,8 @@ enum CLIRun {
     static func undecodableConfigRefusal(_ error: Error, profile: String) -> String {
         let text = undecodableConfigText(error)
         return (text.hasSuffix(".") ? text : text + ".")
-            + " Run `jamf-reports check \(ProfileName.profileOption(profile))` for what to fix."
+            + " Run `\(JamfReportsCLI.startedName) check \(ProfileName.profileOption(profile))`"
+            + " for what to fix."
     }
 
     /// `routingConfig(profile:)`, or exit 1 with the decode error.

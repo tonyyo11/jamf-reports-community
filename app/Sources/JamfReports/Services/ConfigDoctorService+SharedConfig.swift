@@ -124,7 +124,7 @@ extension ConfigDoctorService {
             L("The Jamf Protect backup is skipped until you allow it in Backups, where Jamf Protect is connected."),
             L("Backup pruning deletes only backups this Mac wrote; other Macs' backups are kept."),
             L("Account names and purchasing details in snapshots saved before 2.12 are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless \(keepNames) is set to anything but false or another workspace using the same data folder keeps account names."),
-            L("To undo this, stop treating it as shared in Config Doctor, or run jamf-reports treat-as-shared --undo."),
+            L("To undo this, stop treating it as shared in Config Doctor, or run \(JamfReportsCLI.startedName) treat-as-shared --undo."),
         ]
     }
 

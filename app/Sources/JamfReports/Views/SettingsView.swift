@@ -73,8 +73,13 @@ struct SettingsView: View {
     @State private var workspaceRootChoices = 0
     @State private var pendingSharedRoot: URL? = nil
 
-    init(bundleMessage: ProfileSaveNote? = nil) {
+    init(
+        bundleMessage: ProfileSaveNote? = nil,
+        cliReport: (message: String, command: String?)? = nil
+    ) {
         _diagnosticBundleMessage = State(initialValue: bundleMessage)
+        _cliInstallMessage = State(initialValue: cliReport?.message)
+        _cliInstallCommand = State(initialValue: cliReport?.command)
     }
 
     var body: some View {
@@ -313,7 +318,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Command-line tool"))
                 Text(
-                    "Install a `jamf-reports` command so you can generate reports, collect snapshots, and back up from Terminal or a script — the same engine the app uses. This links the app into a directory on your PATH; the app never uses administrator rights."
+                    "Install the `junco` command so you can generate reports, collect snapshots, and back up from Terminal or a script — the same engine the app uses. This links the app into a directory on your PATH as `junco`, and as `jamf-reports` for scripts written before 3.0; the app never uses administrator rights."
                 )
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -324,8 +329,8 @@ struct SettingsView: View {
                         installCommandLineTool()
                     }
                     .disabled(isInstallingCLI)
-                    .help("Create a `jamf-reports` symlink in /usr/local/bin, or show the command to run if it isn't writable.")
-                    .accessibilityHint("Installs the jamf-reports command-line tool.")
+                    .help("Create the `junco` and `jamf-reports` symlinks in /usr/local/bin, or show the command to run if it isn't writable.")
+                    .accessibilityHint("Installs the junco command-line tool.")
                 }
 
                 if let msg = cliInstallMessage {
@@ -353,9 +358,7 @@ struct SettingsView: View {
         Task {
             // Folders on disk are read, so not on the main actor.
             let report = await Task.detached {
-                CLIInstaller.report(CLIInstaller.install(), shadow: CLIInstaller.shadowingTool(
-                    named: CLIInstaller.linkName, installedIn: CLIInstaller.defaultTargetDir,
-                    searchPath: CLIInstaller.terminalSearchPath()))
+                CLIInstaller.report(CLIInstaller.installCommands())
             }.value
             cliInstallMessage = report.message
             cliInstallCommand = report.command
@@ -873,7 +876,7 @@ struct SettingsView: View {
     /// The app is also the `jamf-reports` command-line tool (one binary, installed from the
     /// Command-line tool card above); jamf-cli, which supplies the data, is separate.
     nonisolated static var commandLineBlurb: String {
-        L("This app includes its own jamf-reports command-line tool, so reports, collection, backups and diagnostics can be scripted. Both use the same config.yaml and report engine. The fleet data comes from jamf-cli, which is installed separately.")
+        L("This app includes its own junco command-line tool, so reports, collection, backups and diagnostics can be scripted. Both use the same config.yaml and report engine. The fleet data comes from jamf-cli, which is installed separately.")
     }
 
     private var skipExpensiveCollectionsSubtitle: String {
@@ -1384,6 +1387,41 @@ struct SidebarVisibilityCard: View {
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 2600)
         .background(Theme.Colors.winBG)
         .preferredColorScheme(.dark)
+}
+
+/// A long result of Install command-line tool: one name linked, one by hand, another tool first.
+#Preview("Settings: command-line tool, by hand beside another tool") {
+    let name = ProductName.token
+    let binary = URL(fileURLWithPath: "/Applications/\(name).app/Contents/MacOS/\(name)")
+    let folder = URL(fileURLWithPath: "/usr/local/bin", isDirectory: true)
+    pagePreview(SettingsView(cliReport: CLIInstaller.report([
+        CLIInstaller.LinkResult(
+            name: "junco", outcome: .alreadyInstalled(path: "/usr/local/bin/junco"),
+            shadow: "/opt/homebrew/bin/junco"),
+        CLIInstaller.LinkResult(
+            name: "jamf-reports", outcome: .manual(command: CLIInstaller.manualCommand(
+                source: binary, targetDir: folder)))
+    ])))
+}
+
+#Preview("Settings: command-line tool, junco not installed") {
+    pagePreview(SettingsView(cliReport: CLIInstaller.report([
+        CLIInstaller.LinkResult(
+            name: "junco",
+            outcome: .failed(reason: "could not create /usr/local/bin/junco: read-only")),
+        CLIInstaller.LinkResult(
+            name: "jamf-reports", outcome: .installed(path: "/usr/local/bin/jamf-reports"))
+    ])))
+}
+
+#Preview("Settings: command-line tool, another junco first") {
+    pagePreview(SettingsView(cliReport: CLIInstaller.report([
+        CLIInstaller.LinkResult(
+            name: "junco", outcome: .installed(path: "/usr/local/bin/junco"),
+            shadow: "/opt/homebrew/bin/junco"),
+        CLIInstaller.LinkResult(
+            name: "jamf-reports", outcome: .installed(path: "/usr/local/bin/jamf-reports"))
+    ])))
 }
 
 #Preview("Settings: token line, server not reached") {
