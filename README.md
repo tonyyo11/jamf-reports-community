@@ -5,7 +5,7 @@
 [![Built with jamf-cli](https://img.shields.io/badge/built_with-jamf--cli-2d5ea2?style=for-the-badge&labelColor=1f2328)](https://github.com/Jamf-Concepts/jamf-cli)
 [![License: MIT](https://img.shields.io/github/license/tonyyo11/jamf-reports-community?style=for-the-badge&labelColor=1f2328&color=3fb950)](LICENSE)
 
-Fleet reporting for Jamf on your Mac: Excel, HTML and PDF reports, dashboards and history for
+Fleet Reporting for the Jamf Platform: Excel, HTML and PDF reports, dashboards and history for
 Jamf Pro, Jamf School and Jamf Protect. Read-only, through Jamf's jamf-cli.
 
 ![The app at a glance: your fleet on one screen, a Security Score you define, history from daily snapshots, Excel, HTML, PDF and CSV reports, scheduled runs, read-only access through jamf-cli for Jamf Pro, Jamf School, Jamf Protect and the Platform API, and seven languages.](docs/images/readme/bento.png)
