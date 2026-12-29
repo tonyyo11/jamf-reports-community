@@ -21,7 +21,7 @@ generated reports at the shared folder:
 ```yaml
 output:
   allow_absolute_paths: true    # required for any path outside the workspace
-  output_dir: "~/Library/CloudStorage/OneDrive-Contoso/Team/Jamf Reports"
+  output_dir: "~/Library/CloudStorage/OneDrive-Contoso/Team/Junco"
 ```
 
 Raw snapshots, run logs, backups, and `config.yaml` stay local, where their
@@ -179,7 +179,8 @@ Config Doctor) before it applies there, and turning it off applies at once. Leav
 to be asked: on a Mac where a backup schedule that covers this workspace has succeeded, and
 `backups/` still holds a scheduled or command-line backup that this Mac made with its Jamf Pro
 part, the next three scheduled or command-line backups that write files there still run, with a Needs attention
-item, then Jamf Pro is skipped until you choose. Each Mac counts its own, a `jamf-reports backup` you type
+item, then Jamf Pro is skipped until you choose. Each Mac counts its own, a `junco backup` you type
+(`jamf-reports`, its name before 3.0, works until 4.0)
 counts too, **New Backup** does not, and a run stopped hard after it was counted keeps its count.
 A run that writes no file gets its turn back if the app can list the run's
 folder in full. It keeps its count if another backup was counted meanwhile or the
@@ -321,7 +322,7 @@ the two backup-on-synced-storage choices (`protect.backup_on_synced_storage`,
 Application Support folder (for the webhook only the host and port and a SHA-256 of the URL,
 never the URL) and compares them with `config.yaml` at the start of every collect and report.
 If a value changed, a scheduled run, the background item, an automatic collect in the app or the
-`jamf-reports` command on that Mac keeps to a safe value for that key: reports go to the
+`junco` command on that Mac keeps to a safe value for that key: reports go to the
 `Generated Reports` folder in the workspace, a changed data or chart-history folder reads as its
 default, retention archives and never deletes, a changed Protect, Platform API or Security Cloud profile skips that product, a changed
 detail level sends `minimal`, a changed webhook sends nothing, a changed history file or logo
@@ -338,7 +339,7 @@ a network volume and the marker files of Syncthing, Nextcloud, ownCloud and Resi
 other people reach another way, such as File Sharing from this Mac or a sync tool that leaves no
 marker, looks local, so nothing is pinned there. Before a second Mac or person writes to it, use
 Config Doctor's "Treat as shared…" button, on the row titled "Optional: treat this workspace as shared on this Mac" (or
-`jamf-reports treat-as-shared --profile <name>`, which lists what would be held and saves only
+`junco treat-as-shared --profile <name>`, which lists what would be held and saves only
 with `--apply`). It saves this Mac's first pin: `config.yaml` is not changed and nothing is
 confirmed. What it changes on this Mac is listed before you accept it: held values wait for your
 Confirm in the app, scheduled runs and the command line; the Jamf Pro backup is held back and the
@@ -408,7 +409,7 @@ those are depends on the workspace:
   status, with no error text, and is that day's one card for that failure: the details do not follow
   once the folder lists again.
 
-Config Doctor and the banner show **The workspace's folder cannot be listed**, and `jamf-reports
+Config Doctor and the banner show **The workspace's folder cannot be listed**, and `junco
 check` reports it as `shared.folder` and exits `1`. Give your account permission to read both
 folders. It ends by itself when the folder lists again, with nothing to confirm for it. A run during
 which the permission is lost ends with the folders it checked at its start, and the next one uses
@@ -419,7 +420,7 @@ webhook, or cannot check it, the run's log says
 While anything waits for a confirmation, an amber strip above every screen says "Shared config
 needs confirming on this Mac" and its Review button opens Config Doctor, so reports landing in
 `Generated Reports` instead of your own folder are not a silent surprise. Onboarding and
-`jamf-reports scaffold --out` confirm the keys the file they write sets on that Mac (the report
+`junco scaffold --out` confirm the keys the file they write sets on that Mac (the report
 and data folders), and nothing else. If the app gains a pinned key in an update, a Mac that
 pinned before the update pins the new key the first time it sees it (the product included, as it is then).
 
@@ -620,7 +621,7 @@ tenant and environment IDs are removed. The server address is removed even for a
 on-premises host written without `https://` (for example `jss.example.org:8443`); it is read
 from the profile's entry in jamf-cli's config file. Phone numbers are masked too, in free
 text and under phone-number keys. The log on screen is not changed.
-`jamf-reports check` and `check --json`, the messages under Needs attention and the last Source
+`junco check` and `check --json`, the messages under Needs attention and the last Source
 timing result get this redaction too, so a word in them can read as hidden.
 This hides the common forms of a secret, not every one: read a log or a bundle before you
 share it. `REDACTED_REST` stands where the rest of a text could not be checked and was left out.
@@ -660,7 +661,7 @@ file, not access-controlled.
 - **Every run writes a manifest, and a timestamp is optional.** Beside its files each
   generate run writes `<name>.manifest.json`: the name, size and SHA-256 of the workbook, its
   HTML report, each file of a CSV folder, and the HTML, PDF and CSV exports the run made. It
-  holds no device data. `jamf-reports verify <manifest>` rechecks every file and reports a
+  holds no device data. `junco verify <manifest>` rechecks every file and reports a
   changed, missing or extra one. With `output.timestamp_authority` set to an `https://`
   RFC 3161 address, the manifest's SHA-256 (nothing else) is sent there, and the authority's
   signed reply is saved as `<name>.tsr` after its signature and imprint are checked; a failed
@@ -692,14 +693,14 @@ two apart.
   Mac to use the same profile name and connection, described in that
   section.
 - **Schedules are per Mac.** Recreate them on each Mac with
-  `jamf-reports schedules add` or the Automation screen rather than sharing
+  `junco schedules add` or the Automation screen rather than sharing
   `schedules.json`; it is per-machine state, not something to check into
   version control.
 
 **Scope Platform API integrations narrowly.** One Jamf Account can list
 several environments and tenants — test, production, beta, and instances
 hosted in different places — and Jamf Account lets one integration apply to
-more than one of them. Create each JamfReports integration for the single
+more than one of them. Create each Junco integration for the single
 environment its profile reports on, with read permissions only. An
 integration spanning every environment, or carrying write permissions, turns
 a secret leaked from one Mac into access to all of them.
@@ -718,7 +719,7 @@ environment variables (`JAMF_CLIENT_ID`, `JAMF_CLIENT_SECRET`, `JAMF_TENANT_ID`
 and the `JAMFSCHOOL_*` set) can also supply credentials directly. See the
 [jamf-cli Setup Guide](https://github.com/Jamf-Concepts/jamf-cli/wiki/Setup-Guide).
 
-- **Jamf Reports' own setup uses the keychain.** Onboarding and Update
+- **Junco's own setup uses the keychain.** Onboarding and Update
   credentials have jamf-cli write `keychain:` references, passing the secret
   over a pseudo-terminal. The app stores no secret itself.
 - **Environment-variable credentials do not reach jamf-cli from Jamf
@@ -728,7 +729,7 @@ and the `JAMFSCHOOL_*` set) can also supply credentials directly. See the
   variable, or by an `env:` reference in jamf-cli's configuration, is not seen
   by the app, the included command-line tool or scheduled runs (the background
   item starts from launchd, which loads no shell profile). Use `keychain:` or
-  `file:` references for a profile Jamf Reports runs.
+  `file:` references for a profile Junco runs.
 - **Keep a `file:` credential readable by you alone.** The secret sits in plain
   text on disk, so set its mode to 0600 (`chmod 600 <file>`).
 
@@ -748,7 +749,7 @@ anything about your fleet. Two more hosts are contacted only when you turn the f
 **App update check.** The app reads only the latest stable release of this project, never a
 beta or release candidate, and shows a notice when it is newer than the installed version. It
 downloads and installs nothing, so a release that changes behaviour you rely on is never
-applied without you. The scheduled runs and the `jamf-reports` command never check. To turn it
+applied without you. The scheduled runs and the `junco` command never check. To turn it
 off on every Mac, deploy a configuration profile (in Jamf Pro: Application & Custom Settings)
 for the preference domain `com.tonyyo.jamfreports` with:
 
@@ -843,5 +844,5 @@ a workspace coordinate through the shared-workspace claim described above.
 ## Known Issues
 
 **`pro report security` on jamf-cli 1.24.0 through 1.27.0 needed a Jamf Security Cloud
-subscription.** Fixed in jamf-cli 1.28.0. Jamf Reports now needs 1.29.0 or later, so no
+subscription.** Fixed in jamf-cli 1.28.0. Junco now needs 1.29.0 or later, so no
 supported jamf-cli has this problem; the CHANGELOG's Known Issues entry has the history.

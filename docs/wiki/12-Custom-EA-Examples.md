@@ -77,7 +77,7 @@ sheet** / **+ Add agent**. Cover the same five types as above.
 If you have a Jamf Pro CSV export with EA columns (added under **Export-only fields** in
 Jamf Pro's export builder), **Adopt EAs → Import from a CSV export (one time)** reads the
 file you pick once and proposes the columns it does not already know as candidates.
-`jamf-reports scaffold --csv <path> --out <path>` writes a new `config.yaml` from the
+`junco scaffold --csv <path> --out <path>` (`jamf-reports`, its name before 3.0, works until 4.0) writes a new `config.yaml` from the
 same export on the command line, with only `custom_eas` added to the minimal config. The CSV is not read again: reports use the collected EA values,
 so the EA's name must match one Jamf Pro returns.
 

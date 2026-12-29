@@ -514,7 +514,8 @@ Config, Customize, Data Sources, Backups and Settings.
   and one OS chart per major macOS version, plus a switch to write the HTML report with every
   workbook, and **Percentages**, whether percentages print with one decimal (the default) or as
   whole numbers. The Overview's Generate makes the Full Instance
-  report; **Generate…** on Generated Reports, and `jamf-reports generate --template`, make
+  report; **Generate…** on Generated Reports, and `junco generate --template`
+  (`jamf-reports`, its name before 3.0, works until 4.0), make
   the others. Overview score cards
   and sections are chosen on the Overview itself.
   Data source: no tier (user preferences).
@@ -559,7 +560,7 @@ Config, Customize, Data Sources, Backups and Settings.
   workspace has succeeded, and `backups/` still holds a scheduled or command-line backup that
   this Mac made with its Jamf Pro part, the next three scheduled or command-line backups that write files there still run,
   while Needs attention asks, then Jamf Pro is skipped until you choose. Each Mac counts its own,
-  A `jamf-reports backup` you type counts too, **New Backup** does not, and a run stopped hard
+  A `junco backup` you type counts too, **New Backup** does not, and a run stopped hard
   after it was counted keeps its count. A run that writes no file gets its turn back if the app can list the run's
   folder in full. It keeps its count if another backup was counted meanwhile or the count cannot be read or saved; its log then says so.
   Elsewhere, including a workspace backed up here only by the command, Jamf Pro waits for your
@@ -574,7 +575,7 @@ Config, Customize, Data Sources, Backups and Settings.
   Data source: `jamf-cli pro backup` and `jamf-cli protect backup` exports (tier 2).
 
 - **Settings** — app preferences: the jamf-cli install/update check, **App updates** (whether
-  Jamf Reports checks GitHub once a day for a new stable release; it never downloads one),
+  Junco checks GitHub once a day for a new stable release; it never downloads one),
   connections,
   **Workspace location** (point every profile at a shared team folder — see
   [Security & Operational Considerations](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations)),
@@ -606,7 +607,7 @@ While Present covers the app's windows, every shortcut in this table except ⌘?
 ## Language
 
 The app is in English, French, Spanish, German, Brazilian Portuguese, Italian and Japanese. It
-follows your Mac's language, or the one set for Jamf Reports in System Settings › General ›
+follows your Mac's language, or the one set for Junco in System Settings › General ›
 Language & Region › Applications. The translations are machine-made and best effort. Reports,
 workbooks, logs, webhook cards and the command-line tool stay in English, so a report reads the
 same whichever language the person who made it uses.

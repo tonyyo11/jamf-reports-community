@@ -212,8 +212,8 @@ Each run mode is strict — it does exactly one thing:
 
 The `csv-assisted` mode was retired in 2.11. A schedule saved with it runs as
 `jamf-cli-full`, and Run History notes that on each run until you save the schedule again. Adding one from the command line
-(`jamf-reports schedules add --mode csv-assisted`) is refused with a message that names
-`jamf-cli-full`.
+(`junco schedules add --mode csv-assisted`) is refused with a message that names
+`jamf-cli-full`. `jamf-reports`, the command's name before 3.0, keeps working until 4.0.
 
 With `html.with_workbook: true` in the profile's `config.yaml` (the Customize screen's
 **Write the HTML report with every workbook**), the three modes that generate also write the
@@ -301,7 +301,7 @@ a wake as an admin step outside the app, a few minutes after the fire (for examp
 check after the wake finds the run due. `pmset` keeps one repeating schedule, so this replaces
 one set earlier; `pmset -g sched` lists it.
 
-"Run now" (GUI button, or `jamf-reports schedules run <label>`) spawns an immediate,
+"Run now" (GUI button, or `junco schedules run <label>`) spawns an immediate,
 one-shot run for that one schedule under the same lock every wake uses. If another run
 holds the lock, the request is queued and the first wake that gets the lock runs it. A
 queued request stays on disk until its run actually starts, so a wake that is stopped
@@ -368,7 +368,7 @@ is no separate switch.
   tiers, such as a freshness banner's **Collect now**, leaves the stopped run to be continued.
   With **Skip expensive collections** on, Refresh all leaves out the per-device commands, and the run
   it stopped is still not continued. To have Refresh all collect them, turn the setting off first (a
-  configuration profile can hold it on), or run `jamf-reports collect --profile <name> --force`,
+  configuration profile can hold it on), or run `junco collect --profile <name> --force`,
   which does not apply the setting.
   Known limit: a run that stops for a refresh of every tier of its workspace still reads OK and
   sends its success card, although it did not collect everything. A report run that stops before
@@ -485,6 +485,6 @@ has the setup steps.
 - [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust) — dead-man detection, metric alerts, and
   webhook notifications: knowing your automation is actually running.
 - [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends) — what the daily `summary.json` snapshots feed.
-- [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line) — `jamf-reports schedules` for scripting hand-built schedules.
+- [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line) — `junco schedules` for scripting hand-built schedules.
 - [Security & Operational Considerations](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations) —
   the background item's threat model and the webhook egress model.

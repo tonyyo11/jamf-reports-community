@@ -1,10 +1,10 @@
 # Deploy with Jamf Pro
 
-This page deploys Jamf Reports to the Macs of the people who run reports, using Jamf Pro: the
+This page deploys Junco to the Macs of the people who run reports, using Jamf Pro: the
 app, jamf-cli, the app's managed settings and its background item. Each person then signs in
 to Jamf once, in the app.
 
-Jamf Reports is for administrators' Macs, not the whole fleet. Scope everything here to the
+Junco is for administrators' Macs, not the whole fleet. Scope everything here to the
 Macs of the people who build reports.
 
 ## Requirements
@@ -12,13 +12,13 @@ Macs of the people who build reports.
 | Component | Requirement |
 |---|---|
 | Mac | macOS Sequoia 15 or later, Apple silicon. The `.pkg` is arm64 only. |
-| Jamf Reports | 3.0.0 or later, from [Releases](https://github.com/tonyyo11/jamf-reports-community/releases/latest) |
+| Junco | 3.0.0 or later, from [Releases](https://github.com/tonyyo11/jamf-reports-community/releases/latest) |
 | jamf-cli | 1.29.0 or later, from [jamf-cli releases](https://github.com/Jamf-Concepts/jamf-cli/releases). 2.12.0 was tested with jamf-cli 1.38.0. |
 | Jamf Pro | Jamf Cloud or on-premises. A direct connection uses an API role and client. The Jamf Platform API is Jamf Cloud only. This guide was tested on Jamf Pro 11.34 (Jamf Cloud), deploying to a Mac running macOS Sequoia 15.7. |
 | Jamf School | Optional, instead of Jamf Pro: an API key with read methods. See [Jamf School](https://github.com/tonyyo11/jamf-reports-community/wiki/08-Jamf-School). |
 | Jamf Protect | Optional: an API client with a read-only role. |
 
-Jamf Reports reads from Jamf and never writes to it. The credential needs read access only.
+Junco reads from Jamf and never writes to it. The credential needs read access only.
 
 ## 1. Create a read-only credential
 
@@ -46,13 +46,13 @@ to them directly. The app hands it to jamf-cli, which stores it in the keychain.
 
 Download both installers. Both are signed with a Developer ID and notarized by Apple.
 
-- `Junco-3.0.0.pkg`, from the Jamf Reports release. It installs `Junco.app` to
+- `Junco-3.0.0.pkg`, from the Junco release. It installs `Junco.app` to
   `/Applications`, and renames an installed `JamfReports.app` first when that copy passes the signature
   check and nothing is at the new name. The package identifier is
   `com.tonyyo.jamfreports.pkg`.
 - `jamf-cli-<version>.pkg`, from the jamf-cli release.
 
-Check each download against the release's checksum file (`SHA256SUMS` for Jamf Reports,
+Check each download against the release's checksum file (`SHA256SUMS` for Junco,
 `checksums.txt` for jamf-cli):
 
 ```bash
@@ -67,16 +67,16 @@ each package. The package's SHA-256 hash in Jamf Pro should match the release's 
 ## 3. Install them with a policy
 
 1. Go to **Computers › Policies** and choose **New**.
-2. **General:** name it, for example `Install Jamf Reports`. Choose a trigger: **Recurring
+2. **General:** name it, for example `Install Junco`. Choose a trigger: **Recurring
    Check-in** with **Once per computer**, or no trigger and make it available in Self Service.
 3. **Packages:** add `jamf-cli-<version>.pkg` and `Junco-3.0.0.pkg`, both with the
    **Install** action.
 4. **Scope:** the Macs of the people who build reports.
 5. **Self Service** (optional): turn it on, and give it a display name such as
-   `Jamf Reports`.
+   `Junco`.
 6. Save.
 
-The Jamf Reports package does not replace a newer version that is already installed: the policy
+The Junco package does not replace a newer version that is already installed: the policy
 reports success and the newer app stays.
 
 ![The Install Jamf Reports policy's Packages payload, installing jamf-cli and then Jamf Reports](images/deploy/policy-packages.png)
@@ -139,12 +139,13 @@ off and no schedules, the app registers nothing.
 The background item is a per-user launch agent, so it runs only while someone is logged in to
 that Mac. A Mac at the login window runs no schedule and reports nothing. Turn on
 `notify.heartbeat: true` (daily heartbeat card) and alert in the receiver when a day's card is
-missing. If you run your own agent that calls `jamf-reports --tick`, make it a per-user
+missing. If you run your own agent that calls `junco --tick`
+(`jamf-reports`, its name before 3.0, works until 4.0), make it a per-user
 LaunchAgent, not a LaunchDaemon.
 
-A Jamf policy script runs as root, and `jamf-reports` refuses root (exit 1, except `--help` and
+A Jamf policy script runs as root, and `junco` refuses root (exit 1, except `--help` and
 `--version`). Run it as the logged-in user: `launchctl asuser <uid> sudo -H -u <user>
-jamf-reports …`.
+junco …`.
 
 ## 6. First launch on each Mac
 
@@ -237,7 +238,7 @@ the item up again.
 
 ## Updating
 
-- **Jamf Reports:** upload the new `.pkg`, replace it in the policy, and flush the policy's
+- **Junco:** upload the new `.pkg`, replace it in the policy, and flush the policy's
   logs, or use a separate update policy. While the app is open it checks GitHub once a day and
   shows a notice when a newer release is out; nothing is downloaded. Turn this off with
   `checkForAppUpdates`.
@@ -454,4 +455,4 @@ sudo rm /usr/local/bin/jamf-reports
   [SECURITY.md](https://github.com/tonyyo11/jamf-reports-community/blob/main/SECURITY.md)
   describes.
 
-Jamf Reports is a community project, not a Jamf product. Jamf Support does not support it.
+Junco is a community project, not a Jamf product. Jamf Support does not support it.

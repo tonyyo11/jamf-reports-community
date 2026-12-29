@@ -4,7 +4,7 @@ Fleet reporting for Jamf Pro and Jamf School — a native macOS app. This wiki i
 setup and operating guide; the [README](https://github.com/tonyyo11/jamf-reports-community)
 is the short overview.
 
-![Jamf Reports — Overview](images/overview.png)
+![The Overview screen](images/overview.png)
 
 ## Getting started
 
@@ -24,7 +24,7 @@ Upgrading from 2.12? Read [Upgrading to 3.0](https://github.com/tonyyo11/jamf-re
 - [Historical Trends](https://github.com/tonyyo11/jamf-reports-community/wiki/06-Historical-Trends) — the daily snapshot a background schedule takes, and the Trends screen
 - [Patch Velocity](https://github.com/tonyyo11/jamf-reports-community/wiki/06b-Patch-Velocity) — adoption speed and days-behind tracking
 - [Period Reports](https://github.com/tonyyo11/jamf-reports-community/wiki/06c-Period-Reports) — start/end/change figures for a quarter or any window
-- [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line) — the included `jamf-reports` CLI for scripting
+- [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line) — the included `junco` CLI for scripting (`jamf-reports`, its name before 3.0, works until 4.0)
 - [Data Provenance](https://github.com/tonyyo11/jamf-reports-community/wiki/11-Data-Provenance) — what each dashboard's numbers are based on
 
 ### Reference for everyone

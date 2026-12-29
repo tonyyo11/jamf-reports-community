@@ -13,8 +13,9 @@ For how to set up schedules in the first place, see
 Two of these features — metric alerts and webhook notifications — plus Run History records
 fire from **any** run of the report machinery, whether it comes from the app's own
 schedules (managed or hand-built, run from the bundled background item) or from the
-included `jamf-reports` CLI. A `jamf-reports collect` evaluates metric alerts and posts the
-notify digest exactly like a snapshot-only scheduled run; a `jamf-reports generate` or `html`
+included `junco` CLI
+(`jamf-reports`, its name before 3.0, works until 4.0). A `junco collect` evaluates metric alerts and posts the
+notify digest exactly like a snapshot-only scheduled run; a `junco generate` or `html`
 posts its digest like a jamf-cli-only run (it generates from cache, so it does not evaluate
 alerts), and a complete `backup` posts its own. All record to Run History under a distinct
 `cli-collect` / `cli-generate` / `cli-html` / `cli-backup` label,
@@ -32,7 +33,7 @@ plist you wrote yourself is not one of those — there is no schedule record for
 compare against. So if you drive the CLI from your own cron/launchd, you still get alerts,
 webhooks, and Run History, but the dead-man switch cannot tell that your timer stopped. For
 dead-man coverage, add the schedule to the app instead — the Automation screen, or
-`jamf-reports schedules add` — or add an external monitor
+`junco schedules add` — or add an external monitor
 (see [The honest limitation](#the-honest-limitation)).
 
 ## The data freshness strip
@@ -236,7 +237,7 @@ its own marker (`ticker-off-notify`), so it still goes out on a day the digest a
 ### The honest limitation
 
 Nothing reports by itself a background item that does not run (off, not set up or stopped) on a
-Mac where nobody opens the app or runs a command. The app, `jamf-reports check` and
+Mac where nobody opens the app or runs a command. The app, `junco check` and
 `schedules list` can tell, but someone or something has to run them, and a stopped item sends
 no webhook card. For that case use an **external monitor**: the `check` script on
 [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro),

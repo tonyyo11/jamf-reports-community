@@ -123,7 +123,7 @@ background; "XProtect definitions current" is a common compliance signal.
 ### Audit plist
 The `org.<your_org>_*.audit.plist` files mSCP writes to
 `/Library/Managed Preferences/` containing per-rule pass/fail results.
-JamfReports reads these via an Extension Attribute that greps for the
+Junco reads these via an Extension Attribute that greps for the
 configured prefix. *see also: mSCP, EA.*
 
 ### CIS Benchmarks
@@ -132,7 +132,7 @@ baselines for macOS. Less common in U.S. government deployments than NIST
 or STIG; more common in commercial enterprise.
 
 ### Compliance Band
-JamfReports' bucketing of per-device failure counts into Pass / Low (1–10)
+Junco's bucketing of per-device failure counts into Pass / Low (1–10)
 / Med-Low (11–30) / Medium (31–50) / High (>50) / No Data tiers. Used in
 the Compliance Posture dashboard's donut chart. *see also: Risk Score,
 Security Score.*
@@ -141,7 +141,7 @@ Security Score.*
 Apple's open-source project for generating, deploying, and auditing
 security compliance baselines (NIST, STIG, CIS, custom). Outputs include
 config profiles, audit scripts that drop a results plist, and remediation
-scripts. JamfReports' compliance dashboards assume mSCP-style audit plists
+scripts. Junco's compliance dashboards assume mSCP-style audit plists
 as the data source. Repo: github.com/usnistgov/macos_security.
 
 ### NIST 800-53
@@ -163,23 +163,23 @@ larger compliance failure list than NIST baselines.
 ### Jamf Connect
 Identity/account management product. Synchronizes local macOS accounts
 with cloud IdPs and provides nFactor-style login experiences. Not used
-directly by JamfReports.
+directly by Junco.
 
 ### Jamf Pro
 Jamf's primary MDM product, on-prem or SaaS. Provides classic MDM commands,
 the modern Platform API, policies, smart/static groups, patch management,
-Extension Attributes. JamfReports' primary data source.
+Extension Attributes. Junco's primary data source.
 
 ### Jamf Protect
 Jamf's endpoint security product. Has its own GraphQL API (not REST), its
 own OAuth2 credentials, and its own concepts (plans, alerts,
-analytics). The Protect dashboard in JamfReports reads cached snapshots
+analytics). The Protect dashboard in Junco reads cached snapshots
 from `protect overview / alerts / computers / plans`.
 
 ### Jamf School
 Jamf's education-focused MDM (a separate product from Jamf Pro, not just a
 mode). Collected rows are flat lowerCamelCase arrays, API key auth (not OAuth2), and
-its own resource model. JamfReports' school reports cover devices, groups,
+its own resource model. Junco's school reports cover devices, groups,
 users, user groups, classes, apps, profiles, and locations.
 
 ---
@@ -205,7 +205,7 @@ Delivered via classic MDM `InstallProfile` commands. Distinct from
 ### EA — Extension Attribute
 A custom inventory field defined per-tenant. Can be populated by a script
 run on the device during `recon`, by a value the admin sets, or by an LDAP
-lookup. JamfReports' Custom EA dashboard sheets are driven entirely by
+lookup. Junco's Custom EA dashboard sheets are driven entirely by
 `config.yaml` mappings. *see also: ea-results, recon.*
 
 ### Integration (Jamf Account)
@@ -234,7 +234,7 @@ in Jamf Account (`auth-method = platform` in jamf-cli profiles). It serves
 Platform-only APIs and, when the integration's environment includes a Jamf Pro
 tenant, that tenant's Pro and Classic APIs too — so one Platform API profile
 can feed most reports without a direct Jamf Pro connection, given the right
-permissions. Four JamfReports data sources are served only by this API —
+permissions. Four Junco data sources are served only by this API —
 compliance devices, compliance rules, DDM status and blueprint status — and
 are skipped on a profile that authenticates any other way. *see also:
 Integration (Jamf Account), Platform environment, Scope level, Pro API,
@@ -244,7 +244,7 @@ Classic API, Refused by policy.*
 A group of tenants an organization has across Jamf products, defined in Jamf
 Account. Compliance Benchmarks and blueprint status need an integration at
 this level (DDM status also answers at tenant level), so it is the level to
-create a JamfReports integration at. The ID travels in the
+create a Junco integration at. The ID travels in the
 `X-Environment-Id` header; copy it by clicking the environment pill in the
 integration's details panel in Jamf Account. *see also: Scope level.*
 
@@ -255,7 +255,7 @@ a script, lock the screen, etc.) based on trigger + scope. Different from
 
 ### Pro API
 Jamf Pro's REST/JSON API at `/api/v2/...` (and earlier `/api/v1/...`).
-Authenticates with OAuth2 client credentials. The primary API JamfReports
+Authenticates with OAuth2 client credentials. The primary API Junco
 uses through `jamf-cli pro <subcommand>`. *see also: Classic API,
 Platform API.*
 
@@ -268,7 +268,7 @@ device that hasn't reconned in N days can be *stale* when `inventory` is in `thr
 ### Scope level (Platform API)
 The level a Jamf Account integration is created at, which its credential is
 locked to: **organization** (Jamf Account administration only, nothing
-JamfReports reads), **platform environment** (recommended), or **tenant** (a
+Junco reads), **platform environment** (recommended), or **tenant** (a
 single tenant, the legacy level). An ID of the wrong kind fails every
 request: an environment ID the gateway does not know answers 404
 `ENVIRONMENT_NOT_FOUND`, and a tenant ID it will not accept answers 403
@@ -298,7 +298,7 @@ metadata fields on a device record).
 **Smart groups** are dynamic — membership is computed from a criteria
 expression (e.g. "FileVault Status = Encrypted AND OS Version >= 15"). New
 devices that match the criteria join automatically. **Static groups** are
-manual lists of devices. JamfReports surfaces smart-group membership in
+manual lists of devices. Junco surfaces smart-group membership in
 several dashboards.
 
 ---
@@ -308,7 +308,7 @@ several dashboards.
 ### Cached snapshot
 JSON output from a jamf-cli command saved to disk under
 `~/Jamf-Reports/<profile>/jamf-cli-data/<kind>/` so the GUI can render
-without re-hitting the API. Most JamfReports dashboards read these
+without re-hitting the API. Most Junco dashboards read these
 snapshots, not live data.
 
 ### ea-results
@@ -319,7 +319,7 @@ table of values. Expensive to fetch: scales as `O(devices × EAs)`, so
 ### jamf-cli
 The Jamf-Concepts CLI for the Jamf Pro / Platform / Protect / School APIs.
 Open source at github.com/Jamf-Concepts/jamf-cli. The native engine that
-JamfReports composes for every API call.
+Junco composes for every API call.
 
 ### jamf-cli profile
 A saved set of tenant connection settings (URL, client ID, and a reference to
@@ -332,7 +332,7 @@ Security Cloud profile. *see also: Environment, Profile slug.*
 ### Namespaces
 jamf-cli's subcommand groups: `pro` (Jamf Pro), `protect` (Jamf Protect),
 `school` (Jamf School), `classic` (legacy classic-API endpoints).
-JamfReports' `CoreDashboard` consumes `pro` and `protect`;
+Junco's `CoreDashboard` consumes `pro` and `protect`;
 `SchoolDashboard` consumes `school` (both are internal engine modules, not sidebar
 screens).
 
@@ -340,7 +340,7 @@ screens).
 jamf-cli exit code 8 (v1.28.0+): the command was invoked correctly but is
 outside what the profile's API publishes — a Jamf Pro or Classic command on a
 Platform gateway profile, or a Platform-only command on an instance profile.
-The remedy is a different profile, never a retry, so JamfReports keeps the
+The remedy is a different profile, never a retry, so Junco keeps the
 source visible in the health strip but never re-collects it automatically.
 `jamf-cli commands -o json` lists the refusals for the binary in hand.
 
@@ -395,7 +395,8 @@ removed in 2.3.0. *see also: Refresh tier, Inventory tier, Scan tier.*
 
 ### Config backup
 `config.yaml.bak-<date-time>`: the copy the app makes beside config.yaml before
-onboarding, `jamf-reports scaffold --out` or a Config screen save drops comments
+onboarding, `junco scaffold --out`
+(`jamf-reports`, its name before 3.0, works until 4.0) or a Config screen save drops comments
 or unreadable lines from it. The newest five are kept.
 
 ### Contact gap
@@ -583,7 +584,7 @@ invariant). Examples: `prod`, `Dev`, `Acme Prod`.
 ### Run manifest
 The `<name>.manifest.json` every generate run writes beside its files: each file's size and
 SHA-256. With `output.timestamp_authority` set, an RFC 3161 reply is saved beside it as
-`<name>.tsr`. `jamf-reports verify` rechecks both. *see also: Snapshot manifest.*
+`<name>.tsr`. `junco verify` rechecks both. *see also: Snapshot manifest.*
 
 ### Refresh tier
 The cheapest, most frequent collection tier — the `overview`, `security`,
@@ -761,7 +762,7 @@ Used in every dashboard's KPI row.
 ### MHC — Mac Health Check
 A swiftDialog-based compliance UI for end-user-visible mSCP audit
 results. Developed by Dan Snelson (open source). Not part of
-JamfReports, but cross-referenced in some operational workflows where
+Junco, but cross-referenced in some operational workflows where
 compliance findings drive user-facing prompts.
 
 ### swiftDialog

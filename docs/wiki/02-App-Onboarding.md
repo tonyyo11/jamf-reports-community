@@ -120,7 +120,7 @@ profile has a workspace, for example after the workspace folder is emptied.
    the same integration are added from **Data Sources → Connection → Add environments** after
    setup (see [Adding more environments](#adding-more-environments-from-the-same-integration)).
    jamf-cli suggests keeping a Jamf Pro OAuth profile beside the gateway profile for the
-   commands the gateway refuses (device actions among them). Jamf Reports does not run them and
+   commands the gateway refuses (device actions among them). Junco does not run them and
    collects each fleet once: when both reach the same Jamf Pro, setup proposes one workspace,
    named after the OAuth profile, with the Platform API profile as its Platform API profile
    (shown on the environment's card, where **Remove** leaves it out). The secret is passed to `jamf-cli` over a controlling TTY and cleared immediately; the

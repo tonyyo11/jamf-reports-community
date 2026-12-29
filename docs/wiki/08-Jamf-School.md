@@ -159,7 +159,8 @@ Jamf Protect can be connected to a School workspace from Data Sources or the **A
 Protect is then collected after every School collect, gets its own **Jamf Protect** screen
 and adds its tabs to the School workbook. Its **Jamf School match** card matches Protect
 computers to Jamf School Macs by hardware UUID, then serial number, never by name. A School
-workspace backs up Protect alone (2.12): the **Backups** screen, `jamf-reports backup` and
+workspace backs up Protect alone (2.12): the **Backups** screen, `junco backup`
+(`jamf-reports`, its name before 3.0, works until 4.0) and
 scheduled backups run `jamf-cli protect backup` and no Jamf Pro backup, and Diff is not offered
 for these backups. Please report how this works on your tenant on GitHub.
 
