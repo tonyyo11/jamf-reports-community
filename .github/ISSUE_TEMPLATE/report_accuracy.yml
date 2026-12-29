@@ -24,8 +24,8 @@ body:
   - type: input
     id: app-version
     attributes:
-      label: Jamf Reports version
-      placeholder: "e.g. 2.11.0"
+      label: Junco version
+      placeholder: "e.g. 3.0.0 or 3.0.0 beta (812)"
     validations:
       required: true
 

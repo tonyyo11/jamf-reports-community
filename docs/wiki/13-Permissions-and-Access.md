@@ -1,6 +1,6 @@
 # Permissions & Access
 
-JamfReports only reads from Jamf. This page lists what each kind of connection needs,
+Junco only reads from Jamf. This page lists what each kind of connection needs,
 report area by report area, and how to create each credential with no more access than
 that.
 
@@ -15,7 +15,7 @@ that.
 | Jamf School | School overview, devices, device groups, users, user groups, classes, apps, profiles, locations, iBeacons and DEP devices | Jamf School console: **Organization > Settings > API** | The API methods allowed for the key, including the one for user groups (a key without it fails that one source; the rest still collect, and **Data Sources** can turn it off) |
 
 Create the Jamf Account integration at the **environment** level. A tenant-level integration
-is legacy, and an organization-level one reaches only Jamf Account, so Jamf Reports will not
+is legacy, and an organization-level one reaches only Jamf Account, so Junco will not
 set it up and a collect on one stops with a message saying so.
 
 A Platform API profile does not need a second, direct Jamf Pro connection when its
@@ -23,8 +23,8 @@ environment includes your Jamf Pro tenant: the gateway serves the Jamf Pro API i
 is [jamf-cli's own recommendation](https://github.com/Jamf-Concepts/jamf-cli/wiki#getting-started) for Jamf Cloud. The gateway is
 Jamf Cloud only, so an on-premises or GovCloud server keeps the direct connection. jamf-cli
 refuses a few dozen Jamf Pro and Classic commands on a gateway profile (device actions among
-them, exit 8); Jamf Reports runs none of them, but keep a direct profile for your own use of
-those commands. Jamf Reports collects each fleet once: when the direct profile reaches the
+them, exit 8); Junco runs none of them, but keep a direct profile for your own use of
+those commands. Junco collects each fleet once: when the direct profile reaches the
 same Jamf Pro as the gateway profile, setup proposes one workspace for the pair, named after
 the direct profile, with the gateway profile as its Platform API profile, which collects the
 Platform reports (Config Doctor names a pair that already has two workspaces).
@@ -34,7 +34,7 @@ credentials.
 
 ## Rules for every connection
 
-- **Read only.** Nothing in JamfReports creates, changes or deletes anything in Jamf. Never
+- **Read only.** Nothing in Junco creates, changes or deletes anything in Jamf. Never
   add a create, update, delete, execute or destructive permission to make a report section
   fill in.
 - **One credential per purpose.** Don't reuse an administrator's client or an integration
@@ -68,7 +68,7 @@ guide.
    custom role with **Integrations** privileges. After a custom role is assigned, sign out
    of Jamf Account and back in before it takes effect.
 2. Choose **Integrations**, then **Create integration**. Name it for its purpose, for
-   example "JamfReports — production (read only)".
+   example "Junco (read only)".
 3. Set the scope level to **Platform environment**. See [Scope levels](#scope-levels).
 4. Select the environment that holds the Jamf Pro instance this profile reports on. A Jamf
    Account can list test, production, beta and other environments, and one integration can
@@ -113,7 +113,7 @@ permission:
   integration's scope level. Setup stops and says where the right ID is.
 - **No Jamf Pro:** the ID is valid but no Jamf Pro tenant answers behind it, including an
   environment that holds no tenant. That environment's MDM is probably Jamf School, which
-  Jamf Reports reads with a School API key, so setup offers **Set up Jamf School** (or
+  Junco reads with a School API key, so setup offers **Set up Jamf School** (or
   **Settings → Add connection**, then Jamf School) and no way to continue with
   this profile. If it should be Jamf Pro, check that the ID is for the environment that
   holds your Jamf Pro tenant.
@@ -153,7 +153,7 @@ On a direct Jamf Pro profile the same command is a quick connection test.
 A Jamf Account integration is created at one level, and its credential works with that
 level alone.
 
-| Level | In the app | What JamfReports can collect |
+| Level | In the app | What Junco can collect |
 |---|---|---|
 | **Platform environment** (use this; jamf-cli recommends it) | Scope: Environment, with the environment ID | The Jamf Pro and Classic API sources of the environment's Jamf Pro tenant, plus Compliance Benchmarks, blueprint status and DDM status |
 | **Tenant** (legacy) | Scope: Tenant (legacy), with the tenant ID | The Jamf Pro and Classic API sources of that one tenant, plus DDM status. Jamf Account does not let a tenant-level integration read Compliance Benchmarks or blueprint status, so the app skips both on such a profile and says so in Run History and on the Compliance Benchmarks screen. |
@@ -288,7 +288,7 @@ working either way. Without these fields a School collect skips blueprints.
 
 A Jamf Pro user account can be limited to some sites. If jamf-cli signs in as one (a profile with
 `--auth-method token`), every list and report it returns covers only those sites, and Jamf Pro
-gives no error. After each collect, Jamf Reports compares the server-wide device totals in
+gives no error. After each collect, Junco compares the server-wide device totals in
 `pro overview` with the devices that login can list. When the login sees fewer, the collect log,
 Run History and Config Doctor say so, and the HTML report, workbook, webhook cards, report-group
 exports and period report note that they cover only part of the server. A Jamf Pro API client

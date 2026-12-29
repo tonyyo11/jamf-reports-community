@@ -1,4 +1,4 @@
-# Jamf Reports
+# Junco
 
 [![Latest release](https://img.shields.io/github/v/release/tonyyo11/jamf-reports-community?style=for-the-badge&labelColor=1f2328&logo=github&label=release)](https://github.com/tonyyo11/jamf-reports-community/releases/latest)
 [![macOS 15+ on Apple silicon](https://img.shields.io/badge/macOS_15%2B-Apple_silicon-0071e3?style=for-the-badge&labelColor=1f2328&logo=apple)](#requirements)
@@ -8,11 +8,11 @@
 Fleet reporting for Jamf on your Mac: Excel, HTML and PDF reports, dashboards and history for
 Jamf Pro, Jamf School and Jamf Protect. Read-only, through Jamf's jamf-cli.
 
-![Jamf Reports: your fleet on one screen, a Security Score you define, history from daily snapshots, Excel, HTML, PDF and CSV reports, scheduled runs, read-only access through jamf-cli for Jamf Pro, Jamf School, Jamf Protect and the Platform API, and seven languages.](docs/images/readme/bento.png)
+![The app at a glance: your fleet on one screen, a Security Score you define, history from daily snapshots, Excel, HTML, PDF and CSV reports, scheduled runs, read-only access through jamf-cli for Jamf Pro, Jamf School, Jamf Protect and the Platform API, and seven languages.](docs/images/readme/bento.png)
 
 ## What it is
 
-Jamf Reports is a Mac app that turns your Jamf data into fleet reports and dashboards. It is for
+Junco, formerly Jamf Reports, is a Mac app that turns your Jamf data into fleet reports and dashboards. It is for
 Mac and iPad admins who run Jamf Pro or Jamf School and want recurring reports without building
 their own pipeline. It reads Jamf through jamf-cli, Jamf's own command-line tool, and keeps
 everything on your Mac.
@@ -67,7 +67,7 @@ The repository is `jamf-reports-community`. The app is featured in the
 
 ## How it works with Jamf
 
-- **Read-only.** Jamf Reports never creates, changes or deletes anything in Jamf. Give it a
+- **Read-only.** Junco never creates, changes or deletes anything in Jamf. Give it a
   read-only API role.
 - **Through jamf-cli.** Every Jamf request goes through
   [jamf-cli](https://github.com/Jamf-Concepts/jamf-cli). jamf-cli stores the credentials in the
@@ -122,7 +122,7 @@ are signed with a Developer ID and notarized by Apple. The `.pkg` installs to `/
 and suits deployment through Jamf Pro; the `.dmg` is for dragging the app in by hand. On an
 Intel Mac, [build from source](app/README.md).
 
-**2. Install jamf-cli.** Jamf Reports needs jamf-cli 1.29.0 or later:
+**2. Install jamf-cli.** Junco needs jamf-cli 1.29.0 or later:
 
 ```bash
 brew install Jamf-Concepts/tap/jamf-cli
@@ -133,7 +133,7 @@ The app's first run checks for it.
 
 ## Your first report
 
-1. Open Jamf Reports and choose how to connect: **Connect with Jamf Account** (recommended for
+1. Open Junco and choose how to connect: **Connect with Jamf Account** (recommended for
    Jamf Cloud), **Connect a Jamf Pro server**, **Connect Jamf School**, or **Try the demo
    first**.
 2. Name the workspace, for example `prod`.

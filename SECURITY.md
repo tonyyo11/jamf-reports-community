@@ -1,6 +1,6 @@
 # Security Policy
 
-Jamf Reports reads fleet data from Jamf Pro, Jamf School, and Jamf Protect, and many of the
+Junco reads fleet data from Jamf Pro, Jamf School, and Jamf Protect, and many of the
 organizations that run it treat that data as sensitive. Thank you for helping keep it safe.
 
 ## Supported versions
@@ -21,7 +21,7 @@ Report it privately through GitHub:
 
 Please include:
 
-- The Jamf Reports version, macOS version, and jamf-cli version
+- The Junco version, macOS version, and jamf-cli version
 - What an attacker could do, and what access they would need (for example, write access to a
   shared workspace folder, a local account on the same Mac, or control of a webhook endpoint)
 - Steps to reproduce, or a proof of concept
@@ -35,7 +35,7 @@ best-effort basis, and a fix or advisory once the report has been confirmed.
 
 In scope:
 
-- The Jamf Reports app and its included `jamf-reports` command-line tool
+- The Junco app and its included `junco` command-line tool (`jamf-reports`, its name before 3.0, works until 4.0)
 - Its background item and scheduled runs
 - Generated reports (workbook, HTML, PDF, CSV) and what they contain
 - Webhook notifications and what they send

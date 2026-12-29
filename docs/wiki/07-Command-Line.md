@@ -1,7 +1,7 @@
 # Command Line
 
-The app ships an included command-line interface, `junco` (also `jamf-reports` until
-4.0; the examples below that use that name work with either). It is the same
+The app ships an included command-line interface, `junco`; `jamf-reports`, its name
+before 3.0, keeps working until 4.0. It is the same
 binary as the GUI — when you run it with a recognized subcommand it executes
 headlessly; with no arguments it opens the app. An unknown first word (one not
 starting with `-`) prints an error and exits non-zero; a flag the system adds
@@ -52,8 +52,8 @@ To point one command at a different workspaces folder than the app's Settings �
 Workspace location, use `JRC_WORKSPACES_ROOT`:
 
 ```sh
-JRC_WORKSPACES_ROOT="$HOME/Library/CloudStorage/OneDrive-Contoso/Team/Jamf Reports" \
-  jamf-reports check --profile prod
+JRC_WORKSPACES_ROOT="$HOME/Library/CloudStorage/OneDrive-Contoso/Team/Junco" \
+  junco check --profile prod
 ```
 
 The CLI, the app and its scheduled runs all read the Settings → Workspace location
@@ -97,7 +97,7 @@ carries a concrete fix.
 exit code always agree, so either can drive a CI step or a monitoring probe:
 
 ```sh
-jamf-reports check --profile prod --json > check.json || echo "config needs attention"
+junco check --profile prod --json > check.json || echo "config needs attention"
 ```
 
 The document carries `profile`, `passed`, a `counts` object
@@ -109,11 +109,26 @@ When something that lists names to hide (a workspaces folder or a file) could no
 there are more than 200 workspaces, the document also carries `notes`, saying why some names
 may not be hidden; the text output of `check`,
 `school-check` and `treat-as-shared` prints the same as a `[warn]` line.
-A Mac user name, a host or an address that the app knows to hide is hidden in that text, as in
-the text output: the Jamf hosts and logins it holds, the other workspaces' names and the shapes of
-a home folder, an email or IP address and a serial number. A name it cannot tell from any other word, such as an
-extension attribute called `Payroll`, stays readable in the `id` and in the title, so read the
-output before you keep it in a CI log or paste it into an issue.
+
+`check`, `check --json` and `school-check` hide what the app knows to hide in what they print:
+
+- passwords, tokens and keys, private keys included;
+- webhook URLs;
+- the Jamf hosts the app knows, a proxy's host, and the webhook and time-stamp authority hosts
+  from `config.yaml` or this Mac's saved settings;
+- the host in a web address, and `jamfcloud` names;
+- environment and tenant IDs;
+- the workspace's other jamf-cli logins, the prefix its report files start with and the profile
+  name inside a schedule's label;
+- the other workspaces' names, and the other Macs' names that a shared workspace's rows print;
+- the user name in a home folder path, the organization part of a synced folder's name and the
+  folder names in folder warnings;
+- email addresses, IPv4 addresses, phone numbers and serial numbers;
+- macOS's own file-error sentences, cut to the error code.
+
+This hides the common forms, not every secret: read the output before you keep it in a CI log or
+paste it into an issue. `treat-as-shared` lists values from `config.yaml` for you to review, so
+read its output before you share it.
 
 A finding's `id` keeps its fixed words (`shared_config.drift`) and hides the name it is about, an
 extension attribute, security agent or baseline name, when the app knows to hide that name. The
@@ -128,7 +143,7 @@ Scheduled runs record failing checks in their own run log too, so a run that
 collected happily against a broken config does not look clean in Run History.
 
 
-Run `jamf-reports help <command>` (or `jamf-reports <command> --help`) for the
+Run `junco help <command>` (or `junco <command> --help`) for the
 full option list of any command.
 
 A few behaviors worth knowing:
@@ -158,8 +173,8 @@ A few behaviors worth knowing:
   writes `<name>.manifest.json`, named after the workbook (else the run's first file): the size
   and SHA-256 of the workbook, its HTML report, each CSV in its CSV folder, and the HTML, PDF
   and CSV formats the Generate run wrote with it. Chart PNGs and the period and fleet reports
-  are not listed; `jamf-reports html` and the Reports screen's PDF and CSV exports write a
-  manifest for their one file. `jamf-reports verify <manifest>` prints `OK`, `CHANGED`, `MISSING` or
+  are not listed; `junco html` and the Reports screen's PDF and CSV exports write a
+  manifest for their one file. `junco verify <manifest>` prints `OK`, `CHANGED`, `MISSING` or
   `UNREADABLE` for each, `EXTRA` for a file added to a listed folder (Finder's `.DS_Store`
   excepted) and for a file named after the run that the manifest leaves out (a workbook, an
   HTML or PDF, a CSV folder), and exits `1` unless all match. A manifest that lists no files
@@ -231,7 +246,7 @@ A few behaviors worth knowing:
   `config.yaml`, use **Adopt EAs** in the app, which keeps your other settings. This applies
   whether or not `--csv` is given.
 - `scaffold --csv <path>` reads the export once and writes only `custom_eas` for its
-  columns Jamf Reports does not already know. No `columns` mapping is written, and the CSV is
+  columns Junco does not already know. No `columns` mapping is written, and the CSV is
   not read again by `generate`, `collect` or any schedule.
 - `collect` on a profile with no workspace creates it, as the app does: the folders, a
   minimal `config.yaml` for what jamf-cli says the profile is (Jamf Pro or Jamf School), and
@@ -258,10 +273,10 @@ A few behaviors worth knowing:
   Protect fell short beside a Jamf Pro backup that stood is partial and exits `7`. These
   signals are best-effort and additive — a webhook or recording failure never changes the exit
   code or the command's stdout.
-- A reader that goes away (`jamf-reports collect … | head`) does not end the run: output
+- A reader that goes away (`junco collect … | head`) does not end the run: output
   written after it is dropped, and the run finishes, records its outcome and gives the lock
   back, where it used to die with exit `141` mid-run.
-- Every `jamf-reports` subcommand except `verify` first does the background-item setup an app
+- Every `junco` subcommand except `verify` first does the background-item setup an app
   launch does: the one-time import of schedules from an older install's
   `~/Library/LaunchAgents` files (archiving and removing the managed ones), then registering the
   background item if **Manage automation** is on or a hand-built schedule exists. Read-only
@@ -269,12 +284,14 @@ A few behaviors worth knowing:
   `-h`), `--version` and a mistyped first word register nothing. A command never unregisters
   the item, and never turns one back on that was switched off under **Login Items › Allow in
   the Background**.
-- `jamf-reports` refuses to run as root, on every command, and exits 1. Its workspaces,
+- `junco` refuses to run as root, on every command, and exits 1. Its workspaces,
   credentials and background item belong to a user. Only `help`, `--help`, `-h` and `--version`
   as the first word are allowed, so a version extension attribute still works. From a Jamf
-  policy, run it as the logged-in user: `launchctl asuser <uid> sudo -H -u <user> jamf-reports
-  …` (`-H` sets `HOME` to that user's, which jamf-cli reads). `sudo jamf-reports schedules
-  --help` is refused, because `schedules` is the first word.
+  policy, run it as the logged-in user, by the program's full path, since a Mac that got only
+  the package may have no `junco` command: `launchctl asuser <uid> sudo -H -u <user>
+  /Applications/Junco.app/Contents/MacOS/Junco …` (`-H` sets `HOME` to that user's, which
+  jamf-cli reads). `sudo junco schedules --help` is refused, because `schedules` is the first
+  word.
 
 ### Templates
 
@@ -291,27 +308,27 @@ with feedback.
 
 ### Hand-built schedules from the command line
 
-`jamf-reports schedules` reads and writes the same store the Schedules screen shows,
+`junco schedules` reads and writes the same store the Schedules screen shows,
 so a schedule added here appears there and vice versa. Managed schedules (from the
 Automation policy) are derived, not stored, and are not editable through this command.
 
 ```sh
 # List every hand-built schedule
-jamf-reports schedules list
+junco schedules list
 
 # Add a daily snapshot-only schedule for one profile
-jamf-reports schedules add --name "Prod daily" --profile prod \
+junco schedules add --name "Prod daily" --profile prod \
   --mode snapshot-only --cadence "Daily 06:20"
 
 # Add a weekly, all-profiles backup, skipping one profile
-jamf-reports schedules add --name "Weekly backup" --profile prod --all-profiles \
+junco schedules add --name "Weekly backup" --profile prod --all-profiles \
   --exclude sandbox --mode backup --cadence "Mon 07:00"
 
 # Remove a schedule by the label `schedules list` prints
-jamf-reports schedules remove com.github.tonyyo11.jamf-reports-community.prod.prod-daily
+junco schedules remove com.github.tonyyo11.jamf-reports-community.prod.prod-daily
 
 # Run a schedule (hand-built or managed) right now and wait for it to finish
-jamf-reports schedules run com.github.tonyyo11.jamf-reports-community.multi.managed-freshness
+junco schedules run com.github.tonyyo11.jamf-reports-community.multi.managed-freshness
 ```
 
 `--cadence` accepts four forms: `"Daily 06:20"`, `"Mon 07:00"` (any weekday name),
@@ -358,23 +375,23 @@ the line is only its status.
 
 ```sh
 # Collect everything, then generate the default workbook
-jamf-reports collect --profile prod
-jamf-reports generate --profile prod
+junco collect --profile prod
+junco generate --profile prod
 
 # Collect only the fast refresh tier
-jamf-reports collect --profile prod --tiers refresh
+junco collect --profile prod --tiers refresh
 
 # Generate just the executive summary to a specific path
-jamf-reports generate --profile prod --template executive --output ~/Desktop/exec.xlsx
+junco generate --profile prod --template executive --output ~/Desktop/exec.xlsx
 
 # Self-contained HTML report
-jamf-reports html --profile prod
+junco html --profile prod
 
 # What can the installed jamf-cli do? (machine-readable)
-jamf-reports capabilities --json
+junco capabilities --json
 
 # Validate a profile before scheduling it
-jamf-reports check --profile prod
+junco check --profile prod
 ```
 
 ## Exit codes
@@ -396,7 +413,7 @@ A partial run prints a `[partial] …` line on stderr. `collect` prints `[ok] co
 cause and, for expired credentials, the re-authentication command; a `backup` that timed out
 exits `1`. Usage errors (`64`) are a mistyped `--word`, an unknown `--tiers` token on `collect`
 or `schedules add`, and, on `--scheduled-run`, a missing `--profile` or a `--mode`, `--tiers`,
-`--label` or `--exclude-profiles` value that does not parse. `jamf-reports --version` prints the
+`--label` or `--exclude-profiles` value that does not parse. `junco --version` prints the
 version and exits `0`.
 
 `collect`, `generate`, `html`, `backup` and `--scheduled-run` take the lock and exit `75` when it
@@ -413,12 +430,13 @@ read `outcome`, not `success`.
 Run a report after a collect that landed something, partial included:
 
 ```sh
-jamf-reports collect --profile my-tenant; rc=$?
-[ "$rc" -eq 0 ] || [ "$rc" -eq 7 ] && jamf-reports generate --profile my-tenant
+junco collect --profile my-tenant; rc=$?
+[ "$rc" -eq 0 ] || [ "$rc" -eq 7 ] && junco generate --profile my-tenant
 ```
 
 From a Jamf policy, which runs as root, run the CLI as the logged-in user with
-`launchctl asuser <uid> sudo -H -u <user> jamf-reports …` and exit with its code. A `7` then
+`launchctl asuser <uid> sudo -H -u <user>
+/Applications/Junco.app/Contents/MacOS/Junco …` and exit with its code. A `7` then
 shows as a failed policy with the `[partial]` line in the policy log; that is intended. A
 script that wants partial to pass maps `7` to `0` itself.
 
@@ -427,11 +445,11 @@ script that wants partial to pass maps `7` to `0` itself.
 The app's built-in **Automation** schedules unattended runs from one bundled background
 item (see [Scheduling & Automation](https://github.com/tonyyo11/jamf-reports-community/wiki/05-Scheduling-and-Automation))
 rather than through the CLI. The CLI is for interactive use, for building your own
-automation, and — via `jamf-reports schedules` above — for editing the very same hand-built
+automation, and — via `junco schedules` above — for editing the very same hand-built
 schedules the background item runs. PDF output is GUI-only; the CLI produces `.xlsx` and
 HTML.
 
-A schedule added with `jamf-reports schedules add` behaves exactly like one built in the
+A schedule added with `junco schedules add` behaves exactly like one built in the
 GUI: the background item picks it up on its next wake, gives it the same missed-fire
 catch-up, and covers it with the dead-man switch.
 
@@ -447,9 +465,10 @@ no schedule and reports nothing. Turn on `notify.heartbeat: true` and have the w
 receiver alert when a day's heartbeat card is missing; it is the one signal that still works
 when the Mac cannot speak.
 
-An organisation that runs its own agent instead of the bundled item calls `jamf-reports
---tick` (not `--scheduled-run`) every five minutes. That gets the item's own catch-up, overdue
-digest and heartbeat. The agent must be a per-user LaunchAgent, not a LaunchDaemon: the
+An organisation that runs its own agent instead of the bundled item calls
+`/Applications/Junco.app/Contents/MacOS/Junco --tick` (not `--scheduled-run`) every five
+minutes. That gets the item's own catch-up, overdue digest and heartbeat.
+The agent must be a per-user LaunchAgent, not a LaunchDaemon: the
 app's workspaces and credentials belong to a user, not to root. `--scheduled-run` sends no heartbeat, since it would fire on
 every run of every schedule and answer "the scheduler ran" rather than "the app's own
 scheduler is alive". A schedule you instead build yourself
@@ -464,4 +483,4 @@ cannot tell that your own timer stopped. Likewise, an external scheduler calling
 only the background item's own wake evaluates missed fires. See
 [Automation Trust → What counts as a scheduled run](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust#what-counts-as-a-scheduled-run)
 for the exact boundary. If you want dead-man coverage and catch-up without touching the GUI,
-use `jamf-reports schedules add` instead of a self-written cron/launchd job.
+use `junco schedules add` instead of a self-written cron/launchd job.

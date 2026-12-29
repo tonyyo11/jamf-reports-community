@@ -86,7 +86,7 @@ the second half of 2027), and only the create path offers a scope choice.
 
 When you run multiple Jamf Pro instances, give each its own profile and select it with
 `jamf-cli -p <profile>`. jamf-cli suggests keeping a direct (oauth2) profile beside a gateway
-profile, for the commands the gateway refuses. Jamf Reports collects each fleet once: when
+profile, for the commands the gateway refuses. Junco collects each fleet once: when
 both reach the same Jamf Pro, setup proposes one workspace for the pair, named after the
 direct profile, with the Platform API profile as its Platform API profile.
 
@@ -100,7 +100,7 @@ Jamf Platform API integration. Grant the areas you report on. Jamf's
 reference is the authoritative privilege catalog. Do not use a full-administrator API client
 for scheduled reporting.
 
-Nothing in JamfReports writes to Jamf, so no role needs a create, update or delete privilege.
+Nothing in Junco writes to Jamf, so no role needs a create, update or delete privilege.
 When a privilege is missing, that source fails and the rest of the collect still lands. Run
 History and the health strip name the missing privilege from jamf-cli's error. The hourly
 automatic retry skips that source, since retrying cannot help; scheduled runs and **Collect now**

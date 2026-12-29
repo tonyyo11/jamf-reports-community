@@ -3,7 +3,8 @@
 Most likely failure modes, what they mean, and the recovery path. Walk this list before
 opening an issue. The app's **Run History** screen streams full `jamf-cli` output for any
 run the app itself scheduled or ran — a schedule built in the Automation screen, or a
-manual Collect/Generate from the GUI. A `jamf-reports collect`, `generate`, `html` or `backup` run
+manual Collect/Generate from the GUI. A `junco collect`, `generate`, `html` or `backup` run
+(`jamf-reports`, its name before 3.0, works until 4.0)
 records there as a `cli-collect`, `cli-generate`, `cli-html` or `cli-backup` run; the other CLI
 commands (`check`, `device`) and your own cron/launchd wrapper around them do not appear
 there, so use `log stream` (below) for those. Copy whichever output applies into an
@@ -47,7 +48,7 @@ profile it ran as, shown as a `login-` placeholder when the bundle redacts and a
 a command that was skipped, held or failed to start names none, and neither does a result saved by an
 older version: the profile reads as unknown there.
 
-The headless equivalent is `jamf-reports diagnostic-bundle --profile <profile>` (see
+The headless equivalent is `junco diagnostic-bundle --profile <profile>` (see
 [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line)) — same redaction, no GUI required.
 
 ## Logging
@@ -59,7 +60,7 @@ to the area you care about in Console.app or the in-app viewer.
 
 **Settings → Logging** shows how logging is set for the app and recent entries:
 
-- **Configuration profile** — whether a profile sets logging for Jamf Reports, and whether it
+- **Configuration profile** — whether a profile sets logging for Junco, and whether it
   keeps verbose (`debug`/`info`) entries and private values. Without one, the OS keeps only
   `notice` and above, and interpolated values stay `<private>`.
 - **Reveal MDM profile** — reveals the bundled `JamfReports-Debug-Logging.mobileconfig`
@@ -177,7 +178,7 @@ uses are suggestions. Security policy values it could not read are named with th
 used. These are warnings, never failures, so a typo cannot turn a healthy scheduled run
 red.
 
-The same checks run headlessly as `jamf-reports check` (and `check --json` for a CI gate)
+The same checks run headlessly as `junco check` (and `check --json` for a CI gate)
 — see [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line).
 
 ## Common failure modes
@@ -362,7 +363,7 @@ a Confirm button.
 **"The workspace's folder cannot be listed".** This Mac cannot list the workspace's folder, or the
 one it is in. Shared settings it cannot check use their safe values, so reports and data go to the
 workspace's own folders and no old snapshots are cleaned up. Give your account permission to read
-both folders. It ends by itself when the folder lists again. `jamf-reports check` reports it as
+both folders. It ends by itself when the folder lists again. `junco check` reports it as
 `shared.folder`. See [Security](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations).
 
 **A merge shows a Resume banner.** The app quit or a step failed part way through merging two
@@ -422,9 +423,9 @@ profile. The remedy is a different profile, not another attempt, so the automati
 re-collect leaves that source alone. `jamf-cli commands -o json` lists what the binary in
 hand refuses.
 
-### App-level exit codes (jamf-reports CLI)
+### App-level exit codes (junco CLI)
 
-The `jamf-reports` command-line tool also returns its own exit codes:
+The `junco` command-line tool also returns its own exit codes:
 
 | Code | Meaning |
 |---|---|
@@ -437,7 +438,7 @@ The full table, `backup`'s pass-through codes included, is in
 [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line#exit-codes).
 
 Collecting and writing reports share one lock on each Mac, so they never overlap. If you
-run `jamf-reports collect`, `generate`, `html` or `backup`, or `--scheduled-run`, while the
+run `junco collect`, `generate`, `html` or `backup`, or `--scheduled-run`, while the
 app or the background item is collecting or writing a report, the command prints one line
 and exits 75 without doing anything.
 
@@ -456,7 +457,7 @@ In the app, the fingerprint appears in the Reports screen's "report ready" notic
 - **Run manifest** — every generate run also writes `<name>.manifest.json` beside its files:
   the size and SHA-256 of each file it made. With `output.timestamp_authority` set to an
   `https://` RFC 3161 address, the manifest's SHA-256 is timestamped and the reply saved as
-  `<name>.tsr`. `jamf-reports verify <manifest>` rechecks every file and the timestamp; see
+  `<name>.tsr`. `junco verify <manifest>` rechecks every file and the timestamp; see
   [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line).
 
 **Cached snapshots.** Separately, when `jamf_cli.require_manifest: true`, each raw

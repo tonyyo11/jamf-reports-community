@@ -1,6 +1,6 @@
 # Accessibility
 
-Jamf Reports has two surfaces people read: the macOS app and the reports it writes (the HTML
+Junco has two surfaces people read: the macOS app and the reports it writes (the HTML
 report, its PDF, and the Excel workbook). This page says what each one supports today, what it
 does not, and how to tell us about a barrier.
 

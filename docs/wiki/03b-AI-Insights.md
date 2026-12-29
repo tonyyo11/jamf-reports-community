@@ -63,7 +63,8 @@ profile.
   to the figures by default. The model can misstate a figure; the report's numbers come
   from Jamf either way.
 - **The report narrative only runs during GUI-initiated report generation.** Headless
-  runs — scheduled runs, the included `jamf-reports` command-line tool, and the
+  runs — scheduled runs, the included `junco` command-line tool
+  (`jamf-reports`, its name before 3.0, works until 4.0), and the
   Schedules "Run now" dispatcher — never call it, so scheduled/CLI reports never carry an
   AI section.
 - Narrative generation is raced against a 10-second timebox; on timeout, an error, or

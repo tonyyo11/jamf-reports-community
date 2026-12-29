@@ -3,6 +3,12 @@
 For anyone who runs 2.12 today. It says what changed, what to do and what to expect. The
 other wiki pages have the full detail.
 
+The command is `junco` from 3.0; `jamf-reports`, its name before, keeps working until 4.0.
+If `junco` is not found, use **Settings → Command-line tool → Install command-line tool**. Until
+you have, a `jamf-reports` you already had runs 3.0 where the package pointed it at `Junco.app`
+and could not add `junco`. After a drag install, or where the package left the old app in place,
+it can still start the 2.12 copy, or nothing once that copy is gone.
+
 The requirements did not change: macOS 15 or later on Apple silicon, and jamf-cli 1.29.0 or
 later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 
@@ -64,7 +70,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   which leaves a link at the old name. Where the old copy goes and no link is left there, open
   `Junco.app` after the removal, then restart the Mac: scheduled runs can stay stopped until both
   are done (seen on macOS 26). If you use `jamf-reports` in Terminal, install the command-line tool
-  again in **Settings** after the old copy is gone; that also makes `junco`.
+  again in **Settings** after the old copy is gone; that also makes `junco`. It handles each
+  name on its own, so check both with `ls -l /usr/local/bin/junco /usr/local/bin/jamf-reports`:
+  each should point into `Junco.app`.
 - **Remove an older copy soon.** Runs from a 2.12 copy use the same workspace and can change
   what 3.0 shows. 2.12 does not know the settings 3.0 added, so its figures can include
   unmanaged Macs that you leave out. The daily summaries it writes lack what 3.0 added, and it
@@ -93,11 +101,11 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 
 - **A warning when scheduled runs are not starting.** When the background item is off, not set up,
   or has not woken for more than ten minutes, the app's health strip and Automation screen say so,
-  Config Doctor lists it, and `jamf-reports schedules list` prints a
+  Config Doctor lists it, and `junco schedules list` prints a
   `[warn] ticker:` line. The app says at once that an item is off or not registered in Login
   Items; for one that is on but not waking it first watches for ten minutes, which
   `schedules list` and `check` do not. The advice is to restart the Mac and then open Junco, to turn Junco on
-  under Login Items, or to open Junco, depending on which it is. `jamf-reports check` reports it as a warning with the finding id
+  under Login Items, or to open Junco, depending on which it is. `junco check` reports it as a warning with the finding id
   `automation.background_item`; its exit status does not change. A line without `[warn]` does not show that runs work: for ten minutes after
   the item is first set up, a stuck one reads the same as a working one. With nobody
   opening the app or running a command, nothing can report a stuck item except a receiver that
@@ -337,16 +345,21 @@ launchctl asuser "$(id -u "$user")" sudo -H -u "$user" \
 
 A Mac has `/usr/local/bin/jamf-reports` only where someone installed the command-line tool in
 **Settings** or made the link by hand; the package does not create it. A package that updates such a
-link also adds `/usr/local/bin/junco`, where nothing has that name and `/usr/local` and
-`/usr/local/bin` are owned by root, with no write permission for group or others. Where
+link also tries to add `/usr/local/bin/junco`. It does so only where nothing has that name
+and `/usr/local` and `/usr/local/bin` are owned by root, with no write permission for group or
+others. Where
 `jamf-reports` is there, these two examples can call it by that full path in place of the path inside the app. Such a script stays as
 it is on a way back to 2.12.0, once the link is pointed at the app again
 ([Going back to 2.12.0](#going-back-to-2120)).
 
-`jamf-reports help`, `--help`, `-h` and `--version` work as root. `--version` is new in 3.0 (it
+The installer log (`/var/log/install.log`) says what the package did, on lines that begin
+`junco-rename:`. Where `junco` is missing after an install, choose **Settings → Command-line
+tool → Install command-line tool**.
+
+`junco help`, `--help`, `-h` and `--version` work as root. `--version` is new in 3.0 (it
 exited 64 before), so a version extension attribute can use it once every Mac is on 3.0. Until then,
 read `CFBundleShortVersionString` from the `Info.plist` of whichever app is there. `sudo
-jamf-reports schedules --help` is refused.
+junco schedules --help` is refused.
 
 ### Exit codes
 
@@ -367,7 +380,7 @@ jamf-reports schedules --help` is refused.
 
 **What `generate` leaves behind.** Exit 0 and 7 mean this run wrote a workbook. With 7 it is
 short of something. Check the exit code before a script picks up the newest file. One collected
-source, an empty list included, is enough to generate. `jamf-reports html` differs: with nothing
+source, an empty list included, is enough to generate. `junco html` differs: with nothing
 collected it still writes its page, which says so, and exits 0. A scheduled run's code covers its
 collect too, so read its record in Run History to see whether it wrote a file.
 
@@ -403,7 +416,7 @@ uses one of the three if another backup was counted meanwhile or the count canno
 (the run log says so), or if the app cannot list the run's folder in full. A run stopped hard after it was counted
 keeps its count. The log and **Needs attention** say how
 many are left. 2.12 already counted them, so a workspace that used them on a Mac has none left
-there. They count scheduled backups and `jamf-reports backup`, not **New Backup**. The switch on
+there. They count scheduled backups and `junco backup`, not **New Backup**. The switch on
 the Backups screen writes the choice and confirms it on that Mac. A `true` that you type into
 `config.yaml` waits for that Confirm, and the command line cannot give it.
 
@@ -473,11 +486,17 @@ read", "Jamf Pro backup" and "Changes".
 
 ## Command line, files and new settings
 
-- New command: `jamf-reports treat-as-shared`.
-- `jamf-reports check` now tells apart two security agents, or two mSCP baselines, whose long
+- New command: `junco treat-as-shared`.
+- `junco check` now tells apart two security agents, or two mSCP baselines, whose long
   names read alike once cut: the later one ends with ` (2)`, as on the screens. A script that
   matches a check line by name sees the new ending.
-- `jamf-reports check` has new finding ids. Four are failures, so the command exits `1`:
+- `junco check`, `check --json` and `school-check` now hide hosts, tenant and environment IDs,
+  the workspace's other logins, other workspaces' and Macs' names, home folder user names,
+  synced and warned folder names, email and IPv4 addresses, phone numbers, serial numbers and
+  the sentences macOS writes for file errors in what they print. 2.12 did not hide them.
+  A script that matches a line by one of these no longer finds it. See
+  [what is hidden](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line#gating-a-job-on-config-health).
+- `junco check` has new finding ids. Four are failures, so the command exits `1`:
   `environment.no_login`, `environment.other_login`, `backups.folder_unusable` (a backup
   schedule on this Mac covers the workspace, a Jamf Pro backup is expected, and `backups` is a
   link, is not a folder or cannot be read) and `shared.folder` (the workspace's folder, or the one it
@@ -528,7 +547,7 @@ See `config.example.yaml` for each one.
 
 ### New check finding ids
 
-These `jamf-reports check` ids are new since 2.12.0. Only `check --json` prints ids, with the level
+These `junco check` ids are new since 2.12.0. Only `check --json` prints ids, with the level
 as `severity`. The text output prints `fail` findings as `[error]` and `suggest` findings as
 `[info]`. `<n>` stands for a number.
 
@@ -617,7 +636,7 @@ A workspace is shared when another Mac or a sync provider can reach it.
   log, no Run History entry and no webhook card. A schedule that collects is tried again the same
   day. A backup, or a report from saved data, waits for its next time.
 - If the app cannot tell that a folder is shared, use **Treat as shared** in Config Doctor or
-  `jamf-reports treat-as-shared --profile <name>`. The command only lists what would change
+  `junco treat-as-shared --profile <name>`. The command only lists what would change
   until you add `--apply`.
 - If this Mac saves newly accepted settings while you choose **Stop treating as shared**, the
   stop does not go through and the workspace stays treated as shared. Reload Config Doctor and
@@ -644,7 +663,7 @@ read and write the shared location.
 
 ## Best practices
 
-**After you upgrade.** Run `jamf-reports check --profile <name>` for each workspace, or open Config
+**After you upgrade.** Run `junco check --profile <name>` for each workspace, or open Config
 Doctor. Correct each line it says is not used, in `config.yaml`, before you save anything on the
 Config screen, and run it again. A mistyped folder line shows as a warning, so `check` does not exit
 `1` for it: read what it prints. A folder key
@@ -671,7 +690,7 @@ answer, is Partial. A backup that keeps
 nothing by your own choice is recorded as skipped. A scheduled backup that keeps nothing because
 Jamf Pro still waits for your choice is Partial and posts the failure card. A backup that was kept
 without its Jamf Protect or Jamf Pro part posts a "Backup is missing a part" card with the reason,
-from a schedule or from `jamf-reports backup`. When a setting or an open choice holds the part back,
+from a schedule or from `junco backup`. When a setting or an open choice holds the part back,
 the card comes once, and again when the reason changes or comes back; for a Protect part that failed,
 once a day. The choice is under **Backups**, or in Config Doctor for a setting this Mac has not
 confirmed. A backup whose Protect part was skipped still exits 0. With Jamf Pro
@@ -860,14 +879,14 @@ it or make sense of it. It is not the same as "not collected yet".
   figure in its place. The Overview, Trends, Jamf School and fleet screens and the period report
   do show the newest day that can be read, and do not say that a newer one was not.
 - For the exit 7 cases of an HTML or PDF report made on its own, the Generate sheet names each
-  missing source, and so does the webhook card of `jamf-reports html` with `notify.detail: full`.
+  missing source, and so does the webhook card of `junco html` with `notify.detail: full`.
 - With `html.with_workbook` on, the HTML written beside a workbook counts too. There are three
   cases:
   - The HTML is written and leaves no such source out. It does not change the run's result.
   - The HTML has to leave out a source for one of those reasons. The run is Partial (exit 7),
     even when every tab of the workbook is whole, and the workbook is still written. A script
     that reads exit 7 as "no report" will reject it. With `notify.detail: full`, the success
-    card of a scheduled run or of `jamf-reports generate` names the source under "Sources not
+    card of a scheduled run or of `junco generate` names the source under "Sources not
     read". The Generate sheet, the Overview and Trends name it too, and mention tabs only when one
     failed.
   - The HTML cannot be written at all. That alone does not change the run's result; the run
@@ -973,7 +992,7 @@ recounted.
   domain and code.
 - The HTML report can show the Security Score with no mention when the SOFA feed reads but
   answers nothing. A run that only collects says it in its log alone.
-- A schedule whose time the app cannot read is not in the overdue webhook card, and `jamf-reports
+- A schedule whose time the app cannot read is not in the overdue webhook card, and `junco
   schedules list` does not mark it.
 - When a workspace's log folder cannot be read, its schedules read as never run.
 - Slash dates such as `03/04/2026` are read month-first. When a custom date field holds values

@@ -1,4 +1,4 @@
-# Jamf Reports: macOS App
+# Junco: macOS App
 
 A native SwiftUI macOS app for fleet reporting against Jamf Pro and Jamf School. It
 collects data through `jamf-cli`, generates Excel and HTML reports, runs scheduled

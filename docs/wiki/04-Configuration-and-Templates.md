@@ -15,7 +15,8 @@ ones.
 - **Adopt EAs** — on the Extension Attributes screen (and Data Sources), lists the Extension
   Attributes jamf-cli collected, with a guessed type for each, and adds the ones you pick to
   `custom_eas` or `security_agents`. Existing settings are kept. A Jamf Pro CSV export can
-  be imported once from the same sheet, or with `jamf-reports scaffold --csv`, to suggest
+  be imported once from the same sheet, or with `junco scaffold --csv`
+  (`jamf-reports`, its name before 3.0, works until 4.0), to suggest
   EAs; the file is read once and never again.
 
 The result is a starting point, not a final answer. Always review it.
@@ -408,7 +409,7 @@ up there, `false` keeps it out, and leaving the key out asks (on a Mac where a b
 covers this workspace has succeeded, and `backups/` still holds a scheduled or command-line
 backup that this Mac made with its Jamf Pro part, the next three scheduled or command-line backups that write
 files there still run, then Jamf Pro is skipped until you choose; each Mac counts its own, a
-`jamf-reports backup` you type counts too, **New Backup** does not, and a run stopped hard after
+`junco backup` you type counts too, **New Backup** does not, and a run stopped hard after
 it was counted keeps its count. A run that writes no file gets its turn back if the app can list the run's
 folder in full. It keeps its count if another backup was counted meanwhile or the count cannot be read or saved, and its log then says so).
 `protect.backup_on_synced_storage` is the same choice for Jamf Protect. On a shared workspace
@@ -435,7 +436,7 @@ Reports and still move to the archive as new runs replace them.
 
 `output.csv_folder: true` (default off) also writes one CSV per workbook tab into a
 `<workbook name>_csv` folder beside every workbook, including a scheduled run's; the Generate
-sheet's **CSV folder** format and `jamf-reports generate --csv-folder` do it for one run.
+sheet's **CSV folder** format and `junco generate --csv-folder` do it for one run.
 Where the workbook is whole, a CSV folder that `output.csv_folder` or `--csv-folder` adds is not
 reported as partial, even when the HTML report beside it lacks a source. A Generate sheet run for
 the **CSV folder** format alone does end partial then, and names the source. A CSV folder you tick
@@ -506,7 +507,7 @@ held open by a sync provider or a spreadsheet app, or several Macs writing one s
 folder, can still leave a conflict copy, which the app cannot prevent; Config Doctor looks for
 them in `Latest` as in the reports folder. A copy keeps its source's modification time.
 Every run also writes `<name>.manifest.json`, the size and SHA-256 of each file it made, and
-`jamf-reports verify` checks it. `output.timestamp_authority` (default empty) is an `https://`
+`junco verify` checks it. `output.timestamp_authority` (default empty) is an `https://`
 address of an RFC 3161 time-stamp authority: when set, each manifest's SHA-256 is sent there
 and the signed reply is saved as `<name>.tsr`. Nothing else leaves the Mac, a failure is a
 warning, and on a shared workspace the address is not used on a Mac until you confirm it
@@ -632,7 +633,7 @@ The **Customize** screen holds the report options that are not in Config:
   too): when on, each run that writes a profile's workbook also writes that profile's HTML
   report beside it, with the same name and a `.html` extension and the same template's
   sections. It covers the Generate buttons, scheduled runs that generate, and
-  `jamf-reports generate`. It does not cover the fleet and period workbooks, or Jamf
+  `junco generate`. It does not cover the fleet and period workbooks, or Jamf
   School workbooks, which have no HTML report. Choosing HTML as a format in **Generate…**
   writes that one HTML report, not a second. If the HTML report cannot be written, the
   workbook is kept and the run log gets one `[warn] HTML report not written` line; the run
@@ -644,7 +645,7 @@ The **Customize** screen holds the report options that are not in Config:
   daily summary, does not. When older runs are archived (`output.keep_latest_runs`), a
   workbook's HTML report moves to the archive with it and does not count as a run of its own;
   an HTML report with no workbook of the same name, such as the one **Generate…** writes
-  when you choose HTML as a format, or `jamf-reports html` output, stays where it is. It is
+  when you choose HTML as a format, or `junco html` output, stays where it is. It is
   off by default.
 - A button to the Overview's own **Customize** sheet, where you choose which score cards and
   sections the Overview shows.
@@ -692,7 +693,7 @@ the app could not read *inside* a block the screen rewrites are not kept; before
 save the app copies the file to `config.yaml.bak-<date-time>` beside it (the newest five
 are kept) and says where. If config.yaml changed on disk after the screen loaded it, the
 save is refused and the screen offers Reload. A `custom_eas` or `security_agents` block
-that is not a list is left as typed. Onboarding and `jamf-reports scaffold --out` copy an
+that is not a list is left as typed. Onboarding and `junco scaffold --out` copy an
 existing config.yaml the same way before replacing it.
 
 ## Checking your config
@@ -711,7 +712,7 @@ much is there), and when **a workspace is new**, so thresholds and tracked exten
 defaults rather than something you set. Both are suggestions, not failures, and both stay
 quiet once the workspace has history.
 
-The same checks run headlessly as `jamf-reports check` — see
+The same checks run headlessly as `junco check` — see
 [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line).
 A scheduled run records any *failing* check in its own log, so a run that collects happily
 against a broken config no longer looks clean in Run History.
@@ -721,7 +722,7 @@ against a broken config no longer looks clean in Run History.
 The app ships report templates, each a curated sheet selection rather than a separate
 engine. The Overview generates the Full Instance report, with every sheet. **Generate…** on
 Generated Reports generates any template, or a custom set of sheets;
-`jamf-reports generate --profile <profile> --template executive` generates the same
+`junco generate --profile <profile> --template executive` generates the same
 templates (see
 [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line)).
 All formats — XLSX, HTML, PDF — are produced by the native Swift engine.

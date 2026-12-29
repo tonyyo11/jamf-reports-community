@@ -1,10 +1,11 @@
 # jamf-cli First
 
-JamfReports is built on a single architectural decision: `jamf-cli` is the data
+Junco is built on a single architectural decision: `jamf-cli` is the data
 source. It is the only thing that talks to Jamf. (The app has a little other egress, listed under "Other network calls" below.) Everything else, the SwiftUI app and
 the cached JSON files on disk, is an orchestrator around it. Rendering is separate:
 the native Swift `ReportEngine` turns the cached JSON into workbooks and HTML, and the
-same binary also ships a `jamf-reports` command-line interface (see
+same binary also ships a `junco` command-line interface
+(`jamf-reports`, its name before 3.0, works until 4.0) (see
 [`docs/wiki/07-Command-Line.md`](../wiki/07-Command-Line.md)).
 
 ## Why
@@ -71,7 +72,7 @@ When you click Generate in the Reports screen, the app does roughly this:
    `output.output_dir` names another).
 
 The same flow runs from scheduled runs (the bundled `--tick` background item,
-`--scheduled-run`, or the `jamf-reports` CLI), with the GUI-only steps (Run History
+`--scheduled-run`, or the `junco` CLI), with the GUI-only steps (Run History
 tab streaming, artifact reveal) replaced by per-run log files.
 
 ## What lives where

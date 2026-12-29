@@ -1,6 +1,6 @@
 # Managed Preferences
 
-Jamf Reports keeps a few per-user settings in the preference domain `com.tonyyo.jamfreports`.
+Junco keeps a few per-user settings in the preference domain `com.tonyyo.jamfreports`.
 You can set them on every Mac with a configuration profile, or on one Mac with
 `defaults write`. Everything about a workspace (folders, thresholds, notifications) is in its
 `config.yaml` instead; see [Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates).
@@ -35,7 +35,7 @@ example `.plist` files. To turn off the update check on every Mac, upload
 
 ## The command-line tool
 
-The `junco` and `jamf-reports` commands are links to the app's executable and run the
+The `junco` command, and `jamf-reports`, its name before 3.0, which works until 4.0, are links to the app's executable and run the
 executable inside the app, so they read the app's domain and see the same profiles. Set `JRC_WORKSPACES_ROOT` in
 the script that runs it when the workspaces are not in `~/Jamf-Reports`; a profile that manages
 `workspacesRootPath` wins over the variable. See [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line).
