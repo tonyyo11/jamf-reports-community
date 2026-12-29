@@ -79383,7 +79383,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du lundi au vendredi à %@"
+            "value" : "Du lun. au ven. à %@"
           }
         },
         "it" : {
