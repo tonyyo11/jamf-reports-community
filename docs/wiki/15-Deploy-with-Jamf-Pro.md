@@ -198,6 +198,16 @@ In the app:
 - When automation is on and the background item is off, the app shows **Background item
   disabled** with an **Open Login Items** button.
 
+**On a shared Mac, do this before you deploy the script below.** Run in an
+administrator's account, `check` can remove the link at the old app name, as opening Junco
+there does, and other accounts' scheduled runs may still use that link. The app does not
+see every such account, for example one that keeps its workspaces in a folder of its own,
+and that account's scheduled runs then stop. First open Junco in each account with
+scheduled runs, starting with any account of that kind
+([Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0#before-you-upgrade)),
+and check that each one's background item has moved: the `defaults read` of
+`tickerRecordPath` under [Updating](#updating).
+
 To find Macs whose scheduled runs have stopped, run this from a management script as the signed-in
 user (the command refuses to run as root, and the background item is per user), and look for the
 finding `automation.background_item`:
