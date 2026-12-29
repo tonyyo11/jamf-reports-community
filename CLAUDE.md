@@ -63,6 +63,7 @@ the conversation. If the file has ≥3 commits on this branch, articulate
 explicitly: "I've touched this file N times on this branch. Today's
 change is X. This is not undoing my prior work because Y." If you can't
 write Y, reconsider whether the change is necessary. A `PreToolUse` hook
+(`.claude/hooks/branch_history.py`, registered in `.claude/settings.json`)
 auto-surfaces this history for every `Edit`/`Write` call — don't ignore
 the output.
 
@@ -326,6 +327,10 @@ cd app && swift build --build-tests 2>&1 | grep "error:" || echo "OK"
 
 `.githooks/pre-push` runs the same check before every push once enabled with
 `git config core.hooksPath .githooks`; `git push --no-verify` skips it for one push.
+
+CI also runs SwiftLint (`app/.swiftlint.yml`) and fails only on violations a change adds; older
+ones do not count. With `swiftlint` installed, `python3 app/scripts/swiftlint_new.py` runs that
+check on the working tree against where it left `origin/development`.
 
 To catch isolation errors locally, install Xcode 16.4 alongside your
 current Xcode (Apple's older-releases page) and `sudo xcode-select -s
