@@ -991,7 +991,9 @@ row_N3() {
   jt_new N3
   local contents="${ROW_ROOT}/Probe.app/Contents"
   mkdir -p -- "${contents}/MacOS"
-  ln -- "${JT_BIN}" "${contents}/MacOS/Probe" || { jt_skip "no hard link to the binary"; return }
+  # A hard link does not cross volumes; the row runs there too.
+  ln -- "${JT_BIN}" "${contents}/MacOS/Probe" 2>/dev/null ||
+    cp -- "${JT_BIN}" "${contents}/MacOS/Probe" || { jt_fail "cannot stage the binary"; return }
   print -r -- '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>test.junco.journey</string>
 <key>CFBundleExecutable</key><string>Probe</string>
