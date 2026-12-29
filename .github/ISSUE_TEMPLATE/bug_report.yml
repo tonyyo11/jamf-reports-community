@@ -1,5 +1,5 @@
 name: Bug Report
-description: Something in Jamf Reports is not working as it should
+description: Something in Junco is not working as it should
 title: "[Bug]: "
 labels: ["bug"]
 assignees:
@@ -8,7 +8,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Thank you** for taking the time to report a bug in Jamf Reports.
+        **Thank you** for taking the time to report a bug in Junco.
 
         Before filing, please walk through [Diagnostics & Troubleshooting](https://github.com/tonyyo11/jamf-reports-community/wiki/09-Diagnostics-and-Troubleshooting) and run **Config Doctor** (Health Audit screen). Many collect and report problems are explained there with a fix.
 
@@ -34,7 +34,7 @@ body:
   - type: input
     id: app-version
     attributes:
-      label: Jamf Reports version
+      label: Junco version
       description: From **Settings**, or the version shown in the release you installed.
       placeholder: "e.g. 3.0.0 or 3.0.0 beta (812)"
     validations:
@@ -44,7 +44,7 @@ body:
     id: macos-version
     attributes:
       label: macOS version
-      description: From **About This Mac** or `sw_vers -productVersion`. Jamf Reports needs macOS Sequoia 15 or later.
+      description: From **About This Mac** or `sw_vers -productVersion`. Junco needs macOS Sequoia 15 or later.
       placeholder: "e.g. 26.7"
     validations:
       required: true
@@ -67,7 +67,7 @@ body:
   - type: dropdown
     id: install-method
     attributes:
-      label: How did you install Jamf Reports?
+      label: How did you install Junco?
       options:
         - Release .pkg or .dmg
         - Beta or release candidate
@@ -110,7 +110,7 @@ body:
       options:
         - In the app (manual Collect, Generate, or screen)
         - A schedule run by the app's background item (Automation)
-        - The included `jamf-reports` command-line tool
+        - The included `junco` command-line tool (`jamf-reports` works too, until 4.0)
         - An external scheduler calling `--scheduled-run`
     validations:
       required: true
@@ -199,7 +199,7 @@ body:
       placeholder: |
         Attach any of the following when available:
         - Diagnostic bundle: Settings → Diagnostics → Generate diagnostic bundle now
-          (or `jamf-reports diagnostic-bundle --profile <profile>`)
+          (or `junco diagnostic-bundle --profile <profile>`)
         - For a scheduled run: ~/Jamf-Reports/<profile>/automation/<label>_status.json
         - Screenshots or screen recordings
         - Relevant config.yaml excerpts (with column names you consider sensitive removed)

@@ -1,5 +1,5 @@
 name: Feature Request
-description: Suggest an improvement for Jamf Reports
+description: Suggest an improvement for Junco
 title: "[Feature]: "
 labels: ["enhancement"]
 assignees:
@@ -12,7 +12,7 @@ body:
         - [BACKLOG.md](https://github.com/tonyyo11/jamf-reports-community/blob/main/BACKLOG.md), which indexes the epics where planned and deferred work is tracked
         - [Discussions](https://github.com/tonyyo11/jamf-reports-community/discussions), for ideas that need shaping first
 
-        Jamf Reports is used by many organizations, so features stay config-driven: describe your need in terms another Jamf admin could reuse, without values specific to your organization.
+        Junco is used by many organizations, so features stay config-driven: describe your need in terms another Jamf admin could reuse, without values specific to your organization.
 
   - type: textarea
     id: problem
@@ -28,7 +28,7 @@ body:
     id: proposal
     attributes:
       label: Proposed behavior
-      description: Describe what Jamf Reports should do. Mention the screen, sheet, or report section where you would expect it.
+      description: Describe what Junco should do. Mention the screen, sheet, or report section where you would expect it.
       placeholder: |
         Example: Add a "Majors behind" breakdown to the OS Currency sheet and the HTML report's Breakdowns group.
     validations:
