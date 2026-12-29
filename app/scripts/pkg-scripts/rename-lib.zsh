@@ -203,7 +203,7 @@ jr_finish_earlier() {
 # jr_leave_link <old app> <new app>: scheduled runs keep the old path until the app is opened
 # once, so leave a link there. False when there is none.
 jr_leave_link() {
-  if [[ ! -e $1 && ! -L $1 ]] && /bin/ln -sh "${2:t}" "$1"; then
+  if [[ ! -e $1 && ! -L $1 ]] && /bin/ln -sh "${2:t}" "$1" && [[ -L $1 ]]; then
     jr_log "left a link at $1"
   else
     jr_log "no link left at $1"

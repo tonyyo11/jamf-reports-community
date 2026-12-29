@@ -1002,6 +1002,28 @@ unfunction /bin/ln
 check "a link to a folder appearing at junco is not followed" absent "$root/other/Junco"
 check "a link to a folder appearing at junco is logged" logged "could not add ${junco_link}"
 
+# A folder at the old name when the link is made: no link is there, so none is reported.
+folder_at_the_old_name() {
+  function /bin/ln { [[ ${argv[-1]} == "$old" ]] && mkdir "$old"; command /bin/ln "$@"; }
+  run
+  unfunction /bin/ln
+}
+linked
+folder_at_the_old_name
+check "a folder at the old name is not logged as a link" logged "no link left at ${old}"
+check "a folder at the old name: the holding folder is kept" holding_is_kept
+mv "$old" "$root/aside"
+run
+check "a folder at the old name, moved away: the next install links" is_link_to "$old" Junco.app
+beside_linked
+folder_at_the_old_name
+check "a folder at the old name: the old copy is not deleted" held_app
+mv "$old" "$root/aside"
+run
+check "a folder at the old name, old copy held: the next install links" \
+  is_link_to "$old" Junco.app
+check "a folder at the old name, old copy held: nothing is left held" holding_is_empty
+
 # A stop after the add and before the re-point, on the route that removes an old copy.
 added_then_stopped() {
   held_by_a_restart
