@@ -127,9 +127,8 @@ may not be hidden; the text output of `check`,
 - macOS's own file-error sentences, cut to the error code.
 
 This hides the common forms, not every secret: read the output before you keep it in a CI log or
-paste it into an issue. So that you can review them, `treat-as-shared` shows the webhook and
-time-stamp authority hosts, the report file prefix and the other jamf-cli logins `config.yaml`
-names. It hides the rest of this list, so a value it lists can show as a placeholder.
+paste it into an issue. `treat-as-shared` lists values from `config.yaml` for you to review, so
+read its output before you share it.
 
 A finding's `id` keeps its fixed words (`shared_config.drift`) and hides the name it is about, an
 extension attribute, security agent or baseline name, when the app knows to hide that name. The

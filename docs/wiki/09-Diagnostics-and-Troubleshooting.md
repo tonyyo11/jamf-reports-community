@@ -24,8 +24,8 @@ workspace, which may be a shared folder), and reveals it in Finder. Credentials 
 placeholders. macOS's own sentence about a file error is left out; the error's domain and code stay. Lines
 that 2.12 wrote do not mark that sentence, so a bundle that holds them still holds it.
 
-Only IPv4 addresses are removed. An IPv6 address, and the paths in the workspace tree listing,
-stay visible, so review a bundle before you share it outside your organization. The full list of
+IPv4 addresses are removed too. This hides the common forms of a secret, not every one, so
+review a bundle before you share it outside your organization. The full list of
 what is removed is in
 [Security & Operational Considerations](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations#diagnostic-bundle-redaction-scope).
 

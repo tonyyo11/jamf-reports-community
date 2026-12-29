@@ -603,7 +603,7 @@ The diagnostic bundle includes:
   the profile's tenant and environment IDs removed)
 - Recent daily summaries (`summary_<date>.json`), with PII redacted by stable hash
   placeholders such as `device-<8hex>` and `serial-<8hex>`
-- A workspace tree listing (paths visible, but no data)
+- A workspace tree listing (paths, but no data)
 - Version details for the app, macOS and `jamf-cli`, and the output of `jamf-cli doctor`
   with the server hostname removed
 
@@ -630,9 +630,8 @@ home folder path a new number.
 
 **IP addresses:** IPv4 addresses are redacted wherever they appear in the text, and so are
 the values of the last-reported-IP fields (`lastIpAddress`, `lastReportedIp`). That
-covers a Jamf Pro instance addressed by IP (e.g., `https://192.168.1.10/`). The IP rule
-matches IPv4 addresses only. Hostnames in URLs are redacted, but other infrastructure
-details, such as the paths in the workspace tree listing, stay visible.
+covers a Jamf Pro instance addressed by IP (e.g., `https://192.168.1.10/`). Hostnames in URLs
+are redacted too.
 
 **Before sharing a bundle or log export**, review it and redact other infrastructure
 details if your security policy requires it:
