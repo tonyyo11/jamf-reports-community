@@ -15,10 +15,9 @@ struct TickEnvironment: Sendable {
         summaryMissing(for: $0, profiles: $1, now: $2)
     }
     var perform: @Sendable (TickScheduler.DueRun) async -> ScheduleRunOutcome = { run in
-        // A same-day retry or continuation must not be answered by the once-a-day collect guard.
-        await ReportEngine.$isSameDayRetry.withValue(
-            run.reason == .retry || run.reason == .continuation
-        ) {
+        // A scheduled run, its retries and continuations are never answered by the once-a-day
+        // collect guard: each source's cadence limits what is refetched. A Run now keeps it.
+        await ReportEngine.$isSameDayRetry.withValue(run.reason != .runNow) {
             await runSchedule(
                 run.schedule, verbose: false, skipping: run.skipProfiles,
                 continuing: run.continuing, only: run.onlyProfiles,
@@ -410,7 +409,10 @@ func runScheduleExclusively(
     let outcome = await lock.holdingForRun(
         limit: limit, onGiveUp: giveUp, activity: "Scheduled run"
     ) {
-        await runSchedule(schedule, verbose: verbose)
+        // A scheduled run like the tick's fire: the once-a-day collect guard does not answer it.
+        await ReportEngine.$isSameDayRetry.withValue(true) {
+            await runSchedule(schedule, verbose: verbose)
+        }
     }
     if outcome == nil {
         fputs("[info] scheduled-run: \(TickLock.busyMessage)\n", stderr)

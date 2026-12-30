@@ -543,7 +543,9 @@ the Confirm. The redactor seeds no MDM slot name from config.yaml and drops a lo
 refuses, and `DiagnosticRedactor.redactText` masks workspace and login names last, after the
 address, serial and seeded-name rules. `CollectRouter` runs the
 once-a-day guard and the shared claim (`ReportEngine.environmentGate`) before any product, Jamf Pro, Jamf School
-and Protect alike (a School `jamf-cli-full` run still forces its collect past the guard). `Product.displayName` is English only: HTML
+and Protect alike (a School `jamf-cli-full` run still forces its collect past the guard, and a scheduled run or catch-up,
+from the background item or `--scheduled-run`, runs with the once-a-day guard off, so each source's cadence and the
+shared claim are what limit it). `Product.displayName` is English only: HTML
 reports add a "Products: Jamf Pro (Example), ..." header line with profile names, and success and
 heartbeat webhook cards add a `Products` fact (product names, never profile names) in `full` detail.
 
