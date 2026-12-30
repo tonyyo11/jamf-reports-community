@@ -149,7 +149,32 @@ final class ConfigKeepReadableTests: XCTestCase {
         _ = try await store.keepReadable(in: "backup")
         let text = try String(contentsOf: config, encoding: .utf8)
         XCTAssertTrue(text.hasPrefix(earlier), text)
-        XCTAssertNil(try YAMLCodec.decode(text).root.mapping?.value(for: "backup")?.mapping, text)
+        XCTAssertEqual(
+            try YAMLCodec.decode(text).root.mapping?.value(for: "backup"), .scalar(.null), text)
+        XCTAssertEqual(store.heldSections(), [])
+    }
+
+    /// Another Mac writes the file between a Keep's write and its reload.
+    func testASaveAfterAKeepIsRefusedWhenAnotherMacWroteInBetween() async throws {
+        let (store, config) = try await makeStore(
+            Self.above + "notify:\n  heartbeat: maybe\n  detail: full\n")
+        store.readConfigSources = { name in
+            if let text = try? String(contentsOf: config, encoding: .utf8) {
+                try? text.replacingOccurrences(of: "days: 45", with: "days: 14")
+                    .write(to: config, atomically: true, encoding: .utf8)
+            }
+            return WorkspaceConfigRead.read(profile: name)
+        }
+
+        _ = try await store.keepReadable(in: "notify")
+        let theirs = try String(contentsOf: config, encoding: .utf8)
+        XCTAssertTrue(theirs.contains("stale_device_days: 14"), theirs)
+
+        do {
+            try await store.saveConfig()
+            XCTFail("saved over the other Mac's change")
+        } catch ConfigService.ConfigError.changedOnDisk {}
+        XCTAssertEqual(try String(contentsOf: config, encoding: .utf8), theirs)
     }
 
     func testKeepWritesNoEditOfTheScreenAndLeavesItThere() async throws {
