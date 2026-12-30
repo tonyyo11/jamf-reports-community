@@ -162,6 +162,8 @@ extension HtmlReport {
         var management: ManagementHealth?
         /// Which Mac each `computers` row is and what the follow-up list says about it.
         var interventions = ManagementReport.Interventions.none
+        /// The day device ages are counted to (`JudgingDate`).
+        var judging = JudgingDate.now(Date())
         /// The enrollment safety net; read only for the Needs attention sentence.
         var safetyNet: EnrollmentSafetyNet?
         /// The newest `device-enrollment-instances` snapshot, with its not-collected and
@@ -599,12 +601,23 @@ extension HtmlReport {
         }
         let warningDays = config.thresholds?.resolvedCertWarningDays
             ?? ManagementHealth.defaultWarningDays
+        let runDate = self.run ?? now
+        let computersDate = pickedFiles[CoreDashboard.computersKinds].flatMap {
+            FileManager.snapshotDate(of: $0, now: runDate)
+        }
+        inputs.judging = JudgingDate(
+            [
+                .init(date: computersDate, suppliesDevices: !inputs.computers.isEmpty),
+                .init(date: complianceDate, suppliesDevices: !inputs.deviceCompliance.isEmpty)
+            ], run: runDate)
+        let judging = inputs.judging
         let merged = ManagementReport.merged(
             computers: inputs.computers, compliance: inputs.deviceCompliance,
             complianceDate: complianceDate, now: now, onLine: onLine)
         inputs.management = ManagementReport.health(
             merged: merged, rule: config.staleRule, warningDays: warningDays,
-            now: now, serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
+            checkInsAsOf: judging, now: now,
+            serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
             sections: MacSectionFacts.load(dataDir: dataDir, now: now),
             diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults)
         inputs.interventions = ManagementReport.Interventions(
@@ -620,17 +633,18 @@ extension HtmlReport {
         // Counted one row per Mac, as the follow-up list holds them, so a Mac listed twice is one
         // Mac in a sentence as it is in the table.
         func perMac(_ rows: [[String: Any]]) -> [[String: Any]] {
-            rowsOnePerMac(rows, interventions: inputs.interventions, now: now)
+            rowsOnePerMac(rows, interventions: inputs.interventions, judging: judging)
         }
         let macs = perMac(inputs.macRows)
         let found = inputs.interventions
-        inputs.staleMacCount = staleComputers(macs, now: now, interventions: found).count
+        inputs.staleMacCount = staleComputers(macs, judging: judging, interventions: found).count
         inputs.binaryMissingCount = binaryMissingComputers(
             perMac(inputs.computers), interventions: found).count
         if run != nil {
             inputs.keptBinaryMissingCount = binaryMissingComputers(macs, interventions: found).count
         }
-        inputs.contactGapCounts = contactGapCounts(macs, now: now, interventions: found)
+        inputs.contactGapCounts = contactGapCounts(
+            macs, judging: judging, interventions: found)
         inputs.enrollmentTokens = EnrollmentTokenSnapshot.load(
             dataDir: dataDir, warningDays: warningDays, now: now)
         if sections.contains(.needsAttention) {

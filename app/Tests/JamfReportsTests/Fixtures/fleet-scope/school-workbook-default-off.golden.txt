@@ -47,7 +47,7 @@ Supervised,7
 In Trash (not counted above),1
 == Stale Devices
 Stale Devices (>30 days),,,
-Generated: <run>,,,
+Ages counted to 2026-12-17 | Generated: <run>,,,
 ,,,
 Device Name,Serial,Last Checkin,Days Since Checkin
 Lab Mac 2,SCHOOL-SERIAL-002,2026-10-01 09:00:00,77

@@ -19,7 +19,7 @@ extension CoreDashboard {
             health = ManagementReport.health(
                 computers: computers, compliance: managementCompliance(),
                 complianceDate: managementComplianceDate(), rule: config.staleRule,
-                warningDays: warningDays, now: now,
+                warningDays: warningDays, checkInsAsOf: macJudging, now: now,
                 serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
                 sections: MacSectionFacts.load(dataDir: dataDir, now: now),
                 diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults, onLine: onLine)

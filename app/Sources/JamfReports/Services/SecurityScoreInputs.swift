@@ -24,12 +24,24 @@ enum SecurityScoreInputs {
         var sofa: SOFAScoreFeed?
         var patchRows: [PatchStatusRow]?
         var complianceRows: [DeviceComplianceRow]?
+        /// The date of the file `complianceRows` came from.
+        var complianceDate: Date?
         /// The dates of each Mac in `computers`, for a `stale_basis` that counts more than the
         /// check-in. Nil when the basis needs none or the snapshot is missing.
         var computerDates: ComputerDateIndex?
         var eaRows: [EAResultRow]?
 
         static let none = Sources()
+
+        /// The day "Checked in" is counted to: the newer of the two Mac files it reads.
+        func checkedInJudging(run: Date) -> JudgingDate {
+            JudgingDate(
+                [
+                    .init(date: computerDates?.collected,
+                          suppliesDevices: (computerDates?.macCount ?? 0) > 0),
+                    .init(date: complianceDate, suppliesDevices: complianceRows?.isEmpty == false)
+                ], run: run)
+        }
     }
 
     /// The agent the score counts as the EDR agent, the one the EDR card, the trend and
@@ -106,8 +118,12 @@ enum SecurityScoreInputs {
             }
         }
         if kinds.contains(.checkedIn) {
-            sources.complianceRows = newest("device-compliance").flatMap {
-                try? JSONDecoder().decode([DeviceComplianceRow].self, from: $0.nullAsEmptyList)
+            let compliance = try? ReportEngine.loadLatestSnapshot(
+                kind: "device-compliance", dataDir: dataDir)
+            sources.complianceDate = compliance?.date
+            sources.complianceRows = compliance.flatMap {
+                try? JSONDecoder().decode(
+                    [DeviceComplianceRow].self, from: $0.data.nullAsEmptyList)
             }?.filter { scope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: keys).isKept }
             sources.computerDates = computerDates
         }
@@ -127,9 +143,12 @@ enum SecurityScoreInputs {
     /// `rule.applied(computers:)`, which names the dates the share counted (the configured
     /// basis, or the check-in alone with no snapshot). Off the main actor.
     nonisolated static func computerDates(for rule: StaleRule, dataDir: URL) -> ComputerDateIndex? {
-        guard rule.needsComputers else { return nil }
-        return (try? ReportEngine.loadLatestSnapshotData(kind: "computers", dataDir: dataDir))
-            .flatMap(ComputerDateIndex.init)
+        guard rule.needsComputers,
+              let loaded = try? ReportEngine.loadLatestSnapshot(
+                  kind: "computers", dataDir: dataDir),
+              var index = ComputerDateIndex(snapshot: loaded.data) else { return nil }
+        index.collected = loaded.date
+        return index
     }
 
     /// What each factor measured, keyed by `SecurityScoreFactor.key`; a factor without data is
@@ -138,13 +157,14 @@ enum SecurityScoreInputs {
     /// counts every Mac that reports, whatever the scope); nil takes the fleet's own total.
     static func measures(
         for factors: [SecurityScoreFactor], fleet: SecurityFleetCounts?,
-        agentFleetMacs: Int? = nil, sources: Sources, config: ReportConfig?, now: Date = Date()
+        agentFleetMacs: Int? = nil, sources: Sources, config: ReportConfig?, now: Date = Date(),
+        checkedIn: JudgingDate? = nil
     ) -> [String: SecurityScoreMeasure] {
         var measured: [String: SecurityScoreMeasure] = [:]
         for factor in factors {
             if let measure = measure(
                 factor, fleet: fleet, agentFleetMacs: agentFleetMacs, sources: sources,
-                config: config, now: now) {
+                config: config, now: now, checkedIn: checkedIn) {
                 measured[factor.key] = measure
             }
         }
@@ -158,11 +178,11 @@ enum SecurityScoreInputs {
     static func measures(
         for factors: [SecurityScoreFactor], fleet: SecurityFleetCounts?,
         wholeFleet: SecurityFleetCounts?, wholeFleetMacs: Int? = nil, sources: Sources,
-        config: ReportConfig?, now: Date
+        config: ReportConfig?, now: Date, checkedIn: JudgingDate? = nil
     ) -> [String: SecurityScoreMeasure] {
         var measured = measures(
             for: factors, fleet: fleet, agentFleetMacs: wholeFleetMacs, sources: sources,
-            config: config, now: now)
+            config: config, now: now, checkedIn: checkedIn)
         if let wholeFleet {
             measured.merge(
                 measures(
@@ -175,7 +195,7 @@ enum SecurityScoreInputs {
 
     private static func measure(
         _ factor: SecurityScoreFactor, fleet: SecurityFleetCounts?, agentFleetMacs: Int?,
-        sources: Sources, config: ReportConfig?, now: Date
+        sources: Sources, config: ReportConfig?, now: Date, checkedIn: JudgingDate?
     ) -> SecurityScoreMeasure? {
         let grace = factor.resolvedGraceDays
         switch factor.kind {
@@ -206,10 +226,13 @@ enum SecurityScoreInputs {
                 .applied(computers: sources.computerDates)
             // Active Macs pass and stale Macs fail; a Mac with no usable date, a date in the
             // future or no Jamf binary is left out (`StaleRule.isActive`).
+            let judging = checkedIn ?? .now(now)
             return judged(sources.complianceRows) { row in
-                if row.isActive(rule, computers: sources.computerDates, now: now) { return true }
+                if row.isActive(rule, computers: sources.computerDates, judging: judging) {
+                    return true
+                }
                 let inputs = row.staleInputs(rule, computers: sources.computerDates)
-                return rule.isStale(inputs, now: now) ? false : nil
+                return rule.isStale(inputs, judging: judging) ? false : nil
             }
         case .mscp:
             return mscpMeasure(factor, rows: sources.eaRows, config: config)

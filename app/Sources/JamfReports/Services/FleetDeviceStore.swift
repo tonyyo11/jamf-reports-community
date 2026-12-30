@@ -129,6 +129,9 @@ final class FleetDeviceStore {
         /// The date each source's devices are judged at: its snapshot's collect date, so a count
         /// taken at collect time and the list opened later agree (spec section 3, "As of when").
         var judgedAt: [DeviceSource: Date] = [:]
+        /// The day the Macs' ages are counted to, which can be later than the `computers` date
+        /// shown as collected; nil when no inventory was loaded from files.
+        var macJudging: JudgingDate?
         /// When the facts were read: the date a source with no snapshot date is judged at.
         var readAt = Date()
     }
@@ -251,12 +254,12 @@ final class FleetDeviceStore {
     func staleWithoutBinaryCount() -> Int {
         if let cached = noBinaryCount, cached.revision == revision { return cached.count }
         guard let facts, let rule = rules?.staleRule else { return 0 }
-        let now = Self.judgedAt(.jamfProComputer, in: facts)
+        let judging = Self.judging(.jamfProComputer, in: facts)
         let scope = fleetScope
         let keys = facts.unmanagedKeys
         let count = macRecords.filter {
             $0.isBinaryMissing && scope.keeps($0, keys: keys)
-                && rule.isStale(Self.judged($0).staleInputs, now: now)
+                && rule.isStale(Self.judged($0).staleInputs, judging: judging)
         }.count
         noBinaryCount = (revision, count)
         return count
@@ -273,7 +276,7 @@ final class FleetDeviceStore {
         guard let facts, let rule = rules?.staleRule else { return 0 }
         let count = Self.noBinaryMacs(
             in: band, records: macRecords, rule: rule,
-            now: Self.judgedAt(.jamfProComputer, in: facts), scope: fleetScope,
+            judging: Self.judging(.jamfProComputer, in: facts), scope: fleetScope,
             keys: facts.unmanagedKeys)
         var counts = noBinaryInBand?.revision == revision ? noBinaryInBand?.counts ?? [:] : [:]
         counts[band] = count
@@ -284,15 +287,15 @@ final class FleetDeviceStore {
     /// Bands each record as the summary does: its own age, not the store's `judged` copy. The
     /// scope is the keys' answer, as `staleWithoutBinaryCount` takes it.
     nonisolated static func noBinaryMacs(
-        in band: DevicePredicate, records: [DeviceInventoryRecord], rule: StaleRule, now: Date,
-        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
+        in band: DevicePredicate, records: [DeviceInventoryRecord], rule: StaleRule,
+        judging: JudgingDate, scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
     ) -> Int {
         records.filter { record in
             guard record.isBinaryMissing, scope.keeps(record, keys: keys) else { return false }
             var probe = FleetDevice(
                 key: record.id, source: .jamfProComputer, platform: .macOS, sourceID: record.id,
-                collected: now)
-            probe.staleAge = record.staleAge(rule, now: now)
+                collected: judging.day)
+            probe.staleAge = record.staleAge(rule, judging: judging)
             return band.matches(probe, resolved: DeviceQueryInputs.none)
         }.count
     }
@@ -520,6 +523,7 @@ final class FleetDeviceStore {
         facts.unmanagedKeys = inventory.keys
         facts.macCollected = inventory.generatedDate
         facts.computersDate = inventory.computersDate
+        facts.macJudging = inventory.judging
         facts.patchCollected = patchCollected
         if !patchCollected { facts.notCollected[.patchFailures] = .neverCollected }
         let macs = inventory.unreadable
@@ -746,11 +750,16 @@ final class FleetDeviceStore {
 
     // MARK: - Verdicts
 
-    /// The date a source's devices are judged at: the demo's reference date, else the source's
-    /// snapshot date, else when the facts were read.
+    /// The day a source's devices are judged at: the demo's reference date, else the Macs'
+    /// judging day, else the source's snapshot date, else when the facts were read.
+    nonisolated static func judging(_ source: DeviceSource, in facts: Facts) -> JudgingDate {
+        if facts.source.demoMode { return .now(DemoData.referenceDate) }
+        if source == .jamfProComputer, let judging = facts.macJudging { return judging }
+        return .file(facts.judgedAt[source], run: facts.readAt)
+    }
+
     nonisolated static func judgedAt(_ source: DeviceSource, in facts: Facts) -> Date {
-        if facts.source.demoMode { return DemoData.referenceDate }
-        return facts.judgedAt[source] ?? facts.readAt
+        judging(source, in: facts).day
     }
 
     /// The date certificates and MDM profiles are judged at: they run out on today's date, not
@@ -762,7 +771,7 @@ final class FleetDeviceStore {
     /// One Mac's risk rating: the list's level and score, and the device page's factors.
     nonisolated static func macRisk(
         _ record: DeviceInventoryRecord, readings: [SecurityControl: Bool?], facts: Facts,
-        rules: DeviceRules, now: Date
+        rules: DeviceRules, judging: JudgingDate
     ) -> DeviceRisk {
         let agentCheck = rules.securityAgent.flatMap {
             RiskScoringService.agentCheck(
@@ -770,7 +779,7 @@ final class FleetDeviceStore {
         }
         return RiskScoringService.risk(
             for: record, readings: readings, agentCheck: agentCheck,
-            policy: rules.securityPolicy, staleRule: rules.staleRule, now: now)
+            policy: rules.securityPolicy, staleRule: rules.staleRule, judging: judging)
     }
 
     /// What the device page shows for a listed Jamf Pro Mac: its record as the list judged it,
@@ -779,10 +788,9 @@ final class FleetDeviceStore {
     func macGuidance(sourceID: String) -> MacGuidance? {
         guard let facts, let rules, let raw = macRecord(sourceID: sourceID) else { return nil }
         let record = Self.judged(raw)
-        let now = Self.judgedAt(.jamfProComputer, in: facts)
         let risk = Self.macRisk(
             record, readings: rules.securityPolicy.readings(of: record), facts: facts,
-            rules: rules, now: now)
+            rules: rules, judging: Self.judging(.jamfProComputer, in: facts))
         return MacGuidance(record: record, risk: risk, certWarningDays: rules.certWarningDays,
                            now: Self.expiryJudgedAt(facts))
     }
@@ -843,11 +851,12 @@ final class FleetDeviceStore {
         let rule = rules.staleRule
         let order = rules.reasonOrder
         let records = facts.macRecords.map(judged)
-        let now = judgedAt(.jamfProComputer, in: facts)
+        let macDay = judging(.jamfProComputer, in: facts)
         let readings = records.map(rules.securityPolicy.readings(of:))
         var macs = zip(records, readings).map {
             FleetDeviceConverters.device(
-                mac: $0, collected: facts.macCollected ?? now, policy: rules.securityPolicy,
+                mac: $0, collected: facts.macCollected ?? macDay.day,
+                policy: rules.securityPolicy,
                 patchCollected: facts.patchCollected, readings: $1)
         }
         if !facts.source.school {
@@ -862,7 +871,7 @@ final class FleetDeviceStore {
             &macs, correlations: correlations, inputs: layers, recordOffset: 0)
         let health = ManagementHealth(
             records: records, rule: rule, warningDays: rules.certWarningDays,
-            now: Self.expiryJudgedAt(facts), checkInsAsOf: now,
+            now: Self.expiryJudgedAt(facts), checkInsAsOf: macDay,
             sections: facts.macSections, diskLevels: rules.diskLevels)
         var findings: [String: Set<ManagementHealth.Finding>] = [:]
         for (finding, figure) in health.figures {
@@ -871,30 +880,33 @@ final class FleetDeviceStore {
         for index in macs.indices {
             let record = records[index]
             let risk = macRisk(record, readings: readings[index], facts: facts, rules: rules,
-                               now: now)
+                               judging: macDay)
             macs[index].riskLevel = risk.level
             macs[index].riskScore = risk.score
             macs[index].scopeKept = facts.unmanagedKeys.map { $0.keeps(record).isKept }
             macs[index].managementFindings = findings[record.id] ?? []
-            macs[index].staleAge = record.isBinaryMissing ? nil : record.staleAge(rule, now: now)
+            macs[index].staleAge =
+                record.isBinaryMissing ? nil : record.staleAge(rule, judging: macDay)
             var checks = Set<AttentionReason>()
             if record.isBinaryMissing { checks.insert(.noJamfBinary) }
-            if record.isStale(rule, now: now) { checks.insert(.stale) }
+            if record.isStale(rule, judging: macDay) { checks.insert(.stale) }
             if record.neverInventoried { checks.insert(.neverInventoried) }
-            if record.contactGap(rule: rule, gapDays: rules.contactGapDays, now: now) != nil {
+            if record.contactGap(
+                rule: rule, gapDays: rules.contactGapDays, now: macDay.day) != nil {
                 checks.insert(.contactGap)
             }
             macs[index].reasons = AttentionReason.reasons(
                 for: macs[index], checks: checks, order: order)
         }
-        let mobileNow = judgedAt(.jamfProMobile, in: facts)
+        let mobileJudging = judging(.jamfProMobile, in: facts)
         var mobile = facts.mobile.map { device -> FleetDevice in
             var device = device
             var checks = Set(
                 (facts.mobileFindings[device.key] ?? []).compactMap(AttentionReason.init(mobile:)))
             if let seen = device.lastContact?.date {
-                device.staleAge = .days(max(0, StaleRule.wholeDays(from: seen, to: mobileNow)))
-                if MobileSummary.isStale(lastSeen: seen, staleDays: rule.days, now: mobileNow) {
+                device.staleAge = .days(max(0, mobileJudging.wholeDays(since: seen)))
+                if MobileSummary.isStale(
+                    lastSeen: seen, staleDays: rule.days, now: mobileJudging.day) {
                     checks.insert(.stale)
                 }
             }
@@ -905,12 +917,12 @@ final class FleetDeviceStore {
         FleetDeviceConverters.attachLayers(
             &mobile, correlations: correlations, inputs: layers, recordOffset: macs.count,
             securityCloudJoinGap: facts.mobileUDIDs.isEmpty ? .mobileListWithoutUDID : nil)
-        let schoolNow = judgedAt(.jamfSchool, in: facts)
+        let schoolDay = judgedAt(.jamfSchool, in: facts)
         let school = zip(facts.school, facts.schoolSources).map { device, source -> FleetDevice in
             var device = device
             var checks = Set<AttentionReason>()
-            device.staleAge = source.daysSinceCheckin(now: schoolNow).map { .days($0) }
-            if source.isStale(atDays: rule.days, now: schoolNow) { checks.insert(.stale) }
+            device.staleAge = source.daysSinceCheckin(now: schoolDay).map { .days($0) }
+            if source.isStale(atDays: rule.days, now: schoolDay) { checks.insert(.stale) }
             if source.isManaged == false { checks.insert(.unmanaged) }
             device.reasons = AttentionReason.reasons(for: device, checks: checks, order: order)
             return device

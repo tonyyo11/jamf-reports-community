@@ -63,7 +63,7 @@ enum SummaryDeviceMaps {
         osMajor: [String: Int], modelFamily: [String: Int], lastSeen: LastSeenBuckets.Counts?,
         osVersion: [String: Int]
     ) {
-        let ages = records.compactMap { $0.staleAge(rule, now: now) }
+        let ages = records.compactMap { $0.staleAge(rule, judging: .now(now)) }
         return (
             tally(records.map { osMajorKey(platform: "macOS", version: $0.osVersion) }),
             tally(records.map { modelFamily($0.marketingModel) }),

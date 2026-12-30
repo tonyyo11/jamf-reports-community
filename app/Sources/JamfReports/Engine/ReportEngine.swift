@@ -91,8 +91,12 @@ struct ReportEngine: Sendable {
         csvFolder: Bool = false,
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         now: Date = Date(),
+        clock: @Sendable () -> Date = { Date() },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) async throws -> GeneratedReport {
+        // When the report began: the latest day its device ages can count to. A scheduled run's
+        // `now` is its start, before the collect saved the files.
+        let run = clock()
         // A share a caller already bound (one generateAll across formats) is the run's.
         let share = PatchVelocityBuilder.runShare ?? patchHistoryShare
         share.adopt(now: now)
@@ -101,7 +105,8 @@ struct ReportEngine: Sendable {
             try await PatchVelocityBuilder.$runShare.withValue(share) {
                 try await generateReportBody(
                     outputURL: outputURL, template: template, aiNarrative: aiNarrative,
-                    csvFolder: csvFolder, locateJamfCLI: locateJamfCLI, now: now, onLine: onLine)
+                    csvFolder: csvFolder, locateJamfCLI: locateJamfCLI, now: now, run: run,
+                    onLine: onLine)
             }
         }
     }
@@ -113,6 +118,7 @@ struct ReportEngine: Sendable {
         csvFolder: Bool,
         locateJamfCLI: @Sendable () -> URL?,
         now: Date,
+        run: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) async throws -> GeneratedReport {
         let workspaceName = workspace?.name ?? ""
@@ -165,7 +171,7 @@ struct ReportEngine: Sendable {
                                      profile: workspaceName),
                                  includesPlatformAudit: AuditRows.includesPlatform(
                                      config: config, workspace: workspaceName),
-                                 protectOnly: protectOnly, now: now)
+                                 protectOnly: protectOnly, now: now, run: run)
         let registry = SheetRegistry(plan: editPlan(core.sheetPlan, workbook))
         for sheetID in sheetTemplate.includedSheets {
             AppLogger.report.debug("sheet \(sheetID.rawValue, privacy: .public)")
@@ -1443,7 +1449,7 @@ struct ReportEngine: Sendable {
                     .map { StaleSource(snapshot: $0, measuredAt: now) }
                 staleCount = measure.ages.count(atDays: measure.rule.days)
                     ?? rows.filter {
-                        $0.isStale(measure.rule, computers: computerDates, now: now)
+                        $0.isStale(measure.rule, computers: computerDates, judging: .now(now))
                     }.count
             }
             complianceRows = rows
@@ -5346,8 +5352,10 @@ struct ReportEngine: Sendable {
         aiNarrative: String? = nil,
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         now: Date = Date(),
+        clock: @Sendable () -> Date = { Date() },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) async throws -> HtmlReport.Written {
+        let run = clock()
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to HTML
         // generation too — otherwise the GUI's "Require snapshot manifest"
         // toggle would be a false promise for users who generate HTML reports.
@@ -5356,7 +5364,7 @@ struct ReportEngine: Sendable {
         let report = htmlReport(
             config: config, dataDir: dataDir, workspace: workspace, template: template,
             aiNarrative: aiNarrative, expandAll: false, locateJamfCLI: locateJamfCLI,
-            now: now, onLine: onLine)
+            now: now, run: run, onLine: onLine)
         let configProfile = workspace?.name ?? ""
         if let note = EnvironmentProfiles.reportRefusalNote(
             config: config, workspace: configProfile) {
@@ -5410,6 +5418,7 @@ struct ReportEngine: Sendable {
         expandAll: Bool,
         locateJamfCLI: @Sendable () -> URL?,
         now: Date = Date(),
+        run: Date? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> HtmlReport {
         var report = HtmlReport(
@@ -5419,6 +5428,7 @@ struct ReportEngine: Sendable {
         report.openSections = Set(template.htmlOpenSections)
         report.expandAll = expandAll
         report.now = now
+        report.run = run
         report.jamfCLIVersion = locateJamfCLI()
             .flatMap { JamfCLIInstaller.installedVersion(at: $0) }
         return report
@@ -6037,8 +6047,10 @@ struct ReportEngine: Sendable {
         workspace: WorkspaceID? = nil,
         csvFolder: Bool = false,
         now: Date = Date(),
+        clock: @Sendable () -> Date = { Date() },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) async throws -> GeneratedReport {
+        let run = clock()
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to School
         // generation too. School snapshots live under the same workspace data
         // dir and share the manifest discipline; integrity violations here
@@ -6054,13 +6066,15 @@ struct ReportEngine: Sendable {
                 .map(SummaryJSONParser.parseDirectory) ?? [],
             rule: StaleRule(days: config.staleRule.days), dataDir: nil)
         let protect = CoreDashboard(
-            config: config, dataDir: dataDir, workbook: workbook, onLine: onLine, now: now)
+            config: config, dataDir: dataDir, workbook: workbook, onLine: onLine, now: now,
+            run: run)
         var core = SchoolDashboard(
             config: config, dataDir: dataDir, workbook: workbook, summaries: summaries,
             now: now, collectSkip: workspace.map {
                 SharedConfigPin.collectSkip(
                     configured: config.jamfCli?.collectSkip, profile: $0.name)
             } ?? [])
+        core.run = run
         core.protect = protect
         let sheets = sheetSettings(config, tabs: core.sheetPlan.map(\.name), onLine: onLine)
         let (written, ran) = core.writeAll(sheets: sheets, onLine: onLine)

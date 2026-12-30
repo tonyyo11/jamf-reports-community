@@ -164,7 +164,7 @@ extension ReportEngine {
         guard let health = ManagementReport.health(
             computers: rows, compliance: compliance.rows, complianceDate: compliance.date,
             rule: thresholds.staleRule,
-            warningDays: thresholds.resolvedCertWarningDays, now: now,
+            warningDays: thresholds.resolvedCertWarningDays, checkInsAsOf: .now(now), now: now,
             sections: MacSectionFacts.load(dataDir: dataDir, now: now),
             diskLevels: thresholds.resolvedDiskLevels, onLine: onLine)
         else { return nil }

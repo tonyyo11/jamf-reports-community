@@ -218,11 +218,7 @@ struct ManagementCard: Sendable, Equatable {
                 records: inventory.devices.map(FleetDeviceStore.judged),
                 rule: StaleRule(days: inventory.staleDays, basis: inventory.staleBasis),
                 warningDays: warningDays, now: now,
-                // The newer of the two Mac files' days, never past now. An undated `computers`
-                // file leaves now, not an older compliance day.
-                checkInsAsOf: inventory.computersDate.map {
-                    min(now, max($0, inventory.fileDates["device-compliance"] ?? $0))
-                },
+                checkInsAsOf: inventory.judging ?? .now(now),
                 serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
                 sections: MacSectionFacts.load(dataDir: dataDir, now: now),
                 diskLevels: diskLevels)

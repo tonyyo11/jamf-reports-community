@@ -141,8 +141,8 @@ struct StaleRule: Sendable, Equatable {
         Int((now.timeIntervalSince(date) / 86_400).rounded(.down))
     }
 
-    /// The oldest listed date's age; nil when the source knows none of them.
-    func age(of inputs: StaleInputs, now: Date) -> StaleAge? {
+    /// The oldest listed date's age on `judging`'s day; nil when the source knows none of them.
+    func age(of inputs: StaleInputs, judging: JudgingDate) -> StaleAge? {
         var ages: [StaleAge] = []
         for date in basis {
             switch date {
@@ -150,13 +150,13 @@ struct StaleRule: Sendable, Equatable {
                 if let days = inputs.checkInDays {
                     ages.append(.days(days))
                 } else if let checkIn = inputs.checkIn {
-                    ages.append(.days(Self.wholeDays(from: checkIn, to: now)))
+                    ages.append(.days(judging.wholeDays(since: checkIn)))
                 } else if inputs.carriesDates {
                     ages.append(.never)
                 }
             case .inventory:
                 if let inventory = inputs.inventory {
-                    ages.append(.days(Self.wholeDays(from: inventory, to: now)))
+                    ages.append(.days(judging.wholeDays(since: inventory)))
                 } else if inputs.carriesDates {
                     ages.append(.never)
                 }
@@ -164,22 +164,22 @@ struct StaleRule: Sendable, Equatable {
                 // A Mac without a Last Contact has had none since Jamf Pro began recording it
                 // (or runs a Jamf Pro before 11.30): unknown, not old.
                 if let contact = inputs.contact {
-                    ages.append(.days(Self.wholeDays(from: contact, to: now)))
+                    ages.append(.days(judging.wholeDays(since: contact)))
                 }
             }
         }
         return ages.max()
     }
 
-    func isStale(_ inputs: StaleInputs, now: Date) -> Bool {
-        guard let age = age(of: inputs, now: now) else { return inputs.flag }
+    func isStale(_ inputs: StaleInputs, judging: JudgingDate) -> Bool {
+        guard let age = age(of: inputs, judging: judging) else { return inputs.flag }
         return age > .days(days)
     }
 
     /// The Mac verdict the Devices list and the change log both give: a Mac whose Jamf binary is
     /// missing is never stale, it has its own state.
-    func isStale(_ inputs: StaleInputs, binaryMissing: Bool, now: Date) -> Bool {
-        !binaryMissing && isStale(inputs, now: now)
+    func isStale(_ inputs: StaleInputs, binaryMissing: Bool, judging: JudgingDate) -> Bool {
+        !binaryMissing && isStale(inputs, judging: judging)
     }
 
     /// Whether an age is a day count from 0 through `days`: a Mac at exactly `days` is. No counted
@@ -193,8 +193,10 @@ struct StaleRule: Sendable, Equatable {
     /// The Mac verdict the Overview card, Trends, the workbook, the score's `checked_in` factor
     /// and the Devices link share: in contact within `days`, and not a Mac whose Jamf binary is
     /// missing, whose recent date is not a check-in.
-    func isActive(_ inputs: StaleInputs, binaryMissing: Bool, now: Date) -> Bool {
-        !binaryMissing && isActive(age(of: inputs, now: now))
+    func isActive(
+        _ inputs: StaleInputs, binaryMissing: Bool, judging: JudgingDate
+    ) -> Bool {
+        !binaryMissing && isActive(age(of: inputs, judging: judging))
     }
 
     /// The rule a count can apply: this one, or check-in alone when it reads dates only

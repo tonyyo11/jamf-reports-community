@@ -651,19 +651,19 @@ final class FleetDeviceStoreTests: XCTestCase {
         // The file was just written, so its modified time is today: the stamp is shown instead.
         let stamp = try XCTUnwrap(FileManager.snapshotDate(
             of: URL(fileURLWithPath: "computers_20261101T060000.json")))
-        XCTAssertEqual(mac.collected, stamp, "the date its ages are judged at")
+        XCTAssertEqual(mac.collected, stamp, "the date the list shows")
         XCTAssertEqual(store.collected[.jamfProComputer], stamp)
         XCTAssertTrue(mac.reasons.contains(.stale))
         XCTAssertNotNil(mac.riskScore)
 
         // A compliance snapshot collected later with a day count for the same Mac: the dated
-        // check-in still decides, at the computers snapshot's date.
+        // check-in still decides, counted to the newer file's day.
         try write(#"[{"id":"1","name":"Lab","serial":"C1","days_since_contact":20}]"#,
                   "device-compliance", "20261105T060000")
         await store.load(workspace: profile, rules: rules(days: 5), demoMode: false,
                          products: proOnly)
         XCTAssertEqual(store.devices.count, 1)
-        XCTAssertEqual(store.devices.first?.staleAge, .days(7))
+        XCTAssertEqual(store.devices.first?.staleAge, .days(11))
     }
 
     /// The Audit card's contact-gap count and the list it opens use one date, the snapshot's:

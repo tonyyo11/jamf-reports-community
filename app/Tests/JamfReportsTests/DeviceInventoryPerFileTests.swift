@@ -111,7 +111,7 @@ final class DeviceInventoryPerFileTests: XCTestCase {
     }
 
     /// Every state of the computers and compliance lists, with either newer. The guard for the
-    /// merged Mac list: the date the screens judge by is of the file that supplied the Macs.
+    /// merged Mac list: the date the list shows is of the file that supplied the Macs.
     func testMacsAreDatedByTheFileThatSuppliedThem() throws {
         let states = ["rows", "empty", "unreadable", "absent"]
         let computers = [

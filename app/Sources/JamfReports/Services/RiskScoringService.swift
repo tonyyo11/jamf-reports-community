@@ -161,11 +161,11 @@ struct RiskScoringService: Sendable {
         agentCheck: SecurityAgentCheck? = nil,
         policy: SecurityControlPolicy,
         staleRule: StaleRule,
-        now: Date
+        judging: JudgingDate
     ) -> DeviceRisk {
         score(input: .from(
             record: record, readings: readings, agentCheck: agentCheck, policy: policy,
-            staleRule: staleRule, now: now))
+            staleRule: staleRule, judging: judging))
     }
 
     // MARK: - Security-agent EA lookup
@@ -253,7 +253,7 @@ extension RiskScoringService.Input {
         agentCheck: RiskScoringService.SecurityAgentCheck? = nil,
         policy: SecurityControlPolicy,
         staleRule: StaleRule,
-        now: Date
+        judging: JudgingDate
     ) -> Self {
         func passes(_ control: SecurityControl, _ value: String) -> Bool {
             let reading = readings?[control] ?? policy.reading(value, for: control)
@@ -270,8 +270,8 @@ extension RiskScoringService.Input {
             mscpHighFailures: 0,
             mscpMediumFailures: 0,
             hasBaseline: true,
-            isStale: record.isStale(staleRule, now: now),
-            staleDetail: staleDetail(record, staleRule, now: now),
+            isStale: record.isStale(staleRule, judging: judging),
+            staleDetail: staleDetail(record, staleRule, judging: judging),
             activeCVEExploits: nil,
             bootstrapEscrowed: SecurityControlPolicy.reading(record.bootstrapToken) != false,
             securityAgentConnected: agentCheck?.isConnected
@@ -279,10 +279,10 @@ extension RiskScoringService.Input {
     }
 
     private static func staleDetail(
-        _ record: DeviceInventoryRecord, _ rule: StaleRule, now: Date
+        _ record: DeviceInventoryRecord, _ rule: StaleRule, judging: JudgingDate
     ) -> String? {
-        guard record.isStale(rule, now: now) else { return nil }
-        switch record.staleAge(rule, now: now) {
+        guard record.isStale(rule, judging: judging) else { return nil }
+        switch record.staleAge(rule, judging: judging) {
         case .days(let days)?: return "\(days) days since \(rule.basisPhrase)"
         case .never?: return "No \(rule.basisPhrase) on record"
         case nil: return nil

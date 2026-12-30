@@ -21,6 +21,8 @@ struct SchoolDashboard: Sendable {
     var protect: CoreDashboard?
     /// The run's start: the "Generated" stamp and the age of a check-in.
     let now: Date
+    /// When the report began, the latest day its ages can count to; nil takes `now`.
+    var run: Date?
     /// The kinds this Mac turns off (`SharedConfigPin.collectSkip`).
     var collectSkip: Set<String> = []
 
@@ -645,14 +647,24 @@ struct SchoolDashboard: Sendable {
 
     // MARK: - Stale Devices (from school-devices)
 
+    /// The day School ages are counted to: the date of the `school-devices` file.
+    private var deviceJudging: JudgingDate {
+        let latest = run ?? now
+        let file = CoreDashboard.newestSnapshot(
+            names: ["school-devices", "school_devices"], dataDir: dataDir)
+        return .file(
+            file.flatMap { FileManager.snapshotDate(of: $0, now: latest) }, run: latest)
+    }
+
     func writeSchoolStaleDevices() throws {
         let items = try scopedDevices().members
         // The Devices screen's rule: stale is MORE than the threshold, and a check-in that does
         // not read is unknown, so the device is left out.
+        let judging = deviceJudging
         let stale = items.compactMap { item -> (item: [String: Any], days: Int)? in
             let device = SchoolFleetService.device(from: item, index: 0)
-            guard device.isStale(atDays: staleThreshold, now: now),
-                  let days = device.daysSinceCheckin(now: now) else { return nil }
+            guard device.isStale(atDays: staleThreshold, now: judging.day),
+                  let days = device.daysSinceCheckin(now: judging.day) else { return nil }
             return (item, days)
         }
         let ws = workbook.addSheet("Stale Devices")
@@ -662,7 +674,8 @@ struct SchoolDashboard: Sendable {
         ws.setColumnWidth(3, 3, 18)
         var row = ws.writeSheetHeader(
             title: "Stale Devices (>\(staleThreshold) days)",
-            subtitle: "Generated: \(ISO8601Time.string(now))",
+            subtitle: "\(CoreDashboard.agesCounted(judging)) "
+                + "| Generated: \(ISO8601Time.string(now))",
             ncols: 4,
             scope: scopeNoteText()
         )

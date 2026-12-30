@@ -250,7 +250,7 @@ JNUC-2019-LabUser,Fleet-Mac-29,FXTR0229FS,
 JNUC-2019-LabUser,Fleet-Mac-30,FXTR0230FS,
 == Check-in Health
 Check-in Health,,,,,
-Threshold: 7 days | Generated: <run>,,,,,
+Threshold: 7 days | Ages counted to 2026-12-17 | Generated: <run>,,,,,
 ,,,,,
 Computers,Count,% of Total,,,
 Total Computers,30,,,,

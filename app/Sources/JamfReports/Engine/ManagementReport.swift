@@ -48,8 +48,9 @@ enum ManagementReport {
             let key = rowKey(dates), id = merger.records[index].id
             if let known = owners[key], known != id { shared.insert(key) } else { owners[key] = id }
         }
+        // Judged from their dates: the merge counted check-in days at its own clock.
         return Merged(
-            records: merger.computersRecords,
+            records: merger.computersRecords.map(FleetDeviceStore.judged),
             owners: owners.filter { !shared.contains($0.key) })
     }
 
@@ -73,13 +74,14 @@ enum ManagementReport {
     }
 
     /// The health of the Macs in a raw `computers` snapshot, one per Mac (`merged`); nil with no
-    /// rows or no field judged. `complianceDate` is the day of the `compliance` file, as for
-    /// `merged`: without it a count of days in those rows has no time, and the merge keeps an
-    /// older dated check-in over it, so the profile groups differ from the HTML report's. It has
-    /// no default, so a caller says which day it has (nil with no compliance rows or no date).
+    /// rows or no field judged. A Mac with a check-in date is aged from its latest date to
+    /// `checkInsAsOf`; `complianceDate`, the day of the `compliance` file, matters only for a Mac
+    /// with none, whose count of days has no time without it. It has no default, so a caller says
+    /// which day it has (nil with no compliance rows or no date).
     static func health(
         computers: [[String: Any]], compliance: [[String: Any]], complianceDate: Date?,
-        rule: StaleRule, warningDays: Int, now: Date, serverVersion: BinaryVersion? = nil,
+        rule: StaleRule, warningDays: Int, checkInsAsOf: JudgingDate, now: Date,
+        serverVersion: BinaryVersion? = nil,
         sections: MacSectionFacts, diskLevels: ManagementHealth.DiskLevels,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) -> ManagementHealth? {
@@ -89,20 +91,21 @@ enum ManagementReport {
                 computers: computers, compliance: compliance, complianceDate: complianceDate,
                 now: now, onLine: onLine),
             rule: rule,
-            warningDays: warningDays, now: now, serverVersion: serverVersion, sections: sections,
-            diskLevels: diskLevels)
+            warningDays: warningDays, checkInsAsOf: checkInsAsOf, now: now,
+            serverVersion: serverVersion, sections: sections, diskLevels: diskLevels)
     }
 
     /// The health of Macs already merged; nil with none or no field judged.
     static func health(
-        merged: Merged, rule: StaleRule, warningDays: Int, now: Date,
+        merged: Merged, rule: StaleRule, warningDays: Int, checkInsAsOf: JudgingDate, now: Date,
         serverVersion: BinaryVersion? = nil, sections: MacSectionFacts,
         diskLevels: ManagementHealth.DiskLevels
     ) -> ManagementHealth? {
         guard !merged.records.isEmpty else { return nil }
         let health = ManagementHealth(
             records: merged.records, rule: rule, warningDays: warningDays,
-            now: now, serverVersion: serverVersion, sections: sections, diskLevels: diskLevels)
+            now: now, checkInsAsOf: checkInsAsOf, serverVersion: serverVersion,
+            sections: sections, diskLevels: diskLevels)
         return health.judgedAnything ? health : nil
     }
 

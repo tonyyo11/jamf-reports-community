@@ -211,7 +211,7 @@ enum ChangeLogCompare {
     static func isStale(_ inputs: DayStaleInputs, rule: StaleRule, at date: Date) -> Bool? {
         switch inputs {
         case .mac(let inputs, let binaryMissing):
-            return rule.isStale(inputs, binaryMissing: binaryMissing, now: date)
+            return rule.isStale(inputs, binaryMissing: binaryMissing, judging: .now(date))
         case .mobile(let lastSeen?):
             return MobileSummary.isStale(lastSeen: lastSeen, staleDays: rule.days, now: date)
         case .school(let lastCheckin?):

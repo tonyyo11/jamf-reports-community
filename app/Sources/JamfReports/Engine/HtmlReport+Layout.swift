@@ -257,7 +257,8 @@ extension HtmlReport {
         case .securityTiles: return buildSecurityControls(inputs)
         case .complianceBands:
             return buildComplianceBands(
-                deviceCompliance: inputs.complianceRows, computers: inputs.macRows)
+                deviceCompliance: inputs.complianceRows, computers: inputs.macRows,
+                judging: inputs.judging)
         case .agentHealth:
             return buildAgentHealth(eaRows: inputs.eaRows, fleet: inputs.agentFleetDevices)
         case .exceptionList: return buildExceptionList()
@@ -284,7 +285,7 @@ extension HtmlReport {
         case .osCurrency: return buildOSCurrencySection()
         case .interventionList:
             return buildInterventionList(
-                computersInventory: inputs.interventionRows, now: now,
+                computersInventory: inputs.interventionRows, judging: inputs.judging,
                 interventions: inputs.interventions)
         case .policyTable: return buildPolicyHealthSection(inputs.policyStatus)
         case .profileTable:

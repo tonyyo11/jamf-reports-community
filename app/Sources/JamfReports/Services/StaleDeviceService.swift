@@ -119,9 +119,10 @@ struct StaleDeviceService: Sendable {
         var macsLeftOut = 0
         /// What the screen says about them; nil with the switch off.
         var scopeNote: FleetScopeNote?
-        /// The date the tiers judged each Mac's age at, which the cells and the CSV count from
-        /// too: the computers snapshot's own date, as on the Devices list.
-        var judgedAt: Date?
+        /// The day the tiers judged each Mac's age at, which the cells and the CSV count to
+        /// too, as on the Devices list.
+        var judging: JudgingDate?
+        var judgedAt: Date? { judging?.day }
         /// The inventory's files that were there and did not read, by kind, with why
         /// (`DeviceInventorySnapshot.unreadable`).
         var unreadable: [String: String] = [:]
@@ -178,17 +179,15 @@ struct StaleDeviceService: Sendable {
         profile: String, demoMode: Bool, staleDays: Int = 30, scope: FleetScope = .whole
     ) -> Snapshot {
         let deviceSnapshot = DeviceInventoryService.load(profile: profile, demoMode: demoMode)
-        // The Devices list judges a Mac from its check-in date at the computers snapshot's date,
+        // The Devices list judges a Mac from its check-in date at the inventory's judging day,
         // and drops the day count the loader took at its own clock (`FleetDeviceStore.judged`).
         // So does this screen, or one Mac is Recent here and in no tier there.
-        let dates = deviceSnapshot.fileDates
         var built = snapshot(
             from: deviceSnapshot.devices.map(FleetDeviceStore.judged),
             staleDays: staleDays,
             staleBasis: deviceSnapshot.staleBasis,
             dataCollectedDate: deviceSnapshot.generatedDate,
-            now: demoMode ? DemoData.referenceDate
-                : dates["computers"] ?? dates["device-compliance"] ?? Date(),
+            judging: deviceSnapshot.judging ?? .now(Date()),
             scope: scope,
             keys: deviceSnapshot.keys
         )
@@ -214,7 +213,7 @@ struct StaleDeviceService: Sendable {
         staleDays: Int = 30,
         staleBasis: [StaleBasis] = StaleBasis.default,
         dataCollectedDate: Date? = nil,
-        now: Date = Date(),
+        judging: JudgingDate = .now(Date()),
         scope: FleetScope = .whole,
         keys: UnmanagedKeys? = nil
     ) -> Snapshot {
@@ -238,7 +237,7 @@ struct StaleDeviceService: Sendable {
                 binaryMissingCount: binaryMissing,
                 macsLeftOut: split.leftOut,
                 scopeNote: scopeNote(scope, split.leftOut, split.unknown),
-                judgedAt: now
+                judging: judging
             )
         }
 
@@ -257,7 +256,7 @@ struct StaleDeviceService: Sendable {
         var ages: [String: StaleAge] = [:]
         var undated: [DeviceInventoryRecord] = []
         for record in records {
-            let age = record.staleAge(rule, now: now)
+            let age = record.staleAge(rule, judging: judging)
             ages[record.id] = age
             guard let tier = Tier.tier(forAge: age, staleDays: staleDays, flagged: record.stale)
             else { undated.append(record); continue }
@@ -291,7 +290,7 @@ struct StaleDeviceService: Sendable {
             undatedDevices: undated,
             macsLeftOut: split.leftOut,
             scopeNote: scopeNote(scope, split.leftOut, split.unknown),
-            judgedAt: now
+            judging: judging
         )
     }
 

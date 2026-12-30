@@ -146,7 +146,7 @@ enum DeviceInventoryService {
         let devices = concurrentMap(merger.records) {
             let record = restatingStale($0, rule: staleRule, now: now)
             let risk = RiskScoringService.risk(
-                for: record, policy: policy, staleRule: staleRule, now: now)
+                for: record, policy: policy, staleRule: staleRule, judging: .now(now))
             return (record: record, score: risk.score)
         }
             .sorted { lhs, rhs in
@@ -191,7 +191,12 @@ enum DeviceInventoryService {
             keys: UnmanagedKeys.make(
                 computers: computerRows, compliance: complianceRows,
                 computerDates: merger.computerDates),
-            fileDates: fileDates
+            fileDates: fileDates,
+            judging: JudgingDate(
+                [
+                    .init(date: computersDate, suppliesDevices: computerRows?.isEmpty == false),
+                    .init(date: complianceDate, suppliesDevices: complianceRows?.isEmpty == false)
+                ], run: now)
         )
     }
 
@@ -263,7 +268,7 @@ enum DeviceInventoryService {
         _ record: DeviceInventoryRecord, rule: StaleRule, now: Date = Date()
     ) -> DeviceInventoryRecord {
         var record = record
-        record.stale = record.isStale(rule, now: now)
+        record.stale = record.isStale(rule, judging: .now(now))
         return record
     }
 

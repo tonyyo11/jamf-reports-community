@@ -199,7 +199,7 @@ struct StaleAgeCounts: Codable, Sendable, Equatable {
         // A Mac's missing Jamf binary is read only where the rule reads `computers` (its dates).
         let index = applied.needsComputers ? computers : nil
         let ages = StaleAgeCounts(measured: rows.map { row in
-            (row.staleAge(applied, computers: computers, now: now), row.stale == true,
+            (row.staleAge(applied, computers: computers, judging: .now(now)), row.stale == true,
              row.isBinaryMissing(computers: index))
         })
         return (ages, applied)

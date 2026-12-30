@@ -188,8 +188,13 @@ struct ComputerDateIndex: Sendable {
     /// Every identifier, shared ones included, for `contains`.
     private let allIDs: Set<String>
     private let idsBySerial: [String: [String?]]
+    /// How many Macs the source listed, and the date of the file they came from where the reader
+    /// set one: what dates an age counted from them (`JudgingDate`).
+    let macCount: Int
+    var collected: Date?
 
     init(_ computers: [ComputerDates]) {
+        macCount = computers.count
         byID = Self.unique(computers) { $0.jamfID }
         bySerial = Self.unique(computers) { $0.serial }
         allIDs = Set(computers.compactMap { Self.key($0.jamfID) })

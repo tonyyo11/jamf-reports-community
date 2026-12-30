@@ -421,7 +421,8 @@ enum DemoData {
         ],
         warnings: [],
         generatedDate: Calendar.current.date(from: DateComponents(year: 2026, month: 4, day: 25, hour: 6, minute: 1)),
-        isDemo: true
+        isDemo: true,
+        judging: .now(referenceDate)
     )
 
     private static func inventoryDevice(

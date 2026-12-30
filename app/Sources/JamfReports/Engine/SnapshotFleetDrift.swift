@@ -122,7 +122,7 @@ struct SnapshotFleetDrift {
         func age(_ mac: ComputerDates, at date: Date) -> StaleAge? {
             rule.age(of: StaleInputs(
                 checkIn: mac.checkIn, inventory: mac.inventory, contact: mac.contact,
-                carriesDates: true), now: date)
+                carriesDates: true), judging: .now(date))
         }
         func stale(_ age: StaleAge?) -> Bool { age.map { $0 > .days(rule.days) } ?? false }
         var osChanged: [(ComputerDates, ComputerDates)] = []

@@ -49,6 +49,9 @@ struct HtmlReport: Sendable {
     var pdfFileName: String? = nil
     /// The run's one time, so days left agree with the workbook's and the summary's.
     var now: Date = Date()
+    /// When the report began, the latest day its device ages can count to; nil takes `now`.
+    /// A scheduled run's `now` is its start, before the collect.
+    var run: Date?
 
     // MARK: - HTML local config
 
@@ -371,11 +374,11 @@ struct HtmlReport: Sendable {
     /// device-compliance rows carry no failure count (jamf-cli's do not), which neither can
     /// be drawn without.
     func buildComplianceBands(
-        deviceCompliance: [[String: Any]], computers: [[String: Any]]
+        deviceCompliance: [[String: Any]], computers: [[String: Any]], judging: JudgingDate
     ) -> HtmlBlock {
         let hero = buildComplianceTile(deviceCompliance: deviceCompliance)
         let top = buildTopNonCompliantTable(
-            deviceCompliance: deviceCompliance, computersInventory: computers)
+            deviceCompliance: deviceCompliance, computersInventory: computers, judging: judging)
         let html = [hero, top].filter { !$0.isEmpty }.joined(separator: "\n")
         guard !html.isEmpty else {
             return .omitted(Self.omission(
@@ -429,7 +432,8 @@ struct HtmlReport: Sendable {
     /// then oldest check-in first.
     func buildTopNonCompliantTable(
         deviceCompliance: [[String: Any]],
-        computersInventory: [[String: Any]]
+        computersInventory: [[String: Any]],
+        judging: JudgingDate
     ) -> String {
         // Build a name → inventory lookup for enriching check-in dates and serials
         var inventoryByName: [String: [String: Any]] = [:]
@@ -472,7 +476,9 @@ struct HtmlReport: Sendable {
             } else {
                 rawCheckin = ""
             }
-            let daysSinceCheckin = daysAgo(from: rawCheckin)
+            let daysSinceCheckin = DateParser().parse(rawCheckin).map {
+                max(judging.wholeDays(since: $0), 0)
+            }
 
             // Top failure: first entry in failures list
             let topFailure: String
