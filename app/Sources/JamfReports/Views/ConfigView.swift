@@ -1453,6 +1453,7 @@ private struct OutputTab: View {
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: ConfigView.keepTitle(held)).font(.headline)
                 Text(verbatim: ConfigView.keepText(held)).font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -1469,6 +1470,7 @@ private struct OutputTab: View {
                 Text(verbatim: ConfigView.replaceTitle(held)).font(.headline)
                 Text(verbatim: ConfigView.replaceText(
                     held, entriesShown: held.isWhole ? nil : 7)).font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }

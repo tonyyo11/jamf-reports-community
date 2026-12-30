@@ -474,7 +474,7 @@ extension CustomizeView {
         try ConfigService.requireNoneHeld([
             ("charts", { ChartsConfigWriter.apply(chartOptions, to: &$0) }),
             ("html", { HTMLReportConfigWriter.apply(withWorkbook: withWorkbook, to: &$0) }),
-            ("display", { DisplayConfigWriter.apply(percentDecimals: percentDecimals, to: &$0) }),
+            ("display", { DisplayConfigWriter.apply(percentDecimals: percentDecimals, to: &$0) })
         ], profile: profile)
         let charts = try ChartsConfigWriter.save(
             chartOptions, profile: profile, ifBlockUnchangedFrom: bases.charts)

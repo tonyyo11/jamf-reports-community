@@ -285,7 +285,7 @@ extension ConfigService {
         }),
         (["ai", "reasoning_level"], {
             AIConfig.ReasoningLevel(rawValue: $0.lowercased()) != nil
-        }),
+        })
     ]
 
     /// Whether an unread line outside `block` starts with its name, as an indented `block:` does.
@@ -445,14 +445,14 @@ extension ConfigService {
                 return items.indices.filter { items[$0].stringValue == nil }
                     .map { UnreadPath(entry: entry, key: key, item: $0) }
             }
+            if case .attributeType = field {
+                return value.stringValue.map { attributeFields[$0] != nil } == true ? [] : [path]
+            }
             return reads(value, as: field) ? [] : [path]
         }
     }
 
     private static func reads(_ value: YAMLCodec.YAMLValue, as field: Field) -> Bool {
-        if case .attributeType = field {
-            return value.stringValue.map { attributeFields[$0] != nil } ?? false
-        }
         if value == .scalar(.null) { return true }
         switch field {
         case .text, .number: return value.stringValue != nil
@@ -474,6 +474,31 @@ extension ConfigService {
         return typed.isEmpty || Int(typed) != nil
     }
 
+    /// One line: its text (a list entry's, after the dash), the column that starts at, and how
+    /// the reader took it.
+    private struct ScannedLine {
+        let number: Int
+        var text: String
+        var column: Int
+        var isItem: Bool
+        /// Typed at column 0, where only a list item can belong to the block.
+        var isStray: Bool
+        var isPlaced: Bool
+        let kinds: [YAMLCodec.ParseNote]
+        let isAddress: Bool
+        var key: String?
+        /// The key the app knows that the line starts with, its colon left out or not.
+        var name: String?
+    }
+
+    /// The last key that was read, and where its value starts when that is a later line.
+    private struct LineOwner {
+        let key: String
+        let column: Int
+        let isEmpty: Bool
+        var child: Int?
+    }
+
     /// Walks a block's lines as typed and sorts what the reader did not take from them: under
     /// the key a line names, under the key above whose value it was part of, or by its number.
     private struct UnreadLineScan {
@@ -486,8 +511,7 @@ extension ConfigService {
         private var listColumn: Int?
         private var keyColumn: Int?
         private var entry: Int?
-        /// The last key that was read, and where its value starts when that is a later line.
-        private var owner: (key: String, column: Int, isEmpty: Bool, child: Int?)?
+        private var owner: LineOwner?
         /// The last unread line, when nothing was read since: deeper lines go with it.
         private var head: (column: Int, isRun: Bool)?
         /// The reader left the list at a mis-indented entry, so it read none after it.
@@ -501,23 +525,6 @@ extension ConfigService {
             isList: Bool, known: Set<String>, notes: [Int: [YAMLCodec.ParseNote]], ends: [Int: Int]
         ) {
             (self.isList, self.known, self.notes, self.ends) = (isList, known, notes, ends)
-        }
-
-        /// One line: its text (a list entry's, after the dash), the column that starts at, and how
-        /// the reader took it.
-        private struct Line {
-            let number: Int
-            var text: String
-            var column: Int
-            var isItem: Bool
-            /// Typed at column 0, where only a list item can belong to the block.
-            var isStray: Bool
-            var isPlaced: Bool
-            let kinds: [YAMLCodec.ParseNote]
-            let isAddress: Bool
-            var key: String?
-            /// The key the app knows that the line starts with, its colon left out or not.
-            var name: String?
         }
 
         mutating func unread(in section: YAMLCodec.Section, lines: [String]) -> Unread {
@@ -539,11 +546,11 @@ extension ConfigService {
 
         private func line(
             _ index: Int, _ line: String, _ content: String, _ kinds: [YAMLCodec.ParseNote]
-        ) -> Line {
+        ) -> ScannedLine {
             let isItem = YAMLCodec.isListItem(content)
             let isAddress = YAMLCodec.isAddress(
                 isItem ? content.dropFirst().trimmingCharacters(in: .whitespaces) : content)
-            return Line(
+            return ScannedLine(
                 number: index + 1, text: content, column: line.prefix { $0 == " " }.count,
                 isItem: isItem, isStray: !isItem && line.first?.isWhitespace == false,
                 isPlaced: !leftBlock && index >= passedOver
@@ -551,25 +558,15 @@ extension ConfigService {
                 kinds: kinds, isAddress: isAddress)
         }
 
-        private mutating func read(_ typed: Line, isCarried: Bool) {
+        private mutating func read(_ typed: ScannedLine, isCarried: Bool) {
             var line = typed
             let startsEntry = line.isItem && startEntry(&line)
             if startsEntry, leftList {
                 found.paths[UnreadPath(entry: entry)] = line.number
             }
             if leftList { return }
-            if !line.isItem, !line.isAddress {
-                line.key = YAMLCodec.blockKey(in: line.text)
-                let word = YAMLCodec.firstWord(of: line.text)
-                let isWord = line.key != word && known.contains(word)
-                    && (line.key == nil || line.key?.hasPrefix(word + " ") == true)
-                line.name = isWord ? word : line.key.flatMap { known.contains($0) ? $0 : nil }
-            }
-            guard line.isPlaced, !line.isStray else {
-                if line.column == 0 { leftBlock = true }
-                if isCarried { followOn(line) } else { unplaced(line) }
-                return
-            }
+            if !line.isItem, !line.isAddress { nameKey(of: &line) }
+            guard line.isPlaced, !line.isStray else { return misplaced(line, isCarried) }
             if startsEntry, line.key == nil, line.name == nil, !line.text.isEmpty {
                 // An entry typed as a single value.
                 found.paths[UnreadPath(entry: entry)] = line.number
@@ -579,9 +576,17 @@ extension ConfigService {
             if line.column == keyColumn, !line.isItem { placedKey(line) } else { placedValue(line) }
         }
 
+        private func nameKey(of line: inout ScannedLine) {
+            line.key = YAMLCodec.blockKey(in: line.text)
+            let word = YAMLCodec.firstWord(of: line.text)
+            let isWord = line.key != word && known.contains(word)
+                && (line.key == nil || line.key?.hasPrefix(word + " ") == true)
+            line.name = isWord ? word : line.key.flatMap { known.contains($0) ? $0 : nil }
+        }
+
         // MARK: Lines that were read
 
-        private mutating func placedKey(_ line: Line) {
+        private mutating func placedKey(_ line: ScannedLine) {
             head = nil
             guard let key = line.key, line.name ?? key == key else {
                 // `org_name Team: One` and an address were read as keys nobody typed.
@@ -592,7 +597,9 @@ extension ConfigService {
                 return
             }
             let text = line.text.trimmingCharacters(in: .whitespaces)
-            owner = (key, line.column, text.hasSuffix(":") || YAMLCodec.isOnlyKey(text), nil)
+            owner = LineOwner(
+                key: key, column: line.column,
+                isEmpty: text.hasSuffix(":") || YAMLCodec.isOnlyKey(text))
             found.cleared.remove(UnreadPath(entry: entry, key: key))
             if line.kinds.contains(where: \.damagesItsValue) {
                 loseOwner(line)
@@ -601,7 +608,7 @@ extension ConfigService {
             }
         }
 
-        private mutating func placedValue(_ line: Line) {
+        private mutating func placedValue(_ line: ScannedLine) {
             if owner?.child == nil { owner?.child = line.column }
             // An item after an unread line may have been typed under that line.
             if line.isAddress || (line.isItem && head != nil)
@@ -614,7 +621,12 @@ extension ConfigService {
 
         // MARK: Lines that were not
 
-        private mutating func unplaced(_ line: Line) {
+        private mutating func misplaced(_ line: ScannedLine, _ isCarried: Bool) {
+            if line.column == 0 { leftBlock = true }
+            if isCarried { followOn(line) } else { unplaced(line) }
+        }
+
+        private mutating func unplaced(_ line: ScannedLine) {
             if let head, line.column > head.column, line.name == nil { return followOn(line) }
             if let owner {
                 let isDeeper = line.column > owner.column
@@ -638,18 +650,18 @@ extension ConfigService {
         }
 
         /// The line goes on from the unread one above it, or from the last key's value.
-        private mutating func followOn(_ line: Line) {
+        private mutating func followOn(_ line: ScannedLine) {
             guard let head else { return loseOwner(line) }
             if head.isRun { found.add(line: line.number, joining: true) }
         }
 
-        private mutating func nameOwner(_ line: Line) {
+        private mutating func nameOwner(_ line: ScannedLine) {
             guard let owner else { return found.add(line: line.number) }
             let path = UnreadPath(entry: entry, key: owner.key)
             found.paths[path] = found.paths[path] ?? line.number
         }
 
-        private mutating func loseOwner(_ line: Line) {
+        private mutating func loseOwner(_ line: ScannedLine) {
             nameOwner(line)
             if let owner { found.cleared.insert(UnreadPath(entry: entry, key: owner.key)) }
         }
@@ -658,7 +670,7 @@ extension ConfigService {
 
         /// Moves on to the next entry when the `- ` item starts one of the block's, not one of a
         /// list inside an entry; `line` is then the text after the dash.
-        private mutating func startEntry(_ line: inout Line) -> Bool {
+        private mutating func startEntry(_ line: inout ScannedLine) -> Bool {
             guard isList else { return false }
             let rest = line.text.dropFirst()
             let text = rest.trimmingCharacters(in: .whitespaces)
