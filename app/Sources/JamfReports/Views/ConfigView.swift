@@ -408,8 +408,10 @@ struct ConfigView: View {
             }
         }
         sentences.append(L("""
-            Reports use the new values from the next run, on every Mac that shares this \
-            workspace. A copy of config.yaml is made first.
+            Reports use the new values from the next run. If this workspace is shared, folders, \
+            the file prefix, the logo and the skipped sources change on each Mac, this one \
+            included, only after someone confirms them in Config Doctor on that Mac. A copy of \
+            config.yaml is made first.
             """))
         return sentences.joined(separator: " ")
     }

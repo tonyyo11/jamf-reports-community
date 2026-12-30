@@ -88,8 +88,10 @@ final class ConfigViewReaderCardTests: XCTestCase {
 
     /// The confirmation says what could not be read, what the block becomes and what goes.
     func testTheConfirmationSaysWhatGoes() {
-        let end = " Reports use the new values from the next run, on every Mac that shares this "
-            + "workspace. A copy of config.yaml is made first."
+        let end = " Reports use the new values from the next run. If this workspace is shared, "
+            + "folders, the file prefix, the logo and the skipped sources change on each Mac, this "
+            + "one included, only after someone confirms them in Config Doctor on that Mac. "
+            + "A copy of config.yaml is made first."
         let entries = ConfigHeldBlock(
             block: "custom_eas", keys: ["custom_eas[0].type", "custom_eas[2]"])
         XCTAssertEqual(

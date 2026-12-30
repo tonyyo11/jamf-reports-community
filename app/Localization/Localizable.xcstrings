@@ -147046,42 +147046,42 @@
         }
       }
     },
-    "Reports use the new values from the next run, on every Mac that shares this workspace. A copy of config.yaml is made first." : {
+    "Reports use the new values from the next run. If this workspace is shared, folders, the file prefix, the logo and the skipped sources change on each Mac, this one included, only after someone confirms them in Config Doctor on that Mac. A copy of config.yaml is made first." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Berichte verwenden die neuen Werte ab dem nächsten Lauf, auf jedem Mac, der diesen Arbeitsbereich teilt. Zuerst wird eine Kopie von config.yaml erstellt."
+            "value" : "Berichte verwenden die neuen Werte ab dem nächsten Lauf. Wenn dieser Arbeitsbereich geteilt wird, ändern sich Ordner, Dateipräfix, Logo und übersprungene Quellen auf jedem Mac, auch auf diesem, erst, nachdem jemand sie auf dem jeweiligen Mac in Config Doctor bestätigt hat. Zuerst wird eine Kopie von config.yaml erstellt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los informes usan los nuevos valores a partir de la próxima ejecución, en todos los Mac que comparten este espacio de trabajo. Antes se hace una copia de config.yaml."
+            "value" : "Los informes usan los nuevos valores a partir de la próxima ejecución. Si este espacio de trabajo es compartido, las carpetas, el prefijo de archivo, el logotipo y las fuentes omitidas cambian en cada Mac, incluido este, solo después de que alguien los confirme en Config Doctor en ese Mac. Antes se hace una copia de config.yaml."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les rapports utilisent les nouvelles valeurs dès la prochaine exécution, sur chaque Mac qui partage cet espace de travail. Une copie de config.yaml est d’abord créée."
+            "value" : "Les rapports utilisent les nouvelles valeurs dès la prochaine exécution. Si cet espace de travail est partagé, les dossiers, le préfixe des fichiers, le logo et les sources ignorées ne changent sur chaque Mac, celui-ci compris, qu’une fois confirmés dans Config Doctor sur ce Mac-là. Une copie de config.yaml est d’abord créée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I report usano i nuovi valori dalla prossima esecuzione, su ogni Mac che condivide questo spazio di lavoro. Prima viene creata una copia di config.yaml."
+            "value" : "I report usano i nuovi valori dalla prossima esecuzione. Se questo spazio di lavoro è condiviso, le cartelle, il prefisso dei file, il logo e le origini ignorate cambiano su ogni Mac, incluso questo, solo dopo che qualcuno li conferma in Config Doctor su quel Mac. Prima viene creata una copia di config.yaml."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "レポートは次回の実行から、このワークスペースを共有するすべてのMacで新しい値を使用します。先にconfig.yamlのコピーを作成します。"
+            "value" : "レポートは次回の実行から新しい値を使用します。このワークスペースを共有している場合、フォルダ、ファイル接頭辞、ロゴ、スキップするソースは、このMacも含め、それぞれのMacのConfig Doctorで誰かが確認するまで変更されません。先にconfig.yamlのコピーを作成します。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os relatórios usam os novos valores a partir da próxima execução, em todos os Macs que compartilham este espaço de trabalho. Uma cópia do config.yaml é feita antes."
+            "value" : "Os relatórios usam os novos valores a partir da próxima execução. Se este espaço de trabalho for compartilhado, as pastas, o prefixo dos arquivos, o logotipo e as fontes ignoradas mudam em cada Mac, inclusive neste, somente depois que alguém os confirmar no Config Doctor naquele Mac. Uma cópia do config.yaml é feita antes."
           }
         }
       }
