@@ -451,7 +451,8 @@ enum YAMLCodec {
         let probe = parseKeyValue(stripInlineComment(key + ": x"))
         let startsStructure = key.hasPrefix("- ") || key.first == "{" || key.first == "["
         if probe?.key == key, probe?.value == "x", !startsStructure { return key }
-        return "'" + key.replacingOccurrences(of: "'", with: "''") + "'"
+        // Doubles the quotes `parseKeyValue` counts.
+        return "'" + key.map { $0 == "'" ? "''" : String($0) }.joined() + "'"
     }
 
     private static func emitScalar(_ scalar: YAMLScalar) -> String {
@@ -493,10 +494,10 @@ enum YAMLCodec {
         // \n and \r are always escaped so a value containing a literal newline
         // cannot break the YAML line structure even when wrapped in quotes.
         let escaped = value
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "\\r")
+            .replacingOccurrences(of: "\\", with: "\\\\", options: .literal)
+            .replacingOccurrences(of: "\"", with: "\\\"", options: .literal)
+            .replacingOccurrences(of: "\n", with: "\\n", options: .literal)
+            .replacingOccurrences(of: "\r", with: "\\r", options: .literal)
         return "\"\(escaped)\""
     }
 
@@ -975,8 +976,8 @@ private struct Parser {
 
     private func unescapeDoubleQuoted(_ value: String) -> String {
         value
-            .replacingOccurrences(of: "\\\"", with: "\"")
-            .replacingOccurrences(of: "\\\\", with: "\\")
+            .replacingOccurrences(of: "\\\"", with: "\"", options: .literal)
+            .replacingOccurrences(of: "\\\\", with: "\\", options: .literal)
     }
 
     private func trimmedContent(_ line: String) -> String {

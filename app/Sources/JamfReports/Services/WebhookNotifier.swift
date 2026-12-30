@@ -35,9 +35,9 @@ enum WebhookNotifier {
     /// double-escaped (facts arrive as plain strings, escaped exactly once).
     static func sanitize(_ text: String) -> String {
         text
-            .replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
+            .replacingOccurrences(of: "&", with: "&amp;", options: .literal)
+            .replacingOccurrences(of: "<", with: "&lt;", options: .literal)
+            .replacingOccurrences(of: ">", with: "&gt;", options: .literal)
     }
 
     /// Sanitize a fact's label and value in one step.

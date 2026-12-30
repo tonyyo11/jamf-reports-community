@@ -863,7 +863,7 @@ enum ConfigService {
             guard inSection, body.count < line.count, body.hasPrefix(key),
                   body.dropFirst(key.count).drop(while: { $0 == " " }).first == ":" else {
                 lines.append(webHost == nil ? line
-                    : line.replacingOccurrences(of: url, with: "<removed>"))
+                    : line.replacingOccurrences(of: url, with: "<removed>", options: .literal))
                 continue
             }
             let indent = String(line.prefix(line.count - body.count))

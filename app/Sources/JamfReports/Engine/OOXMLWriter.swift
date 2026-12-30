@@ -939,11 +939,11 @@ final class Workbook: @unchecked Sendable {
     /// carries names from config, and one control character would break the workbook.
     private func xmlEscape(_ value: String) -> String {
         String(String.UnicodeScalarView(CellValue.stripControlCharacters(value)))
-            .replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\"", with: "&quot;")
-            .replacingOccurrences(of: "'", with: "&apos;")
+            .replacingOccurrences(of: "&", with: "&amp;", options: .literal)
+            .replacingOccurrences(of: "<", with: "&lt;", options: .literal)
+            .replacingOccurrences(of: ">", with: "&gt;", options: .literal)
+            .replacingOccurrences(of: "\"", with: "&quot;", options: .literal)
+            .replacingOccurrences(of: "'", with: "&apos;", options: .literal)
     }
 }
 

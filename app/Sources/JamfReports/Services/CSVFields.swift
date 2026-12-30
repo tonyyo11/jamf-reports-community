@@ -34,7 +34,7 @@ enum CSVFields {
     static func csvQuoted(_ field: String) -> String {
         guard field.unicodeScalars.contains(where: { ",\"\n\r".unicodeScalars.contains($0) })
         else { return field }
-        return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        return "\"" + field.replacingOccurrences(of: "\"", with: "\"\"", options: .literal) + "\""
     }
 
     /// Escape a value for CSV output: `formulaGuarded`, then `csvQuoted`. The one

@@ -184,4 +184,9 @@ enum ChecklistScanBaselines {
         "Services/SecurityCoverage.swift": 3,
         "Views/OverviewView+Detail.swift": 1,
     ]
+
+    /// Matches that escape no value: a quoted name read back (`ProfileService`).
+    static let escapesWithoutLiteral: [String: Int] = [
+        "Services/ProfileService.swift": 1,
+    ]
 }

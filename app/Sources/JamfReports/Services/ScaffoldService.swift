@@ -104,16 +104,16 @@ enum ScaffoldService {
     /// round-trippable one.
     static func yamlEscape(_ value: String) -> String {
         value
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "\\r")
-            .replacingOccurrences(of: "\t", with: "\\t")
-            .replacingOccurrences(of: "\u{2028}", with: "\\u2028")
-            .replacingOccurrences(of: "\u{2029}", with: "\\u2029")
-            .replacingOccurrences(of: "\u{0085}", with: "\\u0085")
-            .replacingOccurrences(of: "\u{000B}", with: "\\u000B")
-            .replacingOccurrences(of: "\u{000C}", with: "\\u000C")
+            .replacingOccurrences(of: "\\", with: "\\\\", options: .literal)
+            .replacingOccurrences(of: "\"", with: "\\\"", options: .literal)
+            .replacingOccurrences(of: "\n", with: "\\n", options: .literal)
+            .replacingOccurrences(of: "\r", with: "\\r", options: .literal)
+            .replacingOccurrences(of: "\t", with: "\\t", options: .literal)
+            .replacingOccurrences(of: "\u{2028}", with: "\\u2028", options: .literal)
+            .replacingOccurrences(of: "\u{2029}", with: "\\u2029", options: .literal)
+            .replacingOccurrences(of: "\u{0085}", with: "\\u0085", options: .literal)
+            .replacingOccurrences(of: "\u{000B}", with: "\\u000B", options: .literal)
+            .replacingOccurrences(of: "\u{000C}", with: "\\u000C", options: .literal)
     }
 
     /// Minimal RFC 4180 header parser.

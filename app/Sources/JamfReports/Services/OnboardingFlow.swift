@@ -1548,11 +1548,11 @@ final class OnboardingFlow {
 
     // MARK: - Per-product redaction helpers
 
-    private func protectRedactedOutput(_ text: String) -> String {
+    func protectRedactedOutput(_ text: String) -> String {
         var redacted = Self.redacting(protectClientSecret, in: text)
         let id = protectClientID.trimmed
         if id.count >= 8 {
-            redacted = redacted.replacingOccurrences(of: id, with: "[redacted]")
+            redacted = redacted.replacingOccurrences(of: id, with: "[redacted]", options: .literal)
         }
         return redacted
     }
@@ -1563,16 +1563,17 @@ final class OnboardingFlow {
         let ids = [(schoolNetworkID.trimmed, 4), (schoolPlatformTenantID.trimmed, 4),
                    (schoolPlatformClientID.trimmed, 8)]
         for (id, minimum) in ids where id.count >= minimum {
-            redacted = redacted.replacingOccurrences(of: id, with: "[redacted]")
+            redacted = redacted.replacingOccurrences(of: id, with: "[redacted]", options: .literal)
         }
         return redacted
     }
 
-    private func redactedCredentialOutput(_ text: String) -> String {
+    func redactedCredentialOutput(_ text: String) -> String {
         var redacted = Self.redacting(clientSecret, in: text)
         let trimmedClientID = clientID.trimmed
         if trimmedClientID.count >= 8 {
-            redacted = redacted.replacingOccurrences(of: trimmedClientID, with: "[redacted]")
+            redacted = redacted.replacingOccurrences(
+                of: trimmedClientID, with: "[redacted]", options: .literal)
         }
         return redacted
     }

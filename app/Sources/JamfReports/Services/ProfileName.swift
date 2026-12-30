@@ -94,7 +94,7 @@ enum ProfileName {
         let plain = CharacterSet(
             charactersIn: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_-.")
         if !name.isEmpty, name.unicodeScalars.allSatisfy(plain.contains) { return name }
-        return "'" + name.replacingOccurrences(of: "'", with: #"'\''"#) + "'"
+        return "'" + name.replacingOccurrences(of: "'", with: #"'\''"#, options: .literal) + "'"
     }
 
     /// `--profile <word>` for the app's own command line. A name starting with `-` is joined
