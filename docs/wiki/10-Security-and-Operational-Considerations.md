@@ -272,11 +272,15 @@ addresses among them. After a restore, enter those again: look for `<removed>` a
 `notify.url` or `output.timestamp_authority`. The app's message about the copy names those two
 settings only. The copy sits in the same folder, so on a synced workspace it syncs like
 config.yaml itself. From 3.0, web addresses are also taken out of older copies in place, once a
-day after a collect.
+day after a collect. A copy the cleanup could not check, such as a link, a file over 4 MB or one
+not downloaded to this Mac, keeps its addresses. The run log then has a `[warn] credential
+scrub:` line that gives a count but no file names, so look through the `config.yaml.bak-*` files
+yourself and delete the ones you do not need.
 
-After a confirmed Replace or Keep, text the app could not read is kept only in the copy, and web
-addresses in that text are left out of the copy, sometimes without the screen saying so. Check
-older config copies before you update: the daily clean-up takes web addresses out of those too.
+When a save, a Replace or a Keep drops a comment or text the app could not read, that text is
+kept only in the copy, and web addresses in it are left out of the copy, sometimes without the
+screen saying so. Check older config copies before you update: the daily clean-up takes web
+addresses out of those too.
 
 **Keep every Mac on the same app version.** Versions before 2.7.0 order
 snapshots by modification date and prune backups without checking whose they

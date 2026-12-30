@@ -1191,5 +1191,9 @@ suggest.
   the lower entries as part of the empty list, and reports stop. This can happen after Replace, or
   after you delete the last entry. The Config screen shows the problem. To fix it, add an entry to
   the empty list on that screen, then save, or use Replace on that list if it is offered.
-- After a confirmed Replace or Keep, text the app could not read is kept only in the copy, and web
-  addresses in that text are left out of the copy, sometimes without the screen saying so.
+- When a save, a Replace or a Keep drops a comment or text the app could not read, that text is kept
+  only in the copy, and web addresses in it are left out of the copy, sometimes without the screen
+  saying so.
+- If two Macs save a shared config.yaml at the same moment, one change can be lost. Check your
+  change after saving.
+- A change you type while Keep is running can be lost. Check the screen before you save.

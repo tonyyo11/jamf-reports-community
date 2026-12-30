@@ -708,11 +708,14 @@ section from the screen and removes what the app could not read in it. For a sec
 screens write, **Keep what the app could read in notify** is there as soon as you open
 Config and removes what the app could not read; the same button, for any section, fixes a
 line that starts with a tab before a section's name. Both ask first, say what will go, and
-copy config.yaml before they write. Both are refused, with the file unchanged, when
-config.yaml changed on disk after the screen loaded it or when the app could no longer
-open the result. Except when Keep fixes a line that starts with a tab, they are also
-refused when another section would lose settings: "Nothing was saved. This change would
-also take settings away from exceptions. The file has not changed."
+copy config.yaml before they write. When a line the app could not read stands inside a
+group of settings, such as `controls` in `security_policy`, the whole group can go, with
+the settings in it that the app uses now. Those go back to their defaults, and the
+confirmation names the group. Both are refused, with the file unchanged, when config.yaml
+changed on disk after the screen loaded it or when the app could no longer open the
+result. Except when Keep fixes a line that starts with a tab, they are also refused when
+another section would lose settings: "Nothing was saved. This change would also take
+settings away from exceptions. The file has not changed."
 
 ## Checking your config
 
