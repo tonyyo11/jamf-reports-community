@@ -272,6 +272,10 @@ authority addresses, and sits in the same folder, so on a synced workspace it
 syncs like config.yaml itself. Copies made before 2.10 still held the webhook
 address; from 3.0 it is removed from them in place once a day after a collect.
 
+After a confirmed Replace or Keep, text the app could not read is kept only in the copy, and web
+addresses in that text are left out of the copy, sometimes without the screen saying so. Check
+older config copies before you update: the daily clean-up takes web addresses out of those too.
+
 **Keep every Mac on the same app version.** Versions before 2.7.0 order
 snapshots by modification date and prune backups without checking whose they
 are. Config Doctor warns when it sees a peer reporting a different version.

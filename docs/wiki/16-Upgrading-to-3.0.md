@@ -1178,3 +1178,14 @@ suggest.
 - If Macs in different time zones share a workspace, a report made in another time zone than the
   one that collected the data can show some Jamf Pro ages a day too low or too high (two at most),
   because the data files' names carry no time zone.
+- If another Mac saves a new mobile device list to a shared workspace while a workbook is being
+  made, the Mobile Inventory sheet can show inventory ages too low and miss stale devices, by up
+  to the number of days between the two lists. Make the workbook again.
+- After `thresholds.stale_basis` is changed, a past day in Historical Trends can count as active a
+  Mac whose dates were later than the time that day was saved. Stale counts do not change.
+- If a list in config.yaml is empty and the name of the list below it has no colon, the app reads
+  the lower entries as part of the empty list, and reports stop. This can happen after Replace, or
+  after you delete the last entry. The Config screen shows the problem. To fix it, add an entry to
+  the empty list on that screen, then save, or use Replace on that list if it is offered.
+- After a confirmed Replace or Keep, text the app could not read is kept only in the copy, and web
+  addresses in that text are left out of the copy, sometimes without the screen saying so.
