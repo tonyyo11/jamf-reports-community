@@ -169,6 +169,7 @@ extension ReportEngine {
             Int($0.startedAt.timeIntervalSince1970) == Int(record.startedAt.timeIntervalSince1970)
         } ?? false
         record.complete = record.complete && sameRun && own?.complete == true
+            && (own?.version ?? 0) >= accountNameReducerVersion
         return record
     }
 }

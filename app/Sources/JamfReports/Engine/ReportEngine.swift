@@ -6404,18 +6404,20 @@ struct ReportEngine: Sendable {
         "diskEncryption": ["fileVault2EnabledUserNames"],
         "remoteManagement": ["managementUsername"],
         "userAndLocation": userContactKeys,
+        // Older rows; the Devices list reads the username, email, department and building here.
+        "location": userContactKeys,
     ]
 
     /// The same for a `mobile-devices-list` row and a `pro mobile-devices get` record. `*` holds
-    /// keys removed under any parent: Shared iPad user lists, which no reader opens.
+    /// keys removed under any parent, which no reader opens: Shared iPad user lists, and the
+    /// phone number, at the top of a flat row and under `network` in one with sections.
     static let mobileAccountNameKeys: [String: Set<String>] = [
         "general": ["lastLoggedInUsernameSelfService"],
         "userAndLocation": userContactKeys,
         // `pro mobile-devices get` nests the same contact details under `location`.
         "location": userContactKeys,
-        "network": ["phoneNumber"],
         "purchasing": [allKeys],
-        "*": ["sharedUsers", "userProfiles", "residentUsers", "mdmCapableUsers"],
+        "*": ["sharedUsers", "userProfiles", "residentUsers", "mdmCapableUsers", "phoneNumber"],
     ]
 
     /// In a removal table, every key of the object: no reader opens a mobile device's

@@ -10,9 +10,10 @@ extension ReportEngine {
     static let accountNamesCheckedFile = "account-names.checked"
     static let accountNamesResultFile = "account-names.result.json"
 
-    /// The checked list's version: raise it when a reducer in the table changes, so every file
-    /// is checked again under the new table.
-    static let accountNameReducerVersion = 1
+    /// The checked list's and the record's version: raise it when a reducer in the table or a
+    /// folder the pass reads changes, so every file is checked again and an earlier pass does not
+    /// count as done.
+    static let accountNameReducerVersion = 2
 
     /// The result record: counts of the newest pass, written with `complete: false` when it
     /// starts and again when it ends.
@@ -20,7 +21,7 @@ extension ReportEngine {
         struct Skipped: Codable, Equatable, Sendable {
             var permanent = 0, unreadable = 0, writeFailed = 0, placeholder = 0, folderFailed = 0
         }
-        var version = 1
+        var version = accountNameReducerVersion
         var startedAt: Date
         var completedAt: Date?
         var complete = false
@@ -65,6 +66,8 @@ extension ReportEngine {
         /// The device-detail cache (the device page's Refresh from server): checked again on
         /// every pass, never put on the list.
         let isCache: Bool
+        /// A folder name of an older release, which nothing collects into any more.
+        let isOlderName: Bool
     }
 
     private struct PlannedFile {
@@ -75,9 +78,16 @@ extension ReportEngine {
         let date: Date
     }
 
-    private static let reduceKinds = [
-        "computers", MobileFleetService.deviceKind, MobileFleetService.legacyInventoryKind,
-        "profile-status", "app-status", enrollmentInstancesKind,
+    /// Each kind the pass reduces, with every folder name a reader takes it from.
+    static let reduceKinds: [(kind: String, folders: [String])] = [
+        ("computers", CoreDashboard.computersKinds),
+        (MobileFleetService.deviceKind, [MobileFleetService.deviceKind, "mobile_devices_list"]),
+        (MobileFleetService.legacyInventoryKind,
+         [MobileFleetService.legacyInventoryKind, "mobile_device_inventory_details"]),
+        ("profile-status", ["profile-status", "profile_status"]),
+        ("app-status", ["app-status", "app_status"]),
+        (enrollmentInstancesKind,
+         [enrollmentInstancesKind, "classic-device-enrollments", "device-enrollments"]),
     ]
 
     /// How often, in files, the checked list is saved while a pass runs.
@@ -425,7 +435,7 @@ extension ReportEngine {
         var targets: [ReduceTarget] = []
         var seen: Set<String> = []
         func add(_ label: String, _ components: [String], _ root: URL,
-                 _ reducer: AccountNameReducer?, cache: Bool = false) {
+                 _ reducer: AccountNameReducer?, cache: Bool = false, older: Bool = false) {
             guard let reducer else { return }
             guard let folder = try? WorkspacePaths.confinedFolder(components, under: root) else {
                 refused()
@@ -435,13 +445,17 @@ extension ReportEngine {
             guard seen.insert(folder.resolvingSymlinksInPath().standardizedFileURL.path)
                 .inserted else { return }
             targets.append(ReduceTarget(
-                label: label, folder: folder, root: root, reducer: reducer, isCache: cache))
+                label: label, folder: folder, root: root, reducer: reducer, isCache: cache,
+                isOlderName: older))
         }
-        for kind in reduceKinds {
-            add(kind, [kind], dataDir, accountNameReducer(forKind: kind))
-            if let archiveRoot {
-                add("archive/\(kind)", ["jamf-cli-data", kind], archiveRoot,
-                    accountNameReducer(forKind: kind))
+        for (kind, folders) in reduceKinds {
+            let reducer = accountNameReducer(forKind: kind)
+            for folder in folders {
+                add(folder, [folder], dataDir, reducer, older: folder != kind)
+                if let archiveRoot {
+                    add("archive/\(folder)", ["jamf-cli-data", folder], archiveRoot, reducer,
+                        older: folder != kind)
+                }
             }
         }
         for (index, cache) in deviceCacheFolders.enumerated() {
@@ -462,6 +476,11 @@ extension ReportEngine {
         let fresh = Set(savedThisRun.map { $0.resolvingSymlinksInPath().standardizedFileURL.path })
         var plan: [PlannedFile] = []
         for target in targets {
+            // Readers pass a plain file here over: it hides no snapshot, so the pass can finish.
+            if target.isOlderName, FileManager.isRegularFile(target.folder) {
+                record.skipped.permanent += 1
+                continue
+            }
             // An interrupted swap leaves the original at a hidden staging name.
             AtomicInstall.removeStaleStaging(in: target.folder, now: now, scope: .workspace)
             let listing: SnapshotRewriteWalk.Folder
@@ -566,7 +585,8 @@ extension ReportEngine {
         }
     }
 
-    /// The newest result record, bounded; a date in the future reads as `now`.
+    /// The newest result record, bounded; a date in the future reads as `now`, and a pass of an
+    /// earlier version as not complete.
     static func accountNameReduceRecord(
         dataDir: URL, now: Date = Date()
     ) -> AccountNameReduceRecord? {
@@ -575,6 +595,7 @@ extension ReportEngine {
                 stateDir.appendingPathComponent(accountNamesResultFile), inside: dataDir),
               var record = try? stateCoder.decoder.decode(
                 AccountNameReduceRecord.self, from: data) else { return nil }
+        record.complete = record.complete && record.version >= accountNameReducerVersion
         record.startedAt = min(record.startedAt, now)
         record.completedAt = record.completedAt.map { min($0, now) }
         return record

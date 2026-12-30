@@ -211,9 +211,10 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertTrue(pass.gateLocal)
         XCTAssertNil(pass.record)
 
+        let version = ReportEngine.accountNameReducerVersion
         try "shared_workspace:\n  enabled: true\n".write(
             to: config, atomically: true, encoding: .utf8)
-        let record = #"{"version":1,"startedAt":"2026-01-01T00:00:00Z","complete":true,"#
+        let record = #"{"version":\#(version),"startedAt":"2026-01-01T00:00:00Z","complete":true,"#
             + #""checked":3,"reduced":1,"skipped":{"permanent":0,"unreadable":0,"#
             + #""writeFailed":0,"placeholder":0,"folderFailed":0},"left":0}"#
         try Data(record.utf8).write(
@@ -287,7 +288,8 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         try "shared_workspace:\n  enabled: true\n".write(
             to: workspace.appendingPathComponent("config.yaml"), atomically: true,
             encoding: .utf8)
-        let record = #"{"version":1,"startedAt":"2026-01-01T00:00:00Z","complete":true,"#
+        let record = #"{"version":\#(ReportEngine.accountNameReducerVersion),"#
+            + #""startedAt":"2026-01-01T00:00:00Z","complete":true,"#
             + #""checked":3,"reduced":1,"skipped":{"permanent":0,"unreadable":0,"#
             + #""writeFailed":0,"placeholder":0,"folderFailed":0},"left":0}"#
         try Data(record.utf8).write(
