@@ -197,6 +197,10 @@ final class ConfigKeepReadableTests: XCTestCase {
         XCTAssertEqual(store.heldSections().map(\.keys), [["line 5"]])
         try store.saveSecurityLevel(.warning, for: .gatekeeper)
         XCTAssertEqual(store.heldSections().map(\.keys), [["line 6"]])
+        let report = try await store.keepReadable(in: "school_cli")
+        XCTAssertEqual(report.keptReadable, "school_cli")
+        XCTAssertEqual(store.heldSections(), [])
+        XCTAssertEqual(store.securityPolicy.gatekeeper, .warning, "the level stays")
     }
 
     func testKeepIsRefusedOnAFileChangedSinceItWasRead() async throws {

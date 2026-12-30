@@ -25,21 +25,24 @@ final class ConfigPolicyHoldTests: XCTestCase {
          "  controls:\n    filevault: fail\n"),
         ("  on_values: yes\n  edr_agent: Falcon\n", ["on_values"], "  edr_agent: Falcon\n"),
         // A line under a key goes by that key's name, and with it.
-        ("  controls:\n    filevault: fail\n    firewall ignore\n  edr_agent: Falcon\n",
+        ("  controls:\n    filevault: warning\n    firewall ignore\n  edr_agent: Falcon\n",
          ["controls"], "  edr_agent: Falcon\n"),
         // An entry a later one replaces is not in use either.
         ("  score_factors:\n    - factor: sip\n      weight: 5\n    - factor: sip\n"
             + "      weight: 7\n", ["score_factors[0]"],
          "  score_factors:\n    - factor: sip\n      weight: 7\n"),
+        ("  score_factors:\n    - factor: firewal\n      weight: 5\n  edr_agent: Falcon\n",
+         ["score_factors[0]"], "  score_factors: []\n  edr_agent: Falcon\n"),
+    ]
+
+    private static let settings: [Setting] = [
+        .level(.warning, for: .gatekeeper), .hardwareLevel(.warning), .edrAgent("Other"),
+        .scoreFactors([SecurityScoreFactor(.fileVault, weight: 9)]),
     ]
 
     func testAPolicySaveIsRefusedWhenItWouldLoseWhatWasTyped() throws {
-        let settings: [Setting] = [
-            .level(.warning, for: .gatekeeper), .hardwareLevel(.warning), .edrAgent("Other"),
-            .scoreFactors([SecurityScoreFactor(.fileVault, weight: 9)]),
-        ]
         for (typed, names, kept) in Self.refused {
-            for setting in settings {
+            for setting in Self.settings {
                 let (root, config) = try workspace("security_policy:\n" + typed)
                 defer { root.restore() }
                 XCTAssertThrowsError(
@@ -59,6 +62,60 @@ final class ConfigPolicyHoldTests: XCTestCase {
             XCTAssertEqual(
                 ConfigService.readValue(of: "security_policy", in: document),
                 expected?.value(for: "security_policy"), typed)
+        }
+    }
+
+    /// What a Keep leaves reads as the file did before it. The one exception is the stray line
+    /// under `controls`, which goes with every level typed there.
+    func testAKeepChangesNothingTheAppUsed() throws {
+        for (typed, names, kept) in Self.refused {
+            let policies = try [typed, kept].map { text in
+                let (root, _) = try workspace("security_policy:\n" + text)
+                defer { root.restore() }
+                return SecurityPolicyConfigLoader.load(profile: "acme")
+            }
+            if typed.contains("firewall ignore") {
+                XCTAssertEqual(names, ["controls"])
+                XCTAssertEqual(policies.map(\.fileVault), [.warning, .fail])
+            } else {
+                XCTAssertEqual(policies[0], policies[1], typed)
+            }
+        }
+    }
+
+    /// What does not hold the section is still in the file after each save, but for the setting
+    /// the save writes.
+    func testASaveKeepsWhatDoesNotHoldTheSection() throws {
+        for (typed, path) in [
+            ("  controls:\n    filevault: wrn\n    firewall: [warning]\n", "controls.filevault"),
+            ("  controls:\n    filevault: wrn\n    firewall: [warning]\n", "controls.firewall"),
+            ("  controls:\n    unknown_one: fail\n  mine: 5\n", "controls.unknown_one"),
+            ("  controls:\n    unknown_one: fail\n  mine: 5\n", "mine"),
+            ("  on_values:\n    firewall: [1, enabled]\n", "on_values.firewall"),
+        ] {
+            func value(_ text: String) throws -> YAMLCodec.YAMLValue? {
+                try (["security_policy"] + path.components(separatedBy: ".")).reduce(
+                    YAMLCodec.decode(text).root) { $0?.mapping?.value(for: $1) }
+            }
+            for setting in Self.settings {
+                let (root, config) = try workspace("security_policy:\n" + typed)
+                defer { root.restore() }
+                try SecurityPolicyConfigWriter.save(setting, profile: "acme")
+                let after = try value(String(contentsOf: config, encoding: .utf8))
+                XCTAssertNotNil(after, "\(path) after \(setting)")
+                XCTAssertEqual(after, try value("security_policy:\n" + typed), "\(setting)")
+            }
+        }
+        for setting in Self.settings {
+            let (root, config) = try workspace(
+                "security_policy:\n  score_factors:\n    - factor: filevault\n      weight: 5\n"
+                    + "      note: mine\n  filevault_off_hardware_encrypted: fial\n")
+            defer { root.restore() }
+            try SecurityPolicyConfigWriter.save(setting, profile: "acme")
+            let after = try String(contentsOf: config, encoding: .utf8)
+            XCTAssertTrue(after.contains("note: mine"), "\(setting)\n\(after)")
+            if case .hardwareLevel = setting { continue }
+            XCTAssertTrue(after.contains("fial"), "\(setting)\n\(after)")
         }
     }
 
