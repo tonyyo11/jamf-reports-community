@@ -216,9 +216,9 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         XCTAssertTrue(text.contains("stale_device_days: 41"), text)
     }
 
-    /// A block left as typed was not written, so what the screen added to it is not saved:
-    /// the screen goes back to what the file holds rather than calling it saved.
-    func testEntriesAddedToABlockLeftAsTypedAreNotKeptAsSaved() async throws {
+    /// A block left as typed was not written, so what the screen added to it is not saved: it
+    /// stays on the screen, still unsaved, for a Replace to write.
+    func testEntriesAddedToABlockLeftAsTypedStayUnsaved() async throws {
         let (store, config) = try await makeStore(
             typed + "custom_eas:\n  Battery:\n    column: Battery\n")
         store.addCustomEA()
@@ -227,30 +227,84 @@ final class WorkspaceStoreConfigSaveTests: XCTestCase {
         let report = try await store.saveConfig()
 
         XCTAssertEqual(report.keptBlocks, ["custom_eas"])
-        XCTAssertEqual(store.configState.customEAs, [])
-        XCTAssertTrue(store.customEAs.isEmpty, "the Custom EAs tab shows the file")
-        XCTAssertEqual(store.configState.securityAgents.map(\.name), ["New Agent"],
-                       "a block that was written keeps the new entry")
-        XCTAssertFalse(store.hasUnsavedChanges)
-        XCTAssertEqual(try ConfigService.load(profile: profile).state, store.configState)
+        XCTAssertEqual(report.held.map(\.edited), [true])
+        XCTAssertTrue(report.savedEdits, "the agent was written")
+        XCTAssertEqual(store.configState.customEAs.map(\.name), ["New EA Sheet"])
+        XCTAssertTrue(store.hasUnsavedChanges)
+        let onDisk = try ConfigService.load(profile: profile).state
+        XCTAssertEqual(onDisk.customEAs, [])
+        XCTAssertEqual(onDisk.securityAgents.map(\.name), ["New Agent"])
         XCTAssertTrue(try String(contentsOf: config, encoding: .utf8)
             .contains("custom_eas:\n  Battery:\n    column: Battery\n"))
     }
 
-    /// A `devices:` block typed as a list holds no setting the screen can set: the save keeps it,
-    /// says so, and the screen goes back to what the file holds instead of calling the switch
-    /// saved.
+    /// A `devices:` block typed as a list holds no setting the screen can set: the save keeps it
+    /// and says so, and a second save says the same.
     func testTheSwitchOverADevicesBlockTypedAsAListIsSaidNotSaved() async throws {
         let (store, config) = try await makeStore(typed + "devices: []\n")
         store.configState.excludeUnmanaged = true
 
-        let report = try await store.saveConfig()
+        for _ in 1...2 {
+            let report = try await store.saveConfig()
 
-        XCTAssertEqual(report.keptBlocks, ["devices"])
-        XCTAssertTrue(report.notes.contains { $0.contains("devices") }, "\(report.notes)")
-        XCTAssertFalse(store.configState.excludeUnmanaged, "the screen shows what the file holds")
-        XCTAssertFalse(store.hasUnsavedChanges)
-        XCTAssertTrue(try String(contentsOf: config, encoding: .utf8).contains("devices: []"))
+            XCTAssertEqual(report.held, [
+                ConfigHeldBlock(
+                    block: "devices", keys: ["devices"], logKeys: ["devices"], edited: true),
+            ])
+            XCTAssertFalse(report.savedEdits)
+            XCTAssertTrue(store.configState.excludeUnmanaged)
+            XCTAssertTrue(store.hasUnsavedChanges)
+            XCTAssertTrue(try String(contentsOf: config, encoding: .utf8).contains("devices: []"))
+        }
+    }
+
+    /// A Replace writes the one block it names: an edit to another block is still unsaved.
+    func testAReplaceSavesTheBlockItNamesAndNoOther() async throws {
+        let (store, _) = try await makeStore("devices: []\nbranding:\n  org_name: Before\n")
+        store.configState.excludeUnmanaged = true
+        store.configState.orgName = "After"
+
+        let report = try await store.saveConfig(replacing: "devices")
+
+        XCTAssertEqual(report.replacedBlock, "devices")
+        XCTAssertEqual(report.held, [])
+        XCTAssertTrue(store.hasUnsavedChanges)
+        let onDisk = try ConfigService.load(profile: profile).state
+        XCTAssertTrue(onDisk.excludeUnmanaged)
+        XCTAssertEqual(onDisk.orgName, "Before")
+
+        store.configState.orgName = "Before"
+        XCTAssertFalse(store.hasUnsavedChanges, "the replaced block reads as saved")
+    }
+
+    /// A folder typed over a held `output` was not written, so it is not this Mac's choice; one a
+    /// Replace writes is not confirmed either.
+    func testAHeldOrReplacedFolderIsNotConfirmedOnThisMac() async throws {
+        for replaced in [nil, "output"] {
+            let (store, config) = try await makeStore(
+                "shared_workspace:\n  enabled: true\noutput:\n  output_dir: old\n"
+                    + "  archive_enabled: maybe\n")
+            let appSupport = AppSupport.directory()
+            let profile = profile
+            addTeardownBlock {
+                if let url = SharedConfigPin.storeURL(workspace: profile, appSupport: appSupport) {
+                    try? FileManager.default.removeItem(at: url)
+                }
+            }
+            XCTAssertEqual(
+                SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts, [])
+            let text = try String(contentsOf: config, encoding: .utf8)
+            try text.replacingOccurrences(of: "old", with: "theirs")
+                .write(to: config, atomically: true, encoding: .utf8)
+            try await store.loadConfig()
+
+            store.configState.outputDir = "mine"
+            try await store.saveConfig(replacing: replaced)
+
+            XCTAssertEqual(
+                SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts.map(\.key),
+                [.outputDir], replaced ?? "held")
+        }
     }
 
     /// A load started for one workspace must not land on another: it passes the live profile after

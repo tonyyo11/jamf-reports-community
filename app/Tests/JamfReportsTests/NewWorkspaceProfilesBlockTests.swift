@@ -102,16 +102,10 @@ final class NewWorkspaceProfilesBlockTests: XCTestCase {
         try "jamf_cli:\n  - not\n  - settings\n".write(
             to: broken.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
         let failed = LineBox()
-        do {
-            try await CLIBridge().ensureWorkspace(profile: "broken") { failed.value.append($0.text) }
-        } catch {
-            // What the caller does with the refusal is not under test here, only the log line.
-        }
+        try await CLIBridge().ensureWorkspace(profile: "broken") { failed.value.append($0.text) }
         let refusal = try XCTUnwrap(
-            failed.value.first { $0.contains("could not update jamf_cli.profile") },
-            "\(failed.value)")
-        XCTAssertTrue(refusal.hasPrefix("[error] could not update jamf_cli.profile in config.yaml"),
-                      refusal)
+            failed.value.first { $0.contains("jamf_cli.profile was not set") }, "\(failed.value)")
+        XCTAssertTrue(refusal.hasPrefix("[warn] "), refusal)
         XCTAssertFalse(refusal.contains(root.lastPathComponent), refusal)
     }
 

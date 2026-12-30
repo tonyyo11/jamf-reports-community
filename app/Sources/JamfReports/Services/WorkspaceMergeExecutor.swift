@@ -570,13 +570,17 @@ enum WorkspaceMergeExecutor {
             log("of \(ConfigSchema.displayText(target)) could not be read, so none was copied")
             return
         }
-        let saved = try ConfigService.saveBlock(key: "platform", profile: target) { root in
-            var block = root.value(for: "platform")?.mapping ?? .init(entries: [])
-            block.set("compliance_benchmarks", value: list)
-            root.set("platform", value: .mapping(block))
-        }
-        if let backup = saved.report.backupName {
-            log("copied; the file as it was is at \(ConfigSchema.displayText(backup))")
+        do {
+            let saved = try ConfigService.saveBlock(key: "platform", profile: target) { root in
+                var block = root.value(for: "platform")?.mapping ?? .init(entries: [])
+                block.set("compliance_benchmarks", value: list)
+                root.set("platform", value: .mapping(block))
+            }
+            if let backup = saved.report.backupName {
+                log("copied; the file as it was is at \(ConfigSchema.displayText(backup))")
+            }
+        } catch ConfigService.ConfigError.heldBlock(let held) {
+            log("not copied. \(held.logText)")
         }
     }
 
@@ -592,8 +596,8 @@ enum WorkspaceMergeExecutor {
         let document = try YAMLCodec.decode(ConfigLoader.readText(at: url, followSymlinks: false))
         let block = document.root.mapping?.value(for: "platform") ?? .scalar(.null)
         return (block.mapping?.value(for: "compliance_benchmarks"),
-                (block.mapping != nil || block == .scalar(.null))
-                    && YAMLCodec.isFullyRead("platform", in: document))
+                ConfigService.heldBlocks(["platform"], in: document).isEmpty
+                    && !ConfigService.hasMisplacedLine(for: "platform", in: document))
     }
 
     private static func holdsNothing(_ value: YAMLCodec.YAMLValue?) -> Bool {

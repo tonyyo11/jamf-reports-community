@@ -441,6 +441,7 @@ versions in this repository map to git tags.
 - MDM profile expiry in the Devices list and on a Mac's page, and identity certificate expiry in the Devices list, are now judged at today's date, as the Health Audit's Management card already judges them. With older data, a Mac can now read as expired there.
 - The Compliance Posture sheet's note about Macs that did not report a control now says the percentages above still count every Mac. The old wording said they were left out of them. No figure changed.
 - While the Period report sheet writes its workbook, a scheduled or command-line run started from outside the app in those seconds is not run then and exits with code 75, as during any other report run.
+- A Config save leaves a section of `config.yaml` as you typed it when it holds a line or a value the app could not read, for example a setting without its colon, a line indented with a tab, or `archive_enabled: yes` where the app reads only `true` or `false`. The screen names each setting or line, shows the default only for a setting whose own value was not read, and saves your other changes.
 
 ### Removed
 
@@ -1288,6 +1289,12 @@ versions in this repository map to git tags.
 - The copy of config.yaml kept before a save leaves out the webhook URL and the timestamp authority address in more cases.
 - The Overview and Trends keep the newest figures when two refreshes overlap, instead of sometimes going back to older ones until the next refresh.
 - The copy the app makes of `config.yaml` now leaves out web addresses, the webhook URL and the timestamp authority address among them. The daily cleanup after a collect takes them out of the copies already there.
+- When a section of `config.yaml` was left as typed, a button on the Config screen replaces that one section with what the screen shows. It asks first, names every setting and line that will go, and copies the file before it writes.
+- A Config save says "Partly saved" or "Not saved" when some of your changes were not written, and keeps them on the screen until you leave it.
+- A number typed on a custom Extension Attribute in Config that is not a whole number is refused with a message, not dropped.
+- A Config save now compares the text of `config.yaml` with what the screen read, and is refused when they differ.
+- A save from Notifications, Customize, Scoring, the AI settings, Data Sources, the backup and Protect switches, setup or a workspace merge also leaves a section as typed when it holds something the app could not read, and says which setting or line. Customize then writes none of its three sections.
+- A save ends each section of `config.yaml` where the next one starts, also when the next one's name has no colon, so saving one section leaves the text of the one below it alone.
 
 ## [2.12.0] - 2026-11-23
 

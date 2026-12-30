@@ -256,15 +256,16 @@ final class ConfigSaveHardeningTests: XCTestCase {
 
     /// The save wrote the other keys, so "nothing was written" is wrong; a scoped writer that
     /// throws the same error wrote nothing, and its sentence says so.
-    func testTheNoteForADevicesBlockLeftAsTypedSaysOnlyTheSwitchWasNotSaved() throws {
-        let notes = ConfigSaveReport(keptBlocks: ["devices"]).notes
+    func testTheNoteForADevicesBlockLeftAsTypedNamesOnlyThatBlock() throws {
+        let notes = ConfigSaveReport(
+            held: [ConfigHeldBlock(block: "devices", keys: ["devices"])]).notes
         XCTAssertEqual(notes.count, 1)
         let note = try XCTUnwrap(notes.first)
         XCTAssertFalse(note.contains("nothing was written"), note)
-        XCTAssertTrue(note.contains("devices"), note)
-        XCTAssertTrue(note.contains("switch was not saved"), note)
+        XCTAssertTrue(note.contains("devices was left as typed"), note)
         XCTAssertTrue(
-            ConfigService.ConfigError.notASettingsBlock("charts").errorDescription?
+            ConfigService.ConfigError.heldBlock(
+                .init(block: "charts", keys: ["charts"])).errorDescription?
                 .contains("nothing was written") == true)
     }
 

@@ -134,24 +134,19 @@ final class ConfigSaveTypedTextTests: XCTestCase {
 
     // MARK: Unread lines inside a rewritten block
 
-    /// A line the reader skipped is not in what it read, so a rewrite of its block loses it,
-    /// and the refresh after the save clears its note.
-    func testASaveThatDropsAnUnreadLineInsideABlockKeepsACopy() throws {
-        let typed = "output:\n  output_dir: Reports\n  just some words\n"
+    /// A line the reader skipped is not in what it read, so its block is left as typed.
+    func testASaveKeepsAnUnreadLineInsideABlock() throws {
+        let typed = "output:\n  output_dir: Reports\n  site_code: A\n  just some words\n"
             + "html:\n  also some words\n  track_history: false\n"
         let (root, url) = try workspace(with: typed)
         let loaded = try ConfigService.load(profile: Self.profile, workspaceRoot: root)
-        XCTAssertEqual(loaded.document.parseNotes.map(\.line), [3, 5])
+        XCTAssertEqual(loaded.document.parseNotes.map(\.line), [4, 6])
 
         let saved = try saveLoaded(root: root)
-        XCTAssertTrue(saved.report.droppedUnreadLines)
-        XCTAssertFalse(saved.report.droppedComments)
-        let name = try XCTUnwrap(saved.report.backupName)
-        let copy = url.deletingLastPathComponent().appendingPathComponent(name)
-        XCTAssertEqual(try String(contentsOf: copy, encoding: .utf8), typed)
-        let text = try String(contentsOf: url, encoding: .utf8)
-        XCTAssertFalse(text.contains("just some words"), text)
-        XCTAssertTrue(text.contains("\n  also some words\n"), "html is not rewritten")
+        XCTAssertEqual(saved.report.held.map(\.keys), [["line 4"]])
+        XCTAssertFalse(saved.report.droppedUnreadLines)
+        XCTAssertNil(saved.report.backupName)
+        XCTAssertTrue(try String(contentsOf: url, encoding: .utf8).contains(typed))
     }
 
     /// A duplicate key is read (both copies are written back), and html is not rewritten.
@@ -441,13 +436,6 @@ final class ConfigSaveTypedTextTests: XCTestCase {
         XCTAssertTrue(saved.stamp.matches(url), "the stamp is the file as written")
     }
 
-    func testAScopedWriteThatDropsAnUnreadLineKeepsACopy() throws {
-        let (root, _) = try workspace(with: "notify:\n  enabled: false\n  just some words\n")
-        let saved = try saveNotify(enabled: true, root: root)
-        XCTAssertTrue(saved.report.droppedUnreadLines)
-        XCTAssertNotNil(saved.report.backupName)
-    }
-
     /// Nothing changes, so nothing is written: the comments stay and no copy is made.
     func testAScopedWriteOfWhatTheFileHoldsWritesNothing() throws {
         let typed = "notify:\n  # the team channel\n  enabled: false\n  provider: teams\n"
@@ -472,11 +460,12 @@ final class ConfigSaveTypedTextTests: XCTestCase {
             XCTAssertThrowsError(try ConfigService.saveBlock(
                 key: key, profile: Self.profile, workspaceRoot: root
             ) { $0.set(key, value: .mapping(.init(entries: []))) }) { error in
-                guard case ConfigService.ConfigError.notASettingsBlock(key) = error else {
-                    return XCTFail("expected notASettingsBlock(\(key)), got \(error)")
+                guard case ConfigService.ConfigError.heldBlock(let held) = error,
+                      held.keys == [key] else {
+                    return XCTFail("expected heldBlock(\(key)), got \(error)")
                 }
-                XCTAssertTrue(error.localizedDescription.hasPrefix(
-                    "\(key) in config.yaml is not a set of settings"), "\(error)")
+                XCTAssertTrue(error.localizedDescription.hasSuffix(
+                    "\(key) was left as typed and nothing was written."), "\(error)")
             }
         }
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), typed)

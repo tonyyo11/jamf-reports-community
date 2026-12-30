@@ -1259,9 +1259,10 @@ final class WorkspaceStore {
     }
 
     /// Flush current configState to disk atomically. Returns what
-    /// the save left as typed, for the Config screen to say.
+    /// the save left as typed, for the Config screen to say. `replacing` writes that one held
+    /// block and nothing else (`ConfigService.save`).
     @discardableResult
-    func saveConfig() async throws -> ConfigSaveReport {
+    func saveConfig(replacing block: String? = nil) async throws -> ConfigSaveReport {
         // Demo edits stay in memory. Writing would create the fictional profile's
         // config.yaml in the real workspaces root, where profile discovery and the
         // background item's all-profiles runs treat it as a real workspace.
@@ -1283,7 +1284,8 @@ final class WorkspaceStore {
             profile: profile,
             state: writtenState,
             existingDocument: _loadedDoc,
-            ifUnchangedSince: stamp
+            ifUnchangedSince: stamp,
+            replacing: block
         )
         // After the write: a save that throws (changed on disk, a refused value) wrote nothing.
         noteConfigWritten()
@@ -1292,31 +1294,47 @@ final class WorkspaceStore {
         // A folder this save changed was typed on this Mac; one it left alone is not confirmed.
         // Each is confirmed as the file now holds it: the save leaves out a default it never had,
         // so the typed text would not match what the pin compares against.
-        if let onDisk = SharedConfigPin.current(fromYAML: saved.encoded, profile: profile) {
+        // Nor is one in a block left as typed, or written by a Replace, whose confirmation is
+        // about the block and names no folder.
+        if block == nil,
+           let onDisk = SharedConfigPin.current(fromYAML: saved.encoded, profile: profile) {
+            let kept = Set(saved.report.keptBlocks)
+            let changed = (kept.contains("output") ? [] : changedFolders.union(changedPrefix))
+                .union(kept.contains("branding") ? [] : changedBranding)
             confirmSharedConfig(
-                changedFolders.union(changedBranding).union(changedPrefix), written: [
+                changed, written: [
                     .outputDir: onDisk.outputDir, .archiveDir: onDisk.archiveDir,
                     .brandingLogoPath: onDisk.brandingLogoPath, .filePrefix: onDisk.filePrefix,
                 ])
         }
-        // A block left as typed was not written: the screen goes back to what the file holds
-        // for it, rather than calling its own entries saved.
-        if saved.report.keptBlocks.contains("custom_eas") {
-            configState.customEAs = saved.state.customEAs
-            rebuildCustomEAs()
-        }
-        if saved.report.keptBlocks.contains("security_agents") {
-            configState.securityAgents = saved.state.securityAgents
-        }
-        if saved.report.keptBlocks.contains("devices") {
-            configState.excludeUnmanaged = saved.state.excludeUnmanaged
-        }
-        _savedState = configState
+        let report = noteSavedBlocks(saved.report, replacing: block)
         configError = nil
         // Re-saving drops the orphaned sequence items, so the healed-keys note clears.
         configRepairedKeys = saved.document.repairedKeys.sorted()
         overviewReloadCount += 1
-        return saved.report
+        return report
+    }
+
+    /// Only the blocks the save wrote read as saved. What the screen holds for the others stays on
+    /// it, unsaved, for a Replace to write, and the report says so.
+    private func noteSavedBlocks(
+        _ report: ConfigSaveReport, replacing block: String?
+    ) -> ConfigSaveReport {
+        let before = _savedState ?? .defaultState
+        var saved = before
+        saved.take(
+            block.map { [$0] }
+                ?? ConfigService.screenBlocks.filter { !report.keptBlocks.contains($0) },
+            from: configState)
+        _savedState = saved
+        var report = report
+        report.savedEdits = saved != before
+        for index in report.held.indices {
+            var typed = before
+            typed.take([report.held[index].block], from: configState)
+            report.held[index].edited = typed != before
+        }
+        return report
     }
 
     /// A save on this Mac confirms the shared-config keys it wrote, and only those, each to the

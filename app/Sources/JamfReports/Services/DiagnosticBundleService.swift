@@ -1646,7 +1646,8 @@ enum DiagnosticBundleService {
         var out: [String] = []
         var next = 0
         var changed = false
-        for range in YAMLCodec.topLevelBlockRanges(of: "exceptions", in: lines) {
+        for range in YAMLCodec.topLevelBlockRanges(
+            of: "exceptions", in: lines, endingAtNames: true) {
             let block = lines[range].joined(separator: "\n")
             guard let edited = try redactingExceptionBlock(block, with: redactor) else { continue }
             out += lines[next..<range.lowerBound]
