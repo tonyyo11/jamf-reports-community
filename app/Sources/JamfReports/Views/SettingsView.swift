@@ -901,9 +901,11 @@ struct SettingsView: View {
         Card(padding: 18) {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Diagnostics"))
-                Text(
-                    "Generate a redacted zip of recent logs, summaries, config, and versions to share when reporting issues. Credentials are always redacted; hostnames, serials, emails, and device names are replaced with stable hash placeholders by default."
-                )
+                Text("""
+                    Generate a zip of recent logs, summaries, config, and versions to share \
+                    when reporting issues. Credentials, hostnames, serials, emails, and \
+                    device names that the app recognizes are replaced with placeholders.
+                    """)
                 .font(.footnote)
                 .foregroundStyle(Theme.Text.tertiary(contrast))
                 .fixedSize(horizontal: false, vertical: true)
@@ -933,6 +935,15 @@ struct SettingsView: View {
                             "Generates a redacted diagnostic bundle and reveals it in Finder.")
                     }
                 }
+
+                Text("""
+                    The zip can still name sheets, extension attributes, agents, baselines, \
+                    schedules, Macs, internal hosts, files, and folders, and it holds fleet \
+                    figures. Read it before you post it.
+                    """)
+                .font(.footnote)
+                .foregroundStyle(Theme.Text.tertiary(contrast))
+                .fixedSize(horizontal: false, vertical: true)
 
                 HStack(spacing: 8) {
                     PNPButton(title: L("Reveal Workspace"), size: .sm) {

@@ -88314,46 +88314,6 @@
         }
       }
     },
-    "Generate a redacted zip of recent logs, summaries, config, and versions to share when reporting issues. Credentials are always redacted; hostnames, serials, emails, and device names are replaced with stable hash placeholders by default." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erstellt ein geschwärztes ZIP mit aktuellen Protokollen, Zusammenfassungen, Konfiguration und Versionen, das Sie beim Melden von Problemen teilen können. Anmeldedaten werden immer geschwärzt; Hostnamen, Seriennummern, E-Mail-Adressen und Gerätenamen werden standardmäßig durch stabile Hash-Platzhalter ersetzt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genera un zip depurado con registros recientes, resúmenes, configuración y versiones para compartir al notificar incidencias. Las credenciales siempre se ocultan; de forma predeterminada, los nombres de host, números de serie, correos electrónicos y nombres de dispositivo se sustituyen por marcadores hash estables."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Génère un zip expurgé des journaux récents, résumés, configuration et versions à partager lors du signalement d’un problème. Les identifiants sont toujours expurgés ; les noms d’hôte, numéros de série, e-mails et noms d’appareils sont remplacés par défaut par des marqueurs hachés stables."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genera uno zip oscurato con log recenti, riepiloghi, configurazione e versioni da condividere quando si segnalano problemi. Le credenziali vengono sempre oscurate; per impostazione predefinita nomi host, numeri di serie, e-mail e nomi dei dispositivi sono sostituiti da segnaposto hash stabili."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近のログ、サマリー、設定、バージョンをマスク済みのzipとして生成し、問題報告の際に共有できます。資格情報は常にマスクされ、ホスト名、シリアル番号、メールアドレス、デバイス名はデフォルトで固定のハッシュのプレースホルダに置き換えられます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gere um zip com redação de logs recentes, resumos, configuração e versões para compartilhar ao relatar problemas. As credenciais sempre são ocultadas; nomes de host, números de série, e-mails e nomes de dispositivos são substituídos por marcadores de hash estáveis por padrão."
-          }
-        }
-      }
-    },
     "Generate a report" : {
       "localizations" : {
         "de" : {
@@ -88390,6 +88350,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gerar um relatório"
+          }
+        }
+      }
+    },
+    "Generate a zip of recent logs, summaries, config, and versions to share when reporting issues. Credentials, hostnames, serials, emails, and device names that the app recognizes are replaced with placeholders." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellt ein ZIP mit aktuellen Protokollen, Zusammenfassungen, Konfiguration und Versionen, das Sie beim Melden von Problemen teilen können. Anmeldedaten, Hostnamen, Seriennummern, E-Mail-Adressen und Gerätenamen, die die App erkennt, werden durch Platzhalter ersetzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genera un zip con registros recientes, resúmenes, configuración y versiones para compartir al notificar incidencias. Las credenciales, los nombres de host, los números de serie, los correos electrónicos y los nombres de dispositivo que la app reconoce se sustituyen por marcadores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Génère un zip des journaux récents, résumés, configuration et versions à partager lors du signalement d’un problème. Les identifiants, noms d’hôte, numéros de série, e-mails et noms d’appareils que l’app reconnaît sont remplacés par des marqueurs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genera uno zip con log recenti, riepiloghi, configurazione e versioni da condividere quando si segnalano problemi. Le credenziali, i nomi host, i numeri di serie, le e-mail e i nomi dei dispositivi che l’app riconosce sono sostituiti da segnaposto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近のログ、サマリー、設定、バージョンのzipを生成し、問題報告の際に共有できます。アプリが認識した資格情報、ホスト名、シリアル番号、メールアドレス、デバイス名は、プレースホルダに置き換えられます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gere um zip de logs recentes, resumos, configuração e versões para compartilhar ao relatar problemas. As credenciais, os nomes de host, os números de série, os e-mails e os nomes de dispositivos que o app reconhece são substituídos por marcadores."
           }
         }
       }
@@ -175993,6 +175993,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O acesso à pasta dos espaços de trabalho passa por um link que está em um armazenamento compartilhado ou leva a ele e que alguém da equipe poderia redirecionar; em Ajustes > Espaço de trabalho, indique a pasta para a qual ele leva"
+          }
+        }
+      }
+    },
+    "The zip can still name sheets, extension attributes, agents, baselines, schedules, Macs, internal hosts, files, and folders, and it holds fleet figures. Read it before you post it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ZIP kann weiterhin Namen von Tabellenblättern, Erweiterungsattributen, Agenten, Baselines, Zeitplänen, Macs, internen Hosts, Dateien und Ordnern enthalten, und es enthält Zahlen zur Flotte. Lesen Sie es, bevor Sie es veröffentlichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El zip todavía puede contener nombres de hojas, atributos de extensión, agentes, líneas base, programaciones, ordenadores Mac, hosts internos, archivos y carpetas, y contiene cifras de la flota. Léalo antes de publicarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le zip peut encore contenir des noms de feuilles, d’attributs d’extension, d’agents, de référentiels, de planifications, de Mac, d’hôtes internes, de fichiers et de dossiers, et il contient des chiffres du parc. Lisez-le avant de le publier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo zip può ancora contenere nomi di fogli, attributi di estensione, agenti, baseline, pianificazioni, Mac, host interni, file e cartelle, e contiene dati numerici del parco dispositivi. Leggerlo prima di pubblicarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zipには、シート、拡張属性、エージェント、ベースライン、スケジュール、Mac、内部ホスト、ファイル、フォルダの名前がまだ含まれている場合があり、フリートの数値も含まれます。投稿する前に内容を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O zip ainda pode conter nomes de planilhas, atributos de extensão, agentes, linhas de base, agendamentos, Macs, hosts internos, arquivos e pastas, e contém números da frota. Leia-o antes de publicá-lo."
           }
         }
       }

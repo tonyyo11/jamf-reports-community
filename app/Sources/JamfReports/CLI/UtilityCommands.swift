@@ -347,8 +347,11 @@ struct DiagnosticBundleCommand: AsyncParsableCommand {
         commandName: "diagnostic-bundle",
         abstract: "Build a redacted diagnostic bundle for a profile.",
         discussion: "Writes the zip under ~/Library/Logs/JamfReports/diagnostics/<profile> "
-            + "and prints its path."
+            + "and prints its path. " + readNote
     )
+    /// English, as all CLI output.
+    private static let readNote = "The zip can still name Macs, internal hosts, files and other "
+        + "things in your organization. Read it before you post it."
     @Option(help: "Workspace profile slug.") var profile: String
 
     func run() async throws {
@@ -356,7 +359,9 @@ struct DiagnosticBundleCommand: AsyncParsableCommand {
         let (url, listed) = try LogRedactor.noticingGaps {
             try DiagnosticBundleService.generate(profile: profile)
         }
+        // The path alone on stdout, for scripts.
         print(url.path)
+        FileHandle.standardError.write(Data((Self.readNote + "\n").utf8))
         if !listed {
             let warning = "warning: \(LogRedactor.gapCause), so some names may not be hidden.\n"
             FileHandle.standardError.write(Data(warning.utf8))
