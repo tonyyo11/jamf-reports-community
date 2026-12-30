@@ -243,9 +243,10 @@ The app never runs
 Clean-up does not remove the newest scheduled backup with a complete Jamf Pro export, or the
 newest with a complete Jamf Protect export; either is kept beside the ten when it is older than
 them. A part counts as complete when it succeeded and enough files are still there: for Jamf Pro,
-at least as many in the whole backup, Jamf Protect's included, as were recorded for it; for Jamf
-Protect, at least as many in its own folder as were recorded for that part. Clean-up counts files
-and does not check which ones are there. An empty Jamf Protect export does not count.
+at least as many in the whole backup, Jamf Protect's included, as were recorded for it, with at
+least one of them outside the Jamf Protect folder; for Jamf Protect, at least as many in its own
+folder as were recorded for that part. Clean-up counts files and does not check which ones are
+there. An empty Jamf Protect export does not count.
 Clean-up also keeps a backup it cannot judge (one an earlier
 version made without a Jamf Protect part, or one with fewer files than it counted) while no
 complete Jamf Pro backup is newer. There are never more of those than the Mac had before the
