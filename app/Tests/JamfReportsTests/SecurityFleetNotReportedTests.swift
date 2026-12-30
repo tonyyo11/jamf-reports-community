@@ -400,8 +400,8 @@ final class SecurityFleetNotReportedTests: XCTestCase {
         XCTAssertEqual(rowCells(dashboard.workbook, "Compliance Posture", "SIP Enabled")?[2],
                        "Not counted", "the one Mac that reported it is no call on the fleet")
         XCTAssertNotNil(rowCells(dashboard.workbook, "Compliance Posture", "Not reported: SIP 100. "
-            + "Macs whose value Jamf did not report are not counted as failing and are left out "
-            + "of the shares above."))
+            + "Macs whose value Jamf did not report are not counted as failing. The "
+            + "percentages above still count every Mac."))
         // Under the default policy too, a row that shows Not counted has its legend.
         XCTAssertNotNil(rowCells(
             dashboard.workbook, "Compliance Posture",

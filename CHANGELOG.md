@@ -430,6 +430,7 @@ versions in this repository map to git tags.
 - HTML report: long names in the bar charts now wrap instead of being cut off.
 - Stale, contact and check-in figures are now judged at the date their data was collected, not today, as the Devices lists behind them already are: the Health Audit's contact gap, mobile stale and Management card counts, and the Jamf School stale count on Overview and in Present. With older data these figures can differ from before.
 - MDM profile expiry in the Devices list and on a Mac's page, and identity certificate expiry in the Devices list, are now judged at today's date, as the Health Audit's Management card already judges them. With older data, a Mac can now read as expired there.
+- The Compliance Posture sheet's note about Macs that did not report a control now says the percentages above still count every Mac. The old wording said they were left out of them. No figure changed.
 
 ### Removed
 
