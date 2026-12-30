@@ -143,11 +143,12 @@ jobs:
                  with the evidence you have and what would confirm it.
                - NEEDS INFO — you cannot narrow it without something from the
                  reporter. Name the exact file or output you need. For a failing
-                 scheduled run that is usually the diagnostic bundle (Settings →
-                 Diagnostics → Generate diagnostic bundle now), which holds the
-                 recent run logs, and the exit code shown in Run History. Tell the
-                 reporter to read the bundle before they post it; do not ask for
-                 raw status files.
+                 scheduled run that is usually the exit code shown in Run History
+                 and the relevant lines from its **Copy log**. Ask for the
+                 diagnostic bundle (Settings → Diagnostics → Generate diagnostic
+                 bundle now) only when those are not enough. Tell the reporter to
+                 read either before they post it; do not ask for raw status
+                 files.
                - WORKS AS DESIGNED — the behavior is intentional. Explain why
                  and what the reporter probably wants instead.
 

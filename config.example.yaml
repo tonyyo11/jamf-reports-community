@@ -103,11 +103,13 @@ jamf_cli:
   # Set 0 (or any value <= 0) to keep cache forever (legacy behavior).
   max_cache_age_hours: 168
   # Hard-fail on snapshot integrity violations (SHA-256 mismatch or corrupt
-  # manifest). When true, every collected snapshot is also recorded in a
+  # manifest). When true, collected Jamf Pro snapshots are also recorded in a
   # per-kind manifest.json (2.6), so tamper detection works end-to-end:
   # generate aborts on .mismatch/.corrupt; legacy snapshots with no manifest
   # (.absent/.omitted) are tolerated. AuditView surfaces verify results
-  # regardless of this setting. Threat-model T-11.
+  # regardless of this setting. Some snapshots are saved without a manifest entry,
+  # Jamf School, Jamf Protect and Jamf Security Cloud ones among them, so the
+  # check does not cover them. Threat-model T-11.
   require_manifest: false
   # Sources collect never runs. Data Sources has a switch for each one; this is the
   # list those switches write. Any source can be listed except the opt-in ones

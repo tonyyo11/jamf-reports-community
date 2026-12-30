@@ -78,7 +78,8 @@ high-risk devices, medium-risk devices). A Protect-only workspace keeps the Tren
 When `compliance.baselines` (see [Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates))
 configures more than one mSCP/STIG baseline, the compliance band chart shows a
 baseline picker — each baseline keeps its own independent band series, and counts are
-never summed across frameworks.
+never summed across frameworks. Compliance figures assume that each Mac has its own computer
+name.
 
 Some `ea-results` snapshot files are recovered from a truncated download rather than
 decoded whole. A day recovered this way is marked on the band chart with a warning

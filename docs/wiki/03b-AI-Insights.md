@@ -50,10 +50,10 @@ profile.
 ## Data-handling specifics
 
 - **"Explain this run" is on-device only.** The explainer only ever builds
-  the on-device model, so a log excerpt has no off-device path. The excerpt is
-  also fully redacted (credential patterns, then hostnames/emails/serials/usernames)
-  before it is ever stored in the value that reaches the model; there is no code path that
-  can construct an unredacted excerpt.
+  the on-device model, so a log excerpt has no off-device path. The excerpt also
+  goes through the redaction a shared log gets (credential patterns, then the hostnames, emails,
+  serials and usernames the app recognizes) before it is stored in the value that reaches the
+  model; no code path skips that step.
 - **The report narrative is built only from the same aggregate metrics the Executive
   Summary sheet already shows** (device counts, percentages, a security grade) — no
   device identifiers, usernames, or free-text fields reach the model.

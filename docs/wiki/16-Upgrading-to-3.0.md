@@ -15,8 +15,8 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 ## Before you upgrade
 
 - **Copy your workspaces folder** (`Jamf-Reports` in your home folder, unless you chose
-  another). The first collects change files in it. Two of those changes cannot be undone: old
-  names and old secrets are removed.
+  another). The first collects change files in it. Two of those changes cannot be undone: the app
+  removes the old names and old secrets it recognizes.
 - **Decide about names in old snapshots.** 3.0 removes account names, real names, phone
   numbers, rooms and purchasing details (the PO date stays) from snapshots saved before 2.12,
   on folders that are on the Mac's own disk. To keep them, set
@@ -135,9 +135,10 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   workspace. It also removes nothing while another workspace that uses the same data folder has
   `jamf_cli.keep_account_names: true` in its `config.yaml`. No log line says so. Config Doctor
   shows **Earlier snapshots may still hold account names**.
-- **Old secrets.** The first collect also removes secrets from old run logs and old
-  `config.yaml` backup copies, which releases before 2.10 could leave there. `config.yaml`
-  itself is not touched.
+- **Old secrets.** The first collect also removes the secrets it recognizes from old run logs and
+  old `config.yaml` backup copies, which releases before 2.10 could leave there. A `[warn]` line in
+  the run log counts files it could not check. `config.yaml` itself is not touched. If other people
+  could read those files, change the secrets they held.
 - **Old schedule files.** Archived schedule files left by earlier releases move out of the
   workspaces folder, unless that folder is on shared storage. After the background item
   has run a schedule from before 2.8 to the end, it removes the old file, so that the schedule
@@ -1039,8 +1040,11 @@ recounted.
 - **Move to Trash** for another copy of the app has no time limit on the move itself. A move that
   does not end keeps scheduled runs turned away, and they show as overdue an hour after their time.
 - In rare cases an install finishes without the link at the old app name; open Junco in each account
-  with scheduled runs, then restart the Mac.
-- On a network share that cannot replace a file in one step, the clean-up of old run logs,
+  with scheduled runs, then restart the Mac. Scheduled runs can stop until you do both;
+  [Deploy with Jamf Pro](https://github.com/tonyyo11/jamf-reports-community/wiki/15-Deploy-with-Jamf-Pro)
+  shows how to check.
+- On a network share where the app cannot swap a file in one step, the clean-up of old run logs,
   `config.yaml` backup copies and saved snapshots can overwrite a change another Mac makes to the
   same file at the same instant.
-- After moving or dragging the app to another place yourself, open Junco and then restart the Mac.
+- After you install by dragging, or move the app yourself, scheduled runs can stay stopped until
+  you open Junco and then restart the Mac.
