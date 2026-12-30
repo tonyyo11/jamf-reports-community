@@ -110,16 +110,13 @@ final class ProfilesBlockEntryPointTests: XCTestCase {
     // MARK: - Old-key writers
 
     private func assertWriteRefused(
-        slot: String, _ write: () throws -> Void,
+        saying sentence: String, _ write: () throws -> Void,
         file: StaticString = #filePath, line: UInt = #line
     ) throws {
         try writeConfig("profiles:\n  jamf_pro: blockws\n  protect: blockws-protect\n")
         let before = try String(contentsOf: configURL, encoding: .utf8)
         XCTAssertThrowsError(try write(), file: file, line: line) { error in
-            XCTAssertEqual(
-                error.localizedDescription,
-                "config.yaml has a profiles block, so nothing was written here; edit "
-                    + "profiles.\(slot) in config.yaml instead.", file: file, line: line)
+            XCTAssertEqual(error.localizedDescription, sentence, file: file, line: line)
         }
         XCTAssertEqual(try String(contentsOf: configURL, encoding: .utf8), before,
                        file: file, line: line)
@@ -206,8 +203,20 @@ final class ProfilesBlockEntryPointTests: XCTestCase {
 
     @MainActor
     func testWritingSchoolUnderABlockWritesNothing() throws {
-        try assertWriteRefused(slot: "jamf_school") {
+        try assertWriteRefused(
+            saying: "Jamf School uses its own workspace: add one with Settings › Add connection."
+        ) {
             _ = try OnboardingFlow.writeProductBlock("school_cli", profile: ws, for: ws)
+        }
+    }
+
+    @MainActor
+    func testWritingProtectsOldKeysUnderABlockNamesTheEnvironmentCard() throws {
+        try assertWriteRefused(
+            saying: "config.yaml has a profiles block, so nothing was written here. Set the "
+                + "protect login on the Environment card in Data Sources instead."
+        ) {
+            _ = try OnboardingFlow.writeProductBlock("protect", profile: "q", for: ws)
         }
     }
 

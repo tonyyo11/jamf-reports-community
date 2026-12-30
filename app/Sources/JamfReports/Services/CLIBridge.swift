@@ -3419,7 +3419,7 @@ try await ReportEngine.inventoryCSV(
                     workspaceRoot: config.deletingLastPathComponent().deletingLastPathComponent()
                 ) { ConfigService.setJamfCLIProfile(profile, in: &$0) }.report
             } catch ConfigService.ConfigError.heldBlock(let held) where current.isEmpty {
-                // The file names no other profile, so the run is this workspace's own.
+                // No other profile could be read, so the run is this workspace's own.
                 onLine(.init(
                     timestamp: Date(), level: .warn,
                     text: "[warn] jamf_cli.profile was not set. \(held.logText)"))

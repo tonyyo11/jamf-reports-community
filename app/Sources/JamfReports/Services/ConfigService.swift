@@ -554,6 +554,8 @@ enum ConfigService {
             case .heldBlock(let held): held.note
             case .notAWholeNumber(let key, let value):
                 L("\(key) must be a whole number, and \"\(ConfigSchema.displayText(value))\" is not one, so nothing was saved. Enter a number, or clear the field to use the default.")
+            case .profilesBlock("jamf_school"):
+                L("Jamf School uses its own workspace: add one with Settings › Add connection.")
             case .profilesBlock(let slot):
                 L("config.yaml has a profiles block, so nothing was written here. Set the \(slot) login on the Environment card in Data Sources instead.")
             }
