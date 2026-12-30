@@ -1159,3 +1159,11 @@ report.
   The **Days Since Check-in** columns on Device Compliance and Compliance Posture can then read
   low by the gap. If `stale_basis` also lists check-in, a Mac that has stopped checking in while
   its other listed dates are recent can be missed as stale on all five sheets.
+- A mistyped level in `config.yaml`, under `security_policy.controls` (`filevault`, `sip`,
+  `firewall`, `gatekeeper`) or in `security_policy.filevault_off_hardware_encrypted`, does not
+  stop a report or a scheduled run, and neither mentions it. For example, `firewall: warnign`
+  counts as `fail`, so Macs with the firewall off count as gaps and the score can differ from what
+  you meant. The hardware-encrypted setting uses the FileVault level instead. The Security Policy
+  card on **Config → Scoring** and **Config Doctor** show a warning with the text you typed and
+  the level in use. Pick the level you want on the card, or use the button beside the warning to
+  accept the level in use. Until then, saving another level leaves the mistyped one as it is.
