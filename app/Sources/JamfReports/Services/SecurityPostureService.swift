@@ -233,14 +233,33 @@ struct SecurityPostureService: Sendable {
         config: ReportConfig?, computerDates: ComputerDateIndex?
     ) -> [String: SecurityScoreMeasure] {
         let recounted = snapshot.wholeFleetCounts != nil
-        return SecurityScoreInputs.measures(
-            for: factors, fleet: snapshot.fleetCounts, wholeFleet: snapshot.wholeFleetCounts,
-            wholeFleetMacs: snapshot.wholeFleetMacs, sources: SecurityScoreInputs.load(
-                dataDir: dataDir, factors: factors, computerDates: computerDates,
-                scope: recounted ? scope : .whole,
-                keys: recounted ? SummaryScopeRun.keys(scope: scope, dataDir: dataDir) : nil,
-                recording: false),
-            config: config, now: Date())
+        let sources = SecurityScoreInputs.load(
+            dataDir: dataDir, factors: factors, computerDates: computerDates,
+            scope: recounted ? scope : .whole,
+            keys: recounted ? SummaryScopeRun.keys(scope: scope, dataDir: dataDir) : nil,
+            recording: false)
+        func measured(
+            _ factors: [SecurityScoreFactor], asOf: Date
+        ) -> [String: SecurityScoreMeasure] {
+            SecurityScoreInputs.measures(
+                for: factors, fleet: snapshot.fleetCounts, wholeFleet: snapshot.wholeFleetCounts,
+                wholeFleetMacs: snapshot.wholeFleetMacs, sources: sources, config: config,
+                now: asOf)
+        }
+        // "Checked in" reads contact and staleness, judged at the collect date as the Devices
+        // list judges them; the other factors stay on today.
+        let checkedIn = factors.filter { $0.kind == .checkedIn }
+        return measured(factors, asOf: Date())
+            .merging(measured(checkedIn, asOf: collectDate(dataDir))) { $1 }
+    }
+
+    /// The date of the newest `computers` snapshot, else of `device-compliance`; today with none.
+    private static func collectDate(_ dataDir: URL) -> Date {
+        // A date only, so the shared picker without its read.
+        ["computers", "device-compliance"].lazy
+            .compactMap { SnapshotKindRow(name: $0, nullIsEmpty: false).newestFile(in: dataDir) }
+            .compactMap { FileManager.snapshotDate(of: $0) }
+            .first ?? Date()
     }
 
     /// The line that stands in for the empty state where the workspace has no Macs, which are

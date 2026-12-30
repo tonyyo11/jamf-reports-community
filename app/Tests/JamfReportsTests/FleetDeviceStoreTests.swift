@@ -10,9 +10,12 @@ final class FleetDeviceStoreTests: XCTestCase {
         products.products = [.jamfPro]
         return products
     }
-    private func rules(days: Int = 30, agent: String? = nil) -> DeviceRules {
+    private func rules(
+        days: Int = 30, agent: String? = nil, basis: [StaleBasis] = StaleBasis.default
+    ) -> DeviceRules {
         DeviceRules(
-            staleRule: StaleRule(days: days), contactGapDays: 7, securityPolicy: .default,
+            staleRule: StaleRule(days: days, basis: basis), contactGapDays: 7,
+            securityPolicy: .default,
             certWarningDays: 30, diskLevels: .defaults,
             securityAgent: agent.map { .init(column: $0, connectedValue: "Yes") })
     }
@@ -797,6 +800,66 @@ final class FleetDeviceStoreTests: XCTestCase {
             try XCTUnwrap(guidance.record.management),
             warningDays: guidance.certWarningDays, now: guidance.now)
         XCTAssertEqual(steps, [L("The MDM profile has expired. Re-enroll the Mac.")])
+    }
+
+    /// Two Macs of a collect taken months ago: one current then, one already stale.
+    private let oldCollectMacs = """
+        [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+        "lastCheckIn":"2026-02-19T12:00:00Z","reportDate":"2026-02-19T12:00:00Z"}},\
+        {"id":"2","general":{"name":"Desk","serialNumber":"C2",\
+        "lastCheckIn":"2025-12-01T12:00:00Z","reportDate":"2025-12-01T12:00:00Z"}}]
+        """
+
+    /// The Overview's recent Macs are marked, aged and ordered as the Devices list judges them.
+    func testTheOverviewMarksStaleAsDevicesDoes() async throws {
+        let profile = "fleetoverviewstale"
+        let write = try makeWorkspace(profile, computers: nil)
+        // Rack has no check-in date, only jamf-cli's day count.
+        try write(String(oldCollectMacs.dropLast()) + """
+            ,{"id":"3","general":{"name":"Rack","serialNumber":"C3",\
+            "reportDate":"2026-02-19T12:00:00Z"}}]
+            """, "computers", "20260301T060000")
+        try write(#"[{"name":"Rack","serial":"C3","managed":true,"days_since_contact":"40"}]"#,
+                  "device-compliance", "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        let live = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.recentActivity])
+
+        XCTAssertEqual(live.recentDevices.map(\.name), ["Lab", "Rack", "Desk"])
+        for row in live.recentDevices {
+            let device = try XCTUnwrap(store.devices.first { $0.sourceID == row.jamfID })
+            XCTAssertEqual(row.isStale, device.reasons.contains(.stale), row.name)
+            guard case .days(let days)? = device.staleAge else { return XCTFail("no age") }
+            XCTAssertEqual(row.lastSeen, L("\(days) days"), row.name)
+        }
+    }
+
+    /// Under a basis that reads inventory dates, "Checked in" is judged at the collect date, so
+    /// it counts the Macs the Devices list calls current.
+    func testTheCheckedInFactorCountsTheMacsDevicesCallsCurrent() async throws {
+        let profile = "fleetcheckedin"
+        let write = try makeWorkspace(profile, computers: nil)
+        try write(oldCollectMacs, "computers", "20260301T060000")
+        try write("""
+            [{"name":"Lab","serial":"C1","managed":true,"days_since_contact":"10"},\
+            {"name":"Desk","serial":"C2","managed":true,"days_since_contact":"90"}]
+            """, "device-compliance", "20260301T060000")
+        try write(#"[{"section":"summary","data":{"total_devices":2}}]"#,
+                  "security", "20260301T060000")
+        let root = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try Data("thresholds:\n  stale_basis: [inventory]\n".utf8)
+            .write(to: root.appendingPathComponent("config.yaml"))
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(basis: [.inventory]), demoMode: false,
+                         products: proOnly)
+        let current = store.devices.filter { !$0.reasons.contains(.stale) }.count
+        XCTAssertEqual(current, 1)
+
+        let posture = SecurityPostureService.load(profile: profile)
+        let measure = posture.scoreMeasures[SecurityScoreFactor.Kind.checkedIn.rawValue]
+        XCTAssertEqual(measure?.evaluated, 2)
+        XCTAssertEqual(measure?.passing, current, "the factor against the list")
     }
 
     /// A Mac known only by jamf-cli's day count keeps that count: it was counted at its own
