@@ -435,6 +435,7 @@ versions in this repository map to git tags.
 - With unmanaged devices left out, Trends, Overview and Present no longer fill a day's missing mobile figures from the full device list. Such a day shows no mobile figures instead of figures that count the devices you left out.
 - The Overview's AI summary of a fleet with no Macs, on a day every mobile device was left out as unmanaged, now says they were left out instead of reporting 0 mobile devices.
 - The Blueprints screen no longer freezes on a large fleet. At 10,000 Macs it could stop responding for more than 20 seconds on every visit.
+- The Extension Attributes screen loads faster on a large fleet.
 - French: the message for a report period with no collected data no longer reads as "all clear", the backup notes about a skipped or failed Jamf Pro part no longer use the English word "Diff", and a weekday schedule now says Monday to Friday.
 - A CSV folder kept as `<name>_csv.recovered-<number>` could, in rare cases, be deleted by another run without a word, with files of your own in it. A file kept as `<name>.recovered-<number>` on a network share could be overwritten by another Mac's. Neither happens now, and the number in these names is longer.
 - When a later install removes an old `JamfReports.app` beside Junco and cannot leave its link, the old app now goes back to its place, so scheduled runs that use it still start. If something else has taken the name or the move back fails, it stays in the installer's holding folder, which the installer log names.
