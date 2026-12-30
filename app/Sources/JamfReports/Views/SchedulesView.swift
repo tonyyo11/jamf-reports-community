@@ -27,6 +27,9 @@ struct SchedulesView: View {
     @State private var now = Date()
     // Empty until checked, so the note never promises a Run now the guard would refuse.
     @State private var runNowWorks: Set<Schedule.ID> = []
+    /// What a wrapped cadence adds to its row. The table is sized from its rows, and
+    /// `scheduleRowHeight` is a row whose cadence is one line.
+    @State private var wrappedCadence: [Schedule.ID: CGFloat] = [:]
     private let countdownTick = Timer.publish(every: 60, on: .main, in: .common).autoconnect()
 
     // Shared with AutomationView: flipping this on re-routes (via AutomationTab)
@@ -560,6 +563,9 @@ struct SchedulesView: View {
         // Headers keep room for the sort chevron beside their title.
         let nextRun = Self.nextRunWidth()
         let outputs = Self.outputsWidth()
+        let wrapped = filteredSchedules.reduce(0) { $0 + (wrappedCadence[$1.id] ?? 0) }
+        let rowHeight = PageTableMetrics.scheduleRowHeight
+            + wrapped / CGFloat(max(filteredSchedules.count, 1))
         return Card(padding: 0) {
             Table(sortedSchedules, sortOrder: sort) {
                 TableColumn("") { s in
@@ -578,11 +584,17 @@ struct SchedulesView: View {
                     VStack(alignment: .leading, spacing: 1) {
                         Text(s.name).font(.callout.weight(.semibold))
                         // The cadence alone: the mode is the pill beside it, the rest is in
-                        // the help. Cut in the middle so the time of day stays in view.
+                        // the help. Two lines, since the sentence is wider than the column at
+                        // the minimum width; past that, cut in the middle to keep the time.
                         Text(ScheduleCadenceText.shown(s.schedule))
                             .font(.caption)
                             .foregroundStyle(Theme.Text.secondary)
+                            .lineLimit(2)
                             .truncationMode(.middle)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .onGeometryChange(for: CGFloat.self, of: { $0.size.height }) {
+                                wrappedCadence[s.id] = max(0, $0 - Self.cadenceLineHeight)
+                            }
                         if s.needsMigrationNudge {
                             HStack(spacing: 4) {
                                 Image(systemName: "info.circle")
@@ -666,7 +678,7 @@ struct SchedulesView: View {
                 .width(28)
             }
             .pageTableHeight(
-                rows: filteredSchedules.count, rowHeight: PageTableMetrics.scheduleRowHeight,
+                rows: filteredSchedules.count, rowHeight: rowHeight,
                 columns: Self.columnIdeals())
             .scrollContentBackground(.hidden)
         }
@@ -846,6 +858,9 @@ struct SchedulesView: View {
         profile.foregroundColor = Theme.Colors.goldBright
         return line + profile
     }
+
+    /// One line of the cadence's caption text.
+    static let cadenceLineHeight: CGFloat = 13
 
     /// The two columns that gave up width to the run dates: long names cut with a tooltip.
     static let scheduleColumn: CGFloat = 136
