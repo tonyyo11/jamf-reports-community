@@ -74,6 +74,43 @@ final class AccountNameReducerTableTests: XCTestCase {
         }
     }
 
+    /// The flat rows collected before the list had sections hold the phone number at the top.
+    func testAFlatMobileRowLosesThePhoneNumberAndNothingElse() throws {
+        func rows(_ data: Data) throws -> [NSDictionary] {
+            try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [NSDictionary])
+        }
+        let flat = try Data(contentsOf: TestFixtures.dir(
+            "jamf-cli-data/mobile-devices-list/mobile-devices-list.json"))
+        let reducer = try XCTUnwrap(
+            ReportEngine.accountNameReducer(forKind: MobileFleetService.deviceKind))
+        let reduced = try rows(try XCTUnwrap(reducer.reduce(flat)))
+        XCTAssertEqual(reduced.count, 105)
+        XCTAssertEqual(Set(reduced.flatMap { $0.allKeys.compactMap { $0 as? String } }), [
+            "id", "name", "model", "modelIdentifier", "serialNumber", "udid", "wifiMacAddress",
+            "username", "type", "softwareUpdateDeviceId", "managementId",
+        ])
+        XCTAssertEqual(reduced, try rows(flat).map { row in
+            let kept = NSMutableDictionary(dictionary: row)
+            kept.removeObject(forKey: "phoneNumber")
+            return kept
+        })
+    }
+
+    /// Older computer rows nest the user under `location`; the Devices list reads four keys there.
+    func testAComputerRowsLocationKeepsWhatTheDevicesListReads() throws {
+        let row = #"""
+            [{"id":"1","location":{"username":"u","emailAddress":"e","department":"d",
+              "building":"b","realName":"n","position":"p","room":"r","phoneNumber":"t"}}]
+            """#
+        let reducer = try XCTUnwrap(ReportEngine.accountNameReducer(forKind: "computers"))
+        let reduced = try XCTUnwrap(reducer.reduce(Data(row.utf8)))
+        let rows = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: reduced) as? [[String: Any]])
+        XCTAssertEqual(rows.first?["location"] as? [String: String], [
+            "username": "u", "emailAddress": "e", "department": "d", "building": "b",
+        ])
+    }
+
     func testReducingAReducedFileGivesTheSameBytes() throws {
         for input in try inputs() {
             let reducer = try XCTUnwrap(ReportEngine.accountNameReducer(forKind: input.kind))

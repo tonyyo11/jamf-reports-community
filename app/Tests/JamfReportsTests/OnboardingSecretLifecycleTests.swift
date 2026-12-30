@@ -148,6 +148,181 @@ final class OnboardingSecretLifecycleTests: XCTestCase {
             own.protectConnectionError, unsignedStubRefusal, "its own is set up again")
     }
 
+    private func workspace(_ name: String, _ config: String) throws {
+        let folder = scratch.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try config.write(
+            to: folder.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+    }
+
+    /// A login another workspace uses is left alone, unless this workspace uses it too.
+    func test_aLoginAnotherWorkspaceUsesNeverReachesTheBinary() async throws {
+        setenv("JRC_TEST_WORKSPACES_ROOT", scratch.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let login = OnboardingFlow.NamedLogin.taken(spelled: "prot-lifecycle", product: .protect)
+        func connect() async throws -> OnboardingFlow {
+            let flow = makeFlow(binary: try stub(), login: login)
+            fillProtect(flow)
+            flow.profileName = "mine"
+            await flow.registerProtectProfile()
+            return flow
+        }
+        try workspace("mine", "profiles:\n  jamf_pro: mine\n")
+        try workspace("theirs", "profiles:\n  jamf_pro: theirs\n  protect: prot-lifecycle\n")
+        let refused = try await connect()
+        XCTAssertTrue(
+            refused.protectConnectionError?.contains("theirs") == true,
+            refused.protectConnectionError ?? "nil")
+        XCTAssertEqual(refused.protectClientSecret, Data("protect-secret".utf8))
+
+        try workspace(
+            "mine", "profiles:\n  jamf_pro: mine\n  protect: prot-lifecycle\n")
+        let shared = try await connect()
+        XCTAssertEqual(shared.protectConnectionError, unsignedStubRefusal, "this one uses it too")
+
+        try workspace("mine", "profiles:\n  jamf_pro: mine\n")
+        try workspace("theirs", "profiles:\n  jamf_pro: theirs\n")
+        try workspace("prot-lifecycle", "profiles:\n  protect: prot-lifecycle\n")
+        let named = try await connect()
+        XCTAssertTrue(
+            named.protectConnectionError?.contains("prot-lifecycle") == true,
+            named.protectConnectionError ?? "nil")
+        XCTAssertEqual(calls(), 0)
+    }
+
+    private func connectProtect(
+        _ login: OnboardingFlow.NamedLogin = .taken(spelled: "prot-lifecycle", product: .protect)
+    ) async throws -> String? {
+        let flow = makeFlow(binary: try stub(), login: login)
+        fillProtect(flow)
+        flow.profileName = "mine"
+        await flow.registerProtectProfile()
+        return flow.protectConnectionError
+    }
+
+    /// The other workspace counts whether or not this Mac's jamf-cli has the login yet, and a
+    /// workspace that names the login itself can set it up.
+    func test_aLoginThisMacDoesNotHaveYetIsComparedToo() async throws {
+        setenv("JRC_TEST_WORKSPACES_ROOT", scratch.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        try workspace("mine", "profiles:\n  jamf_pro: mine\n")
+        for name in ["prot-lifecycle", "Prot-Lifecycle"] {
+            try workspace("theirs", "profiles:\n  jamf_pro: theirs\n  protect: \(name)\n")
+            let refused = try await connectProtect(.free)
+            XCTAssertTrue(refused?.contains("theirs") == true, "\(name): \(refused ?? "nil")")
+        }
+        try workspace("mine", "profiles:\n  jamf_pro: mine\n  protect: prot-lifecycle\n")
+        let own = try await connectProtect(.free)
+        XCTAssertEqual(own, unsignedStubRefusal)
+        XCTAssertEqual(calls(), 0)
+    }
+
+    /// A workspace folder that is a link, and one whose older keys name another profile.
+    func test_everyWorkspaceThatRunsIsCompared() async throws {
+        let root = scratch.appendingPathComponent("root", isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        try workspace("elsewhere", "profiles:\n  jamf_pro: linked\n  protect: prot-lifecycle\n")
+        let link = root.appendingPathComponent("linked")
+        try FileManager.default.createSymbolicLink(
+            at: link, withDestinationURL: scratch.appendingPathComponent("elsewhere"))
+        let linked = try await connectProtect()
+        XCTAssertTrue(linked?.contains("linked") == true, linked ?? "nil")
+
+        try FileManager.default.removeItem(at: link)
+        try workspace("root/renamed", """
+            jamf_cli:
+              profile: before
+            protect:
+              enabled: true
+              profile: prot-lifecycle
+
+            """)
+        let renamed = try await connectProtect()
+        XCTAssertTrue(renamed?.contains("renamed") == true, renamed ?? "nil")
+        XCTAssertEqual(calls(), 0)
+    }
+
+    /// Nothing is sent while another workspace's logins cannot be read.
+    func test_loginsThatCannotBeReadStopSetup() async throws {
+        let share = scratch.appendingPathComponent("share", isDirectory: true)
+        let root = share.appendingPathComponent("root", isDirectory: true)
+        let mode: (Int) -> [FileAttributeKey: Any] = { [.posixPermissions: $0] }
+        // Read-only, because a debug run keeps its app support folder in the root and makes it.
+        try FileManager.default.createDirectory(
+            at: share, withIntermediateDirectories: false, attributes: mode(0o500))
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        func assertStopped(_ what: String) async throws {
+            let said = try await connectProtect()
+            XCTAssertTrue(said?.contains("logins of the other workspaces") == true,
+                          "\(what): \(said ?? "nil")")
+        }
+        try await assertStopped("a chosen folder that is not there")
+        XCTAssertFalse(FileManager.default.fileExists(atPath: root.path))
+        try FileManager.default.setAttributes(mode(0o700), ofItemAtPath: share.path)
+
+        try workspace("share/root/theirs", "profiles: [\n")
+        try await assertStopped("a config.yaml that does not load")
+
+        try workspace("share/root/theirs", "profiles:\n  jamf_pro: theirs\n")
+        let free = try await connectProtect()
+        XCTAssertEqual(free, unsignedStubRefusal)
+
+        let link = root.appendingPathComponent("linked")
+        try FileManager.default.createSymbolicLink(
+            at: link, withDestinationURL: scratch.appendingPathComponent("away"))
+        try await assertStopped("a linked folder that is not there")
+        try FileManager.default.removeItem(at: link)
+
+        try FileManager.default.setAttributes(mode(0o000), ofItemAtPath: root.path)
+        defer { try? FileManager.default.setAttributes(mode(0o755), ofItemAtPath: root.path) }
+        try await assertStopped("a folder that cannot be listed")
+        XCTAssertEqual(calls(), 0)
+    }
+
+    func test_schoolSetupLeavesAnotherWorkspacesLoginAlone() async throws {
+        setenv("JRC_TEST_WORKSPACES_ROOT", scratch.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        try workspace("theirs", "profiles:\n  jamf_pro: theirs\n  protect: school-lifecycle\n")
+        for login in [
+            OnboardingFlow.NamedLogin.free, .taken(spelled: "school-lifecycle", product: .school),
+        ] {
+            let flow = makeFlow(binary: try stub(), login: login)
+            fillSchool(flow)
+            await flow.registerSchoolProfile()
+            XCTAssertTrue(
+                flow.schoolConnectionError?.contains("theirs") == true,
+                "\(login): \(flow.schoolConnectionError ?? "nil")")
+        }
+        XCTAssertEqual(calls(), 0)
+    }
+
+    /// A new workspace takes its name's login; an existing one updates its own.
+    func test_aNewWorkspaceDoesNotTakeALoginAnotherWorkspaceUses() async throws {
+        setenv("JRC_TEST_WORKSPACES_ROOT", scratch.path, 1)
+        defer { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        try workspace("theirs", "profiles:\n  jamf_pro: theirs\n  platform: acme\n")
+        // No folder yet, one this setup made, then one that was already there.
+        for (hasFolder, isNew) in [(false, true), (true, true), (true, false)] {
+            if hasFolder { try workspace("acme", "profiles:\n  jamf_pro: acme\n") }
+            let flow = makeFlow(binary: try stub(), login: .taken(spelled: "acme", product: .pro))
+            flow.profileName = "acme"
+            flow.jamfURL = "https://acme.jamfcloud.com"
+            if hasFolder, isNew { flow.configsWritten = ["acme"] }
+            do {
+                try await flow.registerJamfCLIProfile()
+                XCTFail("the stub has no signature")
+            } catch {
+                XCTAssertEqual(
+                    error.localizedDescription.contains("theirs"), isNew,
+                    error.localizedDescription)
+            }
+        }
+        XCTAssertEqual(calls(), 0)
+    }
+
     /// The two Jamf Pro setups run `config add-profile`, which writes over the login.
     func test_jamfProSetupLeavesAnotherProductsLoginAlone() async throws {
         for type in [OnboardingFlow.ProConnectionType.oauth2, .platformGateway] {

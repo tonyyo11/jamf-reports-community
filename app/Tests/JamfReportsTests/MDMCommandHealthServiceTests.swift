@@ -60,6 +60,16 @@ final class MDMCommandHealthServiceTests: XCTestCase {
         XCTAssertEqual(top.first?.name, "DeviceInformation")
     }
 
+    /// Two spellings that compare equal are one command.
+    func testTopFailedCommandsMergesSpellingsThatCompareEqual() throws {
+        let url = try write([
+            rec("1", failed: ["DeviceKey"]), rec("2", failed: ["Device\u{212A}ey"]),
+        ])
+        let top = MDMCommandHealthService.load(url: url).topFailedCommands
+        XCTAssertEqual(top.map(\.name), ["DeviceKey"])
+        XCTAssertEqual(top.map(\.count), [2])
+    }
+
     /// A kind folder replaced with a link to a folder outside the data folder is not followed.
     func testALinkedKindFolderIsNotFollowed() throws {
         let base = FileManager.default.temporaryDirectory

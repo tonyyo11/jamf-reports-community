@@ -1,4 +1,5 @@
 import Foundation
+import UniformTypeIdentifiers
 import XCTest
 @testable import JamfReports
 
@@ -82,6 +83,116 @@ final class SystemActionsDenialTests: XCTestCase {
             SystemActions.openFolder(planted)
             wait(for: [refused], timeout: 2.0)
         }
+    }
+
+    private func workspaceFolder() throws -> URL {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("jrc-open-\(UUID().uuidString)", isDirectory: true)
+        let workspace = root.appendingPathComponent("ws", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        return workspace
+    }
+
+    /// Runs `open` on `url` and waits for the message that names it.
+    private func assertRefused(_ url: URL, open: (URL) -> Void) {
+        let name = url.lastPathComponent
+        let said = expectation(forNotification: .systemActionDenied, object: nil) { note in
+            (note.userInfo?["message"] as? String)?.contains(name) == true
+        }
+        open(url)
+        wait(for: [said], timeout: 2.0)
+    }
+
+    /// Open takes a report, a CSV folder or config.yaml, and says so when it is given anything
+    /// else.
+    func testOpenTakesReportsAndConfigOnly() throws {
+        let workspace = try workspaceFolder()
+        func file(_ name: String) throws -> URL {
+            let url = workspace.appendingPathComponent(name)
+            try Data("x".utf8).write(to: url)
+            return url
+        }
+        func folder(_ name: String) throws -> URL {
+            let url = workspace.appendingPathComponent(name, isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            return url
+        }
+        func link(_ name: String, to target: URL) throws -> URL {
+            let url = workspace.appendingPathComponent(name)
+            try FileManager.default.createSymbolicLink(at: url, withDestinationURL: target)
+            return url
+        }
+        var opened: [String] = []
+        func open(_ url: URL) {
+            SystemActions.open(url, appForType: { _ in workspace }) { item, _ in
+                opened.append(item.lastPathComponent)
+            }
+        }
+
+        var package = try folder("packaged_csv")
+        var values = URLResourceValues()
+        values.isPackage = true
+        try package.setResourceValues(values)
+        let notes = try file("notes.txt")
+        let plain = try folder("plain")
+        for refused in [
+            notes, plain, package, try file("no-extension"),
+            try link("other.xlsx", to: notes), try link("other.html", to: plain),
+            try link("week_csv", to: package), workspace.appendingPathComponent("gone.xlsx"),
+        ] { assertRefused(refused, open: open) }
+        XCTAssertEqual(opened, [])
+
+        let report = try file("weekly.xlsx")
+        for url in [
+            report, try file("weekly.HTML"), try file("weekly.pdf"), try file("devices.csv"),
+            try file("config.yaml"), try folder("weekly_csv"), try link("latest.xlsx", to: report),
+        ] { open(url) }
+        open(try XCTUnwrap(URL(string: "https://example.com/report")))
+        XCTAssertEqual(opened, [
+            "weekly.xlsx", "weekly.HTML", "weekly.pdf", "devices.csv", "config.yaml",
+            "weekly_csv", "weekly.xlsx", "report",
+        ])
+    }
+
+    func testAnItemThatOnlyPointsAtAnotherIsRefused() throws {
+        let workspace = try workspaceFolder()
+        let notes = workspace.appendingPathComponent("notes.txt")
+        try Data("x".utf8).write(to: notes)
+        let pointer = try notes.bookmarkData(options: .suitableForBookmarkFile)
+        var opened: [String] = []
+        for name in ["weekly.xlsx", "config.yaml"] {
+            let url = workspace.appendingPathComponent(name)
+            try URL.writeBookmarkData(pointer, to: url)
+            assertRefused(url) {
+                SystemActions.open($0, appForType: { _ in workspace }) { item, _ in
+                    opened.append(item.lastPathComponent)
+                }
+            }
+        }
+        XCTAssertEqual(opened, [])
+    }
+
+    /// The app is the default one for the kind of file; with none, a message says so.
+    func testAReportOpensInTheDefaultAppForItsType() throws {
+        let workspace = try workspaceFolder()
+        let report = workspace.appendingPathComponent("devices.csv")
+        try Data("x".utf8).write(to: report)
+        let app = URL(fileURLWithPath: "/Applications/Example.app")
+        var opened: [URL?] = []
+        SystemActions.open(report, appForType: { $0 == .commaSeparatedText ? app : nil }) {
+            opened.append($1)
+        }
+        XCTAssertEqual(opened, [app])
+
+        assertRefused(report) {
+            SystemActions.open($0, appForType: { _ in nil }) { opened.append($1) }
+        }
+        XCTAssertEqual(opened, [app])
     }
 
     func testRefusalMessagesNameTheirCause() {

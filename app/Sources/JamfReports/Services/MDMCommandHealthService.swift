@@ -38,15 +38,15 @@ struct MDMCommandHealthService: Sendable {
             var counts: [String: Int] = [:]
             var shownToRaw: [String: String] = [:]
             for r in records {
-                for n in r.failedCommands {
+                for name in r.failedCommands {
+                    // One spelling for names that compare equal.
+                    let n = name.precomposedStringWithCanonicalMapping
                     let shown = ManagementDetail.commandValue(n)
                     if counts[shown] == nil { order.append(shown); shownToRaw[shown] = n }
                     counts[shown, default: 0] += 1
                 }
             }
-            order = order.map { shownToRaw[$0] ?? $0 }
-            counts = Dictionary(uniqueKeysWithValues: counts.map { (shownToRaw[$0.key] ?? $0.key, $0.value) })
-            return order.map { (name: $0, count: counts[$0] ?? 0) }
+            return order.map { (name: shownToRaw[$0] ?? $0, count: counts[$0] ?? 0) }
                 .enumerated()
                 .sorted { ($1.element.count, $0.offset) < ($0.element.count, $1.offset) }
                 .map(\.element)

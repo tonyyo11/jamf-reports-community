@@ -151,6 +151,15 @@ final class PickerFolderRefusalTests: XCTestCase {
         XCTAssertGreaterThan(found, 40, "the pattern still finds the lists")
     }
 
+    /// The account-name pass reads every folder a reader takes a kind it reduces from.
+    func testTheAccountNamePassReadsEverySpelling() {
+        for (kind, folders) in ReportEngine.reduceKinds {
+            let read = Self.spellings.filter { $0.current == kind }.flatMap(\.names)
+            XCTAssertGreaterThan(Set(read).count, 1, "\(kind) is not in the table")
+            XCTAssertEqual(Set(read), Set(folders), kind)
+        }
+    }
+
     private func folder(_ kind: String, _ stamp: String) throws {
         let dir = data.appendingPathComponent(kind, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)

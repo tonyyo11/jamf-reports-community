@@ -4779,6 +4779,19 @@ struct ReportEngine: Sendable {
                 return KindCollectResult(outcome: outcome, saved: false)
             }
             saved = reduced
+        } else if Self.scriptBodyKinds.contains(kind) {
+            // Whatever `keep_account_names` says: a script is not an account name.
+            guard let stripped = Self.droppingAccountNames(
+                payload, table: ["*": ["scriptContents"]]) else {
+                onLine(.init(timestamp: Date(), level: .warn,
+                    text: "[warn] \(kind): script text could not be removed from the "
+                        + "payload — snapshot not saved"))
+                stateStore?.record(
+                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                    cause: .unexpectedOutput)
+                return KindCollectResult(outcome: outcome, saved: false)
+            }
+            saved = stripped
         } else if kind == "computers" {
             guard let stripped = Self.reducingComputers(
                 payload, keepAccountNames: keepAccountNames) else {
@@ -6391,18 +6404,20 @@ struct ReportEngine: Sendable {
         "diskEncryption": ["fileVault2EnabledUserNames"],
         "remoteManagement": ["managementUsername"],
         "userAndLocation": userContactKeys,
+        // Older rows; the Devices list reads the username, email, department and building here.
+        "location": userContactKeys,
     ]
 
     /// The same for a `mobile-devices-list` row and a `pro mobile-devices get` record. `*` holds
-    /// keys removed under any parent: Shared iPad user lists, which no reader opens.
+    /// keys removed under any parent, which no reader opens: Shared iPad user lists, and the
+    /// phone number, at the top of a flat row and under `network` in one with sections.
     static let mobileAccountNameKeys: [String: Set<String>] = [
         "general": ["lastLoggedInUsernameSelfService"],
         "userAndLocation": userContactKeys,
         // `pro mobile-devices get` nests the same contact details under `location`.
         "location": userContactKeys,
-        "network": ["phoneNumber"],
         "purchasing": [allKeys],
-        "*": ["sharedUsers", "userProfiles", "residentUsers", "mdmCapableUsers"],
+        "*": ["sharedUsers", "userProfiles", "residentUsers", "mdmCapableUsers", "phoneNumber"],
     ]
 
     /// In a removal table, every key of the object: no reader opens a mobile device's
@@ -6415,6 +6430,9 @@ struct ReportEngine: Sendable {
         "device_failures": ["username"], "device_pending": ["username"],
     ]
     static let statusReportKinds: Set<String> = ["app-status", "profile-status"]
+
+    /// Kinds whose rows carry a whole script, which no reader opens.
+    static let scriptBodyKinds: Set<String> = ["scripts", "computer-extension-attributes"]
 
     /// The payload with the `table` keys removed at any depth. `null` and an empty list are
     /// valid empty answers. Nil when it does not parse or cannot be written back.

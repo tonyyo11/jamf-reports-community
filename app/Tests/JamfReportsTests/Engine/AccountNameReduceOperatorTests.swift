@@ -581,5 +581,10 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         unfinished.complete = false
         XCTAssertEqual(
             ReportEngine.trustedAccountNameRecord(shared, own: unfinished)?.complete, false)
+        // This Mac's pass ran before a removal table changed.
+        var earlier = record
+        earlier.version = ReportEngine.accountNameReducerVersion - 1
+        XCTAssertEqual(
+            ReportEngine.trustedAccountNameRecord(shared, own: earlier)?.complete, false)
     }
 }

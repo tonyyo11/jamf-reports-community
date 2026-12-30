@@ -29,6 +29,9 @@ final class ConnectionCredentialsModel {
         var register: @Sendable (JamfCLIContext, Registration) async throws -> Void
         var check: @Sendable (JamfCLIContext, String) async -> ConnectionCheck.Verdict
         var existingProfiles: @MainActor () -> [String]
+        /// Every login jamf-cli has; nil when they could not be read. Runs jamf-cli, so only a run
+        /// asks.
+        var allLogins: @Sendable () async -> [String]?
         var workspaceConflict: @MainActor (String) -> String?
         /// Creates the profile's workspace; true when it wrote a config.yaml.
         var provisionWorkspace: @MainActor (String) throws -> Bool
@@ -105,6 +108,9 @@ final class ConnectionCredentialsModel {
     private(set) var didChange = false
     private(set) var runError: String?
 
+    /// `allLogins` as the last Add environments run read it.
+    private var knownLogins: [String] = []
+
     private let deps: Dependencies
 
     init(connection: Connection, mode: Mode, dependencies: Dependencies) {
@@ -170,7 +176,8 @@ final class ConnectionCredentialsModel {
     var plan: [ConnectionEnvironments.Planned] {
         ConnectionEnvironments.plan(
             entries: entries, connection: connection,
-            existingProfiles: deps.existingProfiles(), workspaceConflict: deps.workspaceConflict,
+            existingProfiles: deps.existingProfiles() + knownLogins,
+            workspaceConflict: deps.workspaceConflict,
             canReRegister: deps.canReRegister)
     }
 
@@ -204,6 +211,16 @@ final class ConnectionCredentialsModel {
         guard let context = await deps.jamfCLI() else {
             runError = L("Could not find jamf-cli. Install it from the sidebar's setup step.")
             return
+        }
+        if mode == .addEnvironments {
+            guard let logins = await deps.allLogins() else {
+                runError = L("""
+                    The list of jamf-cli logins could not be read, so nothing was sent. \
+                    Check that jamf-cli works, then try again.
+                    """)
+                return
+            }
+            knownLogins = logins
         }
         // Moved, not copied: the stored value is empty from here and the local copy is wiped.
         var secret = clientSecret

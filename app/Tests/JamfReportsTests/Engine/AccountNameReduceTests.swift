@@ -121,6 +121,119 @@ final class AccountNameReduceTests: XCTestCase {
         }
     }
 
+    /// Counts outside the accepted range read as the nearest one in it.
+    func testARecordWithCountsOutOfRangeReads() throws {
+        let state = dataDir.appendingPathComponent("state", isDirectory: true)
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        let json = """
+            {"version":1,"startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:00:00Z",
+             "complete":false,"checked":0,"reduced":0,"left":0,
+             "skipped":{"permanent":0,"unreadable":\(Int.max),"writeFailed":\(Int.max),
+                        "placeholder":1,"folderFailed":1}}
+            """
+        try Data(json.utf8).write(
+            to: state.appendingPathComponent(ReportEngine.accountNamesResultFile))
+        let record = try XCTUnwrap(ReportEngine.accountNameReduceRecord(dataDir: dataDir))
+        XCTAssertEqual(record.retries, .max)
+        XCTAssertTrue(record.saysWhatIsLeft)
+        var negative = record
+        negative.skipped = .init()
+        negative.skipped.unreadable = -5
+        negative.skipped.placeholder = 1
+        XCTAssertEqual(negative.retries, 1)
+    }
+
+    // MARK: - Files older releases saved
+
+    /// Every older folder name a reader takes a kind from, with a row of that kind.
+    private static let olderFolders: [(folder: String, row: String, stays: String)] = [
+        ("computers-list", names, "2022-06-01"), ("computers_list", names, "2022-06-01"),
+        ("mobile_devices_list", mobileNames, "U-1"),
+        ("mobile_device_inventory_details", mobileNames, "U-1"),
+        ("profile_status", #"[{"device_failures":[{"name":"Mac-A","username":"P Name"}]}]"#,
+         "Mac-A"),
+        ("app_status", #"[{"device_pending":[{"name":"Mac-A","username":"P Name"}]}]"#, "Mac-A"),
+        ("device-enrollments", enrollment, #""tokenExpirationDate":"2027-01-01""#),
+        ("classic-device-enrollments", enrollment, #""tokenExpirationDate":"2027-01-01""#),
+    ]
+    private static let enrollment = #"""
+        [{"id":"1","name":"ADE","serverName":"Server","tokenExpirationDate":"2027-01-01",
+          "adminId":"P Name","orgEmail":"P Name","orgPhone":"P Name"}]
+        """#
+
+    func testEveryOlderFolderNameIsReducedInTheDataFolderAndTheArchive() throws {
+        for (folder, row, stays) in Self.olderFolders {
+            let archive = workspace.appendingPathComponent("_archive/jamf-cli-data")
+            let files = try [
+                snapshot(folder, "2026-01-01T000000", row),
+                snapshot(folder, "2025-01-01T000000", row, under: archive),
+            ]
+            let record = try XCTUnwrap(try reduce(), folder)
+            XCTAssertTrue(record.complete, folder)
+            XCTAssertEqual(record.reduced, 2, folder)
+            for file in files {
+                let left = try text(file)
+                for gone in ["Placeholder Name", "P Name", "Example Vendor"] {
+                    XCTAssertFalse(left.contains(gone), "\(folder): \(gone)")
+                }
+                XCTAssertTrue(left.contains(stays), "\(folder): \(stays)")
+            }
+        }
+    }
+
+    /// A pass of an earlier version is done again, over the files on its checked list too. The
+    /// literal 1 is a pre-release build's.
+    func testACompletePassOfAnEarlierVersionIsDoneAgain() throws {
+        let file = try snapshot(
+            MobileFleetService.deviceKind, "2026-01-01T000000",
+            #"[{"id":"7","name":"iPad","phoneNumber":"555-0100"}]"#)
+        let fixed = Date(timeIntervalSince1970: 1_700_000_000)
+        try FileManager.default.setAttributes([.modificationDate: fixed], ofItemAtPath: file.path)
+        let state = dataDir.appendingPathComponent("state")
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        let size = try Data(contentsOf: file).count
+        let key = "\(MobileFleetService.deviceKind)/\(file.lastPathComponent)"
+        try Data((#"{"version":1,"files":{"\#(key)":{"size":\#(size),"#
+            + #""mtime":"2023-11-14T22:13:20Z"}}}"#).utf8).write(
+            to: state.appendingPathComponent(ReportEngine.accountNamesCheckedFile))
+        try Data((#"{"version":1,"startedAt":"2026-01-01T00:00:00Z","complete":true,"#
+            + #""completedAt":"2026-01-01T00:00:00Z","checked":1,"reduced":1,"left":0,"#
+            + #""skipped":{"permanent":0,"unreadable":0,"writeFailed":0,"placeholder":0,"#
+            + #""folderFailed":0}}"#).utf8).write(
+            to: state.appendingPathComponent(ReportEngine.accountNamesResultFile))
+        XCTAssertEqual(ReportEngine.accountNameReduceRecord(dataDir: dataDir)?.complete, false)
+
+        XCTAssertEqual(try reduce()?.reduced, 1)
+        XCTAssertFalse(try text(file).contains("phoneNumber"))
+        let record = try XCTUnwrap(ReportEngine.accountNameReduceRecord(dataDir: dataDir))
+        XCTAssertTrue(record.complete)
+        XCTAssertEqual(record.version, ReportEngine.accountNameReducerVersion)
+        XCTAssertGreaterThan(record.version, 1)
+    }
+
+    /// A plain file at an older name is counted as skipped and the pass finishes; one at a
+    /// current name keeps it unfinished.
+    func testAStrayPlainFileAtAnOlderNameLetsThePassFinish() throws {
+        let stray = dataDir.appendingPathComponent("computers-list")
+        try Data("x".utf8).write(to: stray)
+        let done = try XCTUnwrap(try reduce())
+        XCTAssertTrue(done.complete)
+        XCTAssertEqual(done.skipped.permanent, 1)
+        XCTAssertEqual(try text(stray), "x")
+
+        try FileManager.default.moveItem(
+            at: stray, to: dataDir.appendingPathComponent("computers"))
+        XCTAssertEqual(try reduce()?.complete, false, "a current name")
+    }
+
+    func testALinkAtAnOlderNameKeepsThePassUnfinished() throws {
+        let outside = root.appendingPathComponent("outside", isDirectory: true)
+        try FileManager.default.createDirectory(at: outside, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: dataDir.appendingPathComponent("computers-list"), withDestinationURL: outside)
+        XCTAssertEqual(try reduce()?.complete, false)
+    }
+
     /// Newest first: a pass stopped after one file has reduced the newest.
     func testA1TheNewestFileIsReducedFirst() throws {
         let older = try snapshot("computers", "2026-01-01T000000", Self.names)
@@ -134,12 +247,14 @@ final class AccountNameReduceTests: XCTestCase {
 
     func testA2AKeptValueChangesNoByte() throws {
         let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let older = try snapshot("computers-list", "2026-01-01T000000", Self.names)
         for keep in ["true", "\"true\"", "yes", "1", "[true]"] {
             try config("jamf_cli:\n  profile: \"\(profile)\"\n  keep_account_names: \(keep)\n")
             for mode in [ReportEngine.AccountNameReduceMode.automatic, .operator] {
                 XCTAssertNil(try reduce(mode: mode), keep)
             }
             XCTAssertEqual(try text(file), Self.names, keep)
+            XCTAssertEqual(try text(older), Self.names, keep)
             XCTAssertEqual(stateFiles, [], keep)
         }
     }

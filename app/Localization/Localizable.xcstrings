@@ -52375,6 +52375,46 @@
         }
       }
     },
+    "Can't open \"%@\" — it is not a report or config.yaml, or it is no longer there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ kann nicht geöffnet werden – es ist weder ein Bericht noch config.yaml, oder es ist nicht mehr vorhanden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede abrir «%@»: no es un informe ni config.yaml, o ya no existe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir « %@ » : ce n’est ni un rapport ni config.yaml, ou l’élément n’existe plus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile aprire “%@”: non è un report né config.yaml, oppure non esiste più."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”を開けません。レポートでもconfig.yamlでもないか、すでに存在しません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível abrir “%@”: não é um relatório nem o config.yaml, ou não existe mais."
+          }
+        }
+      }
+    },
     "Can't open \"%@\" — it's outside the app's allowed folders (%@, LaunchAgents, Logs)." : {
       "localizations" : {
         "de" : {
@@ -52451,6 +52491,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não é possível abrir “%@”: a pasta ainda não existe."
+          }
+        }
+      }
+    },
+    "Can't open \"%@\" — this Mac has no app for that kind of file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ kann nicht geöffnet werden – auf diesem Mac gibt es keine App für diese Art von Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede abrir «%@»: este Mac no tiene ninguna app para ese tipo de archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir « %@ » : ce Mac n’a aucune app pour ce type de fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile aprire “%@”: questo Mac non ha un’app per quel tipo di file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”を開けません。このMacには、その種類のファイルを開くアプリがありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível abrir “%@”: este Mac não tem um app para esse tipo de arquivo."
           }
         }
       }
@@ -88314,46 +88394,6 @@
         }
       }
     },
-    "Generate a redacted zip of recent logs, summaries, config, and versions to share when reporting issues. Credentials are always redacted; hostnames, serials, emails, and device names are replaced with stable hash placeholders by default." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Erstellt ein geschwärztes ZIP mit aktuellen Protokollen, Zusammenfassungen, Konfiguration und Versionen, das Sie beim Melden von Problemen teilen können. Anmeldedaten werden immer geschwärzt; Hostnamen, Seriennummern, E-Mail-Adressen und Gerätenamen werden standardmäßig durch stabile Hash-Platzhalter ersetzt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genera un zip depurado con registros recientes, resúmenes, configuración y versiones para compartir al notificar incidencias. Las credenciales siempre se ocultan; de forma predeterminada, los nombres de host, números de serie, correos electrónicos y nombres de dispositivo se sustituyen por marcadores hash estables."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Génère un zip expurgé des journaux récents, résumés, configuration et versions à partager lors du signalement d’un problème. Les identifiants sont toujours expurgés ; les noms d’hôte, numéros de série, e-mails et noms d’appareils sont remplacés par défaut par des marqueurs hachés stables."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Genera uno zip oscurato con log recenti, riepiloghi, configurazione e versioni da condividere quando si segnalano problemi. Le credenziali vengono sempre oscurate; per impostazione predefinita nomi host, numeri di serie, e-mail e nomi dei dispositivi sono sostituiti da segnaposto hash stabili."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "最近のログ、サマリー、設定、バージョンをマスク済みのzipとして生成し、問題報告の際に共有できます。資格情報は常にマスクされ、ホスト名、シリアル番号、メールアドレス、デバイス名はデフォルトで固定のハッシュのプレースホルダに置き換えられます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Gere um zip com redação de logs recentes, resumos, configuração e versões para compartilhar ao relatar problemas. As credenciais sempre são ocultadas; nomes de host, números de série, e-mails e nomes de dispositivos são substituídos por marcadores de hash estáveis por padrão."
-          }
-        }
-      }
-    },
     "Generate a report" : {
       "localizations" : {
         "de" : {
@@ -88390,6 +88430,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gerar um relatório"
+          }
+        }
+      }
+    },
+    "Generate a zip of recent logs, summaries, config, and versions to share when reporting issues. Credentials, hostnames, serials, emails, and device names that the app recognizes are replaced with placeholders." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Erstellt ein ZIP mit aktuellen Protokollen, Zusammenfassungen, Konfiguration und Versionen, das Sie beim Melden von Problemen teilen können. Anmeldedaten, Hostnamen, Seriennummern, E-Mail-Adressen und Gerätenamen, die die App erkennt, werden durch Platzhalter ersetzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genera un zip con registros recientes, resúmenes, configuración y versiones para compartir al notificar incidencias. Las credenciales, los nombres de host, los números de serie, los correos electrónicos y los nombres de dispositivo que la app reconoce se sustituyen por marcadores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Génère un zip des journaux récents, résumés, configuration et versions à partager lors du signalement d’un problème. Les identifiants, noms d’hôte, numéros de série, e-mails et noms d’appareils que l’app reconnaît sont remplacés par des marqueurs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Genera uno zip con log recenti, riepiloghi, configurazione e versioni da condividere quando si segnalano problemi. Le credenziali, i nomi host, i numeri di serie, le e-mail e i nomi dei dispositivi che l’app riconosce sono sostituiti da segnaposto."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "最近のログ、サマリー、設定、バージョンのzipを生成し、問題報告の際に共有できます。アプリが認識した資格情報、ホスト名、シリアル番号、メールアドレス、デバイス名は、プレースホルダに置き換えられます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gere um zip de logs recentes, resumos, configuração e versões para compartilhar ao relatar problemas. As credenciais, os nomes de host, os números de série, os e-mails e os nomes de dispositivos que o app reconhece são substituídos por marcadores."
           }
         }
       }
@@ -167969,6 +168049,46 @@
         }
       }
     },
+    "The %@ workspace already uses the jamf-cli login %@, and connecting here could replace it. Use another name." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich %1$@ verwendet bereits das jamf-cli-Login %2$@, und das Verbinden an dieser Stelle könnte es ersetzen. Verwenden Sie einen anderen Namen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El espacio de trabajo %1$@ ya usa el inicio de sesión %2$@ de jamf-cli, y conectar aquí podría sustituirlo. Use otro nombre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail %1$@ utilise déjà la connexion %2$@ de jamf-cli, et connecter ici pourrait la remplacer. Utilisez un autre nom."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro %1$@ usa già il login %2$@ di jamf-cli e il collegamento da qui potrebbe sostituirlo. Usare un altro nome."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペース%1$@がすでにjamf-cliのログイン%2$@を使用しており、ここで接続すると置き換えられる可能性があります。別の名前を使ってください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho %1$@ já usa o login %2$@ do jamf-cli, e conectar aqui poderia substituí-lo. Use outro nome."
+          }
+        }
+      }
+    },
     "The %lld Mac judged is not behind a fix for an actively exploited vulnerability." : {
       "localizations" : {
         "de" : {
@@ -172903,6 +173023,46 @@
         }
       }
     },
+    "The list of jamf-cli logins could not be read, so nothing was sent. Check that jamf-cli works, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der jamf-cli-Logins konnte nicht gelesen werden, daher wurde nichts gesendet. Prüfen Sie, ob jamf-cli funktioniert, und versuchen Sie es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la lista de inicios de sesión de jamf-cli, así que no se envió nada. Compruebe que jamf-cli funciona e inténtelo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des connexions de jamf-cli n’a pas pu être lue, rien n’a donc été envoyé. Vérifiez que jamf-cli fonctionne, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’elenco dei login di jamf-cli, quindi non è stato inviato nulla. Verificare che jamf-cli funzioni, poi riprovare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cliのログインの一覧を読み込めなかったため、何も送信されませんでした。jamf-cliが動作することを確認してから、もう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de logins do jamf-cli, portanto nada foi enviado. Verifique se o jamf-cli funciona e tente novamente."
+          }
+        }
+      }
+    },
     "The login keychain is locked" : {
       "localizations" : {
         "de" : {
@@ -172939,6 +173099,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O chaveiro de login está bloqueado"
+          }
+        }
+      }
+    },
+    "The logins of the other workspaces could not be read, so nothing was sent. Check that the workspaces folder is connected and every config.yaml loads, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Logins der anderen Arbeitsbereiche konnten nicht gelesen werden, daher wurde nichts gesendet. Prüfen Sie, ob der Ordner mit den Arbeitsbereichen verbunden ist und jede config.yaml geladen werden kann, und versuchen Sie es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer los inicios de sesión de los demás espacios de trabajo, así que no se envió nada. Compruebe que la carpeta de los espacios de trabajo está conectada y que cada config.yaml se carga, e inténtelo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les connexions des autres espaces de travail n’ont pas pu être lues, rien n’a donc été envoyé. Vérifiez que le dossier des espaces de travail est connecté et que chaque config.yaml se charge, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i login degli altri spazi di lavoro, quindi non è stato inviato nulla. Verificare che la cartella degli spazi di lavoro sia connessa e che ogni config.yaml si carichi, poi riprovare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのワークスペースのログインを読み込めなかったため、何も送信されませんでした。ワークスペースのフォルダが接続されていて、すべてのconfig.yamlを読み込めることを確認してから、もう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os logins dos outros espaços de trabalho, portanto nada foi enviado. Verifique se a pasta dos espaços de trabalho está conectada e se cada config.yaml é carregado, e tente novamente."
           }
         }
       }
@@ -175873,6 +176073,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O acesso à pasta dos espaços de trabalho passa por um link que está em um armazenamento compartilhado ou leva a ele e que alguém da equipe poderia redirecionar; em Ajustes > Espaço de trabalho, indique a pasta para a qual ele leva"
+          }
+        }
+      }
+    },
+    "The zip can still name sheets, extension attributes, agents, baselines, schedules, Macs, internal hosts, files, and folders, and it holds fleet figures. Read it before you post it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das ZIP kann weiterhin Namen von Tabellenblättern, Erweiterungsattributen, Agenten, Baselines, Zeitplänen, Macs, internen Hosts, Dateien und Ordnern enthalten, und es enthält Zahlen zur Flotte. Lesen Sie es, bevor Sie es veröffentlichen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El zip todavía puede contener nombres de hojas, atributos de extensión, agentes, líneas base, programaciones, ordenadores Mac, hosts internos, archivos y carpetas, y contiene cifras de la flota. Léalo antes de publicarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le zip peut encore contenir des noms de feuilles, d’attributs d’extension, d’agents, de référentiels, de planifications, de Mac, d’hôtes internes, de fichiers et de dossiers, et il contient des chiffres du parc. Lisez-le avant de le publier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo zip può ancora contenere nomi di fogli, attributi di estensione, agenti, baseline, pianificazioni, Mac, host interni, file e cartelle, e contiene dati numerici del parco dispositivi. Leggerlo prima di pubblicarlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "zipには、シート、拡張属性、エージェント、ベースライン、スケジュール、Mac、内部ホスト、ファイル、フォルダの名前がまだ含まれている場合があり、フリートの数値も含まれます。投稿する前に内容を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O zip ainda pode conter nomes de planilhas, atributos de extensão, agentes, linhas de base, agendamentos, Macs, hosts internos, arquivos e pastas, e contém números da frota. Leia-o antes de publicá-lo."
           }
         }
       }
