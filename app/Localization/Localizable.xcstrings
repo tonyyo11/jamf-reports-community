@@ -52295,6 +52295,46 @@
         }
       }
     },
+    "Can't open \"%@\" — it is not a report or config.yaml, or it is no longer there." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ kann nicht geöffnet werden – es ist weder ein Bericht noch config.yaml, oder es ist nicht mehr vorhanden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede abrir «%@»: no es un informe ni config.yaml, o ya no existe."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir « %@ » : ce n’est ni un rapport ni config.yaml, ou l’élément n’existe plus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile aprire “%@”: non è un report né config.yaml, oppure non esiste più."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”を開けません。レポートでもconfig.yamlでもないか、すでに存在しません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível abrir “%@”: não é um relatório nem o config.yaml, ou não existe mais."
+          }
+        }
+      }
+    },
     "Can't open \"%@\" — it's outside the app's allowed folders (%@, LaunchAgents, Logs)." : {
       "localizations" : {
         "de" : {
@@ -52371,6 +52411,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não é possível abrir “%@”: a pasta ainda não existe."
+          }
+        }
+      }
+    },
+    "Can't open \"%@\" — this Mac has no app for that kind of file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ kann nicht geöffnet werden – auf diesem Mac gibt es keine App für diese Art von Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se puede abrir «%@»: este Mac no tiene ninguna app para ese tipo de archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossible d’ouvrir « %@ » : ce Mac n’a aucune app pour ce type de fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile aprire “%@”: questo Mac non ha un’app per quel tipo di file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“%@”を開けません。このMacには、その種類のファイルを開くアプリがありません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não é possível abrir “%@”: este Mac não tem um app para esse tipo de arquivo."
           }
         }
       }

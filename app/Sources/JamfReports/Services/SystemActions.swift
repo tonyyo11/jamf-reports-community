@@ -1,6 +1,7 @@
 import AppKit
 import OSLog
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// Thin wrapper around `NSWorkspace` for the "Reveal in Finder", "Open file",
 /// and "Copy to clipboard" actions wired throughout the UI.
@@ -51,6 +52,10 @@ enum SystemActions {
         case missingFolder
         /// Something is there and it is not a folder Finder would list.
         case notAFolder
+        /// Not a file or folder `isOpenable` lets through, or gone.
+        case notAReport
+        /// This Mac has no default app for that kind of file.
+        case noApp
     }
 
     /// The toast for a refused action. Pure, so tests can pin the wording.
@@ -67,6 +72,13 @@ enum SystemActions {
             return L("Can't open \"\(name)\" — the folder does not exist yet.")
         case .notAFolder:
             return L("Can't open \"\(name)\" — it is not a folder.")
+        case .notAReport:
+            return L("""
+                Can't open "\(name)" — it is not a report or config.yaml, or it is no longer \
+                there.
+                """)
+        case .noApp:
+            return L("Can't open \"\(name)\" — this Mac has no app for that kind of file.")
         }
     }
 
@@ -81,16 +93,35 @@ enum SystemActions {
         return scheme == "https" || scheme == "http"
     }
 
-    /// Open a file with the default application or a URL in the default browser.
-    /// `profile` as for `reveal`.
-    static func open(_ url: URL, profile: String? = nil) {
+    private static let openableTypes: Set<String> = ["xlsx", "html", "pdf", "csv", "yaml"]
+
+    /// Whether `open` takes `resolved`: a report file, config.yaml or a CSV folder.
+    private static func isOpenable(_ resolved: URL) -> Bool {
+        guard let kind = try? resolved.resourceValues(
+            forKeys: [.isRegularFileKey, .isPackageKey, .isAliasFileKey]), kind.isAliasFile != true
+        else { return false }
+        if kind.isRegularFile == true {
+            return openableTypes.contains(resolved.pathExtension.lowercased())
+        }
+        return kind.isPackage == false && ReportLibrary.isCSVFolder(resolved)
+    }
+
+    /// Open a report or config.yaml in the default app for its type, a CSV folder in Finder, or a
+    /// URL in the default browser.
+    /// `profile` as for `reveal`. `appForType` and `opener` are a test's, so none launches
+    /// anything; `opener` gets no app for a folder or a web address.
+    static func open(
+        _ url: URL, profile: String? = nil,
+        appForType: (UTType) -> URL? = { NSWorkspace.shared.urlForApplication(toOpen: $0) },
+        opener: (_ item: URL, _ app: URL?) -> Void = launch
+    ) {
         if isBrowserOpenable(url) {
             // Reject non-http(s) schemes disguised as URL components (javascript:, data:, file:).
             guard let host = url.host, !host.isEmpty else {
                 notifyDenied(url, verb: "open")
                 return
             }
-            NSWorkspace.shared.open(url)
+            opener(url, nil)
             return
         }
         // Never a linked workspace's logs: this opens whatever a path resolves to.
@@ -98,7 +129,28 @@ enum SystemActions {
             notifyDenied(url, verb: "open")
             return
         }
-        NSWorkspace.shared.open(resolved)
+        guard isOpenable(resolved) else {
+            notify(refusalMessage(.notAReport, url: url, verb: "open"), style: .danger)
+            return
+        }
+        guard openableTypes.contains(resolved.pathExtension.lowercased()) else {
+            opener(resolved, nil)
+            return
+        }
+        guard let app = UTType(filenameExtension: resolved.pathExtension).flatMap(appForType) else {
+            notify(refusalMessage(.noApp, url: url, verb: "open"), style: .danger)
+            return
+        }
+        opener(resolved, app)
+    }
+
+    private static func launch(_ item: URL, with app: URL?) {
+        guard let app else {
+            NSWorkspace.shared.open(item)
+            return
+        }
+        NSWorkspace.shared.open(
+            [item], withApplicationAt: app, configuration: NSWorkspace.OpenConfiguration())
     }
 
     /// Open a directory in Finder. A missing folder inside the allow-list gets
