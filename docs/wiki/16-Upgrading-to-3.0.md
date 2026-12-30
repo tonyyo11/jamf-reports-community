@@ -476,7 +476,7 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 |---|---|
 | New tabs | Patch Version History, Protect Settings, Server and Admin Health, Deployment Health, Management Settings and Action Logs, where their data has been collected. Action Logs is off until you turn it on. Tabs that come after a new one, the custom attribute and Charts tabs included, sit further right. |
 | Check-in Health | **Checked In** now counts only the Macs in contact within the overdue days. A new "Not counted" row follows "Overdue" when there is one. |
-| Sheet subtitles | **Check-in Health**, **Mobile Inventory**, **Mobile Fleet Summary**, **Management Health** and the Jamf School **Stale Devices** tab name the day their ages are counted to, as `Ages counted to <day>` when the collect date is known; the two mobile sheets print the mobile data's day. When `thresholds.stale_basis` counts inventory or contact, **Active Devices**, **Compliance Posture**, **Patch Summary Dashboard**, **Executive Summary** and **Device Compliance** do too; on the default basis (check-in alone) those five name no day. When the collect date is unknown, the subtitle includes `Ages: collect date unknown, counted to the report's date`; the HTML report says "Collect date unknown, ages counted to the report's date." No row or column moved. |
+| Sheet subtitles | **Check-in Health**, **Mobile Inventory**, **Mobile Fleet Summary**, **Management Health** and the Jamf School **Stale Devices** tab name the day their ages are counted to, as `Ages counted to <day>` when the collect date is known; the two mobile sheets print the mobile data's day. When `thresholds.stale_basis` counts inventory or contact, **Active Devices**, **Compliance Posture**, **Patch Summary Dashboard**, **Executive Summary** and **Device Compliance** do too; on the default basis (check-in alone) those five name no day. They also name none when there is no `computers` data to read, since their counts then use check-in alone. **Mobile Fleet Summary** names none when it lists profiles and the data holds no mobile device, and **Management Health** none when it holds only the enrollment safety net. When the collect date is unknown, the subtitle includes `Ages: collect date unknown, counted to the report's date`; the HTML report says "Collect date unknown, ages counted to the report's date." No row or column moved. |
 | Devices CSV export | Replaces the Computers export. It writes every column that applies to your devices, not only those the table has room for. It has no Email column and ends lines with CRLF. |
 | Jamf School workbook | A new **User Groups** tab after Users. Later tabs move one place right. |
 | Jamf School **Device Health** tab | Also written when a per-device scan is all there is to show. 2.12 reported nothing cached. |
@@ -1047,11 +1047,12 @@ newer of the two files that list the Macs (for mobile devices and Jamf School, t
 date), never later than the time the report or screen is made. The stale and active counts in the
 workbook and the daily summary, and the Checked in share on Security Posture and Scoring, count
 inventory and contact the same way, but take days since check-in from the device compliance
-report, as of that report's date. The HTML report's stale count (At a glance, Needs attention and
-the Devices heading) and its security score come from the newest daily summary, so the stale count
-can differ from the follow-up list below it. When either Mac file has no usable date, ages count
-to the time the report or screen is made. MDM profile and identity certificate expiry on Macs are
-judged against today.
+report, as of that report's date. The HTML report's At a glance stale count and its security score
+come from the newest daily summary. Needs attention and the Devices heading show that stale count
+too, and count the Macs in the `computers` data instead when the summary gives none. The summary's
+count can differ from the follow-up list below it. When either file that supplied Macs has no
+usable date, ages count to the time the report or screen is made. MDM profile and identity
+certificate expiry on Macs are judged against today.
 
 **A report describes the collect day:** days since check-in, inventory or contact are counted to
 the day the data was collected, and the HTML follow-up list and the sheets that count to it print
@@ -1177,3 +1178,14 @@ suggest.
 - If Macs in different time zones share a workspace, a report made in another time zone than the
   one that collected the data can show some Jamf Pro ages a day too low or too high (two at most),
   because the data files' names carry no time zone.
+- If another Mac saves a new mobile device list to a shared workspace while a workbook is being
+  made, the Mobile Inventory sheet can show inventory ages too low and miss stale devices, by up
+  to the number of days between the two lists. Make the workbook again.
+- After `thresholds.stale_basis` is changed, a past day in Historical Trends can count as active a
+  Mac whose dates were later than the time that day was saved. Stale counts do not change.
+- If a list in config.yaml is empty and the name of the list below it has no colon, the app reads
+  the lower entries as part of the empty list, and reports stop. This can happen after Replace, or
+  after you delete the last entry. The Config screen shows the problem. To fix it, add an entry to
+  the empty list on that screen, then save, or use Replace on that list if it is offered.
+- After a confirmed Replace or Keep, text the app could not read is kept only in the copy, and web
+  addresses in that text are left out of the copy, sometimes without the screen saying so.

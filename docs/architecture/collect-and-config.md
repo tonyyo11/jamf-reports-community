@@ -273,9 +273,10 @@ and records the day as `staleSource.measuredAt`. A recount applies the 0-day rul
 that names its `computers` file; an older day keeps the reading it was saved under. The stale and
 active counts in the workbook and the daily summary, and the Checked in share, count inventory and
 contact to the newer file's date but take days since check-in from the device compliance report,
-as of that report's date. The HTML report's stale count and security score come from the newest
-daily summary, while its follow-up list, contact-gap counts and management findings use the newer
-file's date.
+as of that report's date. The HTML report's At a glance stale count and security score come from
+the newest daily summary; Needs attention and the Devices heading show the same count, or the
+`computers` rule count when the summary gives none (`HtmlReport.staleFigure`). Its follow-up list,
+contact-gap counts and management findings use the newer file's date.
 
 **An unusable snapshot folder (3.0).** The shared pick (`CoreDashboard.newestSnapshot(names:dataDir:)`) lists every spelling of a kind before it picks. A folder that is a link, a plain file or cannot be listed refuses the whole kind: the report, the run log and Needs attention name it as not read (`BoundedFile.noteOtherRefusal`), and no older flat file or other spelling stands in. The exception is a stray entry at an old spelling. The current spelling is the one in `ReportEngine.knownCollectKinds` (`CoreDashboard.currentSpelling`; list order does not say which it is): a link at another spelling is passed over when the current one has a snapshot, a plain file there whenever any other spelling has one, both with their own flat files (`computers_list_<stamp>.json`) and named once in the log (`BoundedFile.noteSkippedFolder`). An old spelling that cannot be listed still refuses. The Devices list (`DeviceInventoryService.latestCachedJSON`) and the School tabs (`SchoolDashboard.loadSchoolJSON`) pick through the same function; a newest file that is a link is the pick and its read is refused. A reader that lists a kind folder itself asks `FileManager.kindFolderProblem` the same way: the extension-attribute tab, the dashboard, the device scan's earlier snapshot and Devices report such a folder as unreadable, not as a kind nobody collected.
 
@@ -332,8 +333,11 @@ file); the remaining `try?` reads are display reads (a number, a name, a toggle,
 CLI entry points make before the tick lock and the run record. The shared-config pin's
 `protect.profile` value is `profiles.protect` once the block exists, read as the decoder reads
 it (`ConfigLoader.textValue`: an unquoted number is its digits) (`SharedConfigPin.current`), so a
-peer cannot add it unseen. The School write refuses under a block
-(`ConfigService.saveBlock(profilesSlot:)`, `ConfigError.profilesBlock`, "edit profiles.<slot>");
+peer cannot add it unseen. Under a block the School write changes nothing
+(`ConfigService.saveBlock(profilesSlot:)`): it returns when `profiles.jamf_school` already names
+that profile, and otherwise throws `ConfigError.profilesBlock`, which for this slot says "Jamf
+School uses its own workspace: add one with Settings › Add connection." (for another slot: nothing
+was written here, set the login on the Environment card in Data Sources);
 the scaffold and the binding's `jamf_cli.profile` still write old keys. Since P2 the only
 read of `jamf_cli.profile` is `EnvironmentProfiles.namedOwner` (see **Workspace identity** above).
 

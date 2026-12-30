@@ -243,10 +243,11 @@ The app never runs
 Clean-up does not remove the newest scheduled backup with a complete Jamf Pro export, or the
 newest with a complete Jamf Protect export; either is kept beside the ten when it is older than
 them. A part counts as complete when it succeeded and enough files are still there: for Jamf Pro,
-at least as many in the whole backup, Jamf Protect's included, as were recorded for it, with at
-least one of them outside the Jamf Protect folder; for Jamf Protect, at least as many in its own
-folder as were recorded for that part. Clean-up counts files and does not check which ones are
-there. An empty Jamf Protect export does not count.
+at least as many files in the whole backup, Jamf Protect's included, as the backup recorded in
+all, with at least one of them outside the Jamf Protect folder and with a name that does not start
+with `_`; for Jamf Protect, at least as many exported objects in its own folder as were recorded
+for that part. Clean-up counts files and does not check which ones are there. An empty Jamf
+Protect export does not count.
 Clean-up also keeps a backup it cannot judge (one an earlier
 version made without a Jamf Protect part, or one with fewer files than it counted) while no
 complete Jamf Pro backup is newer. There are never more of those than the Mac had before the
@@ -264,12 +265,18 @@ If a backup's record file (`manifest.json`) could not be written, the Backups sc
 from another Mac, looks the same, and the files in it may be a whole backup: delete it by hand
 only after a newer backup has finished without errors and no backup is running or syncing.
 
-**Config copies.** Before a save or a scaffold drops text from config.yaml,
-the app copies it to `config.yaml.bak-<date-time>` beside it (the newest five
-are kept). The copy holds what the file holds except the webhook and timestamp
-authority addresses, and sits in the same folder, so on a synced workspace it
-syncs like config.yaml itself. Copies made before 2.10 still held the webhook
-address; from 3.0 it is removed from them in place once a day after a collect.
+**Config copies.** Before a save or a scaffold drops text from config.yaml, the app copies it to
+`config.yaml.bak-<date-time>` beside it (the newest five are kept). The copy holds what the file
+holds except web addresses (`http://` and `https://`), the webhook and timestamp authority
+addresses among them. After a restore, enter those again: look for `<removed>` and for an empty
+`notify.url` or `output.timestamp_authority`. The app's message about the copy names those two
+settings only. The copy sits in the same folder, so on a synced workspace it syncs like
+config.yaml itself. From 3.0, web addresses are also taken out of older copies in place, once a
+day after a collect.
+
+After a confirmed Replace or Keep, text the app could not read is kept only in the copy, and web
+addresses in that text are left out of the copy, sometimes without the screen saying so. Check
+older config copies before you update: the daily clean-up takes web addresses out of those too.
 
 **Keep every Mac on the same app version.** Versions before 2.7.0 order
 snapshots by modification date and prune backups without checking whose they
