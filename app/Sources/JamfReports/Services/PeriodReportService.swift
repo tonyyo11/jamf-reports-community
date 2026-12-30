@@ -21,14 +21,58 @@ enum PeriodReportService {
 
     /// Everything this profile could report on, fleet metrics first.
     static func catalog(profile: String) -> [PeriodMetric] {
+        var cache = PeriodEACache()
+        return catalog(profile: profile, summaries: nil, cache: &cache)
+    }
+
+    private static func catalog(
+        profile: String, summaries: [DailySummary]?, cache: inout PeriodEACache
+    ) -> [PeriodMetric] {
         if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) { return [] }
-        let summaries = loadSummaries(profile: profile)
+        let summaries = summaries ?? loadSummaries(profile: profile)
         let config = loadConfig(profile: profile)
         return PeriodMetricCatalog.fleetMetrics(in: summaries)
             + PeriodMetricCatalog.eaMetrics(
-                names: eaNames(profile: profile),
+                names: eaNames(profile: profile, cache: &cache),
                 customEAs: config?.customEas ?? [],
                 securityAgents: config?.securityAgents ?? [])
+    }
+
+    /// What the sheet draws for one period choice.
+    struct Reading: Sendable {
+        var catalog: [PeriodMetric] = []
+        var isProtectOnly = false
+        var attributesUnread = false
+        var syncedProvider: CloudStorage.Provider?
+        /// Reporting Macs and distinct values of each attribute offered with no configured value.
+        var cardinality: [String: (devices: Int, distinct: Int)] = [:]
+        var cache: PeriodEACache
+    }
+
+    /// Reads off the caller's actor, decoding the newest results file and the period's two ends
+    /// once each. nil when the task was cancelled.
+    nonisolated static func reading(
+        profile: String, kind: ReportPeriod.Kind, summaries: [DailySummary],
+        cache: PeriodEACache, now: Date = Date()
+    ) async -> Reading? {
+        guard !Task.isCancelled else { return nil }
+        let provider = (try? WorkspacePaths.outputDir(for: profile))
+            .flatMap { CloudStorage.syncProvider(for: $0) }
+        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
+            return Reading(isProtectOnly: true, syncedProvider: provider, cache: cache)
+        }
+        var cache = cache
+        let unread = attributesUnread(profile: profile, cache: &cache)
+        let offered = catalog(profile: profile, summaries: summaries, cache: &cache)
+        let cardinality = cardinalityBatch(
+            profile: profile, eas: offered.compactMap(\.unconfiguredEAName),
+            period: resolvedPeriod(profile: profile, kind: kind, now: now, summaries: summaries),
+            cache: &cache)
+        guard !Task.isCancelled else { return nil }
+        cache.dropUnused()
+        return Reading(
+            catalog: offered, attributesUnread: unread, syncedProvider: provider,
+            cardinality: cardinality, cache: cache)
     }
 
     /// Fleet metrics only. Extension attributes are opt-in: a value can be a
@@ -60,7 +104,8 @@ enum PeriodReportService {
         profile: String, ea: String, period: ReportPeriod? = nil
     ) -> (devices: Int, distinct: Int) {
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return (0, 0) }
-        return best(of: ea, in: boundarySnapshots(dataDir: dataDir, period: period))
+        var cache = PeriodEACache()
+        return best(of: ea, in: boundarySnapshots(dataDir: dataDir, period: period, cache: &cache))
     }
 
     /// Cardinality for several attributes at once, loading the resolved
@@ -72,21 +117,29 @@ enum PeriodReportService {
     static func cardinalityBatch(
         profile: String, eas: [String], period: ReportPeriod? = nil
     ) -> [String: (devices: Int, distinct: Int)] {
-        guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return [:] }
-        let snapshots = boundarySnapshots(dataDir: dataDir, period: period)
+        var cache = PeriodEACache()
+        return cardinalityBatch(profile: profile, eas: eas, period: period, cache: &cache)
+    }
+
+    private static func cardinalityBatch(
+        profile: String, eas: [String], period: ReportPeriod?, cache: inout PeriodEACache
+    ) -> [String: (devices: Int, distinct: Int)] {
+        guard !eas.isEmpty, let dataDir = try? WorkspacePaths.dataDir(for: profile)
+        else { return [:] }
+        let snapshots = boundarySnapshots(dataDir: dataDir, period: period, cache: &cache)
         return Dictionary(uniqueKeysWithValues: eas.map { ($0, best(of: $0, in: snapshots)) })
     }
 
     /// The period's start/end snapshots, or the newest snapshot when there is
     /// no period yet.
     private static func boundarySnapshots(
-        dataDir: URL, period: ReportPeriod?
+        dataDir: URL, period: ReportPeriod?, cache: inout PeriodEACache
     ) -> [PeriodEASnapshot] {
-        guard let period else {
-            return [PeriodEAReader.load(dataDir: dataDir, on: Date())].compactMap { $0 }
-        }
-        return [period.start.resolved, period.end.resolved].compactMap {
-            PeriodEAReader.load(dataDir: dataDir, on: $0)
+        let days = period.map { [$0.start.resolved, $0.end.resolved] } ?? [Date()]
+        return days.compactMap {
+            // A reading nobody waits for any more decodes no further file.
+            Task.isCancelled ? nil
+                : PeriodEAReader.load(dataDir: dataDir, on: $0, cache: &cache)
         }
     }
 
@@ -128,26 +181,37 @@ enum PeriodReportService {
     /// The period a picker choice resolves to, so a caller can evaluate
     /// against real boundaries before a report is actually generated.
     static func resolvedPeriod(
-        profile: String, kind: ReportPeriod.Kind, now: Date = Date()
+        profile: String, kind: ReportPeriod.Kind, now: Date = Date(),
+        summaries: [DailySummary]? = nil
     ) -> ReportPeriod? {
         if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) { return nil }
-        let dates = loadSummaries(profile: profile).compactMap { dayDate($0.date) }
+        let dates = (summaries ?? loadSummaries(profile: profile)).compactMap { dayDate($0.date) }
         return ReportPeriod.resolve(kind: kind, availableDates: dates, now: now)
+    }
+
+    /// `generate` off the caller's actor, for the sheet.
+    nonisolated static func generateOffMain(
+        profile: String, kind: ReportPeriod.Kind, metricIDs: [String],
+        summaries: [DailySummary], cache: PeriodEACache
+    ) async throws -> URL {
+        try generate(
+            profile: profile, kind: kind, metricIDs: metricIDs, summaries: summaries, cache: cache)
     }
 
     @discardableResult
     static func generate(
-        profile: String, kind: ReportPeriod.Kind, metricIDs: [String], now: Date = Date()
+        profile: String, kind: ReportPeriod.Kind, metricIDs: [String], now: Date = Date(),
+        summaries given: [DailySummary]? = nil, cache: PeriodEACache = PeriodEACache()
     ) throws -> URL {
         if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
             throw ServiceError.noJamfPro
         }
-        let summaries = loadSummaries(profile: profile)
-        let dates = summaries.compactMap { dayDate($0.date) }
-        guard let period = ReportPeriod.resolve(kind: kind, availableDates: dates, now: now) else {
-            throw ServiceError.noDataInPeriod
-        }
-        let all = catalog(profile: profile)
+        let summaries = given ?? loadSummaries(profile: profile)
+        guard let period = resolvedPeriod(
+            profile: profile, kind: kind, now: now, summaries: summaries)
+        else { throw ServiceError.noDataInPeriod }
+        var cache = cache
+        let all = catalog(profile: profile, summaries: summaries, cache: &cache)
         let wanted = metricIDs.isEmpty ? defaultSelection(from: all) : metricIDs
         let selected = all.filter { wanted.contains($0.id) }
 
@@ -157,7 +221,9 @@ enum PeriodReportService {
         if wanted.contains(where: { $0.hasPrefix("ea:") }),
            let dataDir = try? WorkspacePaths.dataDir(for: profile) {
             eaSnapshots = [period.start.resolved, period.end.resolved].compactMap { day in
-                PeriodEAReader.load(dataDir: dataDir, on: day) { unreadEADays.append($0) }
+                PeriodEAReader.load(dataDir: dataDir, on: day, cache: &cache) {
+                    unreadEADays.append($0)
+                }
             }
         }
 
@@ -196,15 +262,21 @@ enum PeriodReportService {
 
     /// The newest `ea-results` file is there and gives no reading, so no attribute is offered.
     static func attributesUnread(profile: String) -> Bool {
+        var cache = PeriodEACache()
+        return attributesUnread(profile: profile, cache: &cache)
+    }
+
+    private static func attributesUnread(profile: String, cache: inout PeriodEACache) -> Bool {
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else { return false }
         var unread = false
-        _ = PeriodEAReader.load(dataDir: dataDir, on: Date()) { _ in unread = true }
+        _ = PeriodEAReader.load(dataDir: dataDir, on: Date(), cache: &cache) { _ in unread = true }
         return unread
     }
 
-    private static func eaNames(profile: String) -> [String] {
+    private static func eaNames(profile: String, cache: inout PeriodEACache) -> [String] {
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile),
-              let snap = PeriodEAReader.load(dataDir: dataDir, on: Date()) else { return [] }
+              let snap = PeriodEAReader.load(dataDir: dataDir, on: Date(), cache: &cache)
+        else { return [] }
         return snap.valuesByEA.keys.sorted()
     }
 
@@ -212,5 +284,15 @@ enum PeriodReportService {
         let f = DateFormatter(); f.locale = Locale(identifier: "en_US_POSIX")
         f.dateFormat = "yyyy-MM-dd"; f.timeZone = .current
         return f.date(from: s)
+    }
+}
+
+extension PeriodMetric {
+    /// The attribute's name when it has no configured value: the kind the identifier warning is
+    /// about.
+    var unconfiguredEAName: String? {
+        guard case .extensionAttribute(let name, let match) = source, match == nil
+        else { return nil }
+        return name
     }
 }

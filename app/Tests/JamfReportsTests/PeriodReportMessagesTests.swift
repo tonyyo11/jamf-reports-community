@@ -25,18 +25,19 @@ final class PeriodReportMessagesTests: XCTestCase {
     }
 
     /// The note goes with its reason: a newer file that reads offers the attributes again.
-    func testTheAttributeNoteGoesWhenAttributesAreOfferedAgain() throws {
+    @MainActor
+    func testTheAttributeNoteGoesWhenAttributesAreOfferedAgain() async throws {
         let folder = try WorkspacePaths.dataDir(for: profile)
             .appendingPathComponent("ea-results", isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
         try Data(#"[{"device":"mac-0","ea_name":"Agent","value":"On"},{"dev"#.utf8)
             .write(to: folder.appendingPathComponent("ea-results_20260630T080000.json"))
-        var messages = PeriodReportMessages()
-        messages.load(profile: profile)
-        XCTAssertEqual(messages.catalogNote, PeriodReportMessages.unreadAttributesNote)
+        let state = PeriodReportSheetState()
+        await state.load(profile: profile, kind: .lastFullMonth)
+        XCTAssertEqual(state.messages.catalogNote, PeriodReportMessages.unreadAttributesNote)
         try Data(#"[{"device":"mac-0","ea_name":"Agent","value":"On"}]"#.utf8)
             .write(to: folder.appendingPathComponent("ea-results_20260701T080000.json"))
-        messages.load(profile: profile)
-        XCTAssertNil(messages.catalogNote)
+        await state.load(profile: profile, kind: .lastFullMonth)
+        XCTAssertNil(state.messages.catalogNote)
     }
 }

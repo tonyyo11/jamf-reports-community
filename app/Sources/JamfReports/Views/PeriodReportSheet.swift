@@ -7,12 +7,12 @@ import SwiftUI
 struct PeriodReportMessages: Equatable {
     var catalogNote: String?
     var error: String?
+    /// Why a Generate did not start; said as information, since nothing failed.
+    var notice: String?
 
-    mutating func startGenerate() { error = nil }
-
-    /// Set on every load, so a note goes when its reason does.
-    mutating func load(profile: String, preview: String? = nil) {
-        catalogNote = preview ?? Self.catalogNote(profile: profile)
+    mutating func startGenerate() {
+        error = nil
+        notice = nil
     }
 
     static var unreadAttributesNote: String {
@@ -20,12 +20,9 @@ struct PeriodReportMessages: Equatable {
     }
 
     /// Why the list offers less than it could, or nil.
-    static func catalogNote(profile: String) -> String? {
-        if EnvironmentProfiles.showsProtectOnlyReport(workspace: profile) {
-            return PeriodReportService.ServiceError.noJamfPro.errorDescription
-        }
-        return PeriodReportService.attributesUnread(profile: profile)
-            ? unreadAttributesNote : nil
+    static func catalogNote(protectOnly: Bool, attributesUnread: Bool) -> String? {
+        if protectOnly { return PeriodReportService.ServiceError.noJamfPro.errorDescription }
+        return attributesUnread ? unreadAttributesNote : nil
     }
 }
 
@@ -37,24 +34,7 @@ struct PeriodReportSheet: View {
     @State private var customStart = Calendar.current.date(
         byAdding: .month, value: -3, to: Date()) ?? Date()
     @State private var customEnd = Date()
-    @State private var catalog: [PeriodMetric] = []
-    @State private var selected: Set<String> = []
-    @State private var isGenerating = false
-    @State private var messages = PeriodReportMessages()
-    @State private var resultPath: String?
-
-    /// Set by a preview, which has no workspace with an unread results file.
-    var previewNote: String?
-
-    // Resolving the period and the cardinality advisory both read snapshot
-    // files from disk (and the config, for the synced-folder check). On a
-    // large EA set this is expensive enough that it must be resolved once
-    // per period-selection change — see `refreshPeriodDependentState()` —
-    // never recomputed from `body`. The resolved period itself is only an
-    // intermediate value on the way to `eaAdvisories`, so it stays a local
-    // in that function rather than another stored property nothing reads.
-    @State private var syncedProvider: CloudStorage.Provider?
-    @State private var eaAdvisories: [String: String] = [:]
+    @State var state = PeriodReportSheetState()
 
     private enum RangeChoice: String, CaseIterable, Identifiable {
         case w4 = "4 weeks", w12 = "12 weeks", w26 = "26 weeks", w52 = "52 weeks"
@@ -76,19 +56,31 @@ struct PeriodReportSheet: View {
         }
     }
 
-    private var fleetMetrics: [PeriodMetric] { catalog.filter { $0.source == .fleet } }
+    private var fleetMetrics: [PeriodMetric] { state.catalog.filter { $0.source == .fleet } }
     private var eaMetrics: [PeriodMetric] {
-        catalog.filter { if case .extensionAttribute = $0.source { return true }; return false }
+        state.catalog.filter {
+            if case .extensionAttribute = $0.source { return true }
+            return false
+        }
     }
 
-    /// Built from cached `syncedProvider` state — no disk access here, so
-    /// this stays a plain computed property safe to read from `body`.
+    /// Built from the reading's `syncedProvider` — no disk access here, so this stays a plain
+    /// computed property safe to read from `body`.
     private var eaSectionCaption: String {
         let text = L("Not included unless you choose them. Values come from your own scripts and may identify individual devices.")
-        guard let provider = syncedProvider else { return text }
+        guard let provider = state.syncedProvider else { return text }
         return L(
             "\(text) This report will be written to \(provider.localizedName), a synced folder.")
     }
+
+    /// What a new reading is for.
+    private struct LoadKey: Equatable {
+        let range: RangeChoice
+        let start: Date
+        let end: Date
+    }
+
+    private var kind: ReportPeriod.Kind { rangeChoice.kind(start: customStart, end: customEnd) }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -101,12 +93,14 @@ struct PeriodReportSheet: View {
                 .fixedSize(horizontal: false, vertical: true)
 
             periodPicker
+                .disabled(state.isGenerating)
             Divider().background(Theme.Hairline.standard)
             metricPicker
             // A list the app could not read is a warning; a failed Generate is an error.
-            messageLine(messages.catalogNote, Theme.Colors.warn)
-            messageLine(messages.error, Theme.Colors.danger)
-            if let resultPath {
+            messageLine(state.messages.catalogNote, Theme.Colors.warn)
+            messageLine(state.messages.error, Theme.Colors.danger)
+            messageLine(state.messages.notice, Theme.Colors.fgMuted)
+            if let resultPath = state.resultPath {
                 let saved = L("Saved to \(resultPath)")
                 Text(saved)
                     .font(Theme.Fonts.caption)
@@ -120,10 +114,11 @@ struct PeriodReportSheet: View {
         .padding(20)
         .frame(minWidth: 520, minHeight: 560)
         .background(Theme.Colors.winBG)
-        .onAppear(perform: loadCatalog)
-        .onChange(of: rangeChoice) { _, _ in refreshPeriodDependentState() }
-        .onChange(of: customStart) { _, _ in refreshPeriodDependentState() }
-        .onChange(of: customEnd) { _, _ in refreshPeriodDependentState() }
+        .task(id: LoadKey(range: rangeChoice, start: customStart, end: customEnd)) {
+            await state.load(profile: workspace.profile, kind: kind)
+        }
+        // A Generate still running says how it ended in a toast.
+        .onDisappear { state.isClosed = true }
     }
 
     private var periodPicker: some View {
@@ -149,35 +144,55 @@ struct PeriodReportSheet: View {
             HStack {
                 Text("INCLUDE").font(Theme.Fonts.kicker).foregroundStyle(Theme.Colors.fgMuted)
                 Spacer()
-                Text("\(selected.count) selected")
+                Text("\(state.selected.count) selected")
                     .font(Theme.Fonts.caption).foregroundStyle(Theme.Colors.fgMuted)
             }
-            ScrollView {
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(fleetMetrics) { metricRow($0, advisory: nil) }
-                    if !eaMetrics.isEmpty {
-                        Text("EXTENSION ATTRIBUTES")
-                            .font(Theme.Fonts.kicker)
-                            .foregroundStyle(Theme.Colors.fgMuted)
-                            .padding(.top, 8)
-                        Text(eaSectionCaption)
-                            .font(Theme.Fonts.caption)
-                            .foregroundStyle(Theme.Colors.fgMuted)
-                            .fixedSize(horizontal: false, vertical: true)
-                        ForEach(eaMetrics) { metricRow($0, advisory: eaAdvisories[$0.id]) }
+            if state.isLoading {
+                // The list's height, so nothing below moves when it arrives.
+                ProgressView(L("Reading the collected Extension Attributes…"))
+                    .controlSize(.small)
+                    .frame(maxWidth: .infinity, maxHeight: 260)
+            } else {
+                metricList
+            }
+        }
+    }
+
+    private var metricList: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 4) {
+                ForEach(fleetMetrics) { metricRow($0, advisory: nil) }
+                if !eaMetrics.isEmpty {
+                    Text("EXTENSION ATTRIBUTES")
+                        .font(Theme.Fonts.kicker)
+                        .foregroundStyle(Theme.Colors.fgMuted)
+                        .padding(.top, 8)
+                    Text(eaSectionCaption)
+                        .font(Theme.Fonts.caption)
+                        .foregroundStyle(Theme.Colors.fgMuted)
+                        .fixedSize(horizontal: false, vertical: true)
+                    ForEach(eaMetrics) {
+                        // Not for this period until its warnings are in.
+                        metricRow($0, advisory: state.advisories[$0.id])
+                            .disabled(state.isReading)
                     }
                 }
             }
-            .frame(maxHeight: 260)
+            .disabled(state.isGenerating)
         }
+        .frame(maxHeight: 260)
     }
 
     private func metricRow(_ metric: PeriodMetric, advisory: String?) -> some View {
         VStack(alignment: .leading, spacing: 2) {
             Toggle(isOn: Binding(
-                get: { selected.contains(metric.id) },
+                get: { state.selected.contains(metric.id) },
                 set: { on in
-                    if on { selected.insert(metric.id) } else { selected.remove(metric.id) }
+                    if on {
+                        state.selected.insert(metric.id)
+                    } else {
+                        state.selected.remove(metric.id)
+                    }
                 }
             )) {
                 Text(metric.label).font(Theme.Fonts.body()).lineLimit(1)
@@ -199,70 +214,14 @@ struct PeriodReportSheet: View {
                 .keyboardShortcut(.cancelAction)
             Spacer()
             PNPButton(
-                title: isGenerating ? L("Generating...") : L("Generate"),
+                title: state.isGenerating ? L("Generating...") : L("Generate"),
                 icon: "calendar.badge.clock",
                 style: .gold
-            ) { generate() }
-            .disabled(isGenerating || selected.isEmpty || workspace.demoMode)
+            ) { state.generate(kind: kind, in: workspace) }
+            .disabled(
+                state.isGenerating || state.isReading || state.selected.isEmpty
+                    || workspace.demoMode)
             .help(workspace.demoMode ? DemoData.liveOnlyHelp : L("Write the workbook"))
-        }
-    }
-
-    /// The EA name for a metric that is an UNCONFIGURED extension attribute
-    /// (no `match` value) — the only kind the identifier advisory applies to.
-    private func unconfiguredEAName(of metric: PeriodMetric) -> String? {
-        guard case .extensionAttribute(let name, let match) = metric.source, match == nil
-        else { return nil }
-        return name
-    }
-
-    /// Names an attribute whose values are near-unique per device, which is
-    /// the shape of a serial or hostname rather than a status. Pure — takes
-    /// an already-computed reading rather than reading disk itself, so a row
-    /// per EA never triggers its own decode.
-    private func advisoryText(for cardinality: (devices: Int, distinct: Int)) -> String? {
-        guard PeriodMetricCatalog.looksLikeIdentifier(
-            distinct: cardinality.distinct, devices: cardinality.devices)
-        else { return nil }
-        return L("Nearly one value per device — this looks like an identifier, so including it puts per-device data in the workbook.")
-    }
-
-    private func loadCatalog() {
-        let profile = workspace.profile
-        let found = PeriodReportService.catalog(profile: profile)
-        catalog = found
-        // Say why a list is short or empty.
-        messages.load(profile: profile, preview: previewNote)
-        if selected.isEmpty {
-            selected = Set(PeriodReportService.defaultSelection(from: found))
-        } else {
-            selected = Set(PeriodReportService.pruneSelection(Array(selected), available: found))
-        }
-        refreshPeriodDependentState()
-    }
-
-    /// Resolves the period, the synced-output provider and every EA's
-    /// advisory once, from the current picker choice — the only place any of
-    /// this touches disk. Called on load and whenever the period selection
-    /// changes; `body` only ever reads the cached results.
-    ///
-    /// Advisories go through `cardinalityBatch`, which loads the period's two
-    /// boundary snapshots (or the newest one, with no period) ONCE and shares
-    /// them across every attribute — not one pair of loads per attribute.
-    private func refreshPeriodDependentState() {
-        let profile = workspace.profile
-        let kind = rangeChoice.kind(start: customStart, end: customEnd)
-        let period = PeriodReportService.resolvedPeriod(profile: profile, kind: kind)
-        let outputDir = try? WorkspacePaths.outputDir(for: profile)
-        syncedProvider = outputDir.flatMap { CloudStorage.syncProvider(for: $0) }
-
-        let metrics = eaMetrics
-        let names = metrics.compactMap { unconfiguredEAName(of: $0) }
-        let batch = PeriodReportService.cardinalityBatch(
-            profile: profile, eas: names, period: period)
-        eaAdvisories = metrics.reduce(into: [:]) { result, metric in
-            guard let name = unconfiguredEAName(of: metric), let c = batch[name] else { return }
-            result[metric.id] = advisoryText(for: c)
         }
     }
 
@@ -276,39 +235,26 @@ struct PeriodReportSheet: View {
                 .announces(text)
         }
     }
-
-    private func generate() {
-        // Same refusal as the other reports: a collect in flight replaces the snapshots the
-        // summaries are read beside.
-        guard !workspace.reportMustWait() else { return }
-        isGenerating = true
-        messages.startGenerate()
-        resultPath = nil
-        let profile = workspace.profile
-        let kind = rangeChoice.kind(start: customStart, end: customEnd)
-        let ids = Array(selected)
-        Task {
-            do {
-                let url = try PeriodReportService.generate(
-                    profile: profile, kind: kind, metricIDs: ids)
-                resultPath = url.lastPathComponent
-                if let note = SharedConfigPin.outputFolderNote(
-                    profile: profile, folder: url.deletingLastPathComponent()) {
-                    workspace.toast = Toast(message: note, style: .warning)
-                }
-            } catch {
-                messages.error = error.localizedDescription
-            }
-            isGenerating = false
-        }
-    }
 }
 
 #if DEBUG
-#Preview("Period report: attributes unread") {
-    PeriodReportSheet(previewNote: PeriodReportMessages.unreadAttributesNote)
+@MainActor
+private func previewSheet(_ state: PeriodReportSheetState) -> some View {
+    PeriodReportSheet(state: state)
         .environment(WorkspaceStore(demoMode: true))
         .frame(width: 520, height: 560)
         .preferredColorScheme(.dark)
+}
+
+#Preview("Period report: reading") {
+    previewSheet(.preview(isLoading: true))
+}
+
+#Preview("Period report: attributes offered") {
+    previewSheet(.preview(isLoading: false))
+}
+
+#Preview("Period report: attributes unread") {
+    previewSheet(.preview(isLoading: false, note: PeriodReportMessages.unreadAttributesNote))
 }
 #endif
