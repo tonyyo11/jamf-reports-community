@@ -1294,6 +1294,7 @@ versions in this repository map to git tags.
 - A number typed on a custom Extension Attribute in Config that is not a whole number is refused with a message, not dropped.
 - A Config save now compares the text of `config.yaml` with what the screen read, and is refused when they differ.
 - A save from Notifications, Customize, Scoring, the AI settings, Data Sources, the backup and Protect switches, setup or a workspace merge also leaves a section as typed when it holds something the app could not read, and says which setting or line. Customize then writes none of its three sections.
+- A workspace merge now checks the `config.yaml` of the workspace you merge into before it moves a file, and again on Resume. When the file does not load, or its logins hold something the app could not read, the merge stops, says what to fix and leaves everything as it was.
 - A save ends each section of `config.yaml` where the next one starts, also when the next one's name has no colon, so saving one section leaves the text of the one below it alone.
 
 ## [2.12.0] - 2026-11-23

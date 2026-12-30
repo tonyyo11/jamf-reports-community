@@ -548,7 +548,6 @@ extension WorkspaceMergeExecutorTests {
         let listed = "platform:\n  compliance_benchmarks:\n    - \"CIS L1\"\n"
         let partly = listed + "\t- \"CIS L2\"\n"
         for (source, target, left) in [
-            (listed, "platform: Mine\n", true),
             (listed, "platform:\n  compliance_benchmarks:\n\t- Mine\n", true),
             // The lines that were read were copied: the log names the rest.
             (partly, "platform:\n  enabled: true\n", false),
@@ -567,6 +566,109 @@ extension WorkspaceMergeExecutorTests {
             XCTAssertEqual(
                 WorkspaceMergeExecutor.leftBenchmarks(of: merge.plan), left, source + target)
         }
+    }
+
+    /// `deps` with the writers of config.yaml a merge runs in the app.
+    private func depsWithRealWriters(
+        _ calls: Calls = Calls()
+    ) -> WorkspaceMergeExecutor.Dependencies {
+        var live = deps(calls)
+        let support = support
+        live.writePlatformSlot = { profile, workspace in
+            calls.add("slot \(profile)->\(workspace)")
+            try ProfilesConfigWriter.save(
+                .platform, to: profile, workspace: workspace, appSupport: support,
+                workspaceAuth: { _ in nil })
+        }
+        live.copyBenchmarks = { try WorkspaceMergeExecutor.copyBenchmarks($0, $1) }
+        return live
+    }
+
+    /// Targets the merge cannot write its settings into. Two of them name the source already, so
+    /// the merge writes no slot there and only the benchmarks step writes the file.
+    private static let unreadTargets: [(typed: String, names: String)] = [
+        ("platform: Mine\n", "platform"),
+        ("jamf_cli: 5\n", "jamf_cli"),
+        ("profiles:\nplatform\n  compliance_benchmarks:\n    - Mine\n", "profiles"),
+        ("profiles:\n  platform:\n    compliance_benchmarks:\n      - Mine\n", "platform"),
+        ("profiles:\n  jamf_pro: OnPrem\n  protect pr\n", "profiles.protect"),
+        ("profiles:\n  jamf_pro: OnPrem\n  platform: Cloud\nplatform: Mine\n", "platform"),
+        ("profiles:\n  jamf_pro: OnPrem\n  platform: Cloud\nhtml: 5\n", "html"),
+        ("platform:\n  enabled: true\n  client_secret: x\n", "client_secret"),
+    ]
+
+    func testAMergeDoesNotStartOnATargetItCannotWriteItsSettingsInto() async throws {
+        let listed = "platform:\n  compliance_benchmarks:\n    - \"CIS L1\"\n"
+        for (typed, names) in Self.unreadTargets {
+            try tearDownWithError()
+            try setUpWithError()
+            try write(listed, src, "config.yaml")
+            let merge = try journal()
+            try write(typed, tgt, "config.yaml")
+            let before = try tree()
+            let calls = Calls()
+            do {
+                try await WorkspaceMergeExecutor.run(merge, deps: depsWithRealWriters(calls))
+                XCTFail("started on \(typed)")
+            } catch WorkspaceMergeExecutor.RunError.notStarted(let reason) {
+                XCTAssertTrue(reason.contains(names), reason)
+                XCTAssertTrue(
+                    reason.hasSuffix("Nothing was changed. Once that is fixed, merge again."),
+                    reason)
+            } catch {
+                XCTFail("\(typed): \(error)")
+            }
+            XCTAssertEqual(try tree(), before, typed)
+            XCTAssertEqual(calls.all, [], typed)
+        }
+    }
+
+    func testAResumeStopsOnATargetItCannotWriteItsSettingsIntoAndGoesOnOnceFixed() async throws {
+        let listed = "platform:\n  compliance_benchmarks:\n    - \"CIS L1\"\n"
+        for (typed, names) in Self.unreadTargets {
+            try tearDownWithError()
+            try setUpWithError()
+            try write(listed, src, "config.yaml")
+            do {
+                try await WorkspaceMergeExecutor.run(
+                    try journal(), deps: depsWithRealWriters(), stopAfter: 2)
+                XCTFail("stopAfter must stop the run")
+            } catch is CancellationError {}
+            try write(typed, tgt, "config.yaml")
+            let pending = try XCTUnwrap(
+                WorkspaceMergeJournal.pending(target: tgt, appSupport: support))
+            let before = try tree()
+            let calls = Calls()
+            do {
+                try await WorkspaceMergeExecutor.run(pending, deps: depsWithRealWriters(calls))
+                XCTFail("went on over \(typed)")
+            } catch WorkspaceMergeExecutor.RunError.step(let index, let reason) {
+                XCTAssertEqual(index, 2, typed)
+                XCTAssertTrue(reason.contains(names), reason)
+                XCTAssertTrue(reason.hasSuffix(
+                    "nothing more was changed. Once that is fixed, resume the merge."), reason)
+            } catch {
+                XCTFail("\(typed): \(error)")
+            }
+            XCTAssertEqual(try tree(), before, typed)
+            XCTAssertEqual(calls.all, [], typed)
+
+            try write("", tgt, "config.yaml")
+            try await WorkspaceMergeExecutor.run(
+                try XCTUnwrap(WorkspaceMergeJournal.pending(target: tgt, appSupport: support)),
+                deps: depsWithRealWriters())
+            let text = try XCTUnwrap(read(url(tgt, "config.yaml")))
+            XCTAssertTrue(text.contains("platform: \(src)"), text)
+            XCTAssertTrue(text.contains("- \"CIS L1\"") || text.contains("- CIS L1"), text)
+        }
+    }
+
+    /// The slot names the source already, so the merge has nothing to write in `profiles`.
+    func testALineTheMergeDoesNotRewriteAroundStopsNothing() async throws {
+        let typed = "profiles:\n  jamf_pro: OnPrem\n  platform: Cloud\n  words\n"
+        try write(typed, tgt, "config.yaml")
+        try await WorkspaceMergeExecutor.run(try journal(), deps: depsWithRealWriters())
+        XCTAssertEqual(read(url(tgt, "config.yaml")), typed)
     }
 
     /// A link at the source's config.yaml would copy another file's list into the target.

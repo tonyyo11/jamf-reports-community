@@ -423,12 +423,30 @@ enum ConfigService {
             }
         }
 
-        /// `linkedWorkspacesFolder` as a workspace merge words it, after "The merge did not start:"
-        /// or "Merge step N did not finish:". A merge saves nothing and is run again, so the
-        /// save's "nothing was saved ... save again" does not fit; the folder advice is the same.
-        /// Nil for any other error.
+        /// What the merge's own check refuses (`WorkspaceMergeExecutor.requireSavableRoot`), as a
+        /// workspace merge words it, after "The merge did not start:" or "Merge step N did not
+        /// finish:". A merge saves nothing and is run again, so the save's "nothing was saved ...
+        /// save again" does not fit; the folder advice is the same. Nil for any other error.
         func mergeDescription(stepsDone: Bool) -> String? {
-            guard case .linkedWorkspacesFolder(let link, let target) = self else { return nil }
+            let reason: String
+            switch self {
+            case .linkedWorkspacesFolder(let link, let target):
+                return Self.linkedMergeDescription(link, target, stepsDone: stepsDone)
+            case .doesNotLoad(let detail): reason = L("config.yaml does not load: \(detail)")
+            case .heldBlock(let held):
+                reason = Localization.isEnglishOnly ? held.logText : held.keysText
+            case .credentialKey: reason = errorDescription ?? ""
+            default: return nil
+            }
+            // A detail from the decoder has no full stop.
+            return (reason.hasSuffix(".") ? reason : reason + ".") + " " + (stepsDone
+                ? L("This step did not run and nothing more was changed. Once that is fixed, resume the merge.")
+                : L("Nothing was changed. Once that is fixed, merge again."))
+        }
+
+        private static func linkedMergeDescription(
+            _ link: URL, _ target: URL, stepsDone: Bool
+        ) -> String {
             if Localization.isEnglishOnly {
                 return "The workspaces folder is a symbolic link that sits in or leads to a shared "
                     + "or synced folder, so "
@@ -695,17 +713,18 @@ enum ConfigService {
         return settings(after.value(for: key)) != settings(before.mapping?.value(for: key))
     }
 
-    /// Throws `heldBlock` when one of `edits` would change a block that is held, for a screen that
-    /// writes several blocks: it asks before the first write, so none lands alone.
+    /// Throws what `saveBlock` would refuse one of `edits` for, and for a file that does not load,
+    /// so a caller with several writes, or with files to move first, asks before the first.
     static func requireNoneHeld(
         _ edits: [(key: String, apply: (inout YAMLCodec.YAMLMapping) -> Void)], profile: String,
         workspaceRoot: URL? = nil
     ) throws {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
-        guard FileManager.default.fileExists(atPath: url.path) else { return }
+        guard ConfigLoader.isPresent(url) else { return }
         let text = try ConfigLoader.readText(at: url, followSymlinks: false)
         try requireLoads(text)
         let document = try YAMLCodec.decode(text)
+        try rejectCredentialKeys(in: document.root)
         for edit in edits {
             var root = document.root.mapping ?? .init(entries: [])
             edit.apply(&root)

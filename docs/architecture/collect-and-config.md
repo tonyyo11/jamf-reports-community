@@ -462,7 +462,9 @@ whose journal has no step done and none begun on this Mac is refused the same wa
 (`RunError.notStarted`, no Resume offered); a Resume whose journal has steps done, or has begun (this
 Mac recorded the start and the journal file is written), stops before its next step as a failed step
 (`RunError.step`, so the sheet keeps its Resume) with the journal and the files as they are, and goes
-on once the link is fixed.
+on once the link is fixed. The same check asks `ConfigService.requireNoneHeld` whether the target's config.yaml
+loads and, while its Platform slot does not name the source yet, whether `profiles` can be rewritten; a refusal
+has the same two forms.
 Start over is not gated: it moves the two journal files into `_merged` under the same folder. The plan
 is journaled whole in two files (`WorkspaceMergeJournal`):
 `<target>/automation/.merge-plan.json`, written once when a merge starts, compact and read up to

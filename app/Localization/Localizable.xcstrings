@@ -126048,6 +126048,46 @@
         }
       }
     },
+    "Nothing was changed. Once that is fixed, merge again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts geändert. Führen Sie die Zusammenführung erneut aus, sobald das behoben ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha cambiado nada. Cuando esté corregido, repita la fusión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été modifié. Une fois cela corrigé, relancez la fusion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato modificato nulla. Una volta corretto, esegua di nuovo l’unione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も変更されていません。修正した後、もう一度マージしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi alterado. Depois que isso for corrigido, mescle novamente."
+          }
+        }
+      }
+    },
     "Nothing was changed: another workspace that uses this data folder keeps account names, or the app could not check whether it does (for example, its config.yaml cannot be read)." : {
       "localizations" : {
         "de" : {
@@ -179357,6 +179397,46 @@
         }
       }
     },
+    "This step did not run and nothing more was changed. Once that is fixed, resume the merge." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Schritt wurde nicht ausgeführt und es wurde nichts weiter geändert. Setzen Sie die Zusammenführung fort, sobald das behoben ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este paso no se ha ejecutado y no se ha cambiado nada más. Cuando esté corregido, reanude la fusión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette étape n’a pas été exécutée et rien d’autre n’a été modifié. Une fois cela corrigé, reprenez la fusion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo passaggio non è stato eseguito e non è stato modificato altro. Una volta corretto, riprenda l’unione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このステップは実行されず、それ以上の変更はありません。修正した後、マージを再開してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta etapa não foi executada e nada mais foi alterado. Depois que isso for corrigido, retome a mesclagem."
+          }
+        }
+      }
+    },
     "This turns off protect in this workspace's config.yaml and removes the profile name from it. The jamf-cli profile is not removed." : {
       "localizations" : {
         "de" : {
@@ -196850,6 +196930,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O config.yaml não carrega, então o bloco profiles não foi gravado: %@"
+          }
+        }
+      }
+    },
+    "config.yaml does not load: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml lässt sich nicht laden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml no se carga: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ne se charge pas : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml non si carica: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlを読み込めません: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml não carrega: %@"
           }
         }
       }

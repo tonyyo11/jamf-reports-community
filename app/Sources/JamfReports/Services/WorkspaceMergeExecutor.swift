@@ -102,12 +102,16 @@ enum WorkspaceMergeExecutor {
     /// its journal still on disk (a note alone has no Resume behind it), it is a failed step,
     /// so the sheet keeps its Resume. A begun run counts even at zero: its count is saved after
     /// the step, so it can lag a file the last run placed. The check is made here, between
-    /// runs, and not between the steps of one.
+    /// runs, and not between the steps of one. `requireWritableTarget` is judged with it, for
+    /// the same reason and with the same two endings.
     private static func requireSavableRoot(
         _ start: WorkspaceMergeJournal, appSupport: URL
     ) throws {
         guard !start.isFinished else { return }
-        do { try ConfigService.rejectLinkedWorkspacesFolder(for: "workspace merge") } catch {
+        do {
+            try ConfigService.rejectLinkedWorkspacesFolder(for: "workspace merge")
+            try requireWritableTarget(start.plan)
+        } catch {
             let begun = WorkspaceMergeJournal.started(
                 target: start.plan.target, appSupport: appSupport) != nil
                 && ((try? WorkspaceMergeJournal.location(target: start.plan.target))
@@ -117,6 +121,21 @@ enum WorkspaceMergeExecutor {
             throw stepsDone
                 ? RunError.step(index: start.done, reason: reason)
                 : RunError.notStarted(reason: reason)
+        }
+    }
+
+    /// The target's config.yaml loads, and `profiles` can take the source's name when the slot
+    /// does not hold it yet: what the steps that write the file ask once the others are done.
+    private static func requireWritableTarget(_ plan: WorkspaceMergePlan) throws {
+        let namesSource = platformSlot(of: plan.target) == plan.source
+        do {
+            try ConfigService.requireNoneHeld(namesSource ? [] : [("profiles", { root in
+                var block = root.value(for: "profiles")?.mapping ?? .init(entries: [])
+                block.set("platform", value: .scalar(.string(plan.source)))
+                root.set("profiles", value: .mapping(block))
+            })], profile: plan.target)
+        } catch let error as ConfigLoader.LoadError {
+            throw ConfigService.ConfigError.doesNotLoad(ConfigLoader.screenText(for: error))
         }
     }
 
