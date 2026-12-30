@@ -117,6 +117,24 @@ final class DDMDeviceStatusServiceTests: XCTestCase {
         XCTAssertNil(s.record(forDeviceId: "99"))
     }
 
+    /// What the screen draws is built once from the rows: the groups with their Mac counts, the
+    /// failures and the two update lists.
+    func testTheAggregatesCarryWhatTheScreenDraws() throws {
+        let first = "Blueprint_00000000-0000-0000-0000-000000000000_s1_c1_sys_act1"
+        let second = "Blueprint_00000000-0000-0000-0000-000000000000_s1_c2_sys_act1"
+        let url = try write([
+            rec("1", decl: [(first, true, true), (second, true, false)], pending: "27.1"),
+            rec("2", decl: [(first, true, true)], failure: "Insufficient space"),
+        ])
+        let made = DDMDeviceStatusService.load(url: url).aggregates
+        XCTAssertEqual(made.failingDeclarationCount, 1)
+        XCTAssertEqual(made.overview.totalCount, 2)
+        XCTAssertEqual(made.groups.map(\.deviceCount), [2], "one blueprint row over both Macs")
+        XCTAssertEqual(made.groups.first?.entries.map(\.identifier), [second, first])
+        XCTAssertEqual(made.pendingVersions.map(\.version), ["27.1"])
+        XCTAssertEqual(made.failureReasons.map(\.reason), ["Insufficient space"])
+    }
+
     /// The scan writes a row per `computers` entry, so a device listed twice arrives twice.
     /// It is one device, counted once in the reported count and per identifier.
     func testDuplicateDeviceRowsCountOnce() throws {

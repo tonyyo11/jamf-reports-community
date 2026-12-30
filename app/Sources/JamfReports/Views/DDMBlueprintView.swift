@@ -17,6 +17,8 @@ struct DDMBlueprintView: View {
     @State private var wholeFleetNote: FleetScopeNote?
     @State private var reloads = 0
     @State private var deviceSnapshot: DDMDeviceStatusService.Snapshot = .empty
+    /// Worked out from `deviceSnapshot` when it is read, and assigned and cleared with it.
+    @State private var aggregates = DDMDeviceStatusService.Aggregates()
     @State private var fleetCounts: (enabled: Int, total: Int)? = (0, 0)
     @State private var scanProgress: DeviceScanPasses.RoundProgress?
     @State private var showAllIdentifiers = false
@@ -357,10 +359,11 @@ struct DDMBlueprintView: View {
     /// collected: a damaged or missing scan beside readable Platform data is not zero Macs
     /// reported and no failures.
     nonisolated static func deviceCounts(
-        _ snapshot: DDMDeviceStatusService.Snapshot
+        _ snapshot: DDMDeviceStatusService.Snapshot, failing: Int? = nil
     ) -> (reported: Int?, failing: Int?) {
         snapshot.readFailed || !snapshot.isDetected
-            ? (nil, nil) : (snapshot.ddmReportedCount, snapshot.failingDeclarationCount)
+            ? (nil, nil)
+            : (snapshot.ddmReportedCount, failing ?? snapshot.failingDeclarationCount)
     }
 
     /// Why "DDM enabled" and "Macs in inventory" are dashes: the computers file they count could
@@ -397,7 +400,8 @@ struct DDMBlueprintView: View {
     }
 
     private var headerStrip: some View {
-        let counts = Self.deviceCounts(deviceSnapshot)
+        let counts = Self.deviceCounts(
+            deviceSnapshot, failing: aggregates.failingDeclarationCount)
         return Card(padding: 14) {
             HStack(spacing: 10) {
                 DDMBlueprintView.declarationCounter(
@@ -427,8 +431,8 @@ struct DDMBlueprintView: View {
     private static let quietListCap = 50
 
     private var deviceDeclarationsCard: some View {
-        let overview = deviceSnapshot.identifierOverview
-        let groups = DDMDeviceStatusService.grouped(overview.notable)
+        let overview = aggregates.overview
+        let groups = aggregates.groups
         let shown = showAllIdentifiers ? groups : Array(groups.prefix(Self.identifierPreview))
         return Card {
             VStack(alignment: .leading, spacing: 12) {
@@ -553,11 +557,11 @@ struct DDMBlueprintView: View {
         Card {
             VStack(alignment: .leading, spacing: 12) {
                 SectionHeader(title: L("Software updates (DDM)"))
-                if deviceSnapshot.pendingVersions.isEmpty && deviceSnapshot.failureReasons.isEmpty {
+                if aggregates.pendingVersions.isEmpty && aggregates.failureReasons.isEmpty {
                     Text("No pending DDM software updates and no failures reported.")
                         .font(.footnote).foregroundStyle(Theme.Text.tertiary(contrast))
                 }
-                ForEach(deviceSnapshot.pendingVersions, id: \.version) { bucket in
+                ForEach(aggregates.pendingVersions, id: \.version) { bucket in
                     DisclosureGroup {
                         DDMBlueprintView.deviceList(bucket.devices)
                     } label: {
@@ -568,7 +572,7 @@ struct DDMBlueprintView: View {
                         }
                     }
                 }
-                ForEach(deviceSnapshot.failureReasons, id: \.reason) { bucket in
+                ForEach(aggregates.failureReasons, id: \.reason) { bucket in
                     DisclosureGroup {
                         DDMBlueprintView.deviceList(bucket.devices)
                     } label: {
@@ -614,6 +618,7 @@ struct DDMBlueprintView: View {
             loadedSource = nil
             snapshot = .empty
             deviceSnapshot = .empty
+            aggregates = .init()
             fleetCounts = (0, 0)
             scanProgress = nil
             folderRefusal = nil
@@ -623,6 +628,7 @@ struct DDMBlueprintView: View {
             // per-device scan the blueprint counts come from.
             snapshot = demoOverride ?? DemoData.ddmBlueprintSnapshot
             deviceSnapshot = deviceOverride ?? DemoData.ddmDeviceStatusSnapshot
+            aggregates = deviceSnapshot.aggregates
             fleetCounts = demoInventoryUnreadable
                 ? nil : (DemoData.ddmFleetMacs.count, DemoData.fleetMacs.count)
             loadedSource = source
@@ -632,20 +638,23 @@ struct DDMBlueprintView: View {
         guard let loaded = await ScreenLoad.paint(
             stillCurrent: { source == dataSource },
             read: { () -> (DDMBlueprintService.Snapshot, DDMDeviceStatusService.Snapshot,
-                           (enabled: Int, total: Int)?, DeviceScanPasses.RoundProgress?,
-                           WorkspacePaths.DataDirRefusal?) in
-                (DDMBlueprintService.load(profile: profile),
-                 DDMDeviceStatusService.load(profile: profile),
-                 DDMDeviceStatusService.fleetDDMCounts(profile: profile),
-                 DeviceScanPasses.roundProgress(profile: profile),
-                 CollectingSignals.refusal(for: profile))
+                           DDMDeviceStatusService.Aggregates, (enabled: Int, total: Int)?,
+                           DeviceScanPasses.RoundProgress?, WorkspacePaths.DataDirRefusal?) in
+                let devices = DDMDeviceStatusService.load(profile: profile)
+                return (DDMBlueprintService.load(profile: profile),
+                        devices,
+                        devices.aggregates,
+                        DDMDeviceStatusService.fleetDDMCounts(profile: profile),
+                        DeviceScanPasses.roundProgress(profile: profile),
+                        CollectingSignals.refusal(for: profile))
             }
         ) else { return }
         snapshot = loaded.0
         deviceSnapshot = loaded.1
-        fleetCounts = loaded.2
-        scanProgress = loaded.3
-        folderRefusal = loaded.4
+        aggregates = loaded.2
+        fleetCounts = loaded.3
+        scanProgress = loaded.4
+        folderRefusal = loaded.5
         loadedSource = source
     }
 
