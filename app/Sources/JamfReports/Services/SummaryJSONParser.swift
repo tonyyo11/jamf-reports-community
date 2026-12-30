@@ -339,8 +339,6 @@ struct DailySummary: Codable, Identifiable, Sendable {
         return resolved
     }
 
-    /// This day with `mobile` taken from its dated `mobile-devices-list` snapshot
-    /// (`TrendStore.resolvingMobile`), for a summary written without it.
     /// A day from before 2.13 with the rule it is taken to have been counted under.
     func assumingStaleRule(_ rule: StaleRule) -> DailySummary {
         guard staleCount != nil, staleRule == nil else { return self }
@@ -370,6 +368,8 @@ struct DailySummary: Codable, Identifiable, Sendable {
         return resolved
     }
 
+    /// This day with `mobile` taken from its dated `mobile-devices-list` snapshot
+    /// (`TrendStore.resolvingMobile`), for a summary written without it.
     func withBackfilledMobile(_ figures: MobileSummary) -> DailySummary {
         var resolved = self
         resolved.mobile = mobile ?? figures

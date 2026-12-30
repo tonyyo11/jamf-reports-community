@@ -24,13 +24,19 @@ final class TrendStoreMobileMetricsTests: XCTestCase {
         try super.tearDownWithError()
     }
 
-    private func day(_ date: String, macs: Int, mobile: MobileSummary? = nil) -> DailySummary {
+    private func day(
+        _ date: String, macs: Int, mobile: MobileSummary? = nil, scope: RecordedFleetScope? = nil
+    ) -> DailySummary {
         DailySummary(
             date: date, totalDevices: macs, fileVaultPct: macs > 0 ? 90 : nil,
             compliancePct: nil, staleCount: nil, osCurrentPct: nil, crowdstrikePct: nil,
             patchPct: nil, source: "jamf-cli", mobileDeviceCount: mobile.map(\.managed),
-            mobile: mobile)
+            mobile: mobile, fleetScope: scope)
     }
+
+    /// A day whose run left unmanaged mobile devices out.
+    private static let mobileOut = RecordedFleetScope(
+        mobileKey: RecordedFleetScope.unmanagedOut, mobileLeftOut: 8)
 
     private let schoolMobile = MobileSummary(
         managed: 4, unmanaged: 0, supervised: .init(met: 3, of: 4), stale: 1)
@@ -371,6 +377,91 @@ final class TrendStoreMobileMetricsTests: XCTestCase {
         let filled = backfill(summaries)
         XCTAssertEqual(filled.count, TrendStore.mobileBackfillMaxDays)
         XCTAssertNil(filled["2026-09-01"], "the oldest day stays absent")
+    }
+
+    // MARK: - Backfill with unmanaged devices left out
+
+    /// The engine's own summary for the fleet as it is, read back through the backfill.
+    private func backfilledScopedDay(_ fleet: FleetScopeWorkspace) throws -> DailySummary {
+        let day = try fleet.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertNil(day.mobile, "set up: the engine stored no mobile figures")
+        XCTAssertEqual(day.fleetScope?.scopesMobile, true, "set up")
+        return try XCTUnwrap(
+            TrendStore.resolvingMobile([day], dataDir: fleet.dataDir, staleDays: 30).first)
+    }
+
+    func testADayWithEveryMobileDeviceLeftOutIsNotRefilledFromTheWholeList() throws {
+        let fleet = try FleetScopeWorkspace(profile: "backfill-all-out", test: self)
+        try fleet.install(allMobileOut: true)
+        XCTAssertNil(try backfilledScopedDay(fleet).mobile, "left-out devices came back")
+    }
+
+    func testADayWhoseKeptMobileDevicesReportNothingIsNotRefilled() throws {
+        let fleet = try FleetScopeWorkspace(profile: "backfill-kept-silent", test: self)
+        try fleet.install()
+        // One unmanaged device that reports, one kept row with neither section.
+        try fleet.write("mobile-devices-list", rows: [
+            ["mobileDeviceId": "1", "deviceType": "iOS",
+             "general": ["managed": false, "supervised": true]],
+            ["mobileDeviceId": "2", "deviceType": "iOS"],
+        ])
+        XCTAssertNil(try backfilledScopedDay(fleet).mobile, "left-out devices came back")
+    }
+
+    func testAScopedDayWhoseMobileDevicesCouldNotBeScopedIsNotRefilled() throws {
+        try writeSnapshot(passcode: [true], at: instant("2026-10-10", hour: 12))
+        let unscoped = RecordedFleetScope(macsKey: RecordedFleetScope.unmanagedOut, macsLeftOut: 4)
+        XCTAssertTrue(backfill([day("2026-10-10", macs: 5, scope: unscoped)]).isEmpty)
+    }
+
+    func testOnlyTheUnscopedDaysAreFilledAndTheOrderStays() throws {
+        try writeSnapshot(passcode: [true], at: instant("2026-10-10", hour: 12))
+        try writeSnapshot(passcode: [true], at: instant("2026-10-11", hour: 12))
+        let resolved = TrendStore.resolvingMobile(
+            [day("2026-10-11", macs: 5, scope: Self.mobileOut), day("2026-10-10", macs: 5)],
+            dataDir: dataDir, staleDays: 30)
+        XCTAssertEqual(resolved.map(\.date), ["2026-10-11", "2026-10-10"])
+        XCTAssertEqual(resolved.map { $0.mobile != nil }, [false, true])
+    }
+
+    func testAScopedSummaryStaysEmptyBesideAnUnscopedOneOfItsDate() throws {
+        try writeSnapshot(passcode: [true], at: instant("2026-10-10", hour: 12))
+        let resolved = TrendStore.resolvingMobile(
+            [day("2026-10-10", macs: 5, scope: Self.mobileOut), day("2026-10-10", macs: 5)],
+            dataDir: dataDir, staleDays: 30)
+        XCTAssertEqual(resolved.map { $0.mobile != nil }, [false, true])
+    }
+
+    func testScopedDaysDoNotUseUpTheDaysTheBackfillReads() throws {
+        var summaries: [DailySummary] = []
+        for offset in 0...TrendStore.mobileBackfillMaxDays {
+            let date = try instant("2026-09-01", hour: 12 + Double(offset) * 24)
+            try writeSnapshot(passcode: [true], at: date)
+            summaries.append(day(
+                SummaryJSONParser.dateFormatter.string(from: date), macs: 5,
+                scope: offset == 0 ? nil : Self.mobileOut))
+        }
+        XCTAssertEqual(backfill(summaries).keys.sorted(), ["2026-09-01"])
+    }
+
+    func testAScopedDayShowsAsAGapInTrendsAndInOverviewHealth() throws {
+        // Enough stale devices for the built-in level to be crossed.
+        let devices = Array(repeating: true, count: IssueRule.minimumStaleDevices)
+        try writeSnapshot(passcode: devices, at: instant("2026-12-09", hour: 12))
+        try writeSnapshot(passcode: devices, at: instant("2026-12-10", hour: 12))
+        let resolved = TrendStore.resolvingMobile(
+            [day("2026-12-09", macs: 5), day("2026-12-10", macs: 5, scope: Self.mobileOut)],
+            dataDir: dataDir, staleDays: 30)
+        let store = TrendStore(summaries: resolved)
+        XCTAssertTrue(store.currentPoints(metric: .mobileManaged).isEmpty, "a gap, not a figure")
+        XCTAssertEqual(store.points(metric: .mobileManaged).count, 1, "a gap, not zero")
+        var products = EnvironmentProducts.demo
+        products.products = [.jamfPro]
+        let health = OverviewHealth.build(summaries: resolved, rules: [], products: products)
+        XCTAssertFalse(health.crossed.contains { $0.figure == .staleDevices })
+        XCTAssertEqual(
+            health.notMeasured.first { $0.figure == .staleDevices }?.state,
+            .notMeasured(lastMeasured: "2026-12-09"))
     }
 
     // MARK: - The share behind a point

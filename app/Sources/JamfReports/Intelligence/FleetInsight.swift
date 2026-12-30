@@ -208,6 +208,12 @@ extension FleetInsightInput {
             DailySummary.scopeComparable(metric.scopeReach, current, previous)
         }
         let proxy = current.complianceIsProxy == true ? " [proxy metric]" : ""
+        // A day that left every mobile device out kept 0 of them, which the model would read as
+        // a fleet with none: the stand-in fact says so, as its value and never as a prior.
+        // Worked out here to keep the literal below within the type checker's reach.
+        let allMobileOut = current.mobileMeasuredEmpty
+        let mobilePrior = sameDevices(.mobileManaged) && !allMobileOut
+            && previous?.mobileMeasuredEmpty != true ? previous?.mobileDeviceCount : nil
         let candidates: [Fact?] = [
             // The Mac count only: a fleet with no Macs has no Mac fact, and its mobile count
             // stands in so the digest is never empty (the `mobile` facts below, when it has them).
@@ -220,9 +226,10 @@ extension FleetInsightInput {
                        value: .count(0), prior: nil, polarity: .neutral)
                 : current.mobile != nil ? nil : current.mobileDeviceCount.map {
                     Fact(label: "Mobile devices (no Macs in this fleet)",
-                         value: .count($0),
-                         prior: sameDevices(.mobileManaged)
-                             ? previous?.mobileDeviceCount.map(Value.count) : nil,
+                         value: allMobileOut
+                             ? Value.text("every mobile device is unmanaged and was left out")
+                             : Value.count($0),
+                         prior: mobilePrior.map(Value.count),
                          polarity: .neutral)
                 },
             share("FileVault encrypted", \.fileVaultPct, "not encrypted",

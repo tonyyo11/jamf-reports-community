@@ -30,6 +30,37 @@ final class FleetInsightScopeTests: XCTestCase {
         XCTAssertNil(mobile.prior, "12 counted every device, 4 counts the kept ones")
     }
 
+    func testAMobileOnlyFleetWithEveryDeviceLeftOutIsNotSentAsZero() throws {
+        let input = FleetInsightInput.fleet(
+            current: mobileOnly("2026-12-02", devices: 0, scope: Self.mobileOut), previous: nil)
+        XCTAssertEqual(
+            try fact(input).value, .text("every mobile device is unmanaged and was left out"))
+    }
+
+    func testTheEnginesOwnDayWithEveryMobileDeviceLeftOutIsNotSentAsZero() throws {
+        let fleet = try FleetScopeWorkspace(profile: "insight-all-out", test: self)
+        let rows = try fleet.fixtureRows("mobile-devices-list").map { row in
+            var row = row
+            var general = row["general"] as? [String: Any] ?? [:]
+            general["managed"] = false
+            row["general"] = general
+            return row
+        }
+        try fleet.write("mobile-devices-list", rows: rows)
+        let day = try fleet.writeSummary(config: FleetScopeWorkspace.configText)
+        XCTAssertTrue(day.mobileMeasuredEmpty, "set up: every device left out")
+        XCTAssertEqual(
+            try fact(FleetInsightInput.fleet(current: day, previous: nil)).value,
+            .text("every mobile device is unmanaged and was left out"))
+    }
+
+    func testADayWithEveryMobileDeviceLeftOutIsNoPriorForTheMobileOnlyFact() throws {
+        let input = FleetInsightInput.fleet(
+            current: mobileOnly("2026-12-02", devices: 4, scope: Self.mobileOut),
+            previous: mobileOnly("2026-12-01", devices: 0, scope: Self.mobileOut))
+        XCTAssertNil(try fact(input).prior)
+    }
+
     func testTheMobileOnlyFactKeepsItsPriorWhereBothDaysCountedAlike() throws {
         for scope in [nil, Self.mobileOut] {
             let input = FleetInsightInput.fleet(

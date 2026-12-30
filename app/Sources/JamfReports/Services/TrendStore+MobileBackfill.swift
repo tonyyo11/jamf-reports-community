@@ -7,7 +7,9 @@ import Synchronization
 /// `mobileBackfillMaxDays` such days, each file decoded once per session. Same day only: a
 /// share from a snapshot days older would read as that day's figure. OS currency is never
 /// backfilled (the cached feed is today's, and an old version list judged against it would read
-/// as behind), and neither are update errors.
+/// as behind), and neither are update errors. A day with a fleet-scope marker is never filled:
+/// the snapshot lists every device, and that day counted only the devices it kept, so it shows
+/// no mobile figures.
 extension TrendStore {
     nonisolated static let mobileBackfillMaxDays = 21
 
@@ -17,7 +19,7 @@ extension TrendStore {
         _ summaries: [DailySummary], profile: String
     ) -> [DailySummary] {
         // A data_dir the path rules refuse leaves the summaries as recorded.
-        guard summaries.contains(where: { $0.mobile == nil }),
+        guard summaries.contains(where: \.takesBackfilledMobile),
               let workspace = ProfileService.workspaceURL(for: profile),
               let dataDir = WorkspacePaths.dataDirOrLog(for: profile, category: .report)
         else { return summaries }
@@ -33,7 +35,7 @@ extension TrendStore {
     nonisolated static func resolvingMobile(
         _ summaries: [DailySummary], dataDir: URL, staleDays: Int
     ) -> [DailySummary] {
-        let days = Set(summaries.filter { $0.mobile == nil }.map(\.date))
+        let days = Set(summaries.filter(\.takesBackfilledMobile).map(\.date))
         guard !days.isEmpty else { return summaries }
         var newestByDay: [String: (url: URL, date: Date)] = [:]
         for snapshot in datedSnapshots(of: MobileFleetService.deviceKind, in: dataDir) {
@@ -53,10 +55,17 @@ extension TrendStore {
         }
         guard !figures.isEmpty else { return summaries }
         return summaries.map { summary in
-            guard summary.mobile == nil, let found = figures[summary.date] else { return summary }
+            guard summary.takesBackfilledMobile, let found = figures[summary.date] else {
+                return summary
+            }
             return summary.withBackfilledMobile(found)
         }
     }
+}
+
+private extension DailySummary {
+    /// Summarized without mobile figures, over every device (no fleet-scope marker).
+    var takesBackfilledMobile: Bool { mobile == nil && fleetScope == nil }
 }
 
 /// Per-session memory of each dated snapshot's figures; a nil entry records a file that could
