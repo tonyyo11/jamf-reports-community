@@ -35,7 +35,8 @@ final class ConfigMarginScanTests: XCTestCase {
 
     func testTheSectionsAndTheHoldAskTheSharedRule() throws {
         for (path, sites) in [
-            "Services/YAMLCodec.swift": 2, "Services/ConfigService+HeldBlocks.swift": 2,
+            "Services/YAMLCodec.swift": 2, "Services/ConfigService+HeldBlocks.swift": 1,
+            "Services/ConfigService+UnreadLines.swift": 1,
         ] {
             let text = try String(
                 contentsOf: sources.appendingPathComponent(path), encoding: .utf8)
