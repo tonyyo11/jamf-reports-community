@@ -67,13 +67,13 @@ After a successful release:
 ```
 app/build/
 ├── Junco.app           # Signed, notarized app bundle
-├── Junco.dSYM          # Symbols of the shipped program: keep, never ship
+├── dSYMs/              # One per release build, Junco-X.Y.Z-<build>-<UUID>.dSYM
 └── Junco-X.Y.Z.dmg     # Distribution DMG (signed, notarized, stapled)
 ```
 
-Copy `Junco.dSYM` beside that build's `.dmg` and `.pkg` before the next build removes it: it is
-the only way to get line numbers from a crash report of that build. Never attach it to a release,
-since it holds paths from the Mac that built it.
+Copy the build's dSYM beside its `.dmg` and `.pkg`: it is the only way to get line numbers from
+a crash report of that build. Never attach it to a release, since it holds paths from the Mac
+that built it. Builds do not remove older ones; delete them yourself when those builds are gone.
 
 The installer package is a separate step, run from `app/` after the app is built and
 signed (see `build-pkg.sh` below). It writes `app/build/Junco-X.Y.Z.pkg`.

@@ -345,27 +345,40 @@ bundle() {
 
 # path_row <label> <verdict> <text in the program> [checkout folder]
 path_row() {
-  expect "jr_verify_no_build_paths: $1" "$2" \
-    "$(verdict jr_verify_no_build_paths "$(bundle "$3")" "${4-$checkout}")"
+  expect "jr_verify_no_build_paths: $1" "$2" "$(
+    HOME=/nonexistent
+    verdict jr_verify_no_build_paths "$(bundle "$3")" "${4-$checkout}")"
 }
 path_row "a clean program" accept "nothing from this Mac"
 path_row "a home folder path" reject "/Users/someone/work/app/Sources/Main.swift"
 path_row "the checkout, outside /Users" reject "$checkout/app/.build/release/Main.swift.o"
-path_row "a home folder with nothing under it" accept "/Users/demo and /Users/Shared"
+path_row "a home folder with nothing under it" accept "/Users/jdoe and /Users/Shared"
 path_row "the redaction expression" accept '(/Users/)([A-Za-z0-9._-]+)'
 ln -s "$checkout" "${leaks}/link"
 path_row "the checkout behind a link" reject "$(cd -- "$checkout" && pwd -P)/app/x.o" "${leaks}/link"
+path_row "the checkout as given, through a link" reject "${leaks}/link/app/x.o" "${leaks}/link"
 path_row "no checkout folder" reject "nothing from this Mac" ""
 path_row "/ as the checkout folder" reject "nothing from this Mac" "/"
 expect "jr_verify_no_build_paths: a HOME outside /Users" reject "$(
   HOME=/var/build-home
   verdict jr_verify_no_build_paths "$(bundle "/var/build-home/cache/x.o")" "$checkout")"
+expect "jr_verify_no_build_paths: a HOME with a trailing slash" reject "$(
+  HOME=/var/build-home/
+  verdict jr_verify_no_build_paths "$(bundle "/var/build-home/cache/x.o")" "$checkout")"
+mkdir -p "${leaks}/real-home"
+ln -s "${leaks}/real-home" "${leaks}/linked-home"
+expect "jr_verify_no_build_paths: a HOME behind a link" reject "$(
+  HOME="${leaks}/linked-home"
+  text="$(cd -- "${leaks}/real-home" && pwd -P)/cache/x.o"
+  verdict jr_verify_no_build_paths "$(bundle "$text")" "$checkout")"
 expect "jr_verify_no_build_paths: a missing bundle" reject \
   "$(verdict jr_verify_no_build_paths "${leaks}/none.app" "$checkout")"
-expect "jr_verify_no_build_paths: a read error is not 'nothing found'" reject "$(
-  clean="$(bundle "nothing from this Mac")"
-  grep() { return 2; }
-  verdict jr_verify_no_build_paths "$clean" "$checkout")"
+for failing in -E -F; do
+  expect "jr_verify_no_build_paths: a read error from grep $failing" reject "$(
+    clean="$(bundle "nothing from this Mac")"
+    grep() { [[ " $* " == *" $failing "* ]] && return 2; command grep "$@"; }
+    verdict jr_verify_no_build_paths "$clean" "$checkout")"
+done
 linked="$(bundle "nothing from this Mac")"
 printf '/Users/someone/x/y\n' > "${leaks}/outside"
 ln -s "${leaks}/outside" "$linked/Contents/MacOS/JamfReports"
@@ -377,11 +390,20 @@ for part in "Contents/MacOS/Junco" "/Users/someone/work/x.swift" "build-app.sh r
     "$([[ "$said" == *"$part"* ]] && echo yes || echo no)"
 done
 
+for holder in Junco other; do
+  two="$(bundle "nothing from this Mac")"
+  cp "$two/Contents/MacOS/Junco" "$two/Contents/MacOS/other"
+  printf '/Users/someone/work/x\n' > "$two/Contents/MacOS/$holder"
+  expect "jr_verify_no_build_paths: a path in $holder, one of two files" reject \
+    "$(verdict jr_verify_no_build_paths "$two" "$checkout")"
+done
+
 # dsym_row <label> <verdict> <dsymutil output> <program UUID> <dSYM UUID> <compile units>
+#          [which dwarfdump read fails: uuid or units]
 dsym_row() {
   expect "jr_verify_dsym: $1" "$2" "$(
     # Named apart from the function's own locals, which would otherwise shadow these.
-    stub_program="$4" stub_dsym="$5" stub_units="$6"
+    stub_program="$4" stub_dsym="$5" stub_units="$6" stub_fails="${7-}"
     xcrun() {
       local i
       if [[ "$2" == --uuid ]]; then
@@ -389,9 +411,12 @@ dsym_row() {
         if [[ "$3" == *.dSYM ]]; then
           [[ -n "$stub_dsym" ]] && echo "UUID: $stub_dsym (arm64) $3"
         elif [[ -n "$stub_program" ]]; then echo "UUID: $stub_program (arm64) $3"; fi
-      else
+      elif [[ "$4" == *.dSYM ]]; then
         for ((i = 0; i < stub_units; i++)); do echo "0x0000000b: DW_TAG_compile_unit"; done
       fi
+      # A read that fails after printing what it could.
+      [[ ! ("$2" == --uuid && "$stub_fails" == uuid) &&
+        ! ("$2" == --debug-info && "$stub_fails" == units) ]]
     }
     verdict jr_verify_dsym build/Junco build/Junco.dSYM "$3")"
 }
@@ -401,6 +426,16 @@ dsym_row "an object file that could not be opened" reject \
 dsym_row "another program's dSYM" reject "" A B 2
 dsym_row "no compile units" reject "" A A 0
 dsym_row "no UUID read" reject "" "" "" 2
+dsym_row "a warning that symbols are missing" reject \
+  "warning: (arm64) could not find symbol '_x' in object file '/x.o'" A A 2
+dsym_row "a warning after another line" reject $'note: x\nwarning: y' A A 2
+dsym_row "an error line" reject "error: cannot parse '/x.o'" A A 2
+dsym_row "a note alone" accept "note: nothing to do" A A 2
+dsym_row "a UUID read that fails" reject "" A A 2 uuid
+dsym_row "a compile unit read that fails" reject "" A A 2 units
+said="$(jr_verify_dsym build/Junco build/Junco.dSYM "note: shown to the person" 2>&1)"
+expect "jr_verify_dsym: what dsymutil printed is shown" yes \
+  "$([[ "$said" == *"note: shown to the person"* ]] && echo yes || echo no)"
 
 # runs_check <script> <function>: the call stops the script when it fails.
 runs_check() {
@@ -411,6 +446,36 @@ runs_check build-app.sh jr_verify_dsym
 runs_check build-app.sh jr_verify_no_build_paths
 runs_check build-pkg.sh jr_verify_no_build_paths
 runs_check scripts/package-dmg.sh jr_verify_no_build_paths
+
+calls() {
+  expect "$1 calls: $2" yes "$(grep -qxF -- "$2" "${APP_DIR}/$1" && echo yes || echo no)"
+}
+calls build-app.sh \
+  '  jr_verify_dsym "$APP_OUT/Contents/MacOS/Junco" "$DSYM_OUT" "$DSYM_LOG" || exit 1'
+calls build-app.sh \
+  '  DSYM_LOG="$(xcrun dsymutil "$APP_OUT/Contents/MacOS/Junco" -o "$DSYM_OUT" 2>&1)" || {'
+calls build-app.sh '  jr_verify_no_build_paths "$APP_OUT" "${PWD%/*}" || exit 1'
+calls build-pkg.sh \
+  'jr_verify_no_build_paths "$PKG_STAGING/Junco.app" "${PWD%/*}" || exit 1'
+calls scripts/package-dmg.sh \
+  'jr_verify_no_build_paths "$STAGING_DIR/Junco.app" "${WORK_DIR%/*}" || exit 1'
+# One dSYM per build: a later build must not remove the symbols of one that shipped.
+calls build-app.sh 'rm -rf "$APP_OUT"'
+calls build-app.sh \
+  '  DSYM_OUT="build/dSYMs/Junco-${MARKETING_VERSION}-${BUILD_NUMBER}-${DSYM_UUID}.dSYM"'
+before() {
+  local check pack
+  check="$(grep -nE '^jr_verify_no_build_paths ' "${APP_DIR}/$1" | head -n 1 | cut -d: -f1)"
+  pack="$(grep -nE "$2" "${APP_DIR}/$1" | head -n 1 | cut -d: -f1)"
+  expect "$1 checks before it packages" yes \
+    "$( (( ${check:-0} > 0 && ${check:-0} < ${pack:-0} )) && echo yes || echo no)"
+}
+before build-pkg.sh '^pkgbuild '
+before scripts/package-dmg.sh '^[^#]*hdiutil create'
+# A package that is refused must leave the image made before it: hdiutil's -ov replaces it.
+expect "scripts/package-dmg.sh leaves the old image to hdiutil -ov" yes "$(
+  ! grep -qE '^[^#]*rm [^#]*"\$DMG_PATH"' "${APP_DIR}/scripts/package-dmg.sh" &&
+    grep -qE '^ *-ov ' "${APP_DIR}/scripts/package-dmg.sh" && echo yes || echo no)"
 
 # Symbols are saved before they are stripped, and the check sees what gets signed.
 line_of() { grep -nE "$1" "${APP_DIR}/build-app.sh" | head -n 1 | cut -d: -f1; }
@@ -424,7 +489,8 @@ expect "build-app.sh: dSYM, its check, strip, path check and signing, in that or
     && ${dsym_check_at:-0} < ${strip_at:-0} && ${strip_at:-0} < ${path_check_at:-0}
     && ${path_check_at:-0} < ${sign_at:-0} )) && echo yes || echo no)"
 # Keyed on the configuration, so that beta builds are stripped too.
-stripping="$(awk '/^if /{ block = $0; open = 1; next }
+stripping="$(awk '/^[[:space:]]*#/ { next }
+  /^if /{ block = $0; open = 1; next }
   open { block = block "\n" $0 }
   open && /^fi$/ { if (block ~ /xcrun dsymutil/) print block; open = 0 }' "${APP_DIR}/build-app.sh")"
 expect "build-app.sh strips on the release configuration, not the release channel" \

@@ -137,22 +137,31 @@ jr_artifact_path() {
 
 # jr_verify_dsym <program> <dSYM> <what dsymutil printed>
 # Run before the program is stripped: afterwards nothing can make its symbols again. dsymutil
-# exits 0 with a matching UUID even when it could open no object file.
+# exits 0 with a matching UUID even when it could not open an object file or find a symbol,
+# so any warning stops the build.
 jr_verify_dsym() {
-  local program="${1-}" dsym="${2-}" program_id dsym_id units
-  if [[ "${3-}" == *"unable to open object file"* ]]; then
-    echo "✗ dSYM check: dsymutil could not open every object file, so $dsym is short of" \
-      "symbols. Build again from a clean .build." >&2
+  local program="${1-}" dsym="${2-}" log="${3-}"
+  local program_dump dsym_dump unit_dump program_id dsym_id units
+  [[ -z "$log" ]] || printf '%s\n' "$log" >&2
+  if [[ "$log" == *"warning:"* || "$log" == *"error:"* ]]; then
+    echo "✗ dSYM check: dsymutil reported a problem, so $dsym may be short of symbols." \
+      "Build again from a clean .build." >&2
     return 1
   fi
-  program_id="$(xcrun dwarfdump --uuid "$program" | awk '{print $2}')"
-  dsym_id="$(xcrun dwarfdump --uuid "$dsym" | awk '{print $2}')"
+  # Each status is checked here: callers use '|| exit 1', which turns errexit off.
+  program_dump="$(xcrun dwarfdump --uuid "$program")" &&
+    dsym_dump="$(xcrun dwarfdump --uuid "$dsym")" &&
+    unit_dump="$(xcrun dwarfdump --debug-info --recurse-depth=0 "$dsym")" || {
+    echo "✗ dSYM check: dwarfdump could not read $program or $dsym" >&2
+    return 1
+  }
+  program_id="$(awk '{print $2}' <<< "$program_dump")"
+  dsym_id="$(awk '{print $2}' <<< "$dsym_dump")"
   if [[ -z "$program_id" || "$program_id" != "$dsym_id" ]]; then
     echo "✗ dSYM check: $dsym (UUID '$dsym_id') is not for $program (UUID '$program_id')" >&2
     return 1
   fi
-  units="$(xcrun dwarfdump --debug-info --recurse-depth=0 "$dsym" |
-    grep -c DW_TAG_compile_unit)"
+  units="$(grep -c DW_TAG_compile_unit <<< "$unit_dump")"
   if (( units == 0 )); then
     echo "✗ dSYM check: $dsym has no compile units" >&2
     return 1
@@ -169,9 +178,11 @@ jr_verify_no_build_paths() {
     return 1
   fi
   physical="$(cd -- "$checkout" && pwd -P)" || return 1
-  local wanted=(-e "$checkout/" -e "$physical/")
-  if [[ -n "${HOME:-}" && "$HOME" != "/" ]]; then
-    wanted+=(-e "$HOME/")
+  local wanted=(-e "$checkout/" -e "$physical/") home="${HOME:-}"
+  home="${home%/}"
+  if [[ -n "$home" ]]; then
+    wanted+=(-e "$home/")
+    [[ ! -d "$home" ]] || wanted+=(-e "$(cd -- "$home" && pwd -P)/")
   fi
   files="$(find "$app" -type f)" || return 1
   if [[ -z "$files" ]]; then

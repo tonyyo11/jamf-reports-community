@@ -90,8 +90,7 @@ fi
 
 APP_OUT="build/Junco.app"
 echo "→ packaging $APP_OUT"
-DSYM_OUT="build/Junco.dSYM"
-rm -rf "$APP_OUT" "$DSYM_OUT"
+rm -rf "$APP_OUT"
 mkdir -p "$APP_OUT/Contents/MacOS"
 mkdir -p "$APP_OUT/Contents/Resources"
 
@@ -223,6 +222,11 @@ PLIST
 # debug entries, which name the object files by full path, are stripped. Keyed on the
 # configuration, so betas are stripped too; a debug build keeps its entries and stays local.
 if [[ "$CONFIG" == "release" ]]; then
+  # Named by version, build and UUID, so a later build leaves a shipped build's symbols alone.
+  DSYM_UUID="$(xcrun dwarfdump --uuid "$APP_OUT/Contents/MacOS/Junco" | awk 'NR == 1 {print $2}')"
+  DSYM_OUT="build/dSYMs/Junco-${MARKETING_VERSION}-${BUILD_NUMBER}-${DSYM_UUID}.dSYM"
+  [[ -n "$DSYM_UUID" ]] || { echo "✗ no UUID in the built program" >&2; exit 1; }
+  mkdir -p build/dSYMs
   echo "→ saving symbols to $DSYM_OUT, then stripping"
   DSYM_LOG="$(xcrun dsymutil "$APP_OUT/Contents/MacOS/Junco" -o "$DSYM_OUT" 2>&1)" || {
     echo "${DSYM_LOG}" >&2
