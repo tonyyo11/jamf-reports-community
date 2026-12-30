@@ -371,7 +371,7 @@ struct ConfigView: View {
             )
         }
         guard let report, !report.notes.isEmpty else { return nil }
-        let title = !report.heldEdits ? L("Saved with notes")
+        let title = !report.heldEdits && !report.otherEdits ? L("Saved with notes")
             : report.savedEdits || report.replacedBlock != nil || report.keptReadable != nil
                 ? L("Partly saved") : L("Not saved")
         return (title: title, lines: report.notes)

@@ -194156,6 +194156,46 @@
         }
       }
     },
+    "Your other changes on this screen are not saved yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihre anderen Änderungen auf dieser Seite sind noch nicht gesichert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los demás cambios de esta pantalla aún no se han guardado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos autres modifications sur cet écran ne sont pas encore enregistrées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le altre modifiche in questa schermata non sono ancora state salvate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面のほかの変更はまだ保存されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suas outras alterações nesta tela ainda não foram salvas."
+          }
+        }
+      }
+    },
     "Your secret stays local" : {
       "localizations" : {
         "de" : {

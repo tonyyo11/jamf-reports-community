@@ -1359,6 +1359,13 @@ final class WorkspaceStore {
             typed.take([report.held[index].block], from: configState)
             report.held[index].edited = typed != before
         }
+        if block != nil {
+            var others = saved
+            others.take(
+                ConfigService.screenBlocks.filter { !report.keptBlocks.contains($0) },
+                from: configState)
+            report.otherEdits = others != saved
+        }
         return report
     }
 

@@ -29,6 +29,8 @@ final class ConfigKeepReadableTests: XCTestCase {
          "school_cli:\n  enabled: true\n"),
         ("security_policy:\n  words\n  weights:\n    filevault: 5\n", ["line 2"],
          "security_policy:\n  weights:\n    filevault: 5\n"),
+        ("html:\n  # the summary\n  with_workbook: true\n  words\n", ["line 4"],
+         "html:\n  with_workbook: true\n"),
         ("backup\n  keep: 5\n", ["backup"], ""),
         ("backup: yes\n", ["backup"], ""),
     ]
@@ -48,6 +50,10 @@ final class ConfigKeepReadableTests: XCTestCase {
                 return "line \(line + shift)"
             }, typed)
 
+            // What the confirmation says of the rest: nothing stays, or comments go.
+            XCTAssertEqual(section.readsNothing, kept.isEmpty, typed)
+            XCTAssertEqual(section.hasComment, typed.contains("#"), typed)
+
             let report = try await store.keepReadable(in: section.block)
 
             let text = try String(contentsOf: config, encoding: .utf8)
@@ -56,7 +62,18 @@ final class ConfigKeepReadableTests: XCTestCase {
             XCTAssertEqual(
                 String(text.dropFirst(Self.above.count).dropLast(Self.below.count)), kept, typed)
             XCTAssertEqual(store.heldSections(), [], typed)
-            XCTAssertEqual(report.keptReadable, section.block)
+            let notice = try XCTUnwrap(ConfigView.saveNotice(changedOnDisk: false, report: report))
+            XCTAssertEqual(notice.title, "Saved with notes", typed)
+            // `below` holds an unread line too, and a write says so first.
+            XCTAssertTrue(notice.lines[0].hasSuffix("output was left as typed. The Config screen "
+                + "can replace it."), notice.lines[0])
+            XCTAssertEqual(notice.lines.dropFirst().first, """
+                \(section.block) now holds only what the app could read. A copy of the file as it \
+                was is at \(report.backupName ?? "").
+                """, typed)
+            XCTAssertEqual(
+                notice.lines.dropFirst(2).map { $0.hasPrefix("The copy leaves out the webhook URL") },
+                typed.contains("https://") ? [true] : [], "\(typed)\n\(notice.lines)")
             let copy = config.deletingLastPathComponent()
                 .appendingPathComponent(try XCTUnwrap(report.backupName, typed))
             // The copy leaves out web addresses, and nothing else.
@@ -140,8 +157,12 @@ final class ConfigKeepReadableTests: XCTestCase {
             Self.above + "notify:\n  heartbeat: maybe\n  detail: full\n")
         store.configState.staleDeviceDays = "60"
 
-        _ = try await store.keepReadable(in: "notify")
+        let report = try await store.keepReadable(in: "notify")
 
+        let notice = try XCTUnwrap(ConfigView.saveNotice(changedOnDisk: false, report: report))
+        XCTAssertEqual(notice.title, "Partly saved")
+        XCTAssertEqual(
+            notice.lines.last, "Your other changes on this screen are not saved yet.")
         XCTAssertTrue(try String(contentsOf: config, encoding: .utf8).hasPrefix(Self.above))
         XCTAssertEqual(store.configState.staleDeviceDays, "60")
         XCTAssertTrue(store.hasUnsavedChanges)
@@ -149,6 +170,24 @@ final class ConfigKeepReadableTests: XCTestCase {
         try await store.saveConfig()
         XCTAssertTrue(try String(contentsOf: config, encoding: .utf8)
             .contains("stale_device_days: 60"))
+    }
+
+    /// The same for a Replace, which writes one block as the screen shows it.
+    func testAReplaceSaysWhatElseOnTheScreenIsNotSaved() async throws {
+        let (store, _) = try await makeStore("devices:\n  words\n" + Self.above)
+        store.configState.excludeUnmanaged = true
+        let alone = try await store.saveConfig(replacing: "devices")
+        XCTAssertEqual(
+            ConfigView.saveNotice(changedOnDisk: false, report: alone)?.title, "Saved with notes")
+
+        let (other, _) = try await makeStore("devices:\n  words\n" + Self.above)
+        other.configState.staleDeviceDays = "60"
+        let report = try await other.saveConfig(replacing: "devices")
+        let notice = try XCTUnwrap(ConfigView.saveNotice(changedOnDisk: false, report: report))
+        XCTAssertEqual(notice.title, "Partly saved")
+        XCTAssertEqual(
+            notice.lines.last, "Your other changes on this screen are not saved yet.")
+        XCTAssertTrue(other.hasUnsavedChanges)
     }
 
     func testKeepIsRefusedOnAFileChangedSinceItWasRead() async throws {

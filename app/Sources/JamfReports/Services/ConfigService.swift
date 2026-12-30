@@ -240,6 +240,8 @@ struct ConfigSaveReport: Equatable, Sendable {
     var heldEdits: Bool { held.contains(where: \.edited) }
     /// The save wrote a change made on the screen.
     var savedEdits = false
+    /// The screen holds another change that a Replace or a Keep, which writes one block, left.
+    var otherEdits = false
     /// The held block a confirmed Replace wrote.
     var replacedBlock: String?
     /// The held block a confirmed Keep cut down to what the app read.
@@ -311,6 +313,7 @@ struct ConfigSaveReport: Equatable, Sendable {
             lines.append(L("An earlier copy of \(key) in config.yaml was removed with the last one. A copy of the file as it was is at \(copy)."))
         }
         if let omitted = backupOmissionNote { lines.append(omitted) }
+        if otherEdits { lines.append(L("Your other changes on this screen are not saved yet.")) }
         return lines
     }
 
