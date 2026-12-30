@@ -457,6 +457,8 @@ enum ConfigService {
         /// The new text would start with a list, which no read of config.yaml takes; the line of
         /// the file, counted from 1, that would come first, when it is known.
         case wouldNotOpen(line: Int?)
+        /// A Replace or a Keep would take settings these other sections have in use.
+        case wouldDropSettings([String])
         /// The file does not load (`ConfigLoader.screenText` of why), so a block built from a
         /// read that fell back to defaults would overwrite the real values.
         case doesNotLoad(String)
@@ -540,6 +542,11 @@ enum ConfigService {
                 L("config.yaml would be larger than the app reads, so nothing was saved. The file is as it was.")
             case .wouldNotOpen(let line?):
                 L("Nothing was saved. With this change the app could no longer open config.yaml, because of line \(line). The file has not changed.")
+            case .wouldDropSettings(let sections):
+                L("""
+                    Nothing was saved. This change would also take settings away from \
+                    \(Localization.joined(sections)). The file has not changed.
+                    """)
             case .wouldNotOpen(nil):
                 L("Nothing was saved. With this change the app could no longer open config.yaml. The file has not changed.")
             case .doesNotLoad(let detail):
@@ -636,8 +643,10 @@ enum ConfigService {
             ? ["devices"] : []
         let removed = Set(report.removedRetiredKeys).intersection(retiredTopLevelKeys)
             .union(emptied)
-        let encoded = try readableBack(YAMLCodec.encode(
-            document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed), of: file)
+        let encoded = try readableBack(
+            YAMLCodec.encode(
+                document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed),
+            of: file, cutting: replaced)
         if let replaced {
             guard let copy = try backUp(url) else { throw ConfigError.changedOnDisk }
             report.noteCopy(copy)
@@ -676,7 +685,10 @@ enum ConfigService {
         try rejectCredentialKeys(in: file.root)
         let held = heldBlocks([block], in: file).first
         if let held, held.isBlocked { throw ConfigError.heldBlock(held) }
-        let encoded = try readableBack(keptText(of: block, in: file), of: file)
+        let encoded = try readableBack(
+            keptText(of: block, in: file), of: file,
+            // The confirmation for a line led by a tab says where the lines under it go.
+            cutting: held?.tabLine == nil ? block : nil)
         guard let copy = try backUp(url) else { throw ConfigError.changedOnDisk }
         var report = ConfigSaveReport(
             keptReadable: block, fixedLine: held?.tabLine == nil ? nil : held)
@@ -989,13 +1001,15 @@ enum ConfigService {
         }
     }
 
-    /// `encoded`, unless no read would take it back. Asked before a save copies or writes anything.
+    /// `encoded`, unless no read would take it back, or a Replace or a Keep of `cut` would take
+    /// settings of another section. Asked before a save copies or writes anything.
     private static func readableBack(
-        _ encoded: String, of file: YAMLCodec.YAMLDocument
+        _ encoded: String, of file: YAMLCodec.YAMLDocument, cutting cut: String? = nil
     ) throws -> String {
         guard encoded.utf8.count <= ConfigLoader.maxConfigBytes else { throw ConfigError.tooLarge }
+        let new: YAMLCodec.YAMLDocument
         do {
-            _ = try YAMLCodec.decode(encoded)
+            new = try YAMLCodec.decode(encoded)
         } catch {
             // Only a list does this, once all above it is gone: the first of its lines that stays.
             let lines = file.originalText.components(separatedBy: .newlines)
@@ -1009,6 +1023,10 @@ enum ConfigService {
                     && YAMLCodec.isListItem(lines[$0].trimmingCharacters(in: .whitespaces))
             }
             throw ConfigError.wouldNotOpen(line: first.map { $0 + 1 })
+        }
+        if let cut {
+            let losing = sectionsLosing(from: file, to: new, besides: cut)
+            guard losing.isEmpty else { throw ConfigError.wouldDropSettings(losing) }
         }
         return encoded
     }

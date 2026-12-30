@@ -32,6 +32,9 @@ enum ConfigSchema {
         return node.keys
     }
 
+    /// The sections that are a list of entries.
+    static let listSections: Set<String> = Set(tree.children.filter(\.value.isList).keys)
+
     /// Every key in `root` the app does not read, depth first, keys in sorted order. The walk
     /// does not descend into an unknown key, nor into a value of the wrong shape, which the
     /// decoder already rejects by key path.

@@ -1510,7 +1510,7 @@ private struct OutputTab: View {
 #Preview("Config: Keep confirmation text") {
     configKeepTextPreview().preferredColorScheme(.dark)
 }
-/// Each confirmation of a Keep at the width of its dialog, and the refusal of a write.
+/// Each confirmation of a Keep at the width of its dialog, and the refusals of a write.
 @MainActor func configKeepTextPreview() -> some View {
     VStack(alignment: .leading, spacing: 24) {
         ForEach([
@@ -1535,9 +1535,12 @@ private struct OutputTab: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
-        Text(verbatim: ConfigService.ConfigError.wouldNotOpen(line: 52).localizedDescription)
-            .font(.callout)
-            .fixedSize(horizontal: false, vertical: true)
+        ForEach([
+            ConfigService.ConfigError.wouldNotOpen(line: 52),
+            .wouldDropSettings(["custom_eas", "exceptions"])
+        ].map(\.localizedDescription), id: \.self) { text in
+            Text(verbatim: text).font(.callout).fixedSize(horizontal: false, vertical: true)
+        }
     }
     .frame(width: 420).padding(24)
 }

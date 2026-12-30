@@ -461,6 +461,103 @@ final class ConfigTabLineTests: XCTestCase {
         }
     }
 
+    // MARK: Settings of another section
+
+    private static let attribute = "- name: One\n  column: A\n  type: text\n"
+    private static let agent = "- name: One\n  column: A\n  connected_value: Up\n"
+    private static let exception = "  - id: a\n    description: b\n    signed_off_by: c\n"
+        + "    signed_off_date: 2026-03-01\n"
+
+    /// The sections with settings in use that a Replace or a Keep of `block` would take.
+    private static let shared: [(typed: String, block: String, losing: [String])] = [
+        ("exceptions:\nai\n" + exception, "ai", ["exceptions"]),
+        ("exceptions: []\nai words\n" + exception, "ai", ["exceptions"]),
+        ("exceptions:\noutput\n" + exception, "output", ["exceptions"]),
+        // The app refuses the second entry, and with it the list.
+        ("exceptions:\nai\n" + exception + "  - id: d\n", "ai", ["exceptions"]),
+        ("custom_eas:\nai\n" + attribute, "ai", ["custom_eas"]),
+        ("custom_eas: []\noutput\n" + attribute, "output", ["custom_eas"]),
+        ("security_agents:\nai\n" + agent, "ai", ["security_agents"]),
+        ("security_agents:\noutput\n" + agent, "output", ["security_agents"]),
+        ("exceptions:\nai\n- id: a\ncustom_eas:\nai\n" + attribute, "ai",
+         ["custom_eas"]),
+        ("jamf_cli:\n  collect_skip:\nai\n    - patch\n", "ai", []),
+        ("compliance:\n  baselines:\nai\n    - name: B\n", "ai", []),
+        ("security_policy:\n  controls:\nai\n    sip: warning\n", "ai", []),
+        ("retention:\nai\n  enabled: true\n", "ai", []),
+        ("thresholds:\n  stale_device_days: 45\nai\n  cert_warning_days: 9\n", "ai", []),
+    ]
+
+    func testNoWriteTakesSettingsOfAnotherSection() async throws {
+        for (typed, block, losing) in Self.shared {
+            let (store, config) = try await makeStore(typed)
+            let known = ConfigSchema.knownKeys(at: []) ?? []
+            let before = try roots(typed).filter { known.contains($0.key) && $0.key != block }
+            var refused: [String] = []
+            do {
+                if block == "ai" {
+                    _ = try await store.keepReadable(in: block)
+                } else {
+                    _ = try await store.saveConfig(replacing: block)
+                }
+                let after = try roots(try read(config))
+                for entry in before where entry.value != .scalar(.null) {
+                    XCTAssertEqual(
+                        after.first { $0.key == entry.key }?.value, entry.value,
+                        "\(entry.key) of\n\(typed)")
+                }
+            } catch ConfigService.ConfigError.wouldDropSettings(let sections) {
+                refused = sections
+                XCTAssertEqual(try read(config), typed)
+                XCTAssertEqual(try copies(config), [])
+            }
+            XCTAssertEqual(refused, losing, typed)
+        }
+    }
+
+    /// An ordinary save writes the two lists of the screen in their own place, so the button then
+    /// goes through. No screen writes `exceptions`: they stay in use and the button stays refused.
+    func testASaveMakesRoomForTheButtonButForExceptions() async throws {
+        for (typed, name, isRefused) in [
+            ("custom_eas:\noutput\n" + Self.attribute, "custom_eas", false),
+            ("security_agents:\noutput\n" + Self.agent, "security_agents", false),
+            ("exceptions:\noutput\n" + Self.exception, "exceptions", true),
+        ] {
+            let (store, config) = try await makeStore(typed)
+            func entries() throws -> YAMLCodec.YAMLValue? {
+                try YAMLCodec.decode(try read(config)).root.mapping?.value(for: name)
+            }
+            store.configState.staleDeviceDays = "61"
+            _ = try await store.saveConfig()
+            XCTAssertTrue(try read(config).contains("stale_device_days: 61"), typed)
+            let saved = try entries()
+            XCTAssertEqual(saved?.sequence?.count, 1, typed)
+            do {
+                _ = try await store.saveConfig(replacing: "output")
+                XCTAssertFalse(isRefused, typed)
+            } catch ConfigService.ConfigError.wouldDropSettings(let sections) {
+                XCTAssertTrue(isRefused, typed)
+                XCTAssertEqual(sections, [name])
+                XCTAssertEqual(
+                    ConfigService.ConfigError.wouldDropSettings(sections).errorDescription, """
+                        Nothing was saved. This change would also take settings away from \
+                        exceptions. The file has not changed.
+                        """)
+            }
+            XCTAssertEqual(try entries(), saved, typed)
+            XCTAssertNoThrow(try ConfigLoader.loadFromString(try read(config)), typed)
+        }
+    }
+
+    /// The entries are not exceptions, and the file does not load until they are gone.
+    func testAReplaceStillRepairsAListUnderAnotherName() async throws {
+        let typed = "exceptions:\ncustom_eas\n" + Self.attribute
+        XCTAssertThrowsError(try ConfigLoader.loadFromString(typed))
+        let (store, config) = try await makeStore(typed)
+        _ = try await store.saveConfig(replacing: "custom_eas")
+        XCTAssertNoThrow(try ConfigLoader.loadFromString(try read(config)))
+    }
+
     // MARK: Generated files
 
     /// Both buttons, pressed in a fixed random order until nothing is held: each section is
@@ -471,7 +568,7 @@ final class ConfigTabLineTests: XCTestCase {
             "output:", "output", "notify:", "thresholds:", "platform:", "profiles:", "jamf_cli:",
             "mystuff:", "\toutput: x", "\toutput:", "\toutput: {output_dir: Tab}", "\tnotify: x",
             "\tnotify:", "\tplatform:", "\tprotect: pr", "\tprofiles: {jamf_pro: main}", "---",
-            "\texceptions:", "  - id: a", "\tretention:", "  enabled: true", "protect:",
+            "exceptions:\noutput\n  - id: a", "\texceptions:", "  - id: a", "\tretention:", "  enabled: true", "protect:",
             "  output_dir: Real", "  url: https://h/x", "  heartbeat: maybe", "  words", "words",
             "  jamf_pro: main", "  stale_device_days: 45", "  compliance_benchmarks: [A, {b: c}]",
             "  collect_skip: [a, [b]]", "\u{A0}\u{A0}keep_latest_runs: 7", "\u{A0}platform:",
@@ -488,7 +585,7 @@ final class ConfigTabLineTests: XCTestCase {
             seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
             return Int((seed >> 33) % UInt64(count))
         }
-        var tried = 0, refused = 0, onlyTabs = 0
+        var tried = 0, refused = 0, onlyTabs = 0, kept = 0
         for _ in 0..<2_000 {
             let typed = (0...next(8)).map { _ in pieces[next(pieces.count)] }
                 .joined(separator: "\n") + "\n"
@@ -529,6 +626,11 @@ final class ConfigTabLineTests: XCTestCase {
                         named.trimmingCharacters(in: .whitespaces)), "line \(line) of\n\(before)")
                     refused += 1
                     break
+                } catch ConfigService.ConfigError.wouldDropSettings(let sections) {
+                    XCTAssertFalse(sections.isEmpty)
+                    XCTAssertEqual(try read(config), before)
+                    kept += 1
+                    break
                 }
                 let after = try read(config)
                 guard (try? YAMLCodec.decode(after)) != nil else {
@@ -538,23 +640,36 @@ final class ConfigTabLineTests: XCTestCase {
                 let isReplace = pick < replaces.count
                 let held = isReplace ? replaces[pick] : keeps[pick - replaces.count]
                 // A list with no key of its own goes to whichever empty key is above it.
-                guard held.losesOnlyTab || (held.tabLine == nil && !before.contains("- "))
-                else { continue }
+                guard held.losesOnlyTab || held.tabLine == nil else { continue }
                 onlyTabs += held.losesOnlyTab ? 1 : 0
                 let known = ConfigSchema.knownKeys(at: []) ?? []
                 func others(_ text: String) throws -> [YAMLCodec.YAMLEntry] {
-                    try roots(text).filter {
+                    // The app reads the last copy of a section.
+                    let read = Dictionary(try roots(text).map { ($0.key, $0) }) { $1 }.values
+                    return read.filter {
                         known.contains($0.key) && (held.losesOnlyTab || $0.key != held.block)
                             && $0.value != .scalar(.null)
                     }.sorted { $0.key < $1.key }
                 }
-                XCTAssertEqual(
-                    try others(after), try others(before), "\(held.block) of\n\(before)")
+                let (old, new) = (try others(before), try others(after))
+                let lost = old.filter { entry in
+                    // A list is in use where the section is one and knows a key of an entry.
+                    let keys = ConfigSchema.knownKeys(at: [entry.key]) ?? []
+                    return !new.contains(entry) && (entry.value.sequence.map { items in
+                        ConfigSchema.listSections.contains(entry.key) && items.contains {
+                            $0.mapping?.entries.contains { keys.contains($0.key) } == true
+                        }
+                    } ?? true)
+                }
+                XCTAssertEqual(lost, [], "\(held.block) of\n\(before)")
+                let gained = new.filter { !old.contains($0) && $0.value.sequence == nil }
+                XCTAssertEqual(gained, [], "\(held.block) of\n\(before)")
             }
         }
         XCTAssertGreaterThan(tried, 1_000)
         XCTAssertGreaterThan(refused, 0)
         XCTAssertGreaterThan(onlyTabs, 100)
+        XCTAssertGreaterThan(kept, 0)
     }
 
     // MARK: Helpers

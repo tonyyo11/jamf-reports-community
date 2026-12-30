@@ -126844,6 +126844,46 @@
         }
       }
     },
+    "Nothing was saved. This change would also take settings away from %@. The file has not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts gesichert. Diese Änderung würde auch Einstellungen aus %@ entfernen. Die Datei wurde nicht geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó nada. Este cambio también quitaría ajustes de %@. El archivo no ha cambiado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été enregistré. Cette modification retirerait aussi des réglages de %@. Le fichier n’a pas changé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato salvato nulla. Questa modifica rimuoverebbe anche impostazioni da %@. Il file non è cambiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も保存されませんでした。この変更を行うと、%@の設定も削除されます。ファイルは変更されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi salvo. Esta alteração também removeria ajustes de %@. O arquivo não mudou."
+          }
+        }
+      }
+    },
     "Nothing was saved. With this change the app could no longer open config.yaml, because of line %lld. The file has not changed." : {
       "localizations" : {
         "de" : {

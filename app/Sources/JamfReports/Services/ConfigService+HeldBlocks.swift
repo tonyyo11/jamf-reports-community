@@ -201,6 +201,31 @@ extension ConfigService {
         return kept
     }
 
+    /// The sections besides `block` with a setting the app reads in `old` and not, or not the same,
+    /// in `new`. One that only gains a setting is not among them. The entries of a list count as
+    /// typed, since one the app refuses makes it refuse the good ones beside it, but only when one
+    /// of them holds a key of that list: others were typed for another section.
+    static func sectionsLosing(
+        from old: YAMLCodec.YAMLDocument, to new: YAMLCodec.YAMLDocument, besides block: String
+    ) -> [String] {
+        (ConfigSchema.knownKeys(at: []) ?? []).subtracting([block]).filter { name in
+            let typed = old.root.mapping?.value(for: name)
+            guard typed != new.root.mapping?.value(for: name) else { return false }
+            let known = ConfigSchema.knownKeys(at: [name]) ?? []
+            if ConfigSchema.listSections.contains(name) {
+                return typed?.sequence?.contains {
+                    $0.mapping?.entries.contains { known.contains($0.key) } == true
+                } == true
+            }
+            let settings = readValue(of: name, in: old)?.mapping?.entries ?? []
+            let after = readValue(of: name, in: new)
+            return settings.contains {
+                known.contains($0.key) && $0.value != .scalar(.null)
+                    && after?.mapping?.value(for: $0.key) != $0.value
+            }
+        }.sorted()
+    }
+
     /// Whether an unread line outside `block` starts with its name, as an indented `block:` does.
     static func hasMisplacedLine(for block: String, in document: YAMLCodec.YAMLDocument) -> Bool {
         let lines = document.originalText.components(separatedBy: .newlines)
