@@ -316,6 +316,20 @@ enum SecurityPolicyConfigLoader {
     }
 }
 
+extension SecurityPolicyConfigLoader {
+    /// Where `block` holds something that is not used and that a save of another setting would
+    /// drop: a value of the wrong shape, a factor entry or a `grace_days`. A mistyped level is not
+    /// one of them, since a save keeps it as typed and the card shows it beside its control; nor
+    /// is a key or an `on_values` word the app does not read, which a save keeps too.
+    static func unreadPaths(in block: YAMLCodec.YAMLValue) -> [String] {
+        let paths = blockIssues(block, applied: .default).filter {
+            !$0.used.isEmpty && (blockKeyPaths.contains($0.keyPath)
+                || $0.keyPath == edrAgentPath || isFactorPath($0.keyPath))
+        }.map(\.keyPath)
+        return Set(paths).sorted { $0.compare($1, options: .numeric) == .orderedAscending }
+    }
+}
+
 /// Scoped write-back for the Config → Scoring cards. Like `ChartsConfigWriter` it reads the
 /// existing mapping and sets individual keys, outside `ConfigService`'s managed keys, so a
 /// key the app does not read and every other top-level block survive a save.

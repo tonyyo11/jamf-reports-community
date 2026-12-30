@@ -1259,9 +1259,10 @@ final class WorkspaceStore {
     }
 
     /// Flush current configState to disk atomically. Returns what
-    /// the save left as typed, for the Config screen to say.
+    /// the save left as typed, for the Config screen to say. `replacing` writes that one held
+    /// block and nothing else (`ConfigService.save`).
     @discardableResult
-    func saveConfig() async throws -> ConfigSaveReport {
+    func saveConfig(replacing block: String? = nil) async throws -> ConfigSaveReport {
         // Demo edits stay in memory. Writing would create the fictional profile's
         // config.yaml in the real workspaces root, where profile discovery and the
         // background item's all-profiles runs treat it as a real workspace.
@@ -1283,7 +1284,8 @@ final class WorkspaceStore {
             profile: profile,
             state: writtenState,
             existingDocument: _loadedDoc,
-            ifUnchangedSince: stamp
+            ifUnchangedSince: stamp,
+            replacing: block
         )
         // After the write: a save that throws (changed on disk, a refused value) wrote nothing.
         noteConfigWritten()
@@ -1292,31 +1294,114 @@ final class WorkspaceStore {
         // A folder this save changed was typed on this Mac; one it left alone is not confirmed.
         // Each is confirmed as the file now holds it: the save leaves out a default it never had,
         // so the typed text would not match what the pin compares against.
-        if let onDisk = SharedConfigPin.current(fromYAML: saved.encoded, profile: profile) {
+        // Nor is one in a block left as typed, or written by a Replace, whose confirmation is
+        // about the block and names no folder.
+        if block == nil,
+           let onDisk = SharedConfigPin.current(fromYAML: saved.encoded, profile: profile) {
+            let kept = Set(saved.report.keptBlocks)
+            let changed = (kept.contains("output") ? [] : changedFolders.union(changedPrefix))
+                .union(kept.contains("branding") ? [] : changedBranding)
             confirmSharedConfig(
-                changedFolders.union(changedBranding).union(changedPrefix), written: [
+                changed, written: [
                     .outputDir: onDisk.outputDir, .archiveDir: onDisk.archiveDir,
                     .brandingLogoPath: onDisk.brandingLogoPath, .filePrefix: onDisk.filePrefix,
                 ])
         }
-        // A block left as typed was not written: the screen goes back to what the file holds
-        // for it, rather than calling its own entries saved.
-        if saved.report.keptBlocks.contains("custom_eas") {
-            configState.customEAs = saved.state.customEAs
-            rebuildCustomEAs()
-        }
-        if saved.report.keptBlocks.contains("security_agents") {
-            configState.securityAgents = saved.state.securityAgents
-        }
-        if saved.report.keptBlocks.contains("devices") {
-            configState.excludeUnmanaged = saved.state.excludeUnmanaged
-        }
-        _savedState = configState
+        let report = noteSavedBlocks(saved.report, replacing: block)
         configError = nil
         // Re-saving drops the orphaned sequence items, so the healed-keys note clears.
         configRepairedKeys = saved.document.repairedKeys.sorted()
         overviewReloadCount += 1
-        return saved.report
+        return report
+    }
+
+    /// The sections other screens write that hold something the app could not read, as the file
+    /// is now: a save on another card moves the lines a name can give.
+    func heldSections() -> [ConfigHeldBlock] {
+        guard !demoMode, _loadedDoc != nil else { return [] }
+        // The screen's own cards say why a file does not read.
+        guard let file = (try? ConfigService.load(profile: profile).document) ?? _loadedDoc
+        else { return [] }
+        return ConfigService.heldSections(in: file).map { held in
+            var held = notingEdits(held)
+            guard !held.isBlocked,
+                  let text = try? ConfigService.keptText(of: held.block, in: file),
+                  let kept = try? YAMLCodec.decode(text) else { return held }
+            held.editsLost = changedSections(from: file, to: kept).filter(hasEdits)
+            return held
+        }
+    }
+
+    private func notingEdits(_ held: ConfigHeldBlock) -> ConfigHeldBlock {
+        var held = held
+        held.edited = hasEdits(in: held.block)
+        return held
+    }
+
+    private func hasEdits(in block: String) -> Bool {
+        let before = _savedState ?? .defaultState
+        var typed = before
+        typed.take([block], from: configState)
+        return typed != before
+    }
+
+    /// The sections on the screen that read differently in `kept`, the file after a Keep.
+    private func changedSections(
+        from file: YAMLCodec.YAMLDocument, to kept: YAMLCodec.YAMLDocument
+    ) -> [String] {
+        let (before, after) = (
+            ConfigService.readableRoot(of: file), ConfigService.readableRoot(of: kept))
+        return ConfigService.screenBlocks.filter { before.value(for: $0) != after.value(for: $0) }
+    }
+
+    /// Cuts one of `heldSections` down to what the app read (`ConfigService.keepReadable`). The
+    /// file is read again, since these sections feed other screens; the edits on the Config
+    /// screen are not written and stay on it, but for a section the Keep makes the file read
+    /// differently: the next save would write the old values over that.
+    func keepReadable(in block: String) async throws -> ConfigSaveReport {
+        guard !demoMode else { return ConfigSaveReport() }
+        guard _configProfile == profile, let stamp = _loadedStamp else {
+            throw ConfigService.ConfigError.changedOnDisk
+        }
+        let (started, edits, file) = (profile, configState, _loadedDoc)
+        let saved = try ConfigService.keepReadable(
+            in: block, profile: started, ifUnchangedSince: stamp)
+        noteConfigWritten()
+        try await loadConfig()
+        guard profile == started, !demoMode else { return ConfigSaveReport() }
+        configState = edits
+        if let file {
+            configState.take(changedSections(from: file, to: saved.document), from: saved.state)
+        }
+        rebuildCustomEAs()
+        overviewReloadCount += 1
+        return noteSavedBlocks(saved.report, replacing: block)
+    }
+
+    /// Only the blocks the save wrote read as saved. What the screen holds for the others stays on
+    /// it, unsaved, for a Replace to write, and the report says so.
+    private func noteSavedBlocks(
+        _ report: ConfigSaveReport, replacing block: String?
+    ) -> ConfigSaveReport {
+        let before = _savedState ?? .defaultState
+        var saved = before
+        saved.take(
+            // A Keep wrote no value of the screen's.
+            block.map { report.keptReadable == nil ? [$0] : [] }
+                ?? ConfigService.screenBlocks.filter { !report.keptBlocks.contains($0) },
+            from: configState)
+        _savedState = saved
+        var report = report
+        report.savedEdits = saved != before
+        report.held = report.held.map(notingEdits)
+        if block != nil {
+            var others = saved
+            others.take(
+                ConfigService.screenBlocks.filter { !report.keptBlocks.contains($0) },
+                from: configState)
+            report.otherEdits = others != saved
+        }
+        return report
     }
 
     /// A save on this Mac confirms the shared-config keys it wrote, and only those, each to the

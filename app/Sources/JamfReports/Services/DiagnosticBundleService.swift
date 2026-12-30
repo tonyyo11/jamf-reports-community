@@ -1646,7 +1646,8 @@ enum DiagnosticBundleService {
         var out: [String] = []
         var next = 0
         var changed = false
-        for range in YAMLCodec.topLevelBlockRanges(of: "exceptions", in: lines) {
+        for range in YAMLCodec.topLevelBlockRanges(
+            of: "exceptions", in: lines, endingAtNames: true) {
             let block = lines[range].joined(separator: "\n")
             guard let edited = try redactingExceptionBlock(block, with: redactor) else { continue }
             out += lines[next..<range.lowerBound]
@@ -1694,6 +1695,11 @@ enum DiagnosticBundleService {
             }))
         case .sequence(let items):
             return .sequence(items.map { reducing($0, key: key, parent: parent) })
+        case .scalar(let scalar) where parent == "exceptions"
+            && exceptionTextFields.contains(where: { $0.0 == key }):
+            // Hidden here as well as in `redactingExceptionText`.
+            guard let text = scalarText(scalar), !text.isEmpty else { return value }
+            return .scalar(.string("<string \(text.count) chars>"))
         case .scalar(.string(let text)):
             let vocabulary = vocabularyKeys.contains(key) || parent == "controls"
             return .scalar(.string(keepsText(text, vocabulary: vocabulary)

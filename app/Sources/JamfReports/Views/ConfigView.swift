@@ -33,8 +33,19 @@ struct ConfigView: View {
     @Environment(\.colorSchemeContrast) private var contrast
     /// A problem to show instead of reading one, for a state the demo data does not reach.
     private let pinnedProblem: String?
+    /// The same for what a save left as typed.
+    private let pinnedReport: ConfigSaveReport?
+    /// The same for the held sections of other screens.
+    private let pinnedSections: [ConfigHeldBlock]?
 
-    init(pinnedProblem: String? = nil) { self.pinnedProblem = pinnedProblem }
+    init(
+        pinnedProblem: String? = nil, pinnedReport: ConfigSaveReport? = nil,
+        pinnedSections: [ConfigHeldBlock]? = nil
+    ) {
+        self.pinnedProblem = pinnedProblem
+        self.pinnedReport = pinnedReport
+        self.pinnedSections = pinnedSections
+    }
 
     enum ConfigTab: String, CaseIterable {
         case agents, eas, thresholds, platform, output, scoring, fromFile
@@ -113,6 +124,12 @@ struct ConfigView: View {
     @State private var saveAttempts = 0
     /// What the last Save left as typed.
     @State private var saveReport: ConfigSaveReport?
+    /// The held block whose Replace waits for its confirmation.
+    @State private var replacing: ConfigHeldBlock?
+    /// The sections other screens write that hold something the app could not read.
+    @State private var heldSections: [ConfigHeldBlock] = []
+    /// The held section whose Keep waits for its confirmation.
+    @State private var keeping: ConfigHeldBlock?
     /// What config.yaml holds that the other tabs do not edit, for the From config.yaml tab.
     @State private var fileReading: ConfigFileReading = .sections(ConfigFileSections())
     /// config.yaml exists, whether or not the tab could read it.
@@ -130,14 +147,24 @@ struct ConfigView: View {
             if !workspace.configRepairedKeys.isEmpty || !bannerNotes.isEmpty {
                 configHealedKeysCard(workspace.configRepairedKeys, notes: bannerNotes)
             }
-            if let notice = Self.saveNotice(changedOnDisk: changedOnDisk, report: saveReport) {
-                saveNoticeCard(notice)
+            let report = pinnedReport ?? saveReport
+            let notice = Self.saveNotice(changedOnDisk: changedOnDisk, report: report)
+            // After a change on disk these are the old file's; Reload reads them again.
+            let sections = changedOnDisk ? [] : pinnedSections ?? heldSections
+            if notice != nil || !sections.isEmpty {
+                saveNoticeCard(
+                    notice ?? (title: L("Some sections of config.yaml were not read in full"),
+                               lines: []),
+                    // A line led by a tab goes with a Keep, among the sections.
+                    held: changedOnDisk ? [] : (report?.held ?? []).filter { $0.tabLine == nil },
+                    sections: sections)
             }
             tabContent
         }
         .task(id: "\(workspace.demoMode)|\(workspace.profile)") {
             changedOnDisk = false
             saveReport = nil
+            replacing = nil
             do {
                 try await workspace.loadConfig()
             } catch {
@@ -147,6 +174,29 @@ struct ConfigView: View {
         }
         .onChange(of: tab) { _, selected in
             if selected == .fromFile { refreshFileReading() }
+        }
+        .confirmationDialog(
+            replacing.map { Self.replaceTitle($0) } ?? "",
+            isPresented: Binding(
+                get: { replacing != nil }, set: { if !$0 { replacing = nil } }),
+            titleVisibility: .visible, presenting: replacing
+        ) { held in
+            Button("Replace", role: .destructive) { save(replacing: held.block) }
+            Button("Cancel", role: .cancel) {}
+        } message: { held in
+            Text(verbatim: Self.replaceText(held, entriesShown: entriesShown(in: held.block)))
+        }
+        .confirmationDialog(
+            keeping.map { Self.keepTitle($0) } ?? "",
+            isPresented: Binding(get: { keeping != nil }, set: { if !$0 { keeping = nil } }),
+            titleVisibility: .visible, presenting: keeping
+        ) { held in
+            Button("Remove the rest", role: .destructive) {
+                save { try await $0.keepReadable(in: held.block) }
+            }
+            Button("Cancel", role: .cancel) {}
+        } message: { held in
+            Text(verbatim: Self.keepText(held))
         }
         .confirmationDialog(
             "Restore the default config.yaml?",
@@ -185,6 +235,7 @@ struct ConfigView: View {
     /// lines the reader did not take as written, for the healed-keys card.
     private func refreshEngineParseStatus() {
         refreshFileReading()
+        heldSections = workspace.heldSections()
         guard !workspace.demoMode,
               let url = ProfileService.workspaceURL(for: workspace.profile)?
                   .appendingPathComponent("config.yaml"),
@@ -321,11 +372,141 @@ struct ConfigView: View {
                 lines: [L("config.yaml changed on disk since this screen loaded it. Reload reads the file again and discards the changes you have not saved here.")]
             )
         }
-        let lines = report?.notes ?? []
-        return lines.isEmpty ? nil : (title: L("Saved with notes"), lines: lines)
+        guard let report, !report.notes.isEmpty else { return nil }
+        let title = !report.heldEdits && !report.otherEdits ? L("Saved with notes")
+            : report.savedEdits || report.replacedBlock != nil || report.keptReadable != nil
+                ? L("Partly saved") : L("Not saved")
+        return (title: title, lines: report.notes)
     }
 
-    private func saveNoticeCard(_ notice: (title: String, lines: [String])) -> some View {
+    static func replaceTitle(_ held: ConfigHeldBlock) -> String {
+        L("Replace \(held.block) with what this screen shows")
+    }
+
+    /// What a Replace does to the block, for its confirmation. `entriesShown`: how many entries
+    /// the screen has for a list block, nil for any other.
+    static func replaceText(_ held: ConfigHeldBlock, entriesShown: Int?) -> String {
+        var sentences = [held.keysText]
+        if held.isWhole {
+            sentences.append(L("""
+                \(held.block) in config.yaml will hold only what this screen shows. Everything \
+                else typed in it is removed.
+                """))
+            if held.block == "jamf_cli" {
+                sentences.append(L("""
+                    That includes settings from other screens: the login (profile), the data \
+                    folder and the skipped sources.
+                    """))
+            }
+        } else {
+            sentences.append(L("""
+                \(held.block) in config.yaml will hold what this screen shows. A key named \
+                above that the screen does not show goes back to its default, and an entry \
+                named above is removed.
+                """))
+            if let entriesShown {
+                sentences.append(
+                    L("Entries kept: \(entriesShown). Entries removed: \(held.unreadEntries)."))
+            }
+        }
+        sentences.append(L("""
+            Reports use the new values from the next run. If this workspace is shared, folders, \
+            the file prefix, the logo and the skipped sources change on each Mac, this one \
+            included, only after someone confirms them in Config Doctor on that Mac. A copy of \
+            config.yaml is made first.
+            """))
+        return (sentences + goingToo(held)).joined(separator: " ")
+    }
+
+    /// What goes with a Replace or a Keep besides the text the app could not read.
+    private static func goingToo(_ held: ConfigHeldBlock) -> [String] {
+        var sentences: [String] = []
+        if !held.inUse.isEmpty {
+            sentences.append(L("""
+                The settings under \(Localization.joinedNarrow(held.inUse)) that the app uses now \
+                go too, and go back to their defaults.
+                """))
+        }
+        if !held.editsLost.isEmpty {
+            sentences.append(L("""
+                Your unsaved changes to \(Localization.joined(held.editsLost)) on this screen go \
+                too.
+                """))
+        }
+        if let omitted = ConfigSaveReport.omissionNote(for: held.backupOmitted) {
+            sentences.append(omitted)
+        }
+        return sentences
+    }
+
+    static func keepTitle(_ held: ConfigHeldBlock) -> String {
+        L("Keep what the app could read in \(held.block)")
+    }
+
+    /// What a Keep does to the section, for its confirmation.
+    static func keepText(_ held: ConfigHeldBlock) -> String {
+        if let line = held.tabLine {
+            return ([tabLineText(held, line)] + goingToo(held)).joined(separator: " ")
+        }
+        var sentences = [held.keysText]
+        if held.readsNothing {
+            sentences.append(L("""
+                The app could read nothing in \(held.block), so the whole section is removed. A \
+                copy of config.yaml is made first.
+                """))
+        } else {
+            sentences.append(L("""
+                Everything named above is removed. Everything else in \(held.block) stays. A copy \
+                of config.yaml is made first.
+                """))
+            if held.hasComment { sentences.append(L("Comments in \(held.block) are not kept.")) }
+        }
+        if ["profiles", "protect", "school_cli"].contains(held.block) {
+            sentences.append(L("""
+                A login on a line that goes is not in use now and will not be used later unless \
+                you connect it again.
+                """))
+        }
+        return (sentences + goingToo(held)).joined(separator: " ")
+    }
+
+    private static func tabLineText(_ held: ConfigHeldBlock, _ line: Int) -> String {
+        if held.losesOnlyTab {
+            return L("""
+                Line \(line) of config.yaml starts with a tab. Only that tab is removed, so \
+                \(held.block) keeps the settings the app uses now. Every other line stays as \
+                typed. A copy of config.yaml is made first.
+                """)
+        }
+        if held.isOutsideSections {
+            return L("""
+                Line \(line) of config.yaml starts with a tab and takes the place of \
+                \(held.block). That line is removed. Every other line stays as typed. A copy of \
+                config.yaml is made first. After this, the app reads \(held.block) from the \
+                rest of the file, or uses the defaults.
+                """)
+        }
+        return L("""
+            Line \(line) of config.yaml starts with a tab and takes the place of \
+            \(held.block). That line is removed, and the lines under it count for the section \
+            above it again. Every other line stays as typed. A copy of config.yaml is made \
+            first. After this, the app reads \(held.block) from the rest of the file, or uses \
+            the defaults.
+            """)
+    }
+
+    private func entriesShown(in block: String) -> Int? {
+        switch block {
+        case "custom_eas": workspace.configState.customEAs.count
+        case "security_agents": workspace.configState.securityAgents.count
+        default: nil
+        }
+    }
+
+    private func saveNoticeCard(
+        _ notice: (title: String, lines: [String]), held: [ConfigHeldBlock],
+        sections: [ConfigHeldBlock]
+    ) -> some View {
         Card(padding: 16) {
             VStack(alignment: .leading, spacing: 8) {
                 HStack(spacing: 8) {
@@ -344,6 +525,25 @@ struct ConfigView: View {
                 }
                 if changedOnDisk {
                     PNPButton(title: L("Reload"), icon: "arrow.clockwise", size: .sm) { reload() }
+                }
+                ForEach(held) { block in
+                    PNPButton(title: Self.replaceTitle(block), size: .sm) { replacing = block }
+                }
+                ForEach(sections) { block in
+                    let text = block.tabNote ?? block.keysText
+                    // After a save the notice says it of a section this screen writes.
+                    if !notice.lines.contains(where: { $0.hasPrefix(text) }) {
+                        Text(text)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.Text.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !block.isBlocked {
+                        PNPButton(title: Self.keepTitle(block), size: .sm) {
+                            heldSections = workspace.heldSections()
+                            keeping = heldSections.first { $0.id == block.id }
+                        }
+                    }
                 }
             }
         }
@@ -409,7 +609,7 @@ struct ConfigView: View {
                     .disabled(workspace.demoMode)
                     .help(workspace.demoMode ? DemoData.liveOnlyHelp : "")
                 // Demo edits apply on screen but have no file to be saved to.
-                PNPButton(title: L("Save"), icon: "checkmark", style: .gold, action: save)
+                PNPButton(title: L("Save"), icon: "checkmark", style: .gold) { save() }
                     .disabled(workspace.demoMode)
                     .help(workspace.demoMode ? DemoData.liveOnlyHelp : "")
             }
@@ -498,20 +698,33 @@ struct ConfigView: View {
 
     // MARK: Button actions
 
-    private func save() {
+    /// `replacing`: the held block a confirmed Replace writes, and nothing else.
+    private func save(replacing block: String? = nil) {
+        save { try await $0.saveConfig(replacing: block) }
+    }
+
+    private func save(
+        _ write: @escaping @MainActor (WorkspaceStore) async throws -> ConfigSaveReport
+    ) {
         guard !workspace.demoMode else { return }
         saveTask?.cancel()
         let started = workspace.profile
         saveStatus = .init(profile: started, status: .saving)
         saveTask = Task { @MainActor in
+            // What was confirmed for one workspace is not written to another.
+            guard workspace.profile == started else { return }
             do {
-                saveReport = try await workspace.saveConfig()
+                let report = try await write(workspace)
+                saveReport = report
                 saveAttempts += 1
                 changedOnDisk = false
                 // A save rewrites the blocks this screen edits; re-read what the card lists.
                 refreshEngineParseStatus()
                 withMotionSafeAnimation {
-                    saveStatus = .init(profile: started, status: .saved)
+                    // A held edit, or one a Replace did not write, is still unsaved: no "saved"
+                    // pill over it.
+                    saveStatus = workspace.hasUnsavedChanges
+                        ? .init() : .init(profile: started, status: .saved)
                 }
             } catch ConfigService.ConfigError.changedOnDisk {
                 // Nothing was written: the notice says why and offers Reload.
@@ -1268,6 +1481,91 @@ private struct OutputTab: View {
 #Preview("Config: config.yaml is a link") {
     pagePreview(ConfigView(pinnedProblem: ConfigLoader.screenText(
         for: ConfigLoader.LoadError.linked(URL(fileURLWithPath: "/tmp/config.yaml"), hard: false))))
+}
+#Preview("Config: one block held") {
+    pagePreview(ConfigView(pinnedReport: ConfigSaveReport(
+        held: [ConfigHeldBlock(block: "output", keys: ["output.keep_latest_runs"])])))
+}
+#Preview("Config: two blocks held, edits not saved") {
+    pagePreview(ConfigView(pinnedReport: ConfigSaveReport(
+        held: [
+            ConfigHeldBlock(
+                block: "security_agents", keys: ["security_agents"], edited: true),
+            ConfigHeldBlock(
+                block: "custom_eas",
+                keys: ["custom_eas[1].type", "custom_eas[4].warning_threshold", "custom_eas[7]"],
+                edited: true)
+        ], savedEdits: true)))
+}
+/// Sections of other screens held, and a line led by a tab in one of them.
+@MainActor func configHeldPreview() -> ConfigView {
+    ConfigView(pinnedSections: [
+        ConfigHeldBlock(block: "output", keys: ["line 52"], tabLine: 52),
+        ConfigHeldBlock(block: "backup", keys: ["backup"], readsNothing: true),
+        ConfigHeldBlock(block: "notify", keys: ["notify.heartbeat", "line 41"]),
+        ConfigHeldBlock(block: "profiles", keys: ["line 52"], tabLine: 52, isBlocked: true)
+    ])
+}
+#Preview("Config: sections of other screens held") { pagePreview(configHeldPreview()) }
+#Preview("Config: Keep confirmation text") {
+    configKeepTextPreview().preferredColorScheme(.dark)
+}
+/// Each confirmation of a Keep at the width of its dialog, and the refusals of a write.
+@MainActor func configKeepTextPreview() -> some View {
+    VStack(alignment: .leading, spacing: 24) {
+        ForEach([
+            ConfigHeldBlock(
+                block: "profiles", keys: ["profiles.protect", "lines 12 to 14"], hasComment: true),
+            ConfigHeldBlock(block: "backup", keys: ["backup"], readsNothing: true),
+            ConfigHeldBlock(
+                block: "security_policy", keys: ["security_policy.controls"],
+                inUse: ["security_policy.controls"]),
+            ConfigHeldBlock(
+                block: "output", keys: ["line 52"], tabLine: 52, losesOnlyTab: true,
+                backupOmitted: ["notify.url", "output.timestamp_authority"]),
+            ConfigHeldBlock(
+                block: "platform", keys: ["line 52"], tabLine: 52,
+                editsLost: ["thresholds", "platform"], backupOmitted: ["notify.url"]),
+            ConfigHeldBlock(
+                block: "charts", keys: ["line 1"], tabLine: 1, isOutsideSections: true)
+        ]) { held in
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: ConfigView.keepTitle(held)).font(.headline)
+                Text(verbatim: ConfigView.keepText(held)).font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        ForEach([
+            ConfigService.ConfigError.wouldNotOpen(line: 52),
+            .wouldDropSettings(["custom_eas", "exceptions"])
+        ].map(\.localizedDescription), id: \.self) { text in
+            Text(verbatim: text).font(.callout).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+    .frame(width: 420).padding(24)
+}
+/// The confirmation's text at the width of its dialog, which a preview cannot open.
+#Preview("Config: Replace confirmation text") {
+    configReplaceTextPreview().preferredColorScheme(.dark)
+}
+@MainActor func configReplaceTextPreview() -> some View {
+    VStack(alignment: .leading, spacing: 24) {
+        ForEach([
+            ConfigHeldBlock(block: "jamf_cli", keys: ["jamf_cli"]),
+            ConfigHeldBlock(block: "custom_eas", keys: ["custom_eas[1].type", "custom_eas[7]"]),
+            ConfigHeldBlock(
+                block: "compliance", keys: ["compliance.baselines"],
+                inUse: ["compliance.baselines"], backupOmitted: ["notify.url"])
+        ]) { held in
+            VStack(alignment: .leading, spacing: 8) {
+                Text(verbatim: ConfigView.replaceTitle(held)).font(.headline)
+                Text(verbatim: ConfigView.replaceText(
+                    held, entriesShown: held.block == "custom_eas" ? 7 : nil)).font(.callout)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+    .frame(width: 420).padding(24)
 }
 #Preview("Config, Output tab") { pagePreview(OutputTab()) }
 #endif

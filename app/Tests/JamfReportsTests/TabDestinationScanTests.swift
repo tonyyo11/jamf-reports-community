@@ -52,6 +52,8 @@ final class TabDestinationScanTests: XCTestCase {
         "Services/SecurityCloudPartModel.swift": 1,
         "Services/SharedConfigPin.swift": 9,
         "Theme/GlobalHealthBanner.swift": 1,
+        // Names it for each Mac that shares the workspace; what those hide is not known here.
+        "Views/ConfigView.swift": 1,
         "Views/EnvironmentCard.swift": 1,
         // Run-log and command line output.
         "App/HeadlessRun.swift": 2,

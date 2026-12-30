@@ -19,7 +19,7 @@ final class ScopedWritersStaleFormTests: XCTestCase {
         html:
           with_workbook: false
         display:
-          percent_decimals: 2
+          percent_decimals: 1
         ai:
           enabled: false
         retention:
@@ -205,7 +205,7 @@ final class ScopedWritersStaleFormTests: XCTestCase {
         }
         let text = try String(contentsOf: url, encoding: .utf8)
         XCTAssertTrue(text.contains("with_workbook: true"), "the peer's html block is kept")
-        XCTAssertTrue(text.contains("percent_decimals: 2"), "the display block is not written")
+        XCTAssertTrue(text.contains("percent_decimals: 1"), "the display block is not written")
         XCTAssertEqual(bases.charts, ConfigService.blockBase(key: "charts", profile: profile))
         XCTAssertNotEqual(bases.html, ConfigService.blockBase(key: "html", profile: profile))
     }

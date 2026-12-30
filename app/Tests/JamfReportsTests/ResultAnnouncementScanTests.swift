@@ -133,7 +133,7 @@ final class ResultAnnouncementScanTests: XCTestCase {
         ("SettingsView.swift", "aiStatusLine(line).announces(line, event: aiSaveNote?.id)"),
         ("SettingsView.swift", "aiSaveFailures += 1"),
         ("SettingsView.swift", "workspaceRootChoices += 1\n        do {"),
-        ("ConfigView.swift", "saveConfig()\n                saveAttempts += 1"),
+        ("ConfigView.swift", "saveReport = report\n                saveAttempts += 1"),
         ("ConfigView.swift", "changedOnDisk = true\n                saveAttempts += 1"),
         ("SettingsView.swift", ".announces(msg, event: workspaceRootChoices)"),
         ("SettingsView.swift", "\\(profileName): \\(L(\"CONNECTED\"))"),

@@ -7205,88 +7205,82 @@
         }
       }
     },
-    "%@ in config.yaml is not a list, so it was left as typed and nothing was written to it. Write each entry as a \"- name:\" list item so the app can read and edit it." : {
+    "%@ in config.yaml will hold only what this screen shows. Everything else typed in it is removed." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ in config.yaml ist keine Liste und wurde daher unverändert gelassen; es wurde nichts hineingeschrieben. Schreiben Sie jeden Eintrag als Listeneintrag „- name:“, damit die App ihn lesen und bearbeiten kann."
+            "value" : "%@ in config.yaml enthält dann nur, was dieser Bildschirm zeigt. Alles andere, was dort steht, wird entfernt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ en config.yaml no es una lista, así que se ha dejado tal como estaba y no se ha escrito nada en él. Escriba cada entrada como un elemento de lista “- name:” para que la app pueda leerla y editarla."
+            "value" : "%@ en config.yaml contendrá solo lo que muestra esta pantalla. Todo lo demás que haya escrito en él se elimina."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ dans config.yaml n’est pas une liste ; il a été laissé tel quel et rien n’y a été écrit. Écrivez chaque entrée comme un élément de liste « - name: » afin que l’app puisse le lire et le modifier."
+            "value" : "%@ dans config.yaml ne contiendra que ce que cet écran affiche. Tout le reste de ce qui y est écrit est supprimé."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ in config.yaml non è un elenco, quindi è stato lasciato com’era e non vi è stato scritto nulla. Scrivere ogni voce come elemento di elenco \"- name:\" in modo che l’app possa leggerla e modificarla."
+            "value" : "%@ in config.yaml conterrà solo ciò che mostra questa schermata. Tutto il resto scritto al suo interno viene rimosso."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yamlの%@はリストではないため、入力されたまま残し、何も書き込んでいません。アプリが読み取って編集できるように、各エントリを“- name:”のリスト項目として記述してください。"
+            "value" : "config.yamlの%@は、この画面に表示されている内容だけになります。それ以外に入力されていたものはすべて削除されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ no config.yaml não é uma lista, então foi mantido como digitado e nada foi gravado. Escreva cada entrada como um item de lista “- name:” para que o app possa ler e editar."
+            "value" : "%@ no config.yaml terá somente o que esta tela mostra. Todo o restante digitado nele é removido."
           }
         }
       }
     },
-    "%@ in config.yaml is not a set of settings, so it was left as typed and nothing was written. Write its settings indented under \"%@:\", or remove that line." : {
+    "%@ in config.yaml will hold what this screen shows. A key named above that the screen does not show goes back to its default, and an entry named above is removed." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ in config.yaml ist kein Satz von Einstellungen und wurde daher unverändert gelassen; es wurde nichts geschrieben. Schreiben Sie die Einstellungen eingerückt unter „%@:“ oder entfernen Sie diese Zeile."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ in config.yaml is not a set of settings, so it was left as typed and nothing was written. Write its settings indented under \"%2$@:\", or remove that line."
+            "value" : "%@ in config.yaml enthält dann, was dieser Bildschirm zeigt. Ein oben genannter Schlüssel, den der Bildschirm nicht zeigt, erhält wieder seinen Standardwert, und ein oben genannter Eintrag wird entfernt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ en config.yaml no es un conjunto de ajustes, así que se ha dejado tal como estaba y no se ha escrito nada. Escriba sus ajustes con sangría bajo “%@:”, o elimine esa línea."
+            "value" : "%@ en config.yaml contendrá lo que muestra esta pantalla. Una clave indicada arriba que la pantalla no muestra vuelve a su valor por omisión, y una entrada indicada arriba se elimina."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ dans config.yaml n’est pas un ensemble de réglages ; il a été laissé tel quel et rien n’a été écrit. Écrivez ses réglages en retrait sous « %@: », ou supprimez cette ligne."
+            "value" : "%@ dans config.yaml contiendra ce que cet écran affiche. Une clé citée ci-dessus que l’écran n’affiche pas reprend sa valeur par défaut, et une entrée citée ci-dessus est supprimée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ in config.yaml non è un insieme di impostazioni, quindi è stato lasciato com’era e non è stato scritto nulla. Scrivere le impostazioni con rientro sotto \"%@:\", oppure rimuovere quella riga."
+            "value" : "%@ in config.yaml conterrà ciò che mostra questa schermata. Una chiave indicata sopra che la schermata non mostra torna al valore predefinito e una voce indicata sopra viene rimossa."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yamlの%1$@は設定のまとまりではないため、入力されたまま残し、何も書き込んでいません。設定を“%2$@:”の下にインデントして記述するか、その行を削除してください。"
+            "value" : "config.yamlの%@は、この画面に表示されている内容になります。上記のキーのうち画面に表示されないものはデフォルト値に戻り、上記のエントリは削除されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ no config.yaml não é um conjunto de configurações, então foi mantido como digitado e nada foi gravado. Escreva as configurações com recuo sob “%@:” ou remova essa linha."
+            "value" : "%@ no config.yaml terá o que esta tela mostra. Uma chave citada acima que a tela não mostra volta ao valor padrão, e uma entrada citada acima é removida."
           }
         }
       }
@@ -10045,6 +10039,92 @@
         }
       }
     },
+    "%@ now holds only what the app could read. A copy of the file as it was is at %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enthält jetzt nur noch, was die App lesen konnte. Eine Kopie der Datei im ursprünglichen Zustand liegt unter %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$@ now holds only what the app could read. A copy of the file as it was is at %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contiene ahora solo lo que la app ha podido leer. Hay una copia del archivo tal como estaba en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ ne contient plus que ce que l’app a pu lire. Une copie du fichier d’origine se trouve à l’emplacement %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contiene ora solo ciò che l’app ha potuto leggere. Una copia del file com’era si trova in %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は、アプリが読み取れた内容だけになりました。元のファイルのコピーは%@にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ agora tem somente o que o app conseguiu ler. Uma cópia do arquivo como estava fica em %@."
+          }
+        }
+      }
+    },
+    "%@ now holds what this screen showed. A copy of the file as it was is at %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ enthält jetzt, was dieser Bildschirm gezeigt hat. Eine Kopie der Datei im ursprünglichen Zustand liegt unter %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contiene ahora lo que mostraba esta pantalla. Hay una copia del archivo tal como estaba en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contient maintenant ce que cet écran affichait. Une copie du fichier d’origine se trouve à l’emplacement %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ contiene ora ciò che mostrava questa schermata. Una copia del file com’era si trova in %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は、この画面に表示されていた内容になりました。元のファイルのコピーは%@にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ agora tem o que esta tela mostrava. Uma cópia do arquivo como estava fica em %@."
+          }
+        }
+      }
+    },
     "%@ of Macs pass" : {
       "localizations" : {
         "de" : {
@@ -11811,6 +11891,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Visibilidade de %@"
+          }
+        }
+      }
+    },
+    "%@ was left as typed and nothing was written." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde unverändert gelassen; es wurde nichts geschrieben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se ha dejado tal como estaba y no se ha escrito nada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a été laissé tel quel et rien n’a été écrit."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è stato lasciato com’era e non è stato scritto nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は入力されたまま残し、何も書き込んでいません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi mantido como digitado e nada foi gravado."
+          }
+        }
+      }
+    },
+    "%@ was left as typed. The Config screen can replace it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ wurde unverändert gelassen. Der Bildschirm „Konfiguration“ kann es ersetzen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ se ha dejado tal como estaba. La pantalla Configuración puede reemplazarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ a été laissé tel quel. L’écran Config peut le remplacer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ è stato lasciato com’era. La schermata Config può sostituirlo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@は入力されたまま残しました。構成画面で置き換えられます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ foi mantido como digitado. A tela Config pode substituí-lo."
           }
         }
       }
@@ -36495,6 +36655,46 @@
         }
       }
     },
+    "A login on a line that goes is not in use now and will not be used later unless you connect it again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Anmeldung in einer entfernten Zeile wird jetzt nicht verwendet und auch später nicht, es sei denn, Sie verbinden sie erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una conexión que esté en una línea eliminada no se usa ahora y no se usará más adelante, salvo que vuelva a conectarla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une connexion figurant sur une ligne supprimée n’est pas utilisée actuellement et ne le sera pas plus tard, sauf si vous la connectez à nouveau."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un accesso presente in una riga rimossa non è in uso ora e non lo sarà in seguito, a meno che non venga connesso di nuovo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "削除される行にあるログインは現在使用されておらず、もう一度接続しない限り、今後も使用されません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um login em uma linha removida não está em uso agora e não será usado depois, a menos que você o conecte novamente."
+          }
+        }
+      }
+    },
     "A merge into this workspace did not finish and its record can't be read." : {
       "localizations" : {
         "de" : {
@@ -58367,6 +58567,46 @@
         }
       }
     },
+    "Comments in %@ are not kept." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kommentare in %@ bleiben nicht erhalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los comentarios de %@ no se conservan."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les commentaires de %@ ne sont pas conservés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I commenti in %@ non vengono mantenuti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@内のコメントは残りません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os comentários de %@ não são mantidos."
+          }
+        }
+      }
+    },
     "Comments inside the blocks this screen edits are not kept. A copy of the file as it was is at %@." : {
       "localizations" : {
         "de" : {
@@ -78513,6 +78753,46 @@
         }
       }
     },
+    "Entries kept: %lld. Entries removed: %lld." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behaltene Einträge: %lld. Entfernte Einträge: %lld."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entradas conservadas: %lld. Entradas eliminadas: %lld."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entrées conservées : %lld. Entrées supprimées : %lld."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voci mantenute: %lld. Voci rimosse: %lld."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残るエントリ: %lld。削除されるエントリ: %lld。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entradas mantidas: %lld. Entradas removidas: %lld."
+          }
+        }
+      }
+    },
     "Environment" : {
       "localizations" : {
         "de" : {
@@ -79682,6 +79962,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tudo em config.yaml pode ser editado nas outras abas."
+          }
+        }
+      }
+    },
+    "Everything named above is removed. Everything else in %@ stays. A copy of config.yaml is made first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alles oben Genannte wird entfernt. Alles andere in %@ bleibt. Zuerst wird eine Kopie von config.yaml erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se elimina todo lo indicado arriba. Todo lo demás de %@ se conserva. Antes se hace una copia de config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tout ce qui est nommé ci-dessus est supprimé. Tout le reste de %@ est conservé. Une copie de config.yaml est d’abord créée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tutto ciò che è indicato sopra viene rimosso. Tutto il resto di %@ rimane. Prima viene creata una copia di config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "上に示したものはすべて削除されます。%@のそれ以外の内容はすべて残ります。先にconfig.yamlのコピーを作成します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tudo o que está indicado acima é removido. Todo o restante de %@ permanece. Uma cópia do config.yaml é feita antes."
           }
         }
       }
@@ -100129,6 +100449,46 @@
         }
       }
     },
+    "Keep what the app could read in %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Behalten, was die App in %@ lesen konnte"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar lo que la app ha podido leer en %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conserver ce que l’app a pu lire dans %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mantenere ciò che l’app ha potuto leggere in %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@でアプリが読み取れた内容を残す"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter o que o app conseguiu ler em %@"
+          }
+        }
+      }
+    },
     "Keep-alive timed out" : {
       "localizations" : {
         "de" : {
@@ -100245,6 +100605,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Continua em uso e é listado uma vez para você revisar:"
+          }
+        }
+      }
+    },
+    "Keys in config.yaml the app could not read: %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schlüssel in config.yaml, die die App nicht lesen konnte: %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Claves de config.yaml que la app no ha podido leer: %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Clés de config.yaml que l’app n’a pas pu lire : %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chiavi di config.yaml che l’app non ha potuto leggere: %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリが読み取れなかったconfig.yamlのキー: %@。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaves do config.yaml que o app não conseguiu ler: %@."
           }
         }
       }
@@ -103439,6 +103839,236 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Limitado"
+          }
+        }
+      }
+    },
+    "Line %lld of config.yaml starts with a tab and takes the place of %@. That line is removed, and the lines under it count for the section above it again. Every other line stays as typed. A copy of config.yaml is made first. After this, the app reads %@ from the rest of the file, or uses the defaults." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld in config.yaml beginnt mit einem Tabulatorzeichen und nimmt den Platz von %@ ein. Diese Zeile wird entfernt, und die Zeilen darunter zählen wieder zum Abschnitt darüber. Jede andere Zeile bleibt unverändert. Zuerst wird eine Kopie von config.yaml erstellt. Danach liest die App %@ aus dem Rest der Datei oder verwendet die Standardwerte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld of config.yaml starts with a tab and takes the place of %2$@. That line is removed, and the lines under it count for the section above it again. Every other line stays as typed. A copy of config.yaml is made first. After this, the app reads %3$@ from the rest of the file, or uses the defaults."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %lld de config.yaml empieza con un tabulador y ocupa el lugar de %@. Esa línea se elimina, y las líneas que tiene debajo vuelven a contar para la sección de encima. Todas las demás líneas se quedan tal como están. Antes se hace una copia de config.yaml. Después, la app lee %@ del resto del archivo o usa los valores predeterminados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %lld de config.yaml commence par une tabulation et prend la place de %@. Cette ligne est supprimée, et les lignes en dessous comptent de nouveau pour la section au-dessus. Toutes les autres lignes restent telles quelles. Une copie de config.yaml est d’abord créée. Ensuite, l’app lit %@ dans le reste du fichier ou utilise les valeurs par défaut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La riga %lld di config.yaml inizia con una tabulazione e prende il posto di %@. Quella riga viene rimossa e le righe sotto di essa contano di nuovo per la sezione soprastante. Tutte le altre righe rimangono come sono. Prima viene creata una copia di config.yaml. In seguito l’app legge %@ dal resto del file oppure usa i valori predefiniti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの%lld行目はタブ文字で始まっており、%@の代わりに読み取られています。その行は削除され、その下の行は再び上のセクションの内容として扱われます。ほかの行はすべて入力されたまま残ります。先にconfig.yamlのコピーを作成します。この操作の後、アプリは%@をファイルの残りの部分から読み取るか、デフォルトを使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha %lld do config.yaml começa com uma tabulação e toma o lugar de %@. Essa linha é removida, e as linhas abaixo dela voltam a contar para a seção acima. Todas as outras linhas ficam como foram digitadas. Uma cópia do config.yaml é feita antes. Depois disso, o app lê %@ do restante do arquivo ou usa os padrões."
+          }
+        }
+      }
+    },
+    "Line %lld of config.yaml starts with a tab and takes the place of %@. That line is removed. Every other line stays as typed. A copy of config.yaml is made first. After this, the app reads %@ from the rest of the file, or uses the defaults." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld in config.yaml beginnt mit einem Tabulatorzeichen und nimmt den Platz von %@ ein. Diese Zeile wird entfernt. Jede andere Zeile bleibt unverändert. Zuerst wird eine Kopie von config.yaml erstellt. Danach liest die App %@ aus dem Rest der Datei oder verwendet die Standardwerte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld of config.yaml starts with a tab and takes the place of %2$@. That line is removed. Every other line stays as typed. A copy of config.yaml is made first. After this, the app reads %3$@ from the rest of the file, or uses the defaults."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %lld de config.yaml empieza con un tabulador y ocupa el lugar de %@. Esa línea se elimina. Todas las demás líneas se quedan tal como están. Antes se hace una copia de config.yaml. Después, la app lee %@ del resto del archivo o usa los valores predeterminados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %lld de config.yaml commence par une tabulation et prend la place de %@. Cette ligne est supprimée. Toutes les autres lignes restent telles quelles. Une copie de config.yaml est d’abord créée. Ensuite, l’app lit %@ dans le reste du fichier ou utilise les valeurs par défaut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La riga %lld di config.yaml inizia con una tabulazione e prende il posto di %@. Quella riga viene rimossa. Tutte le altre righe rimangono come sono. Prima viene creata una copia di config.yaml. In seguito l’app legge %@ dal resto del file oppure usa i valori predefiniti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの%lld行目はタブ文字で始まっており、%@の代わりに読み取られています。その行は削除されます。ほかの行はすべて入力されたまま残ります。先にconfig.yamlのコピーを作成します。この操作の後、アプリは%@をファイルの残りの部分から読み取るか、デフォルトを使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha %lld do config.yaml começa com uma tabulação e toma o lugar de %@. Essa linha é removida. Todas as outras linhas ficam como foram digitadas. Uma cópia do config.yaml é feita antes. Depois disso, o app lê %@ do restante do arquivo ou usa os padrões."
+          }
+        }
+      }
+    },
+    "Line %lld of config.yaml starts with a tab, so %@ was left as typed. The Config screen can fix that line." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld in config.yaml beginnt mit einem Tabulatorzeichen, daher wurde %@ unverändert gelassen. Der Bildschirm „Konfiguration“ kann diese Zeile korrigieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld of config.yaml starts with a tab, so %2$@ was left as typed. The Config screen can fix that line."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %lld de config.yaml empieza con un tabulador, así que %@ se ha dejado tal como estaba. La pantalla Configuración puede corregir esa línea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %lld de config.yaml commence par une tabulation ; %@ a donc été laissé tel quel. L’écran Config peut corriger cette ligne."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La riga %lld di config.yaml inizia con una tabulazione, quindi %@ è stato lasciato com’era. La schermata Config può correggere quella riga."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの%lld行目はタブ文字で始まっているため、%@は入力されたまま残しました。構成画面でその行を修正できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha %lld do config.yaml começa com uma tabulação, então %@ foi mantido como digitado. A tela Config pode corrigir essa linha."
+          }
+        }
+      }
+    },
+    "Line %lld of config.yaml starts with a tab. Only that tab is removed, so %@ keeps the settings the app uses now. Every other line stays as typed. A copy of config.yaml is made first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld in config.yaml beginnt mit einem Tabulatorzeichen. Nur dieses Tabulatorzeichen wird entfernt, daher behält %@ die Einstellungen, die die App jetzt verwendet. Jede andere Zeile bleibt unverändert. Zuerst wird eine Kopie von config.yaml erstellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld of config.yaml starts with a tab. Only that tab is removed, so %2$@ keeps the settings the app uses now. Every other line stays as typed. A copy of config.yaml is made first."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %lld de config.yaml empieza con un tabulador. Solo se elimina ese tabulador, así que %@ conserva los ajustes que la app usa ahora. Todas las demás líneas se quedan tal como están. Antes se hace una copia de config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %lld de config.yaml commence par une tabulation. Seule cette tabulation est supprimée ; %@ conserve donc les réglages que l’app utilise actuellement. Toutes les autres lignes restent telles quelles. Une copie de config.yaml est d’abord créée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La riga %lld di config.yaml inizia con una tabulazione. Viene rimossa solo quella tabulazione, quindi %@ mantiene le impostazioni che l’app usa ora. Tutte le altre righe rimangono come sono. Prima viene creata una copia di config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの%lld行目はタブ文字で始まっています。削除されるのはそのタブ文字だけなので、%@はアプリが現在使用している設定を保持します。ほかの行はすべて入力されたまま残ります。先にconfig.yamlのコピーを作成します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha %lld do config.yaml começa com uma tabulação. Só essa tabulação é removida, então %@ mantém os ajustes que o app usa agora. Todas as outras linhas ficam como foram digitadas. Uma cópia do config.yaml é feita antes."
+          }
+        }
+      }
+    },
+    "Line %lld was removed from config.yaml. A copy of the file as it was is at %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld wurde aus config.yaml entfernt. Eine Kopie der Datei im ursprünglichen Zustand liegt unter %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld was removed from config.yaml. A copy of the file as it was is at %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha eliminado la línea %lld de config.yaml. Hay una copia del archivo tal como estaba en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %lld a été supprimée de config.yaml. Une copie du fichier d’origine se trouve à l’emplacement %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La riga %lld è stata rimossa da config.yaml. Una copia del file com’era si trova in %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlから%lld行目を削除しました。元のファイルのコピーは%@にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha %lld foi removida do config.yaml. Uma cópia do arquivo como estava fica em %@."
           }
         }
       }
@@ -125854,6 +126484,46 @@
         }
       }
     },
+    "Nothing was changed. Once that is fixed, merge again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts geändert. Führen Sie die Zusammenführung erneut aus, sobald das behoben ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha cambiado nada. Cuando esté corregido, repita la fusión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été modifié. Une fois cela corrigé, relancez la fusion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato modificato nulla. Una volta corretto, esegua di nuovo l’unione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も変更されていません。修正した後、もう一度マージしてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi alterado. Depois que isso for corrigido, mescle novamente."
+          }
+        }
+      }
+    },
     "Nothing was changed: another workspace that uses this data folder keeps account names, or the app could not check whether it does (for example, its config.yaml cannot be read)." : {
       "localizations" : {
         "de" : {
@@ -126170,6 +126840,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada foi mantido, então o último resultado salvo é conservado"
+          }
+        }
+      }
+    },
+    "Nothing was saved. This change would also take settings away from %@. The file has not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts gesichert. Diese Änderung würde auch Einstellungen aus %@ entfernen. Die Datei wurde nicht geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó nada. Este cambio también quitaría ajustes de %@. El archivo no ha cambiado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été enregistré. Cette modification retirerait aussi des réglages de %@. Le fichier n’a pas changé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato salvato nulla. Questa modifica rimuoverebbe anche impostazioni da %@. Il file non è cambiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も保存されませんでした。この変更を行うと、%@の設定も削除されます。ファイルは変更されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi salvo. Esta alteração também removeria ajustes de %@. O arquivo não mudou."
+          }
+        }
+      }
+    },
+    "Nothing was saved. With this change the app could no longer open config.yaml, because of line %lld. The file has not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts gesichert. Mit dieser Änderung könnte die App config.yaml wegen Zeile %lld nicht mehr öffnen. Die Datei wurde nicht geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó nada. Con este cambio, la app ya no podría abrir config.yaml, debido a la línea %lld. El archivo no ha cambiado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été enregistré. Avec cette modification, l’app ne pourrait plus ouvrir config.yaml, à cause de la ligne %lld. Le fichier n’a pas changé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato salvato nulla. Con questa modifica l’app non potrebbe più aprire config.yaml, a causa della riga %lld. Il file non è cambiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も保存されませんでした。この変更を行うと、%lld行目が原因でアプリがconfig.yamlを開けなくなります。ファイルは変更されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi salvo. Com esta alteração, o app não conseguiria mais abrir o config.yaml, por causa da linha %lld. O arquivo não mudou."
+          }
+        }
+      }
+    },
+    "Nothing was saved. With this change the app could no longer open config.yaml. The file has not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts gesichert. Mit dieser Änderung könnte die App config.yaml nicht mehr öffnen. Die Datei wurde nicht geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó nada. Con este cambio, la app ya no podría abrir config.yaml. El archivo no ha cambiado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été enregistré. Avec cette modification, l’app ne pourrait plus ouvrir config.yaml. Le fichier n’a pas changé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato salvato nulla. Con questa modifica l’app non potrebbe più aprire config.yaml. Il file non è cambiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も保存されませんでした。この変更を行うと、アプリがconfig.yamlを開けなくなります。ファイルは変更されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi salvo. Com esta alteração, o app não conseguiria mais abrir o config.yaml. O arquivo não mudou."
           }
         }
       }
@@ -129120,6 +129910,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Abrir os benchmarks"
+          }
+        }
+      }
+    },
+    "Open Config to fix it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffnen Sie „Konfiguration“, um das zu beheben."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Configuración para corregirlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez Config pour corriger."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aprire Config per correggere."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "修正するには構成を開いてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra Config para corrigir."
           }
         }
       }
@@ -133734,6 +134564,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Dados parciais (snapshot recuperado)"
+          }
+        }
+      }
+    },
+    "Partly saved" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Teilweise gesichert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Guardado en parte"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partiellement enregistré"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvato in parte"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部を保存しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Salvo em parte"
           }
         }
       }
@@ -144827,6 +145697,46 @@
         }
       }
     },
+    "Remove the rest" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rest entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminar el resto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Supprimer le reste"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rimuovi il resto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "残りを削除"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover o restante"
+          }
+        }
+      }
+    },
     "Remove this extension attribute mapping." : {
       "localizations" : {
         "de" : {
@@ -145441,6 +146351,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Converte o relatório HTML em PDF via WKWebView"
+          }
+        }
+      }
+    },
+    "Replace" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ersetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostituisci"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "置き換える"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Substituir"
+          }
+        }
+      }
+    },
+    "Replace %@ with what this screen shows" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ durch die Angaben auf diesem Bildschirm ersetzen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reemplazar %@ por lo que muestra esta pantalla"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remplacer %@ par ce que cet écran affiche"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sostituisci %@ con ciò che mostra questa schermata"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@をこの画面の内容に置き換える"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Substituir %@ pelo que esta tela mostra"
           }
         }
       }
@@ -146402,6 +147392,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os relatórios são publicados em %@"
+          }
+        }
+      }
+    },
+    "Reports use the new values from the next run. If this workspace is shared, folders, the file prefix, the logo and the skipped sources change on each Mac, this one included, only after someone confirms them in Config Doctor on that Mac. A copy of config.yaml is made first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Berichte verwenden die neuen Werte ab dem nächsten Lauf. Wenn dieser Arbeitsbereich geteilt wird, ändern sich Ordner, Dateipräfix, Logo und übersprungene Quellen auf jedem Mac, auch auf diesem, erst, nachdem jemand sie auf dem jeweiligen Mac in Config Doctor bestätigt hat. Zuerst wird eine Kopie von config.yaml erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los informes usan los nuevos valores a partir de la próxima ejecución. Si este espacio de trabajo es compartido, las carpetas, el prefijo de archivo, el logotipo y las fuentes omitidas cambian en cada Mac, incluido este, solo después de que alguien los confirme en Config Doctor en ese Mac. Antes se hace una copia de config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les rapports utilisent les nouvelles valeurs dès la prochaine exécution. Si cet espace de travail est partagé, les dossiers, le préfixe des fichiers, le logo et les sources ignorées ne changent sur chaque Mac, celui-ci compris, qu’une fois confirmés dans Config Doctor sur ce Mac-là. Une copie de config.yaml est d’abord créée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I report usano i nuovi valori dalla prossima esecuzione. Se questo spazio di lavoro è condiviso, le cartelle, il prefisso dei file, il logo e le origini ignorate cambiano su ogni Mac, incluso questo, solo dopo che qualcuno li conferma in Config Doctor su quel Mac. Prima viene creata una copia di config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "レポートは次回の実行から新しい値を使用します。このワークスペースを共有している場合、フォルダ、ファイル接頭辞、ロゴ、スキップするソースは、このMacも含め、それぞれのMacのConfig Doctorで誰かが確認するまで変更されません。先にconfig.yamlのコピーを作成します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os relatórios usam os novos valores a partir da próxima execução. Se este espaço de trabalho for compartilhado, as pastas, o prefixo dos arquivos, o logotipo e as fontes ignoradas mudam em cada Mac, inclusive neste, somente depois que alguém os confirmar no Config Doctor naquele Mac. Uma cópia do config.yaml é feita antes."
           }
         }
       }
@@ -162926,6 +163956,46 @@
         }
       }
     },
+    "Some sections of config.yaml were not read in full" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Abschnitte von config.yaml wurden nicht vollständig gelesen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunas secciones de config.yaml no se han leído por completo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certaines sections de config.yaml n’ont pas été lues en entier"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcune sezioni di config.yaml non sono state lette per intero"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの一部のセクションを完全には読み取れませんでした"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algumas seções do config.yaml não foram lidas por completo"
+          }
+        }
+      }
+    },
     "Some server sources are not permitted" : {
       "localizations" : {
         "de" : {
@@ -167803,6 +168873,46 @@
         }
       }
     },
+    "That includes settings from other screens: the login (profile), the data folder and the skipped sources." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dazu gehören Einstellungen von anderen Bildschirmen: die Anmeldung (profile), der Datenordner und die übersprungenen Quellen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eso incluye ajustes de otras pantallas: la conexión (profile), la carpeta de datos y las fuentes omitidas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cela inclut des réglages d’autres écrans : la connexion (profile), le dossier de données et les sources ignorées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sono incluse le impostazioni di altre schermate: l’accesso (profile), la cartella dei dati e le origini ignorate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これには、ほかの画面の設定であるログイン（profile）、データフォルダ、スキップするソースも含まれます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Isso inclui ajustes de outras telas: o login (profile), a pasta de dados e as fontes ignoradas."
+          }
+        }
+      }
+    },
     "That link's device list could not be opened" : {
       "localizations" : {
         "de" : {
@@ -169937,6 +171047,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. Executar agora continua funcionando. O Config Doctor mostra como remover esse arquivo; antes, anote os horários dele, depois exclua este agendamento e adicione um para cada horário."
+          }
+        }
+      }
+    },
+    "The app could read nothing in %@, so the whole section is removed. A copy of config.yaml is made first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App konnte in %@ nichts lesen, daher wird der ganze Abschnitt entfernt. Zuerst wird eine Kopie von config.yaml erstellt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no ha podido leer nada en %@, así que se elimina toda la sección. Antes se hace una copia de config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app n’a rien pu lire dans %@ ; toute la section est donc supprimée. Une copie de config.yaml est d’abord créée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non ha potuto leggere nulla in %@, quindi l’intera sezione viene rimossa. Prima viene creata una copia di config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリは%@の内容を何も読み取れなかったため、セクション全体が削除されます。先にconfig.yamlのコピーを作成します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não conseguiu ler nada em %@, então a seção inteira é removida. Uma cópia do config.yaml é feita antes."
           }
         }
       }
@@ -174881,6 +176031,46 @@
         }
       }
     },
+    "The settings under %@ that the app uses now go too, and go back to their defaults." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einstellungen unter %@, die die App jetzt verwendet, werden ebenfalls entfernt und auf ihre Standardwerte zurückgesetzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los ajustes de %@ que la app usa ahora también se eliminan y vuelven a sus valores predeterminados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les réglages sous %@ que l’app utilise actuellement sont aussi supprimés et reprennent leurs valeurs par défaut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anche le impostazioni in %@ che l’app usa ora vengono rimosse e tornano ai valori predefiniti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリが現在使用している%@の下の設定も削除され、デフォルトに戻ります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ajustes em %@ que o app usa agora também são removidos e voltam aos padrões."
+          }
+        }
+      }
+    },
     "The signature of that copy could not be checked in time, so it was left where it is." : {
       "localizations" : {
         "de" : {
@@ -175117,6 +176307,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os arquivos de resumo existem, mas nenhum pôde ser lido. Colete novamente e abra o modo de apresentação."
+          }
+        }
+      }
+    },
+    "The tab at the start of line %lld was removed from config.yaml. A copy of the file as it was is at %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Tabulatorzeichen am Anfang von Zeile %lld wurde aus config.yaml entfernt. Eine Kopie der Datei im ursprünglichen Zustand liegt unter %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The tab at the start of line %1$lld was removed from config.yaml. A copy of the file as it was is at %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha eliminado de config.yaml el tabulador al principio de la línea %lld. Hay una copia del archivo tal como estaba en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tabulation au début de la ligne %lld a été supprimée de config.yaml. Une copie du fichier d’origine se trouve à l’emplacement %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tabulazione all’inizio della riga %lld è stata rimossa da config.yaml. Una copia del file com’era si trova in %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlから%lld行目の先頭のタブ文字を削除しました。元のファイルのコピーは%@にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tabulação no início da linha %lld foi removida do config.yaml. Uma cópia do arquivo como estava fica em %@."
           }
         }
       }
@@ -178959,6 +180195,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta fonte deixa de ser atualizada. As telas continuam mostrando a última coleta, com a data, e o resumo diário deixa de usá-la."
+          }
+        }
+      }
+    },
+    "This step did not run and nothing more was changed. Once that is fixed, resume the merge." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Schritt wurde nicht ausgeführt und es wurde nichts weiter geändert. Setzen Sie die Zusammenführung fort, sobald das behoben ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este paso no se ha ejecutado y no se ha cambiado nada más. Cuando esté corregido, reanude la fusión."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette étape n’a pas été exécutée et rien d’autre n’a été modifié. Une fois cela corrigé, reprenez la fusion."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo passaggio non è stato eseguito e non è stato modificato altro. Una volta corretto, riprenda l’unione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このステップは実行されず、それ以上の変更はありません。修正した後、マージを再開してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta etapa não foi executada e nada mais foi alterado. Depois que isso for corrigido, retome a mesclagem."
           }
         }
       }
@@ -193156,6 +194432,46 @@
         }
       }
     },
+    "Your changes to %@ are not saved. They stay on this screen until you leave Config, and config.yaml keeps its own values." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihre Änderungen an %@ sind nicht gesichert. Sie bleiben auf diesem Bildschirm, bis Sie „Konfiguration“ verlassen, und config.yaml behält die eigenen Werte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus cambios en %@ no se han guardado. Permanecen en esta pantalla hasta que salga de Configuración, y config.yaml conserva sus propios valores."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos modifications de %@ ne sont pas enregistrées. Elles restent sur cet écran jusqu’à ce que vous quittiez Config, et config.yaml garde ses propres valeurs."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le modifiche a %@ non sono salvate. Restano in questa schermata finché non si esce da Config e config.yaml mantiene i propri valori."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@への変更は保存されていません。構成画面を離れるまではこの画面に残り、config.yamlの値はそのままです。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suas alterações em %@ não foram salvas. Elas ficam nesta tela até você sair de Config, e o config.yaml mantém os próprios valores."
+          }
+        }
+      }
+    },
     "Your layout turns it off" : {
       "localizations" : {
         "de" : {
@@ -193276,6 +194592,46 @@
         }
       }
     },
+    "Your other changes on this screen are not saved yet." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihre anderen Änderungen auf dieser Seite sind noch nicht gesichert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los demás cambios de esta pantalla aún no se han guardado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos autres modifications sur cet écran ne sont pas encore enregistrées."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le altre modifiche in questa schermata non sono ancora state salvate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面のほかの変更はまだ保存されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suas outras alterações nesta tela ainda não foram salvas."
+          }
+        }
+      }
+    },
     "Your secret stays local" : {
       "localizations" : {
         "de" : {
@@ -193312,6 +194668,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seu segredo fica local"
+          }
+        }
+      }
+    },
+    "Your unsaved changes to %@ on this screen go too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihre nicht gesicherten Änderungen an %@ auf diesem Bildschirm gehen ebenfalls verloren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus cambios sin guardar en %@ en esta pantalla también se pierden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos modifications non enregistrées de %@ sur cet écran sont aussi perdues."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anche le modifiche a %@ non salvate in questa schermata vanno perse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面での%@への未保存の変更も失われます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suas alterações não salvas em %@ nesta tela também são perdidas."
           }
         }
       }
@@ -196420,6 +197816,46 @@
         }
       }
     },
+    "config.yaml does not load: %@" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml lässt sich nicht laden: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml no se carga: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml ne se charge pas : %@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yaml non si carica: %@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlを読み込めません: %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O config.yaml não carrega: %@"
+          }
+        }
+      }
+    },
     "config.yaml has %lld security_policy settings the app does not read: %@." : {
       "localizations" : {
         "de" : {
@@ -196506,42 +197942,42 @@
         }
       }
     },
-    "config.yaml has a profiles block, so nothing was written here; edit profiles.%@ in config.yaml instead." : {
+    "config.yaml has a profiles block, so nothing was written here. Set the %@ login on the Environment card in Data Sources instead." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml enthält einen profiles-Block, daher wurde hier nichts geschrieben; bearbeiten Sie stattdessen profiles.%@ in config.yaml."
+            "value" : "config.yaml enthält einen profiles-Block, daher wurde hier nichts geschrieben. Legen Sie die Anmeldung %@ stattdessen auf der Karte „Umgebung“ in „Datenquellen“ fest."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml tiene un bloque profiles, así que aquí no se ha escrito nada; edite profiles.%@ en config.yaml."
+            "value" : "config.yaml tiene un bloque profiles, así que aquí no se ha escrito nada. Defina la conexión %@ en la tarjeta Entorno de Fuentes de datos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml contient un bloc profiles, donc rien n’a été écrit ici ; modifiez plutôt profiles.%@ dans config.yaml."
+            "value" : "config.yaml contient un bloc profiles, donc rien n’a été écrit ici. Définissez plutôt la connexion %@ sur la carte Environnement de Sources de données."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yaml contiene un blocco profiles, quindi qui non è stato scritto nulla; modificare invece profiles.%@ in config.yaml."
+            "value" : "config.yaml contiene un blocco profiles, quindi qui non è stato scritto nulla. Impostare invece l’accesso %@ nella scheda Ambiente in Origini dati."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "config.yamlにprofilesブロックがあるため、ここには何も書き込みませんでした。代わりにconfig.yamlのprofiles.%@を編集してください。"
+            "value" : "config.yamlにprofilesブロックがあるため、ここには何も書き込みませんでした。代わりに、データソースの「環境」カードで%@のログインを設定してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O config.yaml tem um bloco profiles, então nada foi gravado aqui; edite profiles.%@ no config.yaml."
+            "value" : "O config.yaml tem um bloco profiles, então nada foi gravado aqui. Defina o login %@ no cartão Ambiente em Fontes de dados."
           }
         }
       }
@@ -197812,46 +199248,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "dispositivos"
-          }
-        }
-      }
-    },
-    "devices in config.yaml is not a set of settings, so it was left as typed and the “Leave unmanaged devices out” switch was not saved. Write its settings indented under \"devices:\", or remove that line." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "devices in config.yaml ist kein Satz von Einstellungen und wurde daher unverändert gelassen; der Schalter „Nicht verwaltete Geräte ausschließen“ wurde nicht gespeichert. Schreiben Sie die Einstellungen eingerückt unter „devices:“ oder entfernen Sie diese Zeile."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "devices en config.yaml no es un conjunto de ajustes, así que se ha dejado tal como estaba y el interruptor «Excluir dispositivos no gestionados» no se ha guardado. Escriba sus ajustes con sangría bajo “devices:”, o elimine esa línea."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "devices dans config.yaml n’est pas un ensemble de réglages ; il a été laissé tel quel et le commutateur « Exclure les appareils non gérés » n’a pas été enregistré. Écrivez ses réglages en retrait sous « devices: », ou supprimez cette ligne."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "devices in config.yaml non è un insieme di impostazioni, quindi è stato lasciato com’era e l’interruttore «Escludi i dispositivi non gestiti» non è stato salvato. Scrivere le impostazioni con rientro sotto \"devices:\", oppure rimuovere quella riga."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "config.yamlのdevicesは設定のまとまりではないため、入力されたまま残し、「管理対象外のデバイスを除外」のスイッチは保存されていません。設定を“devices:”の下にインデントして記述するか、その行を削除してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "devices no config.yaml não é um conjunto de configurações, então foi mantido como digitado e a opção “Excluir dispositivos não gerenciados” não foi salva. Escreva as configurações com recuo sob “devices:” ou remova essa linha."
           }
         }
       }
@@ -203001,6 +204397,138 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "licenças não informadas"
+          }
+        }
+      }
+    },
+    "line %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "línea %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ligne %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "riga %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld行目"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "linha %lld"
+          }
+        }
+      }
+    },
+    "lines %lld to %lld" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen %lld bis %lld"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "lines %1$lld to %2$lld"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "líneas %lld a %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lignes %lld à %lld"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "righe da %lld a %lld"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld〜%lld行目"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "linhas %lld a %lld"
+          }
+        }
+      }
+    },
+    "lines %lld to %lld, from \"%@\"" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeilen %lld bis %lld, ab „%@“"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "lines %1$lld to %2$lld, from \"%3$@\""
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "líneas %lld a %lld, desde “%@”"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "lignes %lld à %lld, à partir de « %@ »"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "righe da %lld a %lld, a partire da \"%@\""
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld〜%lld行目（“%@”から）"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "linhas %lld a %lld, a partir de “%@”"
           }
         }
       }

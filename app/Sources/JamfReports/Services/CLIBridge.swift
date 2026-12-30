@@ -3412,10 +3412,19 @@ try await ReportEngine.inventoryCSV(
                 .namedOwner ?? ""
             guard current != profile else { return }
 
-            let report = try ConfigService.saveBlock(
-                key: "jamf_cli", profile: profile,
-                workspaceRoot: config.deletingLastPathComponent().deletingLastPathComponent()
-            ) { ConfigService.setJamfCLIProfile(profile, in: &$0) }.report
+            let report: ConfigSaveReport
+            do {
+                report = try ConfigService.saveBlock(
+                    key: "jamf_cli", profile: profile,
+                    workspaceRoot: config.deletingLastPathComponent().deletingLastPathComponent()
+                ) { ConfigService.setJamfCLIProfile(profile, in: &$0) }.report
+            } catch ConfigService.ConfigError.heldBlock(let held) where current.isEmpty {
+                // No other profile could be read, so the run is this workspace's own.
+                onLine(.init(
+                    timestamp: Date(), level: .warn,
+                    text: "[warn] jamf_cli.profile was not set. \(held.logText)"))
+                return
+            }
             onLine(.init(
                 timestamp: Date(),
                 level: .info,
@@ -3448,9 +3457,9 @@ try await ReportEngine.inventoryCSV(
     ) -> CLIBridgeError {
         let fix: String
         switch error {
-        case .notASettingsBlock(let block):
-            fix = "\(block) is typed as a single value; write its settings indented under "
-                + "\"\(block):\", or remove that line."
+        case .heldBlock(let held):
+            fix = held.tabLine == nil
+                ? "\(held.logText) The Config screen can replace it." : held.logText
         case .symlinkDestination:
             fix = "the file is a symbolic link; replace it with the file it points to."
         case .linkedWorkspacesFolder:

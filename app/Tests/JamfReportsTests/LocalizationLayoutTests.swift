@@ -154,7 +154,11 @@ final class LocalizationLayoutTests: XCTestCase {
                    // frames, so the width check cannot fail on them: they give a person the
                    // PNG of each language.
                    ("active-card-unaged", AnyView(activeCardNotCountedPreview()), workspace),
-                   ("active-detail-hint", AnyView(activeDetailHintPreview()), workspace)]
+                   ("active-detail-hint", AnyView(activeDetailHintPreview()), workspace),
+                   // Demo mode never lists a held section.
+                   ("config-held", AnyView(configHeldPreview()), workspace),
+                   ("config-keep-text", AnyView(configKeepTextPreview()), workspace),
+                   ("config-replace-text", AnyView(configReplaceTextPreview()), workspace)]
             // The unmanaged switch on: the caption and note each of these pages draws, which no
             // other page here shows. Its own list keeps `pages` quick to type-check.
             let scoped = WorkspaceStore(demoMode: true)

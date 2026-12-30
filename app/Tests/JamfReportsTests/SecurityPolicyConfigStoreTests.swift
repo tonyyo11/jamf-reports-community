@@ -415,15 +415,14 @@ final class SecurityPolicyConfigStoreTests: XCTestCase {
         }
     }
 
-    func testALevelReplacesAControlsEntryOfTheWrongShape() throws {
+    /// Picking one level is not a go-ahead to drop all of what was typed there.
+    func testALevelLeavesAControlsEntryOfTheWrongShape() throws {
         try withWorkspacesRoot {
             try write("security_policy:\n  controls: strict\n")
-            try save(.scoreFactors(nil))
-            XCTAssertTrue(try readBack().contains("controls: strict"), "nothing to write")
-
-            try save(.level(.warning, for: .sip))
-            XCTAssertEqual(SecurityPolicyConfigLoader.load(profile: profile).sip, .warning)
-            XCTAssertEqual(SecurityPolicyConfigLoader.issues(profile: profile), [])
+            XCTAssertThrowsError(try save(.level(.warning, for: .sip))) { error in
+                XCTAssertTrue(error.localizedDescription.contains("security_policy.controls"))
+            }
+            XCTAssertEqual(try readBack(), "security_policy:\n  controls: strict\n")
         }
     }
 
@@ -552,6 +551,12 @@ final class SecurityPolicyWorkspaceStoreTests: XCTestCase {
 
             var factors = try XCTUnwrap(store.securityPolicy.scoreFactors)
             factors.append(SecurityScoreFactor(.sip, weight: 25))
+            XCTAssertThrowsError(try store.saveScoreFactors(factors), "it would drop the entry")
+            XCTAssertEqual(store.heldSections().map(\.keys),
+                           [["security_policy.score_factors[1]"]])
+            _ = try await store.keepReadable(in: "security_policy")
+            XCTAssertEqual(store.securityPolicy.scoreFactors, [factors[0]], "nothing in use went")
+
             try store.saveScoreFactors(factors)
             XCTAssertEqual(store.securityPolicy.scoreFactors, factors)
             XCTAssertEqual(store.securityPolicyIssues, [],

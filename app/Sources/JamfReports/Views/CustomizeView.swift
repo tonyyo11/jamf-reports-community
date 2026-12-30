@@ -466,11 +466,16 @@ extension CustomizeView {
     /// as it is made, so a failed later write does not lose an earlier write's note. A failure
     /// after the charts were written throws `PartialApply`; one at the first write, where nothing
     /// was saved, throws as it is. `bases` is updated after each write that lands, also when a
-    /// later one throws.
+    /// later one throws. A block that holds something the app did not read refuses all three.
     nonisolated static func writeOptions(
         _ chartOptions: ChartsOptions, withWorkbook: Bool, percentDecimals: Int,
         profile: String, bases: inout OptionBases, noting: (ProfileSaveNote) -> Void
     ) throws {
+        try ConfigService.requireNoneHeld([
+            ("charts", { ChartsConfigWriter.apply(chartOptions, to: &$0) }),
+            ("html", { HTMLReportConfigWriter.apply(withWorkbook: withWorkbook, to: &$0) }),
+            ("display", { DisplayConfigWriter.apply(percentDecimals: percentDecimals, to: &$0) })
+        ], profile: profile)
         let charts = try ChartsConfigWriter.save(
             chartOptions, profile: profile, ifBlockUnchangedFrom: bases.charts)
         bases.charts = ConfigBlockBase(value: charts.block)

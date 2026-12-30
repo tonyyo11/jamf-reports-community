@@ -178,12 +178,105 @@ struct SavedConfig: Sendable {
     var report = ConfigSaveReport()
 }
 
+/// A block the save left as typed, since it holds a value the app could not read.
+struct ConfigHeldBlock: Equatable, Sendable, Identifiable {
+    var id: String { block }
+    let block: String
+    /// The unread keys as paths, an entry by its position (`custom_eas[1].type`): never a name or
+    /// a value, which can be a secret. Only the block itself when all of it has the wrong shape.
+    var keys: [String]
+    /// `keys` for a log: English, with a line number in place of a word the file's author chose.
+    var logKeys: [String] = []
+    /// The screen holds changes to the block that were not written.
+    var edited = false
+    /// The app read no setting of the block, so keeping what it read keeps nothing.
+    var readsNothing = false
+    /// The block holds a `#` comment, which a rewrite does not keep.
+    var hasComment = false
+    /// The line led by a tab that the app takes for a section, counted from 1. A Keep removes it,
+    /// or only its tab, and leaves every other line as typed; a Replace would leave it in the file.
+    var tabLine: Int?
+    /// The Keep takes away only the tab, so the line sets what it sets now.
+    var losesOnlyTab = false
+    /// The `tabLine` stands in no section, so the lines under it have none to go back to.
+    var isOutsideSections = false
+    /// The `tabLine` stands in this block and is another section's, whose Keep comes first.
+    var isBlocked = false
+    /// The sections a Keep makes the screen take from the file and that hold unsaved changes.
+    var editsLost: [String] = []
+    /// The unread keys whose other settings the app uses, which go with them.
+    var inUse: [String] = []
+    /// What the copy made before a Replace or a Keep leaves out (`omittedKeys`).
+    var backupOmitted: [String] = []
+
+    var isWhole: Bool { keys == [block] }
+
+    /// How many of the keys are whole list entries.
+    var unreadEntries: Int { keys.filter { $0.hasSuffix("]") && !$0.contains(".") }.count }
+
+    /// The unread keys as a sentence, for the note and for the confirmation of a Replace.
+    var keysText: String {
+        L("Keys in config.yaml the app could not read: \(Localization.joinedNarrow(keys)).")
+    }
+
+    var note: String {
+        if let tabNote { return ([tabNote] + editedNote).joined(separator: " ") }
+        var sentences = [
+            keysText,
+            ConfigService.screenBlocks.contains(block)
+                ? L("\(block) was left as typed. The Config screen can replace it.")
+                : L("\(block) was left as typed and nothing was written.")
+        ]
+        if ConfigService.keepBlocks.contains(block) {
+            sentences.append(L("Open Config to fix it."))
+        }
+        return (sentences + editedNote).joined(separator: " ")
+    }
+
+    /// What holds the section when it is a line led by a tab.
+    var tabNote: String? {
+        tabLine.map {
+            L("""
+                Line \($0) of config.yaml starts with a tab, so \(block) was left as typed. The \
+                Config screen can fix that line.
+                """)
+        }
+    }
+
+    private var editedNote: [String] {
+        guard edited else { return [] }
+        return [L("""
+            Your changes to \(block) are not saved. They stay on this screen until you \
+            leave Config, and config.yaml keeps its own values.
+            """)]
+    }
+
+    /// `note` for a log line or a run record, which can be shared.
+    var logText: String {
+        if let tabNote = Localization.english({ tabNote }) { return tabNote }
+        let names = Localization.english { Localization.joinedNarrow(logKeys) }
+        return "Keys in config.yaml the app could not read: \(names). "
+            + "\(block) was left as typed and nothing was written."
+    }
+}
+
 /// What a save left as typed, for the Config screen to say.
 struct ConfigSaveReport: Equatable, Sendable {
-    /// `custom_eas`/`security_agents` left as typed: the value is not a list, so the editor
-    /// read no entries from it and would have written its own list over it. `devices` left as
-    /// typed: the value is not a set of settings, so the switch has nowhere to be written.
-    var keptBlocks: [String] = []
+    /// The blocks not written, since each holds a value the app could not read.
+    var held: [ConfigHeldBlock] = []
+    var keptBlocks: [String] { held.map(\.block) }
+    /// The screen holds a change to a block that was not written.
+    var heldEdits: Bool { held.contains(where: \.edited) }
+    /// The save wrote a change made on the screen.
+    var savedEdits = false
+    /// The screen holds another change that a Replace or a Keep, which writes one block, left.
+    var otherEdits = false
+    /// The held block a confirmed Replace wrote.
+    var replacedBlock: String?
+    /// The held block a confirmed Keep cut down to what the app read.
+    var keptReadable: String?
+    /// The block that Keep was for, when it was held for a line led by a tab.
+    var fixedLine: ConfigHeldBlock?
     /// A block the save rewrote held a `#` comment, which the rewrite does not keep.
     var droppedComments = false
     /// A block the save rewrote held a line the reader did not read, which it does not keep.
@@ -203,9 +296,11 @@ struct ConfigSaveReport: Equatable, Sendable {
     /// One sentence on what restoring the copy at `backupName` would not bring back; nil when it
     /// holds everything. A site that says a copy was kept appends it, so none calls the copy whole.
     var backupOmissionNote: String? {
-        guard backupName != nil else { return nil }
-        switch (backupOmitted.contains("notify.url"),
-                backupOmitted.contains("output.timestamp_authority")) {
+        backupName == nil ? nil : Self.omissionNote(for: backupOmitted)
+    }
+
+    static func omissionNote(for omitted: [String]) -> String? {
+        switch (omitted.contains("notify.url"), omitted.contains("output.timestamp_authority")) {
         case (true, true):
             return L("The copy leaves out the webhook URL and the timestamp authority address, so enter them again after a restore.")
         case (true, false):
@@ -218,11 +313,28 @@ struct ConfigSaveReport: Equatable, Sendable {
 
     /// One sentence for each thing the save left as typed or did not keep.
     var notes: [String] {
-        var lines = keptBlocks.map { key in
-            key == "devices"
-                // The save wrote the other keys: only this block's switch was not saved.
-                ? L("devices in config.yaml is not a set of settings, so it was left as typed and the “Leave unmanaged devices out” switch was not saved. Write its settings indented under \"devices:\", or remove that line.")
-                : L("\(key) in config.yaml is not a list, so it was left as typed and nothing was written to it. Write each entry as a \"- name:\" list item so the app can read and edit it.")
+        var lines = held.map(\.note)
+        if let replacedBlock, let copy = backupName {
+            lines.append(L("""
+                \(replacedBlock) now holds what this screen showed. A copy of the file as it \
+                was is at \(copy).
+                """))
+        }
+        if let fixedLine, let line = fixedLine.tabLine, let copy = backupName {
+            lines.append(fixedLine.losesOnlyTab
+                ? L("""
+                    The tab at the start of line \(line) was removed from config.yaml. A copy of \
+                    the file as it was is at \(copy).
+                    """)
+                : L("""
+                    Line \(line) was removed from config.yaml. A copy of the file as it was is at \
+                    \(copy).
+                    """))
+        } else if let keptReadable, let copy = backupName {
+            lines.append(L("""
+                \(keptReadable) now holds only what the app could read. A copy of the file as it \
+                was is at \(copy).
+                """))
         }
         if !removedRetiredKeys.isEmpty {
             let named = removedRetiredKeys.map { key in
@@ -244,11 +356,18 @@ struct ConfigSaveReport: Equatable, Sendable {
             lines.append(L("An earlier copy of \(key) in config.yaml was removed with the last one. A copy of the file as it was is at \(copy)."))
         }
         if let omitted = backupOmissionNote { lines.append(omitted) }
+        if otherEdits { lines.append(L("Your other changes on this screen are not saved yet.")) }
         return lines
     }
 
     /// The notes as the one status line a scoped-write card shows; nil when there are none.
     var statusLine: String? { notes.isEmpty ? nil : notes.joined(separator: " ") }
+
+    /// The copy made before the write, and what it leaves out.
+    fileprivate mutating func noteCopy(_ backup: URL) {
+        backupName = backup.lastPathComponent
+        backupOmitted = ConfigService.omittedKeys(inCopyAt: backup)
+    }
 
     /// The status line kept with the profile whose config.yaml the save wrote; nil when there
     /// is nothing to say.
@@ -335,11 +454,16 @@ enum ConfigService {
         case changedOnDisk
         /// The new text is over `ConfigLoader.maxConfigBytes`, so no read would take it back.
         case tooLarge
+        /// The new text would start with a list, which no read of config.yaml takes; the line of
+        /// the file, counted from 1, that would come first, when it is known.
+        case wouldNotOpen(line: Int?)
+        /// A Replace or a Keep would take settings these other sections have in use.
+        case wouldDropSettings([String])
         /// The file does not load (`ConfigLoader.screenText` of why), so a block built from a
         /// read that fell back to defaults would overwrite the real values.
         case doesNotLoad(String)
-        /// A scoped writer's block typed as a single value or a list.
-        case notASettingsBlock(String)
+        /// A scoped writer's block holds a line or a value the app did not read.
+        case heldBlock(ConfigHeldBlock)
         /// A number field holding text the engine cannot read as a whole number.
         case notAWholeNumber(key: String, value: String)
         /// An old product key written under a `profiles:` block, which `EnvironmentProfiles`
@@ -360,16 +484,36 @@ enum ConfigService {
             case .missingConfig(let url):
                 "No config.yaml in the workspace folder "
                     + url.deletingLastPathComponent().lastPathComponent
+            case .heldBlock(let held): held.logText
             default: nil
             }
         }
 
-        /// `linkedWorkspacesFolder` as a workspace merge words it, after "The merge did not start:"
-        /// or "Merge step N did not finish:". A merge saves nothing and is run again, so the
-        /// save's "nothing was saved ... save again" does not fit; the folder advice is the same.
-        /// Nil for any other error.
+        /// What the merge's own check refuses (`WorkspaceMergeExecutor.requireSavableRoot`), as a
+        /// workspace merge words it, after "The merge did not start:" or "Merge step N did not
+        /// finish:". A merge saves nothing and is run again, so the save's "nothing was saved ...
+        /// save again" does not fit; the folder advice is the same. Nil for any other error.
         func mergeDescription(stepsDone: Bool) -> String? {
-            guard case .linkedWorkspacesFolder(let link, let target) = self else { return nil }
+            let reason: String
+            switch self {
+            case .linkedWorkspacesFolder(let link, let target):
+                return Self.linkedMergeDescription(link, target, stepsDone: stepsDone)
+            case .doesNotLoad(let detail): reason = L("config.yaml does not load: \(detail)")
+            case .heldBlock(let held):
+                reason = Localization.isEnglishOnly ? held.logText
+                    : held.keysText + " " + L("Open Config to fix it.")
+            case .credentialKey: reason = errorDescription ?? ""
+            default: return nil
+            }
+            // A detail from the decoder has no full stop.
+            return (reason.hasSuffix(".") ? reason : reason + ".") + " " + (stepsDone
+                ? L("This step did not run and nothing more was changed. Once that is fixed, resume the merge.")
+                : L("Nothing was changed. Once that is fixed, merge again."))
+        }
+
+        private static func linkedMergeDescription(
+            _ link: URL, _ target: URL, stepsDone: Bool
+        ) -> String {
             if Localization.isEnglishOnly {
                 return "The workspaces folder is a symbolic link that sits in or leads to a shared "
                     + "or synced folder, so "
@@ -396,22 +540,29 @@ enum ConfigService {
             case .changedOnDisk: L("config.yaml changed on disk since this screen loaded it.")
             case .tooLarge:
                 L("config.yaml would be larger than the app reads, so nothing was saved. The file is as it was.")
+            case .wouldNotOpen(let line?):
+                L("Nothing was saved. With this change the app could no longer open config.yaml, because of line \(line). The file has not changed.")
+            case .wouldDropSettings(let sections):
+                L("""
+                    Nothing was saved. This change would also take settings away from \
+                    \(Localization.joined(sections)). The file has not changed.
+                    """)
+            case .wouldNotOpen(nil):
+                L("Nothing was saved. With this change the app could no longer open config.yaml. The file has not changed.")
             case .doesNotLoad(let detail):
                 L("config.yaml does not load, so nothing was saved: \(detail)")
-            case .notASettingsBlock(let key):
-                L("\(key) in config.yaml is not a set of settings, so it was left as typed and nothing was written. Write its settings indented under \"\(key):\", or remove that line.")
+            case .heldBlock(let held): held.note
             case .notAWholeNumber(let key, let value):
                 L("\(key) must be a whole number, and \"\(ConfigSchema.displayText(value))\" is not one, so nothing was saved. Enter a number, or clear the field to use the default.")
+            case .profilesBlock("jamf_school"):
+                L("Jamf School uses its own workspace: add one with Settings › Add connection.")
             case .profilesBlock(let slot):
-                L("config.yaml has a profiles block, so nothing was written here; edit profiles.\(slot) in config.yaml instead.")
+                L("config.yaml has a profiles block, so nothing was written here. Set the \(slot) login on the Environment card in Data Sources instead.")
             }
         }
     }
 
-    private static let managedTopLevelKeys: Set<String> = [
-        "security_agents", "custom_eas", "thresholds", "compliance", "platform", "output",
-        "jamf_cli", "branding", "devices",
-    ]
+    private static let managedTopLevelKeys = Set(screenBlocks)
 
     /// Retired keys that are a whole top-level block (`columns`, `school_columns`): a Config save
     /// removes them, after copying the file.
@@ -441,74 +592,177 @@ enum ConfigService {
 
     /// `ifUnchangedSince`: the stamp of the file the state was read from. When the file on
     /// disk no longer matches it, nothing is written and `changedOnDisk` is thrown.
+    /// A block that holds a value the app could not read (`heldBlocks`) is left as typed.
+    /// `replacing`: the one block to write, as the state has it, over whatever the file holds
+    /// there; the file is copied first, always, and no other block is written.
     static func save(
         profile: String,
         state: ConfigState,
         existingDocument: YAMLCodec.YAMLDocument?,
         workspaceRoot: URL? = nil,
-        ifUnchangedSince stamp: ConfigFileStamp? = nil
+        ifUnchangedSince stamp: ConfigFileStamp? = nil,
+        replacing replaced: String? = nil
     ) throws -> SavedConfig {
         let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
         try rejectLinkedWorkspacesFolder(for: "config save", under: workspaceRoot)
         try rejectSymlinkDestination(url)
         try rejectLinkedWorkspaceFolder(url)
-        if let stamp, !stamp.matches(url) {
-            // A second hard link fails the digest read too: say what the file is, not that it moved.
-            do {
-                _ = try ConfigLoader.readData(at: url, followSymlinks: false)
-            } catch let error as ConfigLoader.LoadError {
-                if case .linked = error { throw error }
-            } catch {
-                // Any other failure is what `changedOnDisk` already says.
-            }
-            throw ConfigError.changedOnDisk
-        }
+        if let stamp { try requireUnchanged(url, since: stamp) }
 
-        let manager = FileManager.default
         let directory = url.deletingLastPathComponent()
         // The workspace folder itself: owner-only when this save creates it.
         try WorkspacePaths.createFolder(directory, inside: directory)
 
-        var document: YAMLCodec.YAMLDocument
-        if manager.fileExists(atPath: url.path) {
-            document = try YAMLCodec.decode(
-                ConfigLoader.readText(at: url, followSymlinks: false))
-            try rejectCredentialKeys(in: document.root)
-        } else if let existingDocument {
-            document = existingDocument
-        } else {
-            document = YAMLCodec.emptyDocument()
-        }
-
+        var document = try documentToSave(at: url, ifUnchangedSince: stamp)
+            ?? existingDocument ?? YAMLCodec.emptyDocument()
         try rejectCredentialKeys(in: document.root)
-        if let bad = notAWholeNumber(in: state, file: document.root) { throw bad }
-        var report = ConfigSaveReport(
-            keptBlocks: nonListBlocks(in: document.root) + nonSettingsBlocks(in: document.root))
-        let keys = managedTopLevelKeys.subtracting(report.keptBlocks)
+        let file = document
+        if let replaced, let held = heldBlocks([replaced], in: file).first, held.tabLine != nil {
+            throw ConfigError.heldBlock(held)
+        }
+        var report = ConfigSaveReport(held: heldBlocks(in: file).filter { $0.block != replaced })
+        // A retired block with a line nothing read stays as typed too.
+        let retiredBlocks = retiredTopLevelKeys.filter { !hasUnreadLine($0, in: document) }
+        let keys = replaced.map { [$0] } ?? managedTopLevelKeys.subtracting(report.keptBlocks)
+        if let replaced {
+            document = try cleared(
+                replaced, to: readableRoot(of: document).value(for: replaced), in: document)
+        }
+        if let bad = notAWholeNumber(in: state, file: document.root, blocks: keys) { throw bad }
         apply(state: state, to: &document)
         if case .mapping(var root) = document.root {
             report.removedRetiredKeys = dropRetiredKeys(
-                from: &root, inBlocks: keys.union(retiredTopLevelKeys))
+                from: &root, inBlocks: replaced == nil ? keys.union(retiredBlocks) : keys)
             document.root = .mapping(root)
         }
+        if let replaced { holdEarlierCopies(of: replaced, in: &document) }
         // `devices:` is emptied by turning its one key off; the encoder only rewrites a block the
         // root still has, so the old lines are removed here. The copy of the file is judged over
         // the emptied block too, so a comment that leaves with it is reported and kept. A retired
         // block already makes its own copy and note (`removedRetiredKeys`).
-        let emptied: Set<String> = document.root.mapping?.value(for: "devices") == nil
+        let emptied: Set<String> =
+            keys.contains("devices") && document.root.mapping?.value(for: "devices") == nil
             ? ["devices"] : []
         let removed = Set(report.removedRetiredKeys).intersection(retiredTopLevelKeys)
             .union(emptied)
-        let encoded = try readableBack(YAMLCodec.encode(
-            document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed))
-        try backUpDropped(
-            from: document, rewriting: keys, removing: emptied, at: url, into: &report)
+        let encoded = try readableBack(
+            YAMLCodec.encode(
+                document, replacingTopLevelKeys: keys, removingTopLevelKeys: removed),
+            of: file, cutting: replaced)
+        if let replaced {
+            guard let copy = try backUp(url) else { throw ConfigError.changedOnDisk }
+            report.noteCopy(copy)
+            report.replacedBlock = replaced
+        } else {
+            try backUpDropped(
+                from: document, rewriting: keys, removing: emptied, at: url, into: &report)
+        }
         let writtenStamp = try replace(url, with: encoded)
 
         let written = try YAMLCodec.decode(encoded)
+        // As the file is now: a line's number moves.
+        report.held = reportedBlocks(in: written)
         return SavedConfig(
             document: written, encoded: encoded, state: Self.state(from: written),
             stamp: writtenStamp, report: report)
+    }
+
+    /// Cuts `block`, one of `keepBlocks`, down to what the app read of it, for the Config screen's
+    /// confirmed "Keep what the app could read": what `heldSections` names goes, no value a screen
+    /// holds is written, and every other block stays as typed. A block held for its own `tabLine`
+    /// loses that line, or only its tab, and nothing else changes; one that holds another block's
+    /// is refused. The file is copied first, always.
+    static func keepReadable(
+        in block: String, profile: String, workspaceRoot: URL? = nil,
+        ifUnchangedSince stamp: ConfigFileStamp
+    ) throws -> SavedConfig {
+        let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
+        try rejectLinkedWorkspacesFolder(for: "config save", under: workspaceRoot)
+        try rejectSymlinkDestination(url)
+        try rejectLinkedWorkspaceFolder(url)
+        try requireUnchanged(url, since: stamp)
+        guard let file = try documentToSave(at: url, ifUnchangedSince: stamp) else {
+            throw ConfigError.missingConfig(url)
+        }
+        try rejectCredentialKeys(in: file.root)
+        let held = heldBlocks([block], in: file).first
+        if let held, held.isBlocked { throw ConfigError.heldBlock(held) }
+        let encoded = try readableBack(
+            keptText(of: block, in: file), of: file,
+            // The confirmation for a line led by a tab says where the lines under it go.
+            cutting: held?.tabLine == nil ? block : nil)
+        guard let copy = try backUp(url) else { throw ConfigError.changedOnDisk }
+        var report = ConfigSaveReport(
+            keptReadable: block, fixedLine: held?.tabLine == nil ? nil : held)
+        report.noteCopy(copy)
+        let writtenStamp = try replace(url, with: encoded)
+        let written = try YAMLCodec.decode(encoded)
+        report.held = reportedBlocks(in: written)
+        return SavedConfig(
+            document: written, encoded: encoded, state: Self.state(from: written),
+            stamp: writtenStamp, report: report)
+    }
+
+    /// The text of `file` after a Keep of `block`: cut down to what the app read of it, or with
+    /// its `tabLine` fixed.
+    static func keptText(of block: String, in file: YAMLCodec.YAMLDocument) throws -> String {
+        if let held = heldBlocks([block], in: file).first, let line = held.tabLine {
+            var lines = file.originalText.components(separatedBy: .newlines)
+            if held.losesOnlyTab {
+                lines[line - 1] = lines[line - 1].trimmingCharacters(in: .whitespaces)
+            } else {
+                lines.remove(at: line - 1)
+            }
+            return lines.joined(separator: "\n")
+        }
+        var document = try cleared(block, to: readValue(of: block, in: file), in: file)
+        holdEarlierCopies(of: block, in: &document)
+        return try YAMLCodec.encode(
+            document, replacingTopLevelKeys: [block],
+            removingTopLevelKeys: document.root.mapping?.value(for: block) == nil ? [block] : [])
+    }
+
+    /// Writes `block` as empty and not away when the file holds an earlier copy of it: removing
+    /// the last copy would put an earlier one into effect, or remove that too.
+    private static func holdEarlierCopies(
+        of block: String, in document: inout YAMLCodec.YAMLDocument
+    ) {
+        let lines = document.originalText.components(separatedBy: .newlines)
+        guard case .mapping(var root) = document.root, root.value(for: block) == nil,
+              YAMLCodec.topLevelBlockRanges(of: block, in: lines).count > 1 else { return }
+        root.set(block, value: .scalar(.null))
+        document.root = .mapping(root)
+    }
+
+    private static func requireUnchanged(_ url: URL, since stamp: ConfigFileStamp) throws {
+        guard !stamp.matches(url) else { return }
+        // A second hard link fails the digest read too: say what the file is, not that it moved.
+        do {
+            _ = try ConfigLoader.readData(at: url, followSymlinks: false)
+        } catch let error as ConfigLoader.LoadError {
+            if case .linked = error { throw error }
+        } catch {
+            // Any other failure is what `changedOnDisk` already says.
+        }
+        throw ConfigError.changedOnDisk
+    }
+
+    /// The file at `url` as a save builds on it; nil when there is none. The text itself is
+    /// compared with the stamp, not only the date and size `ConfigFileStamp.matches` settles for:
+    /// another Mac's write can land after that check, or keep both.
+    private static func documentToSave(
+        at url: URL, ifUnchangedSince stamp: ConfigFileStamp?
+    ) throws -> YAMLCodec.YAMLDocument? {
+        guard FileManager.default.fileExists(atPath: url.path) else {
+            if let stamp, stamp != .absent { throw ConfigError.changedOnDisk }
+            return nil
+        }
+        let text = try ConfigLoader.readText(at: url, followSymlinks: false)
+        if stamp == .absent { throw ConfigError.changedOnDisk }
+        if let digest = stamp?.digest, digest != ConfigFileStamp.digest(text) {
+            throw ConfigError.changedOnDisk
+        }
+        return try YAMLCodec.decode(text)
     }
 
     /// A `verifyText` for a writer that builds the block it saves from a screen's read of the
@@ -527,9 +781,9 @@ enum ConfigService {
     /// Writes the one top-level block a scoped writer owns (`charts`, `notify`, `ai`,
     /// `security_policy`) from what the file holds now; `apply` edits the root and every other
     /// line stays as typed. Like `save`, it refuses a symlink and credential-shaped keys and
-    /// keeps a copy of the file when the rewritten block held a comment or an unread line.
-    /// Writes nothing when `apply` leaves the block's settings as they were. A block typed as
-    /// something other than settings is left as typed: `notASettingsBlock` is thrown. Returns
+    /// keeps a copy of the file when the rewritten block held a comment or a retired key.
+    /// Writes nothing when `apply` leaves the block's settings as they were. A block that holds
+    /// a line or a value the app did not read is left as typed: `heldBlock` is thrown. Returns
     /// the file's stamp afterwards, for a screen that loaded the file to adopt the write.
     /// `profilesSlot` names the `profiles:` slot that replaces the block's old product keys:
     /// under a `profiles:` mapping the write would change nothing the app reads, so it throws
@@ -578,25 +832,57 @@ enum ConfigService {
             return (stamp, ConfigSaveReport(), root.value(for: key))
         }
         let before = root.value(for: key)
-        if let before, before.mapping == nil, before != .scalar(.null) {
-            throw ConfigError.notASettingsBlock(key)
-        }
         apply(&root)
-        let removed = dropRetiredKeys(from: &root, inBlocks: [key])
-        let empty = YAMLCodec.YAMLMapping(entries: [])
-        guard (root.value(for: key)?.mapping ?? empty) != (before?.mapping ?? empty) else {
+        let held = heldForWriting(key, in: document)
+        if let held, changes(key, from: document.root, to: root) {
+            throw ConfigError.heldBlock(held)
+        }
+        let removed = held == nil ? dropRetiredKeys(from: &root, inBlocks: [key]) : []
+        guard changes(key, from: document.root, to: root) else {
             return (stamp, ConfigSaveReport(), before)
         }
         document.root = .mapping(root)
         var report = ConfigSaveReport(removedRetiredKeys: removed)
         let encoded = try readableBack(
-            YAMLCodec.encode(document, replacingTopLevelKeys: [key]))
+            YAMLCodec.encode(document, replacingTopLevelKeys: [key]), of: document)
         try backUpDropped(from: document, rewriting: [key], at: url, into: &report)
         // The next base is the block as the file will hold it, not the values `apply` set: the
         // writer rewrites a value or key it cannot keep as typed, and a base that differs from
         // the file's block would refuse the form's next save.
         let written = try YAMLCodec.decode(encoded).root.mapping?.value(for: key)
         return (try replace(url, with: encoded), report, written)
+    }
+
+    private static func changes(
+        _ key: String, from before: YAMLCodec.YAMLValue, to after: YAMLCodec.YAMLMapping
+    ) -> Bool {
+        // An absent block, a bare `key:` and `{}` all hold no settings.
+        func settings(_ value: YAMLCodec.YAMLValue?) -> YAMLCodec.YAMLValue {
+            value.flatMap { $0 == .scalar(.null) ? nil : $0 } ?? .mapping(.init(entries: []))
+        }
+        return settings(after.value(for: key)) != settings(before.mapping?.value(for: key))
+    }
+
+    /// Throws what `saveBlock` would refuse one of `edits` for, and for a file that does not load,
+    /// so a caller with several writes, or with files to move first, asks before the first.
+    static func requireNoneHeld(
+        _ edits: [(key: String, apply: (inout YAMLCodec.YAMLMapping) -> Void)], profile: String,
+        workspaceRoot: URL? = nil
+    ) throws {
+        let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
+        guard ConfigLoader.isPresent(url) else { return }
+        let text = try ConfigLoader.readText(at: url, followSymlinks: false)
+        try requireLoads(text)
+        let document = try YAMLCodec.decode(text)
+        try rejectCredentialKeys(in: document.root)
+        for edit in edits {
+            var root = document.root.mapping ?? .init(entries: [])
+            edit.apply(&root)
+            if changes(edit.key, from: document.root, to: root),
+               let held = heldForWriting(edit.key, in: document) {
+                throw ConfigError.heldBlock(held)
+            }
+        }
     }
 
     /// The block `key` as config.yaml holds it now, for a form to hand back to `saveBlock` as the
@@ -653,10 +939,7 @@ enum ConfigService {
             .filter { YAMLCodec.topLevelBlockRanges(of: $0, in: lines).count > 1 }.sorted()
         if report.droppedComments || report.droppedUnreadLines
             || !report.droppedEarlierCopyOf.isEmpty || !report.removedRetiredKeys.isEmpty {
-            if let backup = try backUp(url) {
-                report.backupName = backup.lastPathComponent
-                report.backupOmitted = omittedKeys(in: backup)
-            }
+            if let backup = try backUp(url) { report.noteCopy(backup) }
         }
     }
 
@@ -720,9 +1003,33 @@ enum ConfigService {
         }
     }
 
-    /// `encoded`, unless no read would take it back. Asked before a save copies or writes anything.
-    private static func readableBack(_ encoded: String) throws -> String {
+    /// `encoded`, unless no read would take it back, or a Replace or a Keep of `cut` would take
+    /// settings of another section. Asked before a save copies or writes anything.
+    private static func readableBack(
+        _ encoded: String, of file: YAMLCodec.YAMLDocument, cutting cut: String? = nil
+    ) throws -> String {
         guard encoded.utf8.count <= ConfigLoader.maxConfigBytes else { throw ConfigError.tooLarge }
+        let new: YAMLCodec.YAMLDocument
+        do {
+            new = try YAMLCodec.decode(encoded)
+        } catch {
+            // Only a list does this, once all above it is gone: the first of its lines that stays.
+            let lines = file.originalText.components(separatedBy: .newlines)
+            let gone = Set(encoded.components(separatedBy: .newlines).difference(from: lines)
+                .removals.compactMap { change -> Int? in
+                    if case .remove(let offset, _, _) = change { return offset }
+                    return nil
+                })
+            let first = lines.indices.first {
+                !gone.contains($0)
+                    && YAMLCodec.isListItem(lines[$0].trimmingCharacters(in: .whitespaces))
+            }
+            throw ConfigError.wouldNotOpen(line: first.map { $0 + 1 })
+        }
+        if let cut {
+            let losing = sectionsLosing(from: file, to: new, besides: cut)
+            guard losing.isEmpty else { throw ConfigError.wouldDropSettings(losing) }
+        }
         return encoded
     }
 
@@ -733,24 +1040,6 @@ enum ConfigService {
         var stamp = ConfigFileStamp.of(url)
         stamp.digest = ConfigFileStamp.digest(encoded)
         return stamp
-    }
-
-    /// The settings blocks (`devices`) whose value is a list or a scalar other than null, which
-    /// `applyExcludeUnmanaged` leaves as typed.
-    private static func nonSettingsBlocks(in root: YAMLCodec.YAMLValue) -> [String] {
-        ["devices"].filter { key in
-            guard let value = root.mapping?.value(for: key) else { return false }
-            return value.mapping == nil && value != .scalar(.null)
-        }
-    }
-
-    /// The list blocks whose value is a mapping or a scalar other than null.
-    private static func nonListBlocks(in root: YAMLCodec.YAMLValue) -> [String] {
-        ["custom_eas", "security_agents"].filter { key in
-            guard let value = root.mapping?.value(for: key) else { return false }
-            if case .sequence = value { return false }
-            return value != .scalar(.null)
-        }
     }
 
     /// Copies the file at `url` to `<name>.bak-<yyyyMMdd-HHmmss>` beside it, before the app
@@ -804,8 +1093,9 @@ enum ConfigService {
 
     /// `data` with the webhook URL taken out: the `url` line of the top-level `notify` block
     /// reads `url: ""` followed by a comment that names the host only, and any other place the
-    /// same URL text appears (a comment, a second key) becomes `<removed>`. Everything else is
-    /// byte for byte as it was; a file with no URL, or that is not UTF-8, comes back unchanged.
+    /// same URL text appears (a comment, a second key) becomes `<removed>`. Other web
+    /// addresses become `<removed>`; the rest is byte for byte as it was. A file with no URL, or
+    /// that is not UTF-8, comes back unchanged.
     /// A restored copy therefore has no usable webhook until the URL is entered again.
     static func scrubbedForBackup(_ data: Data) -> Data {
         guard let text = String(data: data, encoding: .utf8) else { return data }
@@ -819,6 +1109,11 @@ enum ConfigService {
                 swept = removingURL(url, at: section, key, from: swept)
             }
         }
+        // Last: the two settings above are looked for as typed. The comment 2.10 to 2.12 wrote
+        // names only the host, and stays (`removingWebhookURLs`).
+        swept = swept.replacingOccurrences(
+            of: #"https?://(?![^/\s"']+/…)[^\s"]*[^\s"',\]}]"#, with: "<removed>",
+            options: [.regularExpression, .caseInsensitive])
         return swept == text ? data : Data(swept.utf8)
     }
 
@@ -878,20 +1173,34 @@ enum ConfigService {
     /// What `scrubbedForBackup` took out of the copy at `backup`, worded for a note: the webhook
     /// URL and the timestamp authority address. Empty when neither was there.
     static func backupOmissions(_ backup: URL) -> [String] {
-        omittedKeys(in: backup).map {
+        omittedKeys(inCopyAt: backup).map {
             $0 == "notify.url" ? L("webhook URL") : L("timestamp authority address")
         }
     }
 
     /// The `<section>.<key>` names `scrubbedForBackup` removed from the copy at `backup`: a key
     /// written on its own line carries the comment, and one inside `{…}` or in quotes has its
-    /// address replaced in place, so the value reads `<removed>`.
-    static func omittedKeys(in backup: URL) -> [String] {
-        let text = (try? ConfigLoader.readText(at: backup, followSymlinks: false)) ?? ""
+    /// address replaced in place, so the value reads `<removed>`. A block that was not read whole
+    /// has the word on one of its lines that is not a comment.
+    static func omittedKeys(inCopyAt backup: URL) -> [String] {
+        omittedKeys(in: (try? ConfigLoader.readText(at: backup, followSymlinks: false)) ?? "")
+    }
+
+    static func omittedKeys(in text: String) -> [String] {
         let root = try? ConfigLoader.rawMapping(fromYAML: text)
+        let document = try? YAMLCodec.decode(text)
         return ["notify.url", "output.timestamp_authority"].filter { name in
             if text.contains("# \(name) removed from this copy") { return true }
             let path = name.split(separator: ".").map(String.init)
+            if let document, let held = heldBlocks([path[0]], in: document).first {
+                let lines = document.originalText.components(separatedBy: .newlines)
+                let own = YAMLCodec.sections(in: lines).filter { $0.name == path[0] }
+                    .flatMap { Array($0.lines) } + (held.tabLine.map { [$0 - 1] } ?? [])
+                if own.contains(where: {
+                    lines[$0].contains("<removed>")
+                        && !lines[$0].trimmingCharacters(in: .whitespaces).hasPrefix("#")
+                }) { return true }
+            }
             let value = root.flatMap { ConfigLoader.rawValue(at: path, in: $0) as? String }
             return value?.trimmingCharacters(in: .whitespacesAndNewlines) == "<removed>"
         }
@@ -1112,10 +1421,8 @@ enum ConfigService {
     }
 
     private static func state(from document: YAMLCodec.YAMLDocument) -> ConfigState {
-        guard case .mapping(let root) = document.root else {
-            return .defaultState
-        }
-
+        // A value the app could not read shows as its default, not as the piece the reader took.
+        let root = readableRoot(of: document)
         var state = ConfigState.defaultState
         state.securityAgents = sequenceMappings(root, "security_agents").map {
             ConfigSecurityAgent(
@@ -1130,7 +1437,7 @@ enum ConfigService {
             ConfigCustomEA(
                 name: string($0, "name"),
                 column: string($0, "column"),
-                type: string($0, "type"),
+                type: string($0, "type", fallback: "text"),
                 trueValue: string($0, "true_value"),
                 warningThreshold: string($0, "warning_threshold"),
                 criticalThreshold: string($0, "critical_threshold"),
@@ -1445,14 +1752,28 @@ enum ConfigService {
     /// The first number field the user typed that is neither blank nor a whole number. Text
     /// the file already holds there is not refused: it stays as typed, the engine uses the
     /// default for it and Config Doctor names it, so it cannot block saving another setting.
+    /// `blocks`: the ones being written; a number typed over a held block is not.
     static func notAWholeNumber(
-        in state: ConfigState, file root: YAMLCodec.YAMLValue? = nil
+        in state: ConfigState, file root: YAMLCodec.YAMLValue? = nil, blocks: Set<String>? = nil
     ) -> ConfigError? {
-        for (key, value) in wholeNumberFields(state) {
+        for (key, value) in wholeNumberFields(state) where blocks?.contains(key[0]) ?? true {
             guard !value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
                   optionalInt(value) == nil,
                   value != fileText(key, in: root) else { continue }
             return .notAWholeNumber(key: key.joined(separator: "."), value: value)
+        }
+        guard blocks?.contains("custom_eas") ?? true else { return nil }
+        // Text the file held in one of these was not read, so any here was typed on the screen.
+        for (index, attribute) in state.customEAs.enumerated() {
+            let numbers = switch attribute.type {
+            case "percentage": [("warning_threshold", attribute.warningThreshold),
+                                ("critical_threshold", attribute.criticalThreshold)]
+            case "date": [("warning_days", attribute.warningDays)]
+            default: [(String, String)]()
+            }
+            if let (key, value) = numbers.first(where: { !isBlankOrWholeNumber($0.1) }) {
+                return .notAWholeNumber(key: "custom_eas[\(index)].\(key)", value: value)
+            }
         }
         return nil
     }

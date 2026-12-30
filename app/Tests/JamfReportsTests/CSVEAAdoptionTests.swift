@@ -103,6 +103,27 @@ final class CSVEAAdoptionTests: XCTestCase {
         XCTAssertFalse(text.contains("Disk Free"), text)
     }
 
+    /// One entry that could not be read holds the whole list, so nothing is added to it.
+    func test_adopt_intoAListWithAnUnreadEntryAddsNothingAndNamesTheEntry() throws {
+        let root = try temporaryWorkspaceRoot()
+        let profile = "ea-adopt-entry-\(UUID().uuidString.lowercased())"
+        let typed = "custom_eas:\n  - name: Battery\n    column: Cycles\n    type: text\n"
+            + "  - Disk\n"
+        try writeConfig(typed, profile: profile, root: root)
+
+        let result = try ConfigEAAdopter.adopt(
+            eaProposals: [
+                ProposedEA(name: "Disk", column: "Disk Free", type: "text", sampleValue: "50"),
+            ],
+            agentProposals: [], profile: profile, workspaceRoot: root)
+
+        XCTAssertEqual(result.eas, 0)
+        XCTAssertEqual(result.report.held.map(\.keys), [["custom_eas[1]"]])
+        XCTAssertTrue(try String(
+            contentsOf: ConfigService.configURL(for: profile, workspaceRoot: root),
+            encoding: .utf8).contains(typed))
+    }
+
     func test_adopt_skipsDuplicateEAColumns() throws {
         let root = try temporaryWorkspaceRoot()
         let profile = "ea-adopt-dup-\(UUID().uuidString.lowercased())"

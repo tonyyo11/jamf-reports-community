@@ -227,18 +227,17 @@ final class ScoreFactorsConfigWriteTests: XCTestCase {
         }
     }
 
-    /// A value of the wrong shape under the key is replaced when a list is saved.
-    func testAKeyOfTheWrongShapeIsReplacedByTheSavedList() throws {
+    /// A value of the wrong shape under the key refuses the save, whichever list it holds.
+    func testAKeyOfTheWrongShapeIsLeftAsTyped() throws {
         try withWorkspacesRoot {
             try write("security_policy:\n  score_factors: 5\n")
-            try save(listed)
-            XCTAssertEqual(loaded(), listed)
-            XCTAssertEqual(SecurityPolicyConfigLoader.issues(profile: profile), [])
-
-            try write("security_policy:\n  score_factors: 5\n")
-            try save(nil)
-            XCTAssertNil(loaded())
-            XCTAssertFalse(try readBack().contains("score_factors"), "nil removes the key")
+            for factors in [listed, nil] {
+                XCTAssertThrowsError(try save(factors)) { error in
+                    XCTAssertTrue(
+                        error.localizedDescription.contains("security_policy.score_factors"))
+                }
+                XCTAssertEqual(try readBack(), "security_policy:\n  score_factors: 5\n")
+            }
         }
     }
 

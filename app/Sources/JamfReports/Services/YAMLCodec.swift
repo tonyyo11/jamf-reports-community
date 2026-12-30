@@ -48,6 +48,9 @@ enum YAMLCodec {
         var repairedKeys: Set<String> = []
         /// Lines the reader did not take as written, in line order. Empty for a well-formed file.
         var parseNotes: [ParseNote] = []
+        /// The last line of what a note covers, by the note's line, where that is a later one: a
+        /// list with no key, the text under `|` or `>`, a block nested too deep.
+        var noteEnds: [Int: Int] = [:]
     }
 
     /// A line the reader did not take as written. `line` counts from 1.
@@ -158,7 +161,8 @@ enum YAMLCodec {
             .sorted { ($0.element.line, $0.offset) < ($1.element.line, $1.offset) }
             .map(\.element)
         return YAMLDocument(
-            originalText: text, root: root, repairedKeys: parser.repairedKeys, parseNotes: notes)
+            originalText: text, root: root, repairedKeys: parser.repairedKeys, parseNotes: notes,
+            noteEnds: parser.noteEnds)
     }
 
     static func emptyDocument() -> YAMLDocument {
@@ -239,45 +243,159 @@ enum YAMLCodec {
     private static func replacedBlocks(
         in lines: [String], keys: Set<String>, root: YAMLMapping
     ) -> [Int: (key: String, end: Int)] {
-        var lastLine: [String: Int] = [:]
-        for (offset, line) in lines.enumerated() {
-            if let key = topLevelKey(in: line), keys.contains(key) { lastLine[key] = offset }
+        var last: [String: Range<Int>] = [:]
+        for section in sections(in: lines) where section.isReadable && keys.contains(section.name) {
+            last[section.name] = section.lines
         }
-        var blocks: [Int: (key: String, end: Int)] = [:]
-        for (key, start) in lastLine where root.value(for: key) != nil {
-            blocks[start] = (key, endOfTopLevelBlock(in: lines, startingAt: start))
-        }
-        return blocks
+        return last.filter { root.value(for: $0.key) != nil }
+            .reduce(into: [:]) { $0[$1.value.lowerBound] = ($1.key, $1.value.upperBound) }
     }
 
     /// Every top-level copy of `key` in `lines`, as the lines it spans (counted from 0, end
     /// exclusive), the same span `encode` replaces for the last copy.
-    static func topLevelBlockRanges(of key: String, in lines: [String]) -> [Range<Int>] {
-        lines.indices.compactMap { index in
-            guard topLevelKey(in: lines[index]) == key else { return nil }
-            return index..<endOfTopLevelBlock(in: lines, startingAt: index)
+    static func topLevelBlockRanges(
+        of key: String, in lines: [String], endingAtNames: Bool = false
+    ) -> [Range<Int>] {
+        sections(in: lines, endingAtNames: endingAtNames)
+            .filter { $0.isReadable && $0.name == key }.map(\.lines)
+    }
+
+    /// A top-level section as typed, with the lines a rewrite of it removes (counted from 0).
+    struct Section {
+        let name: String
+        /// False for a section the app knows whose own name has no colon or is in quotes: the
+        /// reader does not find it by its name.
+        let isReadable: Bool
+        fileprivate(set) var lines: Range<Int>
+        /// Lines inside a bracket or quote opened on a line above.
+        fileprivate(set) var carried = IndexSet()
+    }
+
+    /// The sections of a file, in order: the one answer to where a block ends, for the encoder and
+    /// for every check of what a rewrite would remove. A section goes on to the next line at column
+    /// 0 that is `name:` or that starts with a section the app knows or once knew, or to a `---`.
+    /// Its last line is the last indented, `- ` or tab-led one, or one at column 0 that goes on
+    /// from a value above it; blank lines, comments and stray words after that are not its own.
+    /// `endingAtNames`: only a `name:` line ends one, for a redactor, which must rather take in
+    /// too much.
+    static func sections(in lines: [String], endingAtNames: Bool = false) -> [Section] {
+        let starts = lines.map(sectionStart)
+        let stops = lines.map { !endingAtNames && stripInlineComment($0) == "---" }
+        var sections: [Section] = []
+        var isOpen = false
+        var value = OpenValue()
+        for (index, line) in lines.enumerated() {
+            if stops[index] { isOpen = false }
+            // A section's word inside a value typed over several lines is that value's text.
+            let isCarried = isOpen && index <= value.end
+            if let start = starts[index], start.isReadable || !(isCarried || endingAtNames) {
+                sections.append(
+                    .init(name: start.name, isReadable: start.isReadable, lines: index..<index + 1))
+                (isOpen, value) = (true, OpenValue())
+            } else if isOpen {
+                let content = line.trimmingCharacters(in: .whitespaces)
+                if content.isEmpty || line.trimmingPrefix("\t").hasPrefix("#") { continue }
+                if isBlockText(line) || isCarried || value.isMissing {
+                    sections[sections.count - 1].lines = sections[sections.count - 1]
+                        .lines.lowerBound..<index + 1
+                }
+                if isCarried {
+                    sections[sections.count - 1].carried.insert(index)
+                    continue
+                }
+            }
+            guard isOpen else { continue }
+            value = OpenValue(at: index, in: lines) { stops[$0] || starts[$0]?.isReadable == true }
+        }
+        return sections
+    }
+
+    /// The names a line at column 0 can start a section with although the reader finds none there.
+    private static let sectionNames = (ConfigSchema.knownKeys(at: []) ?? [])
+        .union(ConfigSchema.retiredKeys.keys.filter { !$0.contains(".") })
+
+    private static func sectionStart(_ line: String) -> (name: String, isReadable: Bool)? {
+        let text = stripInlineComment(line.trimmingCharacters(in: .whitespaces))
+        guard isAtMargin(line), !text.isEmpty, !isListItem(text), !isAddress(text)
+        else { return nil }
+        let key = parseKeyValue(text)?.key
+        let word = firstWord(of: text)
+        if sectionNames.contains(word) { return (word, key == word) }
+        return key.map { ($0, true) }
+    }
+
+    /// Whether the reader takes `line` as standing at the margin: only a space or a tab indents, so
+    /// a line led by other white space starts a section of its own.
+    static func isAtMargin(_ line: String) -> Bool { line.first != " " && line.first != "\t" }
+
+    /// The first word of a trimmed line, without its quotes, up to a colon or a space.
+    static func firstWord(of text: String) -> String {
+        let quotes = CharacterSet(charactersIn: "\"'")
+        return String(text.trimmingCharacters(in: quotes).prefix { $0 != ":" && !$0.isWhitespace })
+            .trimmingCharacters(in: quotes)
+    }
+
+    /// Whether a trimmed line is a web address, which the reader takes for a key named `https`.
+    static func isAddress(_ text: String) -> Bool {
+        guard let colon = text.firstIndex(of: ":"), colon != text.startIndex else { return false }
+        return text[colon...].hasPrefix("://") && text[..<colon].allSatisfy(\.isLetter)
+    }
+
+    /// `- item`, or a bare `-` whose item is the block on the lines under it.
+    static func isListItem(_ text: String) -> Bool { text.hasPrefix("- ") || text == "-" }
+
+    /// A value typed over several lines, which this reader does not support: a bracket or quote
+    /// not closed on its line, or a key with nothing after it.
+    struct OpenValue {
+        /// The line that closes the bracket or quote; -1 when none is open, or none closes it
+        /// before the next section.
+        private(set) var end = -1
+        /// A key with nothing after it: the next line is its value.
+        private(set) var isMissing = false
+        /// How far on the closing bracket or quote is looked for.
+        private static let reach = 1_000
+
+        init() {}
+
+        init(at index: Int, in lines: [String], stopsAt stops: (Int) -> Bool) {
+            var depth = 0
+            var quote: Character?
+            let text = stripInlineComment(lines[index].trimmingCharacters(in: .whitespaces))
+            let item = isListItem(text) ? String(text.dropFirst(2)) : text
+            let value = parseKeyValue(item)?.value ?? item
+            isMissing = value.isEmpty
+            if value.first == "[" || value.first == "{" {
+                depth = Self.depth(value)
+            } else if let first = value.first, first == "\"" || first == "'",
+                      value.count == 1 || value.last != first {
+                quote = first
+            }
+            guard depth > 0 || quote != nil else { return }
+            for next in lines.indices[(index + 1)...].prefix(Self.reach) {
+                if stops(next) { return }
+                let text = stripInlineComment(lines[next].trimmingCharacters(in: .whitespaces))
+                depth += quote == nil ? Self.depth(text) : 0
+                if quote.map({ text.last == $0 }) ?? (depth <= 0) {
+                    end = next
+                    return
+                }
+            }
+        }
+
+        private static func depth(_ text: String) -> Int {
+            text.reduce(0) { $0 + ("[{".contains($1) ? 1 : "]}".contains($1) ? -1 : 0) }
         }
     }
 
-    /// Whether every line under the top-level `key` was read as indented there, up to the next
-    /// top-level key. An unread or tab-indented line can be why a value reads as absent, and so
-    /// can the key itself: in quotes, or on a line that was not read.
-    static func isFullyRead(_ key: String, in document: YAMLDocument) -> Bool {
-        let unread = Set(document.parseNotes.filter { note in
-            if case .tab = note.kind { return true }
-            return note.isUnread
-        }.map(\.line))
-        var inBlock = false
-        let lines = document.originalText.components(separatedBy: .newlines)
-        return !lines.enumerated().contains { offset, line in
-            let atMargin = line.first?.isWhitespace == false
-            if atMargin, let found = topLevelKey(in: line) { inBlock = found == key }
-            let word = line.trimmingCharacters(in: .whitespaces)
-                .prefix { $0 != ":" && !$0.isWhitespace }
-            let names = word.trimmingCharacters(in: CharacterSet(charactersIn: "\"'")) == key
-            return unread.contains(offset + 1) ? inBlock || names
-                : atMargin && names && word != key
-        }
+    /// The key a trimmed line (or a list item's text) sets; nil for a flow collection.
+    static func blockKey(in text: String) -> String? {
+        guard text.first != "{", text.first != "[" else { return nil }
+        return parseKeyValue(stripInlineComment(text))?.key
+    }
+
+    /// Whether a trimmed line is a key with nothing after it but a comment.
+    static func isOnlyKey(_ text: String) -> Bool {
+        parseKeyValue(stripInlineComment(text))?.value.isEmpty == true
     }
 
     /// `text` without its `#` comments: a line that is only a comment is dropped, a trailing
@@ -339,37 +457,9 @@ enum YAMLCodec {
         return nil
     }
 
-    private static func topLevelKey(in line: String) -> String? {
-        guard !line.isEmpty,
-              line.first != " ",
-              // Sequence items are never top-level keys. Treating them as
-              // keys made endOfTopLevelBlock stop at orphaned `- name:` lines,
-              // which preserved (and duplicated) corrupt content on re-encode.
-              !line.hasPrefix("- "),
-              !line.trimmingCharacters(in: .whitespaces).hasPrefix("#"),
-              let parsed = parseKeyValue(line) else {
-            return nil
-        }
-        return parsed.key
-    }
-
-    /// The line after the block's last indented or `- ` line. Blank lines and unindented
-    /// comments between it and the next top-level key are not the block's, so a rewrite of the
-    /// block keeps them.
-    private static func endOfTopLevelBlock(in lines: [String], startingAt start: Int) -> Int {
-        var end = start + 1
-        var index = start + 1
-        while index < lines.count, topLevelKey(in: lines[index]) == nil {
-            if isBlockText(lines[index]) { end = index + 1 }
-            index += 1
-        }
-        return end
-    }
-
-    /// A tab-led line is not: the reader counts spaces only, so it reads at column 0.
+    /// Text of a block wherever it stands: indented, a list item, or led by a tab.
     private static func isBlockText(_ line: String) -> Bool {
-        if line.hasPrefix("- ") || line == "-" { return true }
-        return line.first == " " && !line.trimmingCharacters(in: .whitespaces).isEmpty
+        !isAtMargin(line) || isListItem(line.trimmingCharacters(in: .whitespaces))
     }
 
     private static func emitTopLevel(key: String, value: YAMLValue) -> [String] {
@@ -602,6 +692,8 @@ private struct Parser {
     private(set) var repairedKeys: Set<String> = []
     /// See `YAMLCodec.YAMLDocument.parseNotes`; collected in the order found.
     private(set) var notes: [YAMLCodec.ParseNote] = []
+    /// See `YAMLCodec.YAMLDocument.noteEnds`.
+    private(set) var noteEnds: [Int: Int] = [:]
     /// The line of the key or item whose value is being read, for a duplicate key inside a
     /// flow mapping.
     private var valueLine = 0
@@ -625,23 +717,22 @@ private struct Parser {
         }
     }
 
-    private mutating func note(_ line: Int, _ kind: YAMLCodec.ParseNote.Kind) {
+    /// `through`: the last line the note covers, when it is a later one.
+    private mutating func note(
+        _ line: Int, _ kind: YAMLCodec.ParseNote.Kind, through: Int? = nil
+    ) {
         notes.append(.init(line: line, kind: kind))
+        if let through, through > line { noteEnds[line] = through }
     }
 
     mutating func parseBlock(indent: Int) -> YAMLCodec.YAMLValue {
         skipIgnorable()
         guard index < lines.count else { return .mapping(.init(entries: [])) }
         let line = lines[index]
-        if indentation(of: line) == indent, Self.isListItem(trimmedContent(line)) {
+        if indentation(of: line) == indent, YAMLCodec.isListItem(trimmedContent(line)) {
             return .sequence(parseSequence(indent: indent).items)
         }
         return .mapping(parseMapping(indent: indent))
-    }
-
-    /// `- item`, or a bare `-` whose item is the block on the lines under it.
-    private static func isListItem(_ trimmed: String) -> Bool {
-        trimmed.hasPrefix("- ") || trimmed == "-"
     }
 
     /// `seedKeys` are keys already read for this mapping (a list item's first key, on its `- `
@@ -667,7 +758,7 @@ private struct Parser {
             let currentIndent = indentation(of: line)
             let trimmed = trimmedContent(line)
             if currentIndent < indent { break }
-            if Self.isListItem(trimmed) {
+            if YAMLCodec.isListItem(trimmed) {
                 attachOrphanItems(
                     at: currentIndent, mappingIndent: indent, childIndent: childIndent,
                     entries: &entries)
@@ -729,9 +820,11 @@ private struct Parser {
             entries[last].value = .sequence(orphans)
             repairedKeys.insert(entries[last].key)
         } else if currentIndent > mappingIndent, let childIndent, childIndent != currentIndent {
-            note(orphanLine, .indentation(found: currentIndent, expected: childIndent))
+            note(
+                orphanLine, .indentation(found: currentIndent, expected: childIndent),
+                through: index)
         } else {
-            note(orphanLine, .orphanItems)
+            note(orphanLine, .orphanItems, through: index)
         }
     }
 
@@ -752,7 +845,7 @@ private struct Parser {
               trimmedContent(lines[index]).isEmpty || indentation(of: lines[index]) > indent {
             index += 1
         }
-        note(line, .blockScalar(key: key, indicator: value))
+        note(line, .blockScalar(key: key, indicator: value), through: index)
     }
 
     /// The value of a `key:` with nothing after the colon: the block on the following lines, at
@@ -767,7 +860,7 @@ private struct Parser {
             return !trimmed.isEmpty && !trimmed.hasPrefix("#")
         }) else { return (.scalar(.null), nil, nil) }
         let child = indentation(of: next)
-        let isList = Self.isListItem(trimmedContent(next))
+        let isList = YAMLCodec.isListItem(trimmedContent(next))
         guard child > column || (isList && listAtSameColumn && child == column) else {
             return (.scalar(.null), nil, nil)
         }
@@ -794,7 +887,7 @@ private struct Parser {
             let currentIndent = indentation(of: line)
             let trimmed = trimmedContent(line)
             if currentIndent < indent { break }
-            guard currentIndent == indent, Self.isListItem(trimmed) else { break }
+            guard currentIndent == indent, YAMLCodec.isListItem(trimmed) else { break }
 
             let afterDash = trimmed.dropFirst()
             let rest = afterDash.trimmingCharacters(in: .whitespaces)
@@ -851,7 +944,7 @@ private struct Parser {
             }
             index += 1
         }
-        note(first, .nestingTooDeep)
+        note(first, .nestingTooDeep, through: index)
         return true
     }
 

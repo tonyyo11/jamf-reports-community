@@ -313,28 +313,29 @@ final class ProfileSlugCaseTests: XCTestCase {
         }, "\(lines.value)")
     }
 
-    /// A `jamf_cli` typed as a single value is left as typed, and the error names the key and
-    /// the fix: not "could not be parsed" (the file parsed), and no path.
-    func testBindingRefusesAJamfCLIBlockTypedAsAValue() async throws {
+    /// A `jamf_cli` typed as a single value is left as typed, also beside a `profiles` block: the
+    /// binding goes on with one warning that names the key, and no path.
+    func testBindingLeavesAJamfCLIBlockTypedAsAValueAndWarns() async throws {
         let workspace = tempRoot.appendingPathComponent("acme", isDirectory: true)
         try FileManager.default.createDirectory(at: workspace, withIntermediateDirectories: true)
         let config = workspace.appendingPathComponent("config.yaml")
-        let typed = Data("jamf_cli: off\ncolumns:\n  serial_number: Serial\n".utf8)
-        try typed.write(to: config)
+        for rest in ["columns:\n  serial_number: Serial\n", "profiles:\n  jamf_pro: other\n"] {
+            let typed = Data("jamf_cli: off\n\(rest)".utf8)
+            try typed.write(to: config)
+            let lines = CaseTestBox<[CLIBridge.LogLine]>([])
 
-        do {
-            _ = try await CLIBridge().initializeWorkspace(
-                profile: "acme", onLine: CLIBridge.noOpOnLine)
-            XCTFail("a jamf_cli typed as a value must not be bound")
-        } catch let error as CLIBridgeError {
-            guard case .configWriteRefused = error else { return XCTFail("got \(error)") }
-            let text = error.localizedDescription
-            XCTAssertTrue(text.contains("jamf_cli"), text)
-            XCTAssertFalse(text.contains("parsed"), text)
+            _ = try await CLIBridge().initializeWorkspace(profile: "acme") { line in
+                lines.value.append(line)
+            }
+
+            let warned = lines.value.filter { $0.level == .warn }.map(\.text)
+            XCTAssertEqual(warned.count, 1, "\(warned)")
+            let text = warned.first ?? ""
+            XCTAssertTrue(text.hasPrefix("[warn] jamf_cli.profile was not set."), text)
+            XCTAssertTrue(text.contains("jamf_cli was left as typed"), text)
             XCTAssertFalse(text.contains(tempRoot.path), text)
-            XCTAssertFalse(text.contains(".."), text)
+            XCTAssertEqual(try Data(contentsOf: config), typed, rest)
         }
-        XCTAssertEqual(try Data(contentsOf: config), typed)
     }
 
     /// A new workspace is written with the profile recorded (on the old key, since jamf-cli's
