@@ -226,6 +226,23 @@ final class SplitCloseTests: XCTestCase {
         XCTAssertEqual(try history(), 1)
     }
 
+    /// A value the full decode rejects must not cost the card: the notify block is read alone.
+    func testAConfigThatDoesNotDecodeStillSendsTheCard() async throws {
+        let url = workspaces.appendingPathComponent(profile).appendingPathComponent("config.yaml")
+        try (String(contentsOf: url, encoding: .utf8)
+            + "output: \"not a mapping\"\n")
+            .write(to: url, atomically: true, encoding: .utf8)
+        XCTAssertNil(ConfigLoader.loadBestEffort(from: url, defaultsEffect: "test"))
+        let run = schedule()
+        let sim = TickSimulation(
+            schedule: run, state: state(run, day: 28, split: split(day: 28)))
+
+        _ = await sim.run(wakes: [date(29, 9)])
+
+        XCTAssertEqual(cards.count, 1, "\(WebhookCapture.posted)")
+        XCTAssertNil(sim.state.splitDay[label(run)])
+    }
+
     func testEachWorkspaceOfASplitGetsItsOwnCard() async throws {
         let run = schedule(multi: true)
         let sim = TickSimulation(

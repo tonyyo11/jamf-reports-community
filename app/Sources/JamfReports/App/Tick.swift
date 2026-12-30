@@ -767,12 +767,10 @@ struct SplitClose {
     private static func send(
         _ workspace: String, mode: Schedule.RunMode, left: Int, key: String, folder: URL
     ) async -> Bool {
-        let config = ProfileService.workspaceURL(for: workspace).flatMap {
-            ConfigLoader.loadBestEffort(
-                from: $0.appendingPathComponent("config.yaml"),
-                defaultsEffect: "no card is sent for the stopped collect")
+        let configured = ProfileService.workspaceURL(for: workspace).flatMap {
+            NotifyConfigLoader.effective(at: $0.appendingPathComponent("config.yaml"))
         }
-        guard let notify = SharedConfigPin.effectiveNotify(config?.notify, profile: workspace),
+        guard let notify = SharedConfigPin.effectiveNotify(configured, profile: workspace),
               notify.isUsable else { return true }
         let facts = successFacts(
             detail: notify.resolvedDetail, profile: workspace, mode: mode, artifact: nil,
@@ -782,7 +780,7 @@ struct SplitClose {
             await WebhookNotifier.send(
                 config: notify, title: "Scheduled collect stopped early — \(workspace)",
                 facts: facts, tone: .warning,
-                organization: WebhookNotifier.organization(from: config))
+                organization: WebhookNotifier.organization(profile: workspace))
         }
         return outcome == .sent || marker.isStamped(key, in: folder)
     }
