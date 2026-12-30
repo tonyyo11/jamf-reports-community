@@ -464,10 +464,10 @@ In the app, the fingerprint appears in the Reports screen's "report ready" notic
   `<name>.tsr`. `junco verify <manifest>` rechecks every file and the timestamp; see
   [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line).
 
-**Cached snapshots.** Separately, when `jamf_cli.require_manifest: true`, the raw Jamf Pro
-JSON snapshots a collect saves are recorded in a SHA-256 `manifest.json` in their kind folder.
-Some snapshots are saved without a manifest entry, Jamf School, Jamf Protect and Jamf Security
-Cloud ones among them, so the check does not cover them. Health Audit's snapshot verification reports one of five states per snapshot:
+**Cached snapshots.** Separately, when `jamf_cli.require_manifest: true`, most of the raw Jamf
+Pro JSON snapshots a collect saves are recorded in a SHA-256 `manifest.json` in their kind folder.
+The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or
+Jamf Security Cloud. Health Audit's snapshot verification reports one of five states per snapshot:
 `verified` (hash matches), `mismatch` (hash does not match — the likely-tampered case),
 `omitted` (the manifest exists but does not list this file — a partial collect),
 `corrupt` (the manifest itself is unparseable), or `absent` (no manifest exists — legacy

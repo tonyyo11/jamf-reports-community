@@ -472,14 +472,13 @@ failure cards sends its own, and with `notify.detail: full`, the default, the ca
 [Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0) says what a line for another folder does.
 
 **`jamf_cli.require_manifest` hardens against tampered snapshots.** When set to `true`,
-collected Jamf Pro snapshots get a sibling SHA-256 `manifest.json`, and the workbook, HTML,
+most collected Jamf Pro snapshots get a sibling SHA-256 `manifest.json`, and the workbook, HTML,
 PDF and Jamf School reports refuse to run at all if the newest
 snapshot in any kind folder fails verification (hash mismatch or a corrupt manifest) —
 rather than silently generating a report from tampered data. It does not trigger on
 `absent` or `omitted` results, since legacy snapshots and partial collects cannot be
-retroactively verified. Some snapshots are saved without a manifest entry, Jamf School, Jamf Protect and Jamf
-Security Cloud ones among them, so the check does not cover them. Off
-by default.
+retroactively verified. The check covers most snapshots of a Jamf Pro collect, and none from
+Jamf School, Jamf Protect or Jamf Security Cloud. Off by default.
 
 **jamf-cli's signature is checked before use.** The app runs jamf-cli, and passes it a
 client secret during setup, only when the binary carries Jamf's Developer ID signature

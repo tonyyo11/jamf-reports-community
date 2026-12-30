@@ -51,7 +51,7 @@ Three on-disk surfaces glue the system together:
   environment's profiles, what to collect. Edited by the wizard and by the operator.
 - **`~/Jamf-Reports/<profile>/jamf-cli-data/`** — cached snapshots from every
   jamf-cli call, one folder per kind: `<kind>/<kind>_<yyyyMMdd'T'HHmmss>.json`, with a
-  `manifest.json` beside them when `jamf_cli.require_manifest` is on and per-kind
+  `manifest.json` beside most Jamf Pro ones when `jamf_cli.require_manifest` is on and per-kind
   `state/` files. The source of truth for the rendering pipeline.
 - **`~/Jamf-Reports/<workspace>/snapshots/`** — the daily `summary_<date>.json` files
   (in `summaries/`) and chart history for the Trends tab.

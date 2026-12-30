@@ -650,7 +650,7 @@ cover only those sites while the server's totals stay server-wide. The app compa
 and warns that a report covers only what the login sees. *see also: Config Doctor.*
 
 ### Snapshot manifest
-The sibling `manifest.json` SHA-256 file written next to collected Jamf Pro snapshots when
+The sibling `manifest.json` SHA-256 file written next to most collected Jamf Pro snapshots when
 `jamf_cli.require_manifest: true`, used to detect tampering between collect and
 generate. Verification states are `verified`, `mismatch`, `omitted`, `corrupt`, and
 `absent`.

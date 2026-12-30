@@ -556,11 +556,11 @@ panel.
   current. `0` (or any value `<= 0`) keeps cache forever. This only affects the daily
   digest path; report sheets still render an older cache with their own "data as of"
   subtitles rather than an empty section.
-- **`require_manifest`** — when `true`, collected Jamf Pro snapshots are recorded in a per-kind
+- **`require_manifest`** — when `true`, most collected Jamf Pro snapshots are recorded in a per-kind
   `manifest.json` (SHA-256), and a mismatch or corrupt manifest is surfaced as
   a real finding on the Health Audit screen instead of a neutral "not yet verified"
-  line. Some snapshots are saved without a manifest entry, Jamf School, Jamf Protect and Jamf
-  Security Cloud ones among them, so the check does not cover them.
+  line. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf
+  Protect or Jamf Security Cloud.
 
 ## Custom Extension Attribute sheets
 

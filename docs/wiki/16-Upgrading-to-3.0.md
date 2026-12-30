@@ -1021,6 +1021,9 @@ are judged against today.
 
 - On Security Posture and Scoring, **macOS current** and **XProtect current** are still judged against
   today, not the date the data was collected.
+- A report made from cached data counts some days since check-in to the day it is made, so the
+  HTML report and the workbook's **Check-in Health** list can show more stale or overdue Macs than
+  the counts beside them. Collect before reporting.
 - The Overview's collecting line checks for another process's run once a minute, so **Collecting
   now** can be up to a minute late.
 - The jamf-cli warning dot still pulses; its glow no longer moves.
