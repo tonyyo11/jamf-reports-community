@@ -165,6 +165,8 @@ struct ConfigView: View {
             changedOnDisk = false
             saveReport = nil
             replacing = nil
+            keeping = nil
+            showRestoreConfirm = false
             do {
                 try await workspace.loadConfig()
             } catch {

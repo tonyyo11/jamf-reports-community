@@ -890,6 +890,7 @@ struct SourcesView: View {
 
     /// The profile or demo mode changed: nothing of the previous source stays on screen.
     private func sourceChanged() {
+        pendingTurnOff = nil
         schoolResolved = nil
         environmentCard = nil
         unassigned = []

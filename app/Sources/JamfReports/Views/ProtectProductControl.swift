@@ -34,6 +34,7 @@ struct ProtectProductControl: View {
                     .announces(line, event: errorText?.id)
             }
         }
+        .onChange(of: workspace) { confirmDisconnect = false }
         .confirmationDialog(
             "Disconnect Jamf Protect?", isPresented: $confirmDisconnect, titleVisibility: .visible
         ) {
