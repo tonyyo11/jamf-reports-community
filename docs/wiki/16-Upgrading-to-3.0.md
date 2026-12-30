@@ -1023,9 +1023,11 @@ you share it.
 
 **Stand-downs.** A scheduled collect that stands down for another Mac is recorded as skipped and
 exits 0. It is not a failure, but its Run History row reads Partial, because nothing was collected
-on this Mac. A split collect that is being continued checks each source it had left. If another
-Mac collected them all, the run reads OK (Skipped while another Mac is writing the report); if
-not, it reads Partial, names them in Run History and counts them on its card.
+on this Mac. A split collect that is being continued stands down too. After a stand-down for a
+recent collect it then checks each source it had left. If another Mac collected them all, the run
+reads OK (Skipped while another Mac is writing the report); if not, it reads Partial, names them
+in Run History and counts them on its card. After a stand-down for a live claim it makes no such
+check and is recorded as partial, like any other.
 
 **Stale devices.** "Active" now means in contact within the stale days, so a Mac without a
 usable date or without a Jamf binary no longer counts as active. Your first 3.0 figures can
@@ -1040,7 +1042,8 @@ recounted.
 **The date a screen judges from.** The Devices list, the Overview's Recent Activity, Offline
 Outreach, Management health on Health Audit and the Checked in share on Security Posture and
 Scoring judge check-ins at the date the data was collected. MDM profile and identity certificate
-expiry on Macs are judged against today.
+expiry on Macs are judged against today, except on the Devices list and device pages (see Known
+limits).
 
 ## Known limits
 

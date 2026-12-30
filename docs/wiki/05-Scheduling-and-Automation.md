@@ -468,16 +468,15 @@ the run sends its success notification if notifications are on, and metric alert
 
 A collect you start in the app, such as **Refresh all** in the toolbar or **Collect now** on a banner,
 is not held back by the freshness window, and beside another Mac's live claim it goes ahead with a
-warning. The **Refresh** buttons that reload a screen, such as the ones on Overview and Fleet,
-collect nothing. Coordination covers every product of the
-environment: the shared-workspace claim runs before any product, and so does the once-a-day check
-that a `collect` command or **Run now** gets, so a stand-down stops Jamf Pro, Jamf School and Jamf
-Protect together. Each Mac keeps its own background item and its own `schedules.json` — see
-[Security & Operational
+warning. The **Refresh** buttons that reload a screen, such as the ones on Overview and Fleet, collect
+nothing. Coordination covers every product of the environment: the shared-workspace claim runs before
+any product, and so does the once-a-day check that a full, unforced `collect` command or **Run now**
+gets, so a stand-down stops Jamf Pro, Jamf School and Jamf Protect together. Each Mac keeps its own
+background item and its own `schedules.json` — see [Security & Operational
 Considerations](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations)
 for the layout choices and what a shared folder costs you, and [Configuration &
-Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates)
-for the `shared_workspace` keys.
+Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates) for
+the `shared_workspace` keys.
 
 **Run schedules on one Mac.** Turn automation on for one Mac per shared workspace and leave
 it off on the others. Coordination keeps two Macs from collecting the same data twice; it

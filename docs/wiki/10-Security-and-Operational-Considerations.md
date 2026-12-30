@@ -88,12 +88,12 @@ when that happens: snapshots are written under unique timestamped names and read
 back in filename order, never by modification date. You simply get two collects
 where you wanted one.
 
-**Coordination covers every product of the environment.** The once-a-day guard and
-the claim run before any product, so when a collect stands down for another Mac,
-or a command or **Run now** skips because today's collect already ran, Jamf Pro, Jamf School and
-Jamf Protect all stand down together and the run log says so. Protect has no claim or cadence of
-its own. The one exception: a Jamf Pro or Jamf School collect that fails as a whole (for example
-rejected credentials) still lets Protect run, since it has its own login.
+**Coordination covers every product of the environment.** The once-a-day guard and the claim run
+before any product, so when a collect stands down for another Mac, or a full, unforced command
+or **Run now** skips because today's collect already ran, Jamf Pro, Jamf School and Jamf Protect
+all stand down together and the run log says so. Protect has no claim or cadence of its own. The
+one exception: a Jamf Pro or Jamf School collect that fails as a whole (for example rejected
+credentials) still lets Protect run, since it has its own login.
 
 **Every Mac must reach Jamf the same way under the same profile name.** A
 workspace is named for its Jamf Pro or Jamf School profile, and every command runs
