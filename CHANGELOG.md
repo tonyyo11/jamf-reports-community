@@ -428,6 +428,7 @@ versions in this repository map to git tags.
 - HTML report: every Cleanup analysis tab can now be reached with the keyboard, and a printed or PDF copy shows every category's list under its name instead of the first one only.
 - HTML report: the selected Cleanup analysis tab is now marked by an underline in the accent colour instead of being filled with it, so its text stays readable with a light branding colour.
 - HTML report: long names in the bar charts now wrap instead of being cut off.
+- Four counts are now judged at the date their data was collected, not today, as the Devices lists behind them already are: the Health Audit's contact gap and mobile stale counts, and the Jamf School stale count on Overview and in Present. With older data these figures can differ from before.
 
 ### Removed
 

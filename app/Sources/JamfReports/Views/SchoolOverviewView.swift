@@ -93,10 +93,8 @@ struct SchoolOverviewView: View {
     }
 
     @ViewBuilder private var deviceTiles: some View {
-        if snapshot.devicesDate != nil {
-            let values = SchoolTileValues.make(
-                snapshot: snapshot, staleDays: staleDays,
-                now: workspace.demoMode ? DemoData.referenceDate : Date(), scope: scope)
+        if let values = schoolOverviewTileValues(
+            snapshot, staleDays: staleDays, demoMode: workspace.demoMode, scope: scope) {
             captioned { SchoolDeviceTiles(values: values) { values.query($0).open() } }
         } else if snapshot.unreadable.contains(SchoolFleetService.devicesKind) {
             captioned { SchoolUnreadCard(title: L("Devices")) }
@@ -258,6 +256,17 @@ struct SchoolOverviewView: View {
                 userInfo: ["tab": step.destinationTab])
         }
     }
+}
+
+/// The School Overview's device tiles; nil when no device file was read, so no count shows.
+/// Check-in ages are judged at that file's date, as the Devices list judges them.
+func schoolOverviewTileValues(
+    _ snapshot: SchoolFleetService.Snapshot, staleDays: Int, demoMode: Bool, scope: FleetScope
+) -> SchoolTileValues? {
+    guard let collected = snapshot.devicesDate else { return nil }
+    return SchoolTileValues.make(
+        snapshot: snapshot, staleDays: staleDays,
+        now: demoMode ? DemoData.referenceDate : collected, scope: scope)
 }
 
 /// A list that did not read keeps its place on the page and says so.

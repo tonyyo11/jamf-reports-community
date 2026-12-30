@@ -663,6 +663,80 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.devices.first?.staleAge, .days(7))
     }
 
+    /// The Audit card's contact-gap count and the list it opens use one date, the snapshot's:
+    /// a snapshot older than the stale limit still shows its gap.
+    func testTheContactGapCardCountsWhatItsListShows() async throws {
+        let profile = "fleetcontactgapdate"
+        let write = try makeWorkspace(profile, computers: nil)
+        // MDM reached the Mac the day before the collect; its binary had been silent for weeks.
+        try write("""
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastContact":"2026-02-28T12:00:00Z","lastCheckIn":"2026-01-10T12:00:00Z",\
+            "reportDate":"2026-02-28T12:00:00Z"}}]
+            """, "computers", "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+
+        let findings = auditContactGapFindings(
+            DeviceInventoryService.load(profile: profile, demoMode: false))
+
+        let query = try XCTUnwrap(
+            auditActionQuery(for: try XCTUnwrap(findings.first), isSchool: false))
+        let listed = query.apply(to: store.devices, resolved: await store.resolve(query)).total
+        XCTAssertEqual(listed, 1)
+        XCTAssertEqual(findings.reduce(0) { $0 + $1.affected }, listed, "the card against its list")
+    }
+
+    /// The School Overview's stale tile and the list it opens use one date, the device file's.
+    func testTheSchoolStaleTileCountsWhatItsListShows() async throws {
+        let profile = "fleetschooltiledate"
+        let write = try makeWorkspace(profile, computers: nil)
+        try write(SchoolRows.json([
+            SchoolRows.device(1, ["lastCheckin": "2026-02-28 12:00:00"]),
+            SchoolRows.device(2, ["lastCheckin": "2025-12-01 12:00:00"]),
+        ]), SchoolFleetService.devicesKind, "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: school)
+
+        let values = try XCTUnwrap(schoolOverviewTileValues(
+            SchoolFleetService.load(profile: profile), staleDays: 30, demoMode: false,
+            scope: .whole))
+
+        let query = values.query(.stale)
+        let listed = query.apply(to: store.devices, resolved: await store.resolve(query)).total
+        XCTAssertEqual(listed, 1)
+        XCTAssertEqual(values.stale, listed, "the tile against its list")
+    }
+
+    /// The Audit screen's mobile stale finding and the list it opens use one date, that of the
+    /// file the devices came from. The screen passes the time of its own read.
+    func testTheMobileStaleFindingCountsWhatItsListShows() async throws {
+        let profile = "fleetmobilefindingdate"
+        let write = try makeWorkspace(profile, computers: nil)
+        let rows = ["2026-02-28T12:00:00Z", "2025-12-01T12:00:00Z"].enumerated().map {
+            index, seen in
+            """
+            {"mobileDeviceId":"\(index + 1)","deviceType":"iOS",\
+            "general":{"udid":"U\(index + 1)","displayName":"Pad \(index + 1)",\
+            "lastInventoryUpdateDate":"\(seen)"}}
+            """
+        }
+        try write("[\(rows.joined(separator: ","))]",
+                  MobileFleetService.legacyInventoryKind, "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+
+        let card = mobileDevicesFindings(profile: profile, staleDays: 30, now: Date())
+
+        let finding = try XCTUnwrap(card.findings.first {
+            $0.mobileFilter == MobileFinding.stale.rawValue
+        })
+        let query = try XCTUnwrap(auditActionQuery(for: finding, isSchool: false))
+        let listed = query.apply(to: store.devices, resolved: await store.resolve(query)).total
+        XCTAssertEqual(listed, 1)
+        XCTAssertEqual(finding.affected, listed, "the card against its list")
+    }
+
     /// A Mac known only by jamf-cli's day count keeps that count: it was counted at its own
     /// collect, so it needs no date to be judged at.
     func testADayCountWithNoDateIsKept() async throws {

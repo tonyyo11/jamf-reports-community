@@ -238,6 +238,26 @@ final class PresentSnapshotTests: XCTestCase {
         XCTAssertEqual(snap.changesStep, .dropped("What changed needs Jamf Pro with Macs."))
     }
 
+    /// Present's School tile counts as the Overview and the Devices list do: at the device
+    /// file's date, not at the time Present opened.
+    func testTheSchoolStaleTileWhilePresentingIsJudgedAtTheFilesDate() throws {
+        let collected = Date(timeIntervalSince1970: 1_700_000_000)
+        var school = DemoData.schoolSnapshot
+        school.devicesDate = collected
+        school.devices = [1.0, 90.0].enumerated().map { index, daysBefore in
+            SchoolFleetService.Device(
+                id: "\(index)", name: "iPad \(index)", serial: "S\(index)", model: "iPad",
+                os: "iPadOS 18.1", isManaged: true, isSupervised: true,
+                lastCheckin: collected.addingTimeInterval(-daysBefore * 86_400), inTrash: false)
+        }
+        let snap = make(
+            days.map { summary($0) },
+            products: EnvironmentProducts(products: [.jamfSchool], composition: .macsOnly),
+            candidates: TrendSeries.Metric.schoolMetrics, school: school)
+
+        XCTAssertEqual(snap.school?.stale, 1, "the device 90 days before the collect")
+    }
+
     /// A School workspace whose device file was never read shows no count, never "Devices 0".
     func testSchoolWithNoDeviceFileShowsNoTilesAndSaysWhy() {
         var noDevices = DemoData.schoolSnapshot

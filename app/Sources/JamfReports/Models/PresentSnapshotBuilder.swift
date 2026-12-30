@@ -345,8 +345,8 @@ struct PresentSnapshotBuilder {
                 scope: settings.scope)
         }
         // No device file read means no count, never "Devices 0" (SchoolOverviewView does the same).
-        guard let school = load?.school, school.devicesDate != nil else { return nil }
-        return .make(snapshot: school, staleDays: days, now: settings.now, scope: settings.scope)
+        guard let school = load?.school, let collected = school.devicesDate else { return nil }
+        return .make(snapshot: school, staleDays: days, now: collected, scope: settings.scope)
     }
 
     private static var schoolLeftOut: [LeftOut] {
