@@ -52,14 +52,15 @@ struct Backup: AsyncParsableCommand {
             // process) so an exit-7 partial export is pruned like any other backup. Second
             // caller of the shared housekeeping (the scheduled run is the other): prune old
             // scheduled backups and sweep abandoned `.tmp-*` staging dirs.
-            if CLIBridge.backupOutputIsPrunable(exit: run.exit) {
-                BackupMaintenance.performPostSuccessHousekeeping(
+            let keptNote = CLIBridge.backupOutputIsPrunable(exit: run.exit)
+                ? BackupMaintenance.performPostSuccessHousekeeping(
                     profile: profile, justFinished: run.folder, onLine: onLine)
-            }
+                : nil
             // Explain the exit code (cause + remediation) rather than a bare integer: the same
             // translation the GUI and the scheduled path use.
-            let detail = run.exit == 0 ? nil : run.failureText(
-                operation: "Backup for '\(profile)'")
+            let detail = run.exit == 0 ? nil : BackupMaintenance.failureDetail(
+                run.failureText(operation: "Backup for '\(profile)'"),
+                exit: run.exit, keptNote: keptNote)
             let outcome = await signals.finishBackup(
                 code: run.exit, keptNothing: run.folder == nil, failureDetail: detail,
                 missing: run.missing, failureCause: run.cause)

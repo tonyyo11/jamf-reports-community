@@ -25,7 +25,12 @@ final class BackupMaintenanceTests: XCTestCase {
     ) throws {
         let dir = backupsRoot.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        var manifest: [String: Any] = ["label": label, "created_at": made]
+        for index in 0..<(files ?? 0) {
+            try Data("x".utf8).write(to: dir.appendingPathComponent("computers\(index).yaml"))
+        }
+        var manifest: [String: Any] = [
+            "label": label, "created_at": made, "products": ["pro": ["state": "ok"]],
+        ]
         manifest["file_count"] = files
         let data = try JSONSerialization.data(withJSONObject: manifest)
         try data.write(to: dir.appendingPathComponent("manifest.json"))

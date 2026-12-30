@@ -1082,10 +1082,10 @@ naming the place and the setting: the organization's storage policy decides, so 
 names the concern and the setting (`ProtectBackup.syncedStorageReason`), the Backups screen shows it beside a "Back up Jamf
 Protect in this folder" switch (`ProtectBackup.syncedStorageChoice`, written by
 `BackupChoiceConfigWriter` through `saveBlock` and confirmed on this Mac), and Config Doctor
-suggests the setting while backups leave Protect out (`protect.backup_synced_storage`). `manifest.json` then carries `products.pro` and `products.protect`
+suggests the setting while backups leave Protect out (`protect.backup_synced_storage`). `manifest.json` carries `products.pro` for every backup, and `products.protect`
 (`BackupProductResult`: `state` ok, partial, failed or skipped; `exit_code`; `reason`;
 `object_counts` per resource folder; `failures_file`); a manifest without `products` reads as
-before. `ProtectBackup.result` classifies the run: exit 0 with objects and no `_failures.yaml` is ok; a
+before. `products.pro` is partial for exit 7 and for a `_failures.yaml` or `.json` in the root. `ProtectBackup.result` classifies the run: exit 0 with objects and no `_failures.yaml` is ok; a
 non-zero exit (7, or any exit with a `_failures.yaml`) that left files, or exit 0 with a
 `_failures.yaml` or with no objects exported (reason "no objects exported"), is partial; everything else, a timeout included, is failed and its files are
 removed. A part partial only because a clean run exported nothing (`isEmptyExport`) is reported
@@ -1096,6 +1096,18 @@ part ended (`ProtectBackup.proBackupClause`), so `CollectHonestyWatcher.incomple
 (the scheduled backup's completion line is itself a `[partial]` line, inside the 1 KB log tail
 Run History reads). Backup mode is not a collect mode (`runsAtLoad` false), so Partial triggers no
 same-day retry. `BackupMaintenance.pruneScheduledBackups` leaves a backup whose Protect part is partial or failed out of its candidates (neither counted toward the newest 10 nor removed) until a newer candidate, under the same host scoping, has a complete Protect part; it is then counted and pruned like any other, and a backup whose Jamf Pro part failed or was skipped is not counted among them, so a run of these cannot push out real Jamf Pro backups. A Jamf School backup (`pro.state: skipped` with `BackupProductResult.noJamfProReason`) is the exception: it is counted like any other, so after a workspace moves to Jamf School its newer School backups push out its older Jamf Pro ones. The others have `keep` places of their own (3.0; before, each went as soon as a newer Protect part was complete, so a workspace that declined Jamf Pro kept one): once released, one is removed when `keep` newer ones like it with files (`isRecoveryPoint`) exist, held ones included, when it has no files itself, or when it is older than the `keep`-th kept recovery point of the ordinary count (Jamf School backups included), and only when the folder holds nothing but `protect/`, `manifest.json` and dotfiles (`BackupMaintenance.holdsOnlyProtectPart`; otherwise it is kept, out of both counts, with a `[warn]`). At most `max(keep, BackupMaintenance.maxHeldBackups)` (10) are held, the newest; older held backups are released the same way, so a Protect part that fails every run cannot keep every backup.
+Retention then removes nothing that is the newest complete Jamf Pro backup
+(`BackupMaintenance.jamfProContent`: `products.pro` ok, no `_failures.yaml` or `.json`, every
+file the manifest counted present, and one outside `protect/`) or the newest whose Protect part
+is ok with as many objects on disk as its manifest recorded (at least one), so partial backups
+cannot push either out. A backup newer than the newest complete one (any, while there is none)
+that cannot be judged (no mark, files missing, a folder that cannot be listed) is kept too: it
+may be the newest that restores. Such backups come from an earlier version or from damage, since
+every backup this version writes is marked and counted, so they do not pile up run after run, and
+a new backup is still refused, with a failure card, when the volume is nearly full
+(`BackupSpace.shortfall`). Neither Jamf Pro rule applies once the newest ten (the run's `keep`)
+all record no Jamf Pro, so one mistaken run does not end them. The pruner returns the sentence
+a partial backup's log and card add, scheduled or `jamf-reports backup` (`failureDetail`) ("Newest complete ... backup on this Mac: ...").
 A part that is partial only because a clean run exported nothing (`BackupProductResult.
 isEmptyExport`: exit 0, no `_failures.yaml`, no objects) stays a candidate, so a Protect tenant
 with nothing to export does not keep every scheduled backup (`keepsBackupFromPruning`).

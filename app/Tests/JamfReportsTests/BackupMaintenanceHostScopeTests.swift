@@ -34,7 +34,11 @@ final class BackupMaintenanceHostScopeTests: XCTestCase {
     private func makeBackup(_ name: String, owner: String?) throws -> URL {
         let dir = backupsDir.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        try #"{"label":"scheduled-20260825","file_count":3}"#
+        // Partial, so no rule that keeps a complete backup applies: this suite is about which
+        // Mac's folders are counted.
+        try "x".write(to: dir.appendingPathComponent("computers.yaml"),
+                      atomically: true, encoding: .utf8)
+        try #"{"label":"scheduled-20260825","file_count":1,"products":{"pro":{"state":"partial"}}}"#
             .write(to: dir.appendingPathComponent("manifest.json"),
                    atomically: true, encoding: .utf8)
         if let owner {
@@ -209,7 +213,8 @@ final class BackupMaintenanceHostScopeTests: XCTestCase {
         let mine = SharedWorkspace.currentHost.id
         func protect(_ dir: URL, _ result: BackupProductResult) throws {
             let manifest: [String: Any] = [
-                "label": "scheduled-20260825", "file_count": 3, "products": ["protect": result.manifestValue]]
+                "label": "scheduled-20260825", "file_count": 1,
+                "products": ["pro": ["state": "partial"], "protect": result.manifestValue]]
             try JSONSerialization.data(withJSONObject: manifest)
                 .write(to: dir.appendingPathComponent("manifest.json"))
         }

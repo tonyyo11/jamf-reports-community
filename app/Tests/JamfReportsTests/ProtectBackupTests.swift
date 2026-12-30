@@ -300,7 +300,7 @@ final class ProtectBackupTests: XCTestCase {
                        "local storage logs no synced-storage audit line")
     }
 
-    func test_backup_workspaceWithoutProtectIsAsBefore() async throws {
+    func test_backup_workspaceWithoutProtectRecordsOnlyItsJamfProPart() async throws {
         for config in [nil, "output:\n  output_dir: \"Generated Reports\"\n",
                        "protect:\n  enabled: false\n  profile: \"protect-login\"\n"] {
             let ctx = try makeContext(config: config, protect: .ok)
@@ -314,8 +314,12 @@ final class ProtectBackupTests: XCTestCase {
             XCTAssertFalse(FileManager.default.fileExists(
                 atPath: final.appendingPathComponent("protect").path))
             let manifest = try ctx.manifest(of: final)
-            XCTAssertNil(manifest["products"], "a workspace without Protect writes no products")
-            XCTAssertEqual(Set(manifest.keys), ["label", "created_at", "file_count", "size_bytes"])
+            let products = try XCTUnwrap(manifest["products"] as? [String: Any])
+            XCTAssertEqual(Set(products.keys), ["pro"], "no Protect part is recorded")
+            XCTAssertEqual((products["pro"] as? [String: Any])?["state"] as? String, "ok")
+            XCTAssertEqual(
+                Set(manifest.keys),
+                ["label", "created_at", "file_count", "size_bytes", "products"])
             XCTAssertFalse(lines.texts.contains { $0.contains("Protect") }, "\(lines.texts)")
         }
     }
@@ -699,10 +703,18 @@ final class ProtectBackupTests: XCTestCase {
         let ctx = try makeContext(config: connectedConfig, protect: .ok)
         let backups = ctx.workspace.appendingPathComponent("backups", isDirectory: true)
         func make(_ name: String, protect: BackupProductResult?) throws {
-            var manifest: [String: Any] = ["label": "scheduled-x", "file_count": 3]
-            if let protect { manifest["products"] = ["protect": protect.manifestValue] }
+            var products = ["pro": BackupProductResult(state: .ok, exitCode: 0).manifestValue]
+            if let protect { products["protect"] = protect.manifestValue }
+            let manifest: [String: Any] = [
+                "label": "scheduled-x", "file_count": 1, "products": products]
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try write("{}", to: dir.appendingPathComponent("computers.json"))
+            if protect?.state == .ok {
+                try FileManager.default.createDirectory(
+                    at: dir.appendingPathComponent("protect"), withIntermediateDirectories: true)
+                try write("x", to: dir.appendingPathComponent("protect/plans.yaml"))
+            }
             try JSONSerialization.data(withJSONObject: manifest)
                 .write(to: dir.appendingPathComponent("manifest.json"))
         }
@@ -717,9 +729,10 @@ final class ProtectBackupTests: XCTestCase {
         BackupMaintenance.pruneScheduledBackups(profile: ctx.profile, keep: 1) { lines.append($0) }
 
         let left = try FileManager.default.contentsOfDirectory(atPath: backups.path).sorted()
-        XCTAssertEqual(left, ["20260504T010101", "20260505T010101", "20260506T010101"],
-                       "incomplete parts newer than the last complete one stay; the partial "
-                       + "older than it is counted and pruned; of the rest the newest is kept")
+        XCTAssertEqual(
+            left, ["03", "04", "05", "06"].map { "202605\($0)T010101" },
+            "incomplete parts newer than the last complete one stay, and 3.0 keeps that one "
+                + "too; the partial older than it is counted and pruned")
         XCTAssertTrue(lines.texts.contains { $0.contains("keeping 2 scheduled backup(s) with an incomplete") },
                       "\(lines.texts)")
     }
@@ -732,9 +745,12 @@ final class ProtectBackupTests: XCTestCase {
         XCTAssertEqual(empty.state, .partial, "still reported as partial")
         func make(_ name: String, protect: BackupProductResult) throws {
             let manifest: [String: Any] = [
-                "label": "scheduled-x", "file_count": 3, "products": ["protect": protect.manifestValue]]
+                "label": "scheduled-x", "file_count": 1, "products": [
+                    "pro": BackupProductResult(state: .ok, exitCode: 0).manifestValue,
+                    "protect": protect.manifestValue]]
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try write("{}", to: dir.appendingPathComponent("computers.json"))
             try JSONSerialization.data(withJSONObject: manifest)
                 .write(to: dir.appendingPathComponent("manifest.json"))
         }
@@ -863,8 +879,11 @@ final class ProtectBackupTests: XCTestCase {
         for name in names {
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try write("{}", to: dir.appendingPathComponent("computers.json"))
             try JSONSerialization.data(withJSONObject: [
-                "label": "scheduled-x", "file_count": 3, "products": ["protect": failed.manifestValue],
+                "label": "scheduled-x", "file_count": 1, "products": [
+                    "pro": BackupProductResult(state: .ok, exitCode: 0).manifestValue,
+                    "protect": failed.manifestValue],
             ]).write(to: dir.appendingPathComponent("manifest.json"))
         }
 
@@ -1048,7 +1067,8 @@ final class ProtectBackupTests: XCTestCase {
     }
 
     /// `before` is the rule of 2.11 and 2.12: one without a Jamf Pro part went as soon as a newer
-    /// Protect part was complete. `made` is oldest first.
+    /// Protect part was complete. 3.0 also keeps the newest complete Jamf Pro backup, any newer
+    /// one that cannot be judged, and the newest complete Protect part. `made` is oldest first.
     private func removed(
         _ made: [(name: String, kind: Kind)], keep: Int
     ) -> (before: Set<String>, now: Set<String>, agedOut: Int) {
@@ -1074,7 +1094,15 @@ final class ProtectBackupTests: XCTestCase {
             if backup.files > 0 { places += 1; if places == keep { lastPlace = backup.index } }
         }
         let now = released.filter { $0.rank > keep || $0.index > lastPlace }
-        return (expired.union(released.map(\.name)), expired.union(now.map(\.name)),
+        var safe = Set(made.last { $0.kind.protect == "ok" }.map { [$0.name] } ?? [])
+        if !made.suffix(max(keep, 1)).allSatisfy({ $0.kind.pro == "school" }) {
+            for backup in made.reversed() where backup.kind.pro == "ok" {
+                safe.insert(backup.name)
+                if backup.kind.files > 0 { break }  // without counted files it cannot be judged
+            }
+        }
+        return (expired.union(released.map(\.name)),
+                expired.union(now.map(\.name)).subtracting(safe),
                 now.filter { $0.rank <= keep }.count)
     }
 
@@ -1094,8 +1122,13 @@ final class ProtectBackupTests: XCTestCase {
         let dir = backups.appendingPathComponent(name, isDirectory: true)
         try FileManager.default.createDirectory(
             at: dir.appendingPathComponent("protect"), withIntermediateDirectories: true)
+        if kind.protect == "ok" {
+            try write("x", to: dir.appendingPathComponent("protect/plans.yaml"))
+        }
         if kind.pro == "ok" || (kind.lacksJamfPro && kind.isEdited) {
-            try write("{}", to: dir.appendingPathComponent("computers.json"))
+            for index in 0..<max(kind.files, 1) {
+                try write("{}", to: dir.appendingPathComponent("computers\(index).json"))
+            }
         }
         var pro: [String: Any] = ["state": kind.pro, "exit_code": kind.pro == "ok" ? 0 : 1]
         if kind.pro == "school" {
@@ -1502,6 +1535,7 @@ final class ProtectBackupTests: XCTestCase {
         mkdir -p "$out"
         echo '{"a":1}' > "$out/computers.json"
         chmod 644 "$out/computers.json"
+        \(proExit == 7 ? "echo 'computers: boom' > \"$out/_failures.yaml\"" : "")
         echo '\(proStderr)' >&2
         exit \(proExit)
         ;;

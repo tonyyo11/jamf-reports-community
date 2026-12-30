@@ -2718,23 +2718,23 @@ try await ReportEngine.inventoryCSV(
             "file_count": stats.fileCount,
             "size_bytes": stats.sizeBytes,
         ]
-        // Only a workspace with Protect connected, or a skipped Jamf Pro part, records
-        // per-product results; any other manifest is as it always was, and older ones read the
-        // same.
-        if protectResult != nil || proSkipped {
-            var products: [String: Any] = [
-                "pro": proSkip.map {
-                    BackupProductResult(state: .skipped, reason: $0.reason).manifestValue
-                } ?? BackupProductResult(
-                    state: proFailed ? .failed : isPartial ? .partial : .ok, exitCode: exit,
-                    // Counted as Protect's are, before manifest.json exists; a failed part's
-                    // files are already gone.
-                    objectCounts: proCounts.filter { $0.key != ProtectBackup.folderName }
-                ).manifestValue,
-            ]
-            products["protect"] = protectResult?.manifestValue
-            manifest["products"] = products
-        }
+        // Every backup records its Jamf Pro result: retention keeps the newest one marked ok,
+        // and an older manifest without the mark cannot be told from a partial one.
+        var products: [String: Any] = [
+            "pro": proSkip.map {
+                BackupProductResult(state: .skipped, reason: $0.reason).manifestValue
+            } ?? BackupProductResult(
+                state: proFailed ? .failed
+                    : isPartial || BackupMaintenance.hasFailuresFile(validatedFinal)
+                        ? .partial : .ok,
+                exitCode: exit,
+                // Counted as Protect's are, before manifest.json exists; a failed part's
+                // files are already gone.
+                objectCounts: proCounts.filter { $0.key != ProtectBackup.folderName }
+            ).manifestValue,
+        ]
+        products["protect"] = protectResult?.manifestValue
+        manifest["products"] = products
         do {
             let manifestData = try JSONSerialization.checkedData(
                 withJSONObject: manifest, options: [.prettyPrinted])

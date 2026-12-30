@@ -169,8 +169,14 @@ enum BackupMaintenance {
     /// those are made again. One recording `BackupProductResult.noJamfProReason` (a Jamf School
     /// workspace's) is counted like any other. At most `keep` (and at least `maxHeldBackups`) are
     /// held; older ones are released the same way.
+    ///
+    /// A fifth rule: the newest backup whose Jamf Pro part is complete and the newest whose Protect
+    /// part is are never removed, and while no backup's Jamf Pro part is complete, none that cannot
+    /// be judged is. A Jamf School workspace has no Jamf Pro, so neither of the Jamf Pro rules
+    /// applies to it. Returns the sentence a partial backup's card and log carry.
     static let maxHeldBackups = 10
 
+    @discardableResult
     static func pruneScheduledBackups(
         profile: String,
         keep: Int,
@@ -178,8 +184,8 @@ enum BackupMaintenance {
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil,
         volumeIsLocal: @Sendable (URL) -> Bool? = CloudStorage.isOnLocalVolume,
         syncProbe: CloudStorage.SyncProbe = .live
-    ) {
-        guard let backupsRoot = backupsRoot(for: profile) else { return }
+    ) -> String? {
+        guard let backupsRoot = backupsRoot(for: profile) else { return nil }
         let sharedWhere = sharedStorageDescription(
             backupsRoot, profile: profile, volumeIsLocal: volumeIsLocal, syncProbe: syncProbe,
             pinnedIsShared: true)
@@ -188,7 +194,7 @@ enum BackupMaintenance {
             at: backupsRoot,
             includingPropertiesForKeys: [.isDirectoryKey, .contentModificationDateKey],
             options: [.skipsHiddenFiles]
-        ) else { return }
+        ) else { return nil }
 
         var candidates = entries.filter { url in
             let isDir = (try? url.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
@@ -224,7 +230,7 @@ enum BackupMaintenance {
                 text: "[warn] \(unparseable) backup folder(s) have non-standard names — "
                     + "skipping prune so none are deleted out of order."
             ))
-            return
+            return nil
         }
 
         // Neither counted nor removed: counted, it would hold a place no real backup can take back.
@@ -324,7 +330,48 @@ enum BackupMaintenance {
             return false
         }
         let outranked = superseded.filter { $0.rank > keep || older.contains($0.url) }.map(\.url)
-        for url in expired + outranked {
+
+        // The Jamf Pro rules end once the newest `keep` all record no Jamf Pro (Jamf School),
+        // so one mistaken run does not drop them.
+        func recordsNoJamfPro(_ url: URL) -> Bool {
+            BackupProductResult.pro(inBackup: url)?.isNoJamfPro == true
+        }
+        let hasJamfPro = !newestFirst.prefix(max(keep, 1)).allSatisfy(recordsNoJamfPro)
+        let newestComplete = hasJamfPro
+            ? newestFirst.first { jamfProContent(of: $0) == .complete } : nil
+        let newestProtect = newestFirst.first(where: holdsWholeProtectPart)
+        // One that cannot be judged and is newer than the newest complete backup (any, while
+        // there is none) may be the newest that restores.
+        let undecided = Set(hasJamfPro ? newestFirst.prefix { $0 != newestComplete } : [])
+        var unjudged = 0
+        let doomed = (expired + outranked).filter { url in
+            if url == newestComplete || url == newestProtect {
+                let part = url == newestComplete ? "Jamf Pro" : "Jamf Protect"
+                onLine?(.init(
+                    timestamp: Date(), level: .info,
+                    text: "[info] keeping \(url.lastPathComponent): the newest complete \(part) "
+                        + "backup"))
+                return false
+            }
+            guard undecided.contains(url), jamfProContent(of: url) == .unknown else {
+                return true
+            }
+            unjudged += 1
+            return false
+        }
+        if unjudged > 0 {
+            onLine?(.init(
+                timestamp: Date(), level: .warn,
+                text: "[warn] keeping \(unjudged) older backup(s) that cannot be judged and "
+                    + "that no complete Jamf Pro backup is newer than"))
+        }
+        let note = completeBackupNote(
+            newestComplete, kept: newestFirst.filter { !doomed.contains($0) },
+            hasJamfPro: newestFirst.first.map(recordsNoJamfPro) != true)
+        if let note, note.newerPartial {
+            onLine?(.init(timestamp: Date(), level: .warn, text: "[warn] \(note.text)"))
+        }
+        for url in doomed {
             do {
                 try fm.removeItem(at: url)
                 onLine?(.init(
@@ -338,6 +385,43 @@ enum BackupMaintenance {
                 ))
             }
         }
+        return note?.text
+    }
+
+    /// A Protect part recorded ok with every object it recorded still on disk.
+    private static func holdsWholeProtectPart(_ backup: URL) -> Bool {
+        guard let part = BackupProductResult.protect(inBackup: backup), part.state == .ok else {
+            return false
+        }
+        let here = ProtectBackup.objectCounts(
+            in: backup.appendingPathComponent(ProtectBackup.folderName))
+        return here.values.reduce(0, +) >= max(part.objectTotal, 1)
+    }
+
+    /// A failed backup's words for its card; a partial one adds `keptNote`, what is still there.
+    static func failureDetail(_ failure: String, exit: Int32, keptNote: String?) -> String {
+        [failure, exit == CLIBridge.exitCodePartialFailure ? keptNote : nil]
+            .compactMap { $0 }.joined(separator: " ")
+    }
+
+    /// Counts follow a colon, so a card stays one a day while the count climbs
+    /// (`failureFingerprint` flattens digits, not the words around them).
+    private static func completeBackupNote(
+        _ complete: URL?, kept: [URL], hasJamfPro: Bool
+    ) -> (text: String, newerPartial: Bool)? {
+        guard hasJamfPro, !kept.isEmpty else { return nil }
+        let newer = kept.prefix { $0 != complete }
+            .filter { jamfProContent(of: $0) == .partial }.count
+        guard let complete else {
+            return ("None of this Mac's scheduled or command-line Jamf Pro backups is known to "
+                + "be complete.", newer > 0)
+        }
+        let day = CloudStorage.backupDirectoryTimestamp(name: complete.lastPathComponent)
+            .map { SummaryJSONParser.dateFormatter.string(from: $0.date) }
+            ?? complete.lastPathComponent
+        let partial = newer > 0 ? " Newer partial backups: \(newer)." : ""
+        return ("Newest complete scheduled or command-line Jamf Pro backup on this Mac: "
+            + "\(day).\(partial)", newer > 0)
     }
 
     /// Whether this Mac already made a scheduled backup with a Jamf Pro part in `backups/`: the
@@ -442,6 +526,63 @@ enum BackupMaintenance {
         (manifest["file_count"] as? Int ?? 0) > 0 && !isDatedAhead(folder, manifest, now: now)
     }
 
+    /// What a backup's Jamf Pro part can be trusted for.
+    enum JamfProContent {
+        /// jamf-cli reported success, every file the manifest counted is here, and there is
+        /// something to restore.
+        case complete
+        case partial
+        /// Every counted file is here and none is Jamf Pro's: it cannot be the last backup.
+        case nothing
+        /// The manifest records that Jamf Pro failed or was skipped.
+        case absent
+        /// Everything else, a folder that cannot be listed included.
+        case unknown
+    }
+
+    /// jamf-cli's list of what it could not export of Jamf Pro, in the backup's root.
+    static func hasFailuresFile(_ backup: URL) -> Bool {
+        [ProtectBackup.failuresFileName, "_failures.json"].contains {
+            FileManager.default.fileExists(atPath: backup.appendingPathComponent($0).path)
+        }
+    }
+
+    static func jamfProContent(of backup: URL) -> JamfProContent {
+        let pro = BackupProductResult.pro(inBackup: backup)
+        if pro?.state == .partial || hasFailuresFile(backup) { return .partial }
+        if pro?.leavesNoJamfProBackup == true { return .absent }
+        let manifest = manifestObject(of: backup) ?? [:]
+        let counted = manifest["file_count"] as? Int ?? 0
+        let (here, restorable) = fileTally(backup)
+        guard counted > 0, here >= counted else { return .unknown }
+        guard restorable else { return .nothing }
+        return pro?.state == .ok ? .complete : .unknown
+    }
+
+    /// The regular files of a backup as `file_count` counted them (hidden ones and the root
+    /// manifest left out), and whether any is neither Protect's nor metadata.
+    private static func fileTally(_ backup: URL) -> (count: Int, restorable: Bool) {
+        let root = backup.resolvingSymlinksInPath()
+        guard let files = FileManager.default.enumerator(
+            at: root, includingPropertiesForKeys: [.isRegularFileKey],
+            options: [.skipsHiddenFiles]
+        ) else { return (0, false) }
+        var count = 0
+        var restorable = false
+        for case let url as URL in files {
+            guard (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true
+            else { continue }
+            let inside = url.resolvingSymlinksInPath().pathComponents
+                .dropFirst(root.pathComponents.count)
+            if inside.count == 1, url.lastPathComponent == "manifest.json" { continue }
+            count += 1
+            if inside.first != ProtectBackup.folderName, !url.lastPathComponent.hasPrefix("_") {
+                restorable = true
+            }
+        }
+        return (count, restorable)
+    }
+
     /// The backups in `root` that hold a Jamf Pro part, whichever Mac made them: a failed or
     /// skipped part, one dated ahead, and a folder whose manifest is missing or names no files (an
     /// interrupted run, or a folder someone put there) are left out. Nil when `root` cannot be
@@ -485,18 +626,20 @@ enum BackupMaintenance {
     /// Both paths must call this and nothing else — do not inline the two steps
     /// at call sites or they will diverge again. `justFinished` is the folder the run wrote,
     /// nil when it wrote none; only that folder is stamped, never the newest one on disk, which
-    /// on shared storage may be a peer's.
+    /// on shared storage may be a peer's. Returns `pruneScheduledBackups`' sentence.
+    @discardableResult
     static func performPostSuccessHousekeeping(
         profile: String,
         justFinished: URL?,
         keep: Int = defaultKeepCount,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
-    ) {
+    ) -> String? {
         // Stamp first: retention below can only scope to this machine on shared
         // storage if the backup that just finished says who made it.
         if let justFinished { stampOwnership(of: justFinished) }
-        pruneScheduledBackups(profile: profile, keep: keep, onLine: onLine)
+        let note = pruneScheduledBackups(profile: profile, keep: keep, onLine: onLine)
         cleanStaleTempDirs(profile: profile)
+        return note
     }
 
     /// Delete `.tmp-*` staging directories older than `staleTempAge`.

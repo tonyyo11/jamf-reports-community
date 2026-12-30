@@ -695,15 +695,17 @@ private func scheduledRunSingleBody(
             // it — otherwise partial backups accumulate unpruned forever. The
             // run itself still reports non-success: an incomplete backup is not
             // a restore point, and the row should stay red until it's fixed.
-            if CLIBridge.backupOutputIsPrunable(exit: exit) {
-                BackupMaintenance.performPostSuccessHousekeeping(
+            let keptNote = CLIBridge.backupOutputIsPrunable(exit: exit)
+                ? BackupMaintenance.performPostSuccessHousekeeping(
                     profile: profile, justFinished: run.folder, onLine: onLine)
-            }
+                : nil
             // Explain the exit code (cause + remediation) instead of a bare
             // integer — same translation the GUI's Backups screen already shows
             // for this identical failure.
-            let failureDetail: String? = exit == 0 ? nil : run.failureText(
-                operation: "Scheduled backup for '\(profile)'")
+            // A partial backup says what is still there to restore from.
+            let failureDetail: String? = exit == 0 ? nil : BackupMaintenance.failureDetail(
+                run.failureText(operation: "Scheduled backup for '\(profile)'"),
+                exit: exit, keptNote: keptNote)
             // The Jamf Pro backup stands when only Protect fell short: exit stays 0 and the
             // `[partial]` line, kept inside the log tail Run History reads, makes it Partial.
             // Partial is not tried again the same day (`BackupRetry` is for a failure only).
