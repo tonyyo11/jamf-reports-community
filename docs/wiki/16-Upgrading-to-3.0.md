@@ -252,7 +252,8 @@ text. Files saved by earlier versions are not changed. To remove them:
    is turned off in Data Sources, delete all its `.json` files in step 3.
 3. In `scripts` and `computer-extension-attributes`, delete the older `.json` files and keep the
    new one and `manifest.json`. Do this in the data folder (`jamf-cli-data`, or your
-   `jamf_cli.data_dir`).
+   `jamf_cli.data_dir`). If `.json` files whose names start with `scripts_` or
+   `computer-extension-attributes_` sit directly in the data folder, delete those too.
 4. Delete the same two folders under `jamf-cli-data` in the snapshot archive (`_archive`, or your
    `retention.archive_dir`).
 
@@ -1125,3 +1126,7 @@ expiry on Macs are judged against today.
   the **Automation** screen.
 - With the background item off, a schedule whose collect stopped early can read **In progress**
   for up to 24 hours, although nothing is continuing it.
+- **Add environments**, and connecting a new Platform API profile to an existing workspace, check
+  the jamf-cli logins on this Mac but not the names other workspaces use.
+- The Devices list judges MDM profile and certificate expiry at the time it last read new data; if
+  the app stays open without a new collect, reopen it to judge them at today's date.

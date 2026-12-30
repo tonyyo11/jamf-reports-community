@@ -148,7 +148,7 @@ Packages the notarized app into a distributable DMG.
 `CFBundleShortVersionString`.
 
 **Process:**
-1. Remove old DMG if present (idempotent)
+1. Remove a staging directory left from an earlier run
 2. Create staging directory
 3. Copy app to staging
 4. Create Applications symlink
@@ -161,7 +161,8 @@ Packages the notarized app into a distributable DMG.
 - 1 = App not found, the app's build number is not an integer, the version argument does not
   match the app's version, or DMG creation failed
 
-**Idempotent:** Removes old DMG first, so re-running is safe.
+**Idempotent:** Safe to re-run. A DMG from an earlier run stays until the app checks pass;
+`hdiutil create -ov` then replaces it.
 
 ### `build-pkg.sh` (in `app/`, not `app/scripts/`)
 
