@@ -1107,8 +1107,12 @@ there) or the newest whose Protect part is ok with as many objects on disk as it
 (at least one), so partial backups cannot push either out. A backup newer than the newest complete
 one (any, while there is none) that cannot be judged (no mark, files missing, a folder that cannot
 be listed) is kept too: it may be the newest that restores. Such backups come from an earlier
-version, from damage, or from an export that succeeded with no files; every other backup this
-version writes is marked and counted, so they do not pile up run after run.
+version, from damage, or from an export that succeeded with no files; every other backup whose
+`manifest.json` this version wrote is marked and counted, so they do not pile up run after run. A
+backup whose `manifest.json` could not be written (a `[warn]` line in the run's log; the failed
+write does not change how the run ends) has no label, so clean-up neither judges, counts nor removes
+it: delete it by hand, once a newer backup has finished without errors and none is running or
+syncing.
 The folders are read again as they are removed, since one still syncing reads short and then
 whole: a backup newer than the newest complete one that now reads complete is kept, and so is a
 Protect part marked ok and newer than the newest whole one.
