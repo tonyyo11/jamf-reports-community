@@ -259,14 +259,17 @@ struct SchoolOverviewView: View {
 }
 
 /// The School Overview's device tiles; nil when no device file was read, so no count shows.
-/// Check-in ages are judged at that file's date, as the Devices list judges them.
+/// Check-in ages are judged at that file's date, never later than `now`, as the Devices list
+/// judges them.
 func schoolOverviewTileValues(
-    _ snapshot: SchoolFleetService.Snapshot, staleDays: Int, demoMode: Bool, scope: FleetScope
+    _ snapshot: SchoolFleetService.Snapshot, staleDays: Int, demoMode: Bool, scope: FleetScope,
+    now: Date = Date()
 ) -> SchoolTileValues? {
     guard let collected = snapshot.devicesDate else { return nil }
     return SchoolTileValues.make(
         snapshot: snapshot, staleDays: staleDays,
-        now: demoMode ? DemoData.referenceDate : collected, scope: scope)
+        now: demoMode ? DemoData.referenceDate : JudgingDate.file(collected, run: now).day,
+        scope: scope)
 }
 
 /// A list that did not read keeps its place on the page and says so.

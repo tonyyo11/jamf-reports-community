@@ -534,6 +534,105 @@ final class DeviceAgeDateTests: XCTestCase {
         XCTAssertTrue(XLSXReader.matches(active[1], csv: "1"), "active: \(active[1])")
     }
 
+    // MARK: - A file stamped after the reading clock
+
+    /// A file written by a clock that runs ahead, 20 hours after the reader's. A contact 30.5
+    /// days before the reader's clock is 30 days old, not 31.
+    private var clock: Date {
+        Date(timeIntervalSince1970: Date().timeIntervalSince1970.rounded(.down))
+    }
+
+    private func ahead(_ now: Date) -> Date { now.addingTimeInterval(20 * 3_600) }
+
+    private func schoolSnapshot(devicesAt date: Date, seen: Date) throws
+        -> SchoolFleetService.Snapshot {
+        try workspace("ageschoolahead")
+        try put("school-devices", [SchoolRows.device(1, ["lastCheckin": iso(seen)])], at: date)
+        return SchoolFleetService.load(profile: "ageschoolahead")
+    }
+
+    func testAMobileFindingCountsNoLaterThanItsReader() throws {
+        let now = clock
+        try workspace("agemobileahead")
+        try put("mobile-device-inventory-details", [[
+            "mobileDeviceId": "1", "deviceType": "iOS",
+            "general": ["displayName": "Pad-1", "managed": true,
+                        "lastInventoryUpdateDate": iso(now.addingTimeInterval(-30.5 * 86_400))],
+        ]], at: ahead(now))
+
+        let card = mobileDevicesFindings(profile: "agemobileahead", staleDays: 30, now: now)
+
+        let stale = card.findings.first { $0.mobileFilter == MobileFinding.stale.rawValue }
+        XCTAssertEqual(stale?.affected, 0)
+    }
+
+    func testTheSchoolOverviewCountsNoLaterThanItsReader() throws {
+        let now = clock
+        let snapshot = try schoolSnapshot(
+            devicesAt: ahead(now), seen: now.addingTimeInterval(-30.5 * 86_400))
+
+        let values = try XCTUnwrap(schoolOverviewTileValues(
+            snapshot, staleDays: 30, demoMode: false, scope: .whole, now: now))
+
+        XCTAssertEqual(values.stale, 0)
+    }
+
+    func testPresentCountsSchoolNoLaterThanItsReader() throws {
+        let now = clock
+        let snapshot = try schoolSnapshot(
+            devicesAt: ahead(now), seen: now.addingTimeInterval(-30.5 * 86_400))
+        let load = PresentLoad(
+            trendSnapshot: TrendStore.TrendSnapshot(
+                summaries: [], latestSnapshotDate: nil, hasEverFetchedLive: true,
+                bandSeries: [:], baselineNames: []),
+            inventoryRows: nil, inventoryDate: nil, sofaRows: [], school: snapshot, scope: nil)
+        let store = TrendStore()
+        store.apply(
+            load.trendSnapshot, profile: "any", range: .w4, generation: store.beginLoading())
+        let settings = PresentSettings(
+            layout: .standard,
+            products: EnvironmentProducts(products: [.jamfSchool], composition: .macsOnly),
+            selectedScoreCards: [], scoreCardOffered: { _, _ in false },
+            labels: MetricLabelInputs(
+                benchmarkLabel: nil, edrAgentName: nil, complianceIsProxy: false, staleDays: 30),
+            story: .standard, staleRule: StaleRule(days: 30), percentFormat: .standard,
+            aiSupported: true, alertLevels: [], openingRange: .w4, metricCandidates: [],
+            demoProfile: nil, now: now)
+
+        let present = PresentSnapshot.make(load: load, store: store, settings: settings)
+
+        XCTAssertEqual(try XCTUnwrap(present.school).stale, 0)
+    }
+
+    func testProtectAlertAgesCountNoLaterThanTheirReader() throws {
+        let now = clock
+        let alert = try JSONDecoder().decode(
+            ProtectAlertRow.self,
+            from: JSONSerialization.data(withJSONObject: [
+                "uuid": "a", "status": "New",
+                "created": ISO8601Time.string(now.addingTimeInterval(-6.5 * 86_400)),
+            ]))
+
+        let ages = try XCTUnwrap(ProtectDashboardService.openAlertAges(
+            [alert], asOf: ahead(now), now: now))
+
+        XCTAssertEqual(ages.filter { $0.count > 0 }.map(\.band), [.oneToSevenDays])
+    }
+
+    /// The contact-gap finding already counts no later than its reader.
+    func testAContactGapCountsNoLaterThanItsReader() throws {
+        try workspace("agegapsahead")
+        let now = clock
+        let silent = mac(
+            1, checkIn: now.addingTimeInterval(-60 * 86_400),
+            contact: now.addingTimeInterval(-30.5 * 86_400))
+        try put("computers", [silent], at: ahead(now))
+
+        let inputs = try html().loadInputs(for: Set(SectionID.allCases))
+
+        XCTAssertEqual(inputs.contactGapCounts, [.binarySilent: 1])
+    }
+
     // MARK: - Daily summary
 
     private let bothBasis = "thresholds:\n  stale_basis: [check_in, inventory]\n"
