@@ -130,7 +130,7 @@ Fleet-Mac-29,FXTR0229FS,Yes,No,3
 Fleet-Mac-30,FXTR0230FS,Yes,No,3
 == Mobile Fleet Summary
 Mobile Fleet Summary,
-Generated: <run>,
+Ages counted to 2026-12-17 | Generated: <run>,
 ,
 Inventory Rows Returned,10
 Managed Rows,8
@@ -162,7 +162,7 @@ iPad mini (CDMA),1
 iPhone 4S,1
 == Mobile Inventory
 Mobile Inventory,,,,,,,,,,,,,,,,,,,
-Generated: <run>,,,,,,,,,,,,,,,,,,,
+Ages counted to 2026-12-17 | Generated: <run>,,,,,,,,,,,,,,,,,,,
 ,,,,,,,,,,,,,,,,,,,
 Total Mobile Devices,10,,,,,,,,,,,,,,,,,,
 Managed,8,,,,,,,,,,,,,,,,,,
@@ -266,7 +266,7 @@ Fleet-Mac-02,FXTR0202FS,,2026-09-01,2026-09-01,
 Fleet-Mac-12,FXTR0212FS,,2026-09-01,2026-09-01,
 == Management Health
 Management Health,,,
-Profile warning window: 90 days | Generated: <run>,,,
+Profile warning window: 90 days | Ages counted to 2026-12-17 | Generated: <run>,,,
 ,,,
 Finding,Macs,Evaluated,Kind
 MDM not user-approved,0,25,Gap

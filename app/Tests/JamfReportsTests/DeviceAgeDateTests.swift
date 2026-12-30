@@ -231,6 +231,84 @@ final class DeviceAgeDateTests: XCTestCase {
             "\(grid.prefix(3))")
     }
 
+    /// The eight sheets that count ages to a day without listing a date of their own.
+    private var daySheets: [(mobile: Bool, name: String, write: (CoreDashboard) throws -> Void)] {
+        [
+            (false, "Management Health", { try $0.writeManagementHealth() }),
+            (false, "Active Devices", { try $0.writeActiveDevices() }),
+            (false, "Compliance Posture", { try $0.writeCompliancePosture() }),
+            (false, "Patch Summary Dashboard", { try $0.writePatchSummaryDashboard() }),
+            (false, "Executive Summary", { try $0.writeExecutiveSummary() }),
+            (false, "Device Compliance", { try $0.writeDeviceCompliance() }),
+            (true, "Mobile Inventory", { try $0.writeMobileInventory() }),
+            (true, "Mobile Fleet Summary", { try $0.writeMobileFleetSummary() }),
+        ]
+    }
+
+    /// Mac files at `stamp`, the mobile file six days before it.
+    private func daySheetWorkspace(_ profile: String, computers: Bool = true) throws -> Date {
+        let mobileDay = stamp.addingTimeInterval(-6 * 86_400)
+        try workspace(profile)
+        // Management Health writes nothing until a Mac reports a management field.
+        let managed = mac(1, checkIn: days(31), extra: [
+            "mdmProfileExpiration": iso(Date().addingTimeInterval(10 * 86_400)),
+        ])
+        if computers { try put("computers", [managed]) }
+        try put("device-compliance", [row(1, count: 31)])
+        try put("security", security)
+        try put("patch-status", [[
+            "title": "T", "id": "1", "latest": "A", "on_latest": 1, "on_other": 0,
+            "total": 1, "compliance_pct": "",
+        ]])
+        try put("mobile-device-inventory-details", [[
+            "mobileDeviceId": "1", "deviceType": "iOS",
+            "general": ["displayName": "Pad-1", "managed": true,
+                        "lastInventoryUpdateDate": iso(days(2, before: mobileDay))],
+        ]], at: mobileDay)
+        return mobileDay
+    }
+
+    private func headerDays(_ grid: [[String]]) -> [String] {
+        grid.prefix(3).joined().flatMap { $0.components(separatedBy: " | ") }
+            .filter { $0.hasPrefix("Ages") }
+    }
+
+    func testEverySheetThatCountsToADayNamesIt() throws {
+        let mobileDay = try daySheetWorkspace("agesheets")
+        for (mobile, name, write) in daySheets {
+            let grid = try sheet(name, bothBasis, write)
+            let day = CoreDashboard.dayText(mobile ? mobileDay : stamp)
+            XCTAssertEqual(headerDays(grid), ["Ages counted to \(day)"], name)
+        }
+    }
+
+    /// On jamf-cli's own day counts no Mac age is counted to a day, so those sheets name none:
+    /// the check-in basis, and a wider one with no `computers` file to read its dates from.
+    func testASheetOnJamfCLIsOwnCountsNamesNoDay() throws {
+        for (profile, yaml, computers) in [
+            ("agesheetsdefault", "", true), ("agesheetsbare", bothBasis, false),
+        ] {
+            _ = try daySheetWorkspace(profile, computers: computers)
+            for (mobile, name, write) in daySheets
+            where !mobile && name != "Management Health" {
+                XCTAssertEqual(headerDays(try sheet(name, yaml, write)), [], "\(profile) \(name)")
+            }
+        }
+    }
+
+    /// Management Health's expiry split is counted to the day whatever the basis; the mobile
+    /// sheets name none when they hold only profiles and no device to age.
+    func testADayIsNamedOnlyWhereAnAgeIsCounted() throws {
+        _ = try daySheetWorkspace("agesheetsalways")
+        let health = try sheet("Management Health") { try $0.writeManagementHealth() }
+        XCTAssertEqual(headerDays(health), ["Ages counted to \(CoreDashboard.dayText(stamp))"])
+
+        try workspace("agesheetsprofiles")
+        try put("mobile-config-profiles", [["id": "1", "name": "Wi-Fi"]])
+        let fleet = try sheet("Mobile Fleet Summary") { try $0.writeMobileFleetSummary() }
+        XCTAssertEqual(headerDays(fleet), [])
+    }
+
     func testCheckInHealthSaysWhenTheCollectDateIsUnknown() throws {
         try workspace("agecaptionunknown")
         try put("computers", [mac(1, checkIn: days(31))], at: Date().addingTimeInterval(3 * 86_400))

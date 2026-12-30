@@ -955,7 +955,7 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(title: t("Device Compliance"),
                                       subtitle: snapshotSubtitle(
                                           names: ["device-compliance", "device_compliance"],
-                                          generated: ts),
+                                          generated: ts, prefix: ruleDayNote ?? ""),
                                       ncols: 5, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 16)
@@ -1059,6 +1059,17 @@ struct CoreDashboard: Sendable {
     /// so it never states a basis the figures did not use.
     private var appliedStaleRule: StaleRule {
         config.staleRule.applied(computers: computerDates(for: config.staleRule))
+    }
+
+    /// The day a sheet on the stale rule names. A date only `computers` has is counted to the
+    /// collect day here; jamf-cli's own day count is not counted from any day.
+    private var ruleDayNote: String? {
+        appliedStaleRule.needsComputers ? Self.agesCounted(macJudging) : nil
+    }
+
+    /// A sheet subtitle's parts, those that apply.
+    static func subtitleText(_ parts: String?...) -> String {
+        parts.compactMap { $0 }.joined(separator: " | ")
     }
 
     /// The dates of each Mac in `computers`, only when `rule` counts a date the
@@ -1371,8 +1382,11 @@ struct CoreDashboard: Sendable {
 
         let ws = workbook.addSheet("Mobile Fleet Summary")
         let ts = ISO8601Time.string(now)
+        // Profiles alone write this sheet too, with no device to age.
+        let counted = everyMobileRow.isEmpty ? nil : Self.agesCounted(mobileJudging)
         var row = ws.writeSheetHeader(title: t("Mobile Fleet Summary"),
-                                      subtitle: "Generated: \(ts)", ncols: 3, scope: scopeNoteText)
+                                      subtitle: Self.subtitleText(counted, "Generated: \(ts)"),
+                                      ncols: 3, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 20)
         ws.setColumnWidth(2, 2, 20)
@@ -1490,7 +1504,9 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Mobile Inventory")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Inventory"),
-                                      subtitle: "Generated: \(ts)", ncols: 20, scope: scopeNoteText)
+                                      subtitle: Self.subtitleText(
+                                          Self.agesCounted(mobileJudging), "Generated: \(ts)"),
+                                      ncols: 20, scope: scopeNoteText)
 
         var summaryPairs: [(String, Any)] = [
             ("Total Mobile Devices", summary.total),
@@ -2021,7 +2037,8 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Active Devices"),
-            subtitle: "\(ruleSubtitle(appliedStaleRule)) | Generated: \(ts)", ncols: 2,
+            subtitle: Self.subtitleText(
+                ruleSubtitle(appliedStaleRule), ruleDayNote, "Generated: \(ts)"), ncols: 2,
             scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 32)
         ws.setColumnWidth(1, 1, 14)
@@ -3088,8 +3105,10 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Patch Summary Dashboard"),
-            subtitle: "Source: patch-status + device-compliance | "
-                + "\(ruleSubtitle(appliedStaleRule, window: "Active window")) | Generated: \(ts)",
+            subtitle: Self.subtitleText(
+                "Source: patch-status + device-compliance",
+                ruleSubtitle(appliedStaleRule, window: "Active window"), ruleDayNote,
+                "Generated: \(ts)"),
             ncols: 9
         )
         ws.setColumnWidth(0, 0, 32)
@@ -3873,7 +3892,8 @@ struct CoreDashboard: Sendable {
         let subtitle = snapshotSubtitle(
             names: read,
             generated: ts,
-            prefix: "KPI source: security + patch-status + device-compliance"
+            prefix: Self.subtitleText(
+                "KPI source: security + patch-status + device-compliance", ruleDayNote)
         )
 
         let ws = workbook.addSheet("Executive Summary")
@@ -4068,7 +4088,8 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         let framework = config.compliance?.resolvedFramework ?? ""
         var row = ws.writeSheetHeader(title: t("Compliance Posture"),
-                                      subtitle: "Generated: \(ts)", ncols: 3, scope: scopeNoteText)
+                                      subtitle: Self.subtitleText(ruleDayNote, "Generated: \(ts)"),
+                                      ncols: 3, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 36)
         ws.setColumnWidth(1, 1, 12)
         ws.setColumnWidth(2, 2, 10)
