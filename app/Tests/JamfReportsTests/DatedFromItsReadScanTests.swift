@@ -17,6 +17,8 @@ final class DatedFromItsReadScanTests: XCTestCase {
 
     /// Sites per file that date no value read elsewhere. A new one is listed only with why.
     private static let allowed: [String: Int] = [
+        // Whether the School device scan saved a snapshot since a stopped run; no value is read.
+        "JamfReports/Engine/ReportEngine+CollectPlan.swift": 1,
         // Change detection: the stamps the cached facts are keyed on.
         "JamfReports/Services/FleetDeviceStore.swift": 1,
         // How old the files on disk are; no value is read beside these.
