@@ -100,11 +100,11 @@ final class ConfigReadOneWayTests: XCTestCase {
         XCTAssertEqual(saved.engine.thresholds?.staleDeviceDays, 60)
     }
 
-    /// Known loss, left to Task 4 (backup and banner): a line the reader skipped inside a block
-    /// the Config screen edits is gone after a save, because that block is written anew.
-    func testKnownLossASkippedLineInsideABlockTheScreenEditsIsDroppedOnSave() throws {
+    /// A line the reader skipped inside a block the Config screen edits: the block stays as typed.
+    func testASkippedLineInsideABlockTheScreenEditsSurvivesASave() throws {
         let saved = try savedText("thresholds:\n  stale_device_days: 30\n  just some words\n")
-        XCTAssertFalse(saved.text.contains("just some words"), saved.text)
+        XCTAssertTrue(saved.text.hasPrefix(
+            "thresholds:\n  stale_device_days: 30\n  just some words\n"), saved.text)
         XCTAssertEqual(saved.engine.thresholds?.staleDeviceDays, 30)
     }
 
