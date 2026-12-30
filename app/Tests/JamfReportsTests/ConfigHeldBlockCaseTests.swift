@@ -272,8 +272,27 @@ extension ConfigHeldBlockTests {
               writes: ["      - v1", "      - v2"], gone: ["b: c", "- e"]),
     ]
 
+    private static let wide = "output:\n  output_dir: Real\n"
+
+    /// White space the reader does not count as indentation, so the line is a section's own.
+    static let wideSpaces: [HeldBlockCase] = ["\u{A0}", "\u{2003}", "\u{202F}", "\u{3000}"]
+        .flatMap { space -> [HeldBlockCase] in
+            let name = String(space.unicodeScalars.first!.value, radix: 16)
+            return [
+                .init(id: "\(name) before a key", typed: wide + "\(space)\(space)keep_latest_runs: 7\n",
+                      shows: ["folder": "Real", "runs": "10"],
+                      kept: ["\(space)\(space)keep_latest_runs: 7\n"]),
+                .init(id: "\(name) before each key",
+                      typed: "output:\n\(space)output_dir: Real\n\(space)file_prefix: P\n" + html,
+                      kept: ["\(space)output_dir: Real\n\(space)file_prefix: P\n" + html]),
+                .init(id: "\(name) before a section",
+                      typed: "\(space)platform:\n  compliance_benchmarks:\n\t- Mine\n" + html,
+                      held: ["platform": ["platform.compliance_benchmarks"]]),
+            ]
+        }
+
     static let everyCase = missingColons + otherKeys + margin + readValues + named + asBefore
-        + added + listEntries
+        + added + listEntries + wideSpaces
 
     // MARK: The cases
 

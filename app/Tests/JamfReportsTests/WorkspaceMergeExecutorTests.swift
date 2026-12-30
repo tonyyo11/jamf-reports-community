@@ -496,6 +496,7 @@ extension WorkspaceMergeExecutorTests {
             "platform:\n  compliance_benchmarks:\n\t- Mine\n  enabled: true\n",
             "platform:\n  compliance_benchmarks:\n\t- Mine\ncharts:\n  enabled: true\n",
             "platform:\n\tcompliance_benchmarks:\n\t\t- Mine\n",
+            "\u{A0}platform:\n  compliance_benchmarks:\n\t- Mine\n",
             "platform:\n  compliance_benchmarks\n    - Mine\n",
             "platform: Mine\n",
             "platform: []\n",

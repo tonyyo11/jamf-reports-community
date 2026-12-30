@@ -324,8 +324,9 @@ extension ConfigService {
         return YAMLCodec.topLevelBlockRanges(of: block, in: lines).contains { range in
             range.contains { index in
                 let content = lines[index].trimmingCharacters(in: .whitespaces)
-                let isStray = index > range.lowerBound && lines[index].first?.isWhitespace == false
-                    && !content.hasPrefix("#") && !YAMLCodec.isListItem(content)
+                let isStray = index > range.lowerBound && YAMLCodec.isAtMargin(lines[index])
+                    && !content.isEmpty && !content.hasPrefix("#")
+                    && !YAMLCodec.isListItem(content)
                 return noted.contains(index + 1) || isStray || YAMLCodec.isAddress(content)
             }
         }
@@ -350,7 +351,6 @@ extension ConfigService {
         func dropping(_ mapping: YAMLCodec.YAMLMapping, entry: Int?) -> YAMLCodec.YAMLValue {
             var kept = mapping
             kept.entries.removeAll { cleared.contains(UnreadPath(entry: entry, key: $0.key)) }
-            return .mapping(kept)
             // An item that was not read goes, and the rest of its list stays.
             for key in Set(cleared.filter { $0.entry == entry && $0.item != nil }.map(\.key)) {
                 guard let key, let items = kept.value(for: key)?.sequence else { continue }
@@ -358,6 +358,7 @@ extension ConfigService {
                     !cleared.contains(UnreadPath(entry: entry, key: key, item: $0.offset))
                 }.map(\.element)))
             }
+            return .mapping(kept)
         }
         switch value {
         case .mapping(let mapping): return dropping(mapping, entry: nil)
@@ -578,7 +579,7 @@ extension ConfigService {
                 isItem ? content.dropFirst().trimmingCharacters(in: .whitespaces) : content)
             return ScannedLine(
                 number: index + 1, text: content, column: line.prefix { $0 == " " }.count,
-                isItem: isItem, isStray: !isItem && line.first?.isWhitespace == false,
+                isItem: isItem, isStray: !isItem && YAMLCodec.isAtMargin(line),
                 isPlaced: !leftBlock && index >= passedOver
                     && !kinds.contains(where: \.isMisplaced),
                 kinds: kinds, isAddress: isAddress)

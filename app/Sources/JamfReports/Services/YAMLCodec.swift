@@ -315,13 +315,18 @@ enum YAMLCodec {
         .union(ConfigSchema.retiredKeys.keys.filter { !$0.contains(".") })
 
     private static func sectionStart(_ line: String) -> (name: String, isReadable: Bool)? {
-        guard line.first?.isWhitespace == false, !isListItem(line), !isAddress(line),
-              case let text = stripInlineComment(line), !text.isEmpty else { return nil }
+        let text = stripInlineComment(line.trimmingCharacters(in: .whitespaces))
+        guard isAtMargin(line), !text.isEmpty, !isListItem(text), !isAddress(text)
+        else { return nil }
         let key = parseKeyValue(text)?.key
         let word = firstWord(of: text)
         if sectionNames.contains(word) { return (word, key == word) }
         return key.map { ($0, true) }
     }
+
+    /// Whether the reader takes `line` as standing at the margin: only a space or a tab indents, so
+    /// a line led by other white space starts a section of its own.
+    static func isAtMargin(_ line: String) -> Bool { line.first != " " && line.first != "\t" }
 
     /// The first word of a trimmed line, without its quotes, up to a colon or a space.
     static func firstWord(of text: String) -> String {
@@ -454,7 +459,7 @@ enum YAMLCodec {
 
     /// Text of a block wherever it stands: indented, a list item, or led by a tab.
     private static func isBlockText(_ line: String) -> Bool {
-        line.first?.isWhitespace == true || isListItem(line)
+        !isAtMargin(line) || isListItem(line.trimmingCharacters(in: .whitespaces))
     }
 
     private static func emitTopLevel(key: String, value: YAMLValue) -> [String] {
