@@ -1041,14 +1041,17 @@ a date in the future or no Jamf binary no longer counts as checked in; past scor
 recounted.
 
 **The date a screen judges from.** The Devices list, the Overview's Recent Activity, Offline
-Outreach, Management health on Health Audit and the HTML report count days since check-in,
-inventory or contact to the date of the newer of the two files that list the Macs (for mobile
-devices and Jamf School, their own file's date), never later than the time the report or screen is
-made. The stale and active counts in the workbook and the daily summary, and the Checked in share
-on Security Posture and Scoring, count inventory and contact the same way, but take days since
-check-in from the device compliance report, as of that report's date. When either Mac file has no
-usable date, ages count to the time the report or screen is made. MDM profile and identity
-certificate expiry on Macs are judged against today.
+Outreach, Management health on Health Audit, and the HTML report's follow-up list, contact-gap
+counts and management findings count days since check-in, inventory or contact to the date of the
+newer of the two files that list the Macs (for mobile devices and Jamf School, their own file's
+date), never later than the time the report or screen is made. The stale and active counts in the
+workbook and the daily summary, and the Checked in share on Security Posture and Scoring, count
+inventory and contact the same way, but take days since check-in from the device compliance
+report, as of that report's date. The HTML report's stale count (At a glance, Needs attention and
+the Devices heading) and its security score come from the newest daily summary, so the stale count
+can differ from the follow-up list below it. When either Mac file has no usable date, ages count
+to the time the report or screen is made. MDM profile and identity certificate expiry on Macs are
+judged against today.
 
 **A report describes the collect day:** days since check-in, inventory or contact are counted to
 the day the data was collected, and the HTML follow-up list and the sheets that count to it print
