@@ -482,6 +482,27 @@ final class AgentCoverageTests: XCTestCase {
         XCTAssertEqual(store.values(metric: .edrAgent), [70.0])
     }
 
+    func testAnOvertakenLoadLeavesTheHeldHistoryAsItIs() async throws {
+        try writeConfig()
+        try writeSummary(dayString(-1))
+        _ = try GoldenFleetWorkspace.writeEAResults(dataDir: dataDir, at: day(-1), rows: eaRows())
+        let snapshot = TrendStore.computeSnapshot(profile: profile)
+        let store = TrendStore()
+        store.apply(snapshot, profile: profile, range: .all, generation: store.beginLoading())
+        let older = store.beginLoading()
+        let newer = store.beginLoading()
+
+        let olderPublished = await store.finishLoad(
+            snapshot, profile: profile, range: .all, generation: older)
+
+        XCTAssertFalse(olderPublished)
+        XCTAssertEqual(store.values(metric: .agent("Scanner")), [],
+                       "a load a newer one overtook changed the held history")
+
+        await store.finishLoad(snapshot, profile: profile, range: .all, generation: newer)
+        XCTAssertEqual(store.values(metric: .agent("Scanner")), [100.0])
+    }
+
     /// The bar's colour and the not-installed line share one rule, so at exactly 80% neither flags.
     func testAgentAtRiskBelowEightyOnly() {
         func agent(_ pct: Double) -> SecurityAgent {

@@ -1286,6 +1286,7 @@ versions in this repository map to git tags.
 - When a workspace's `config.yaml` does not load, the app shows the default settings with the error, not the settings of the workspace you had open before. A Config save does not write over a `config.yaml` the app has not been able to read; the save is refused, and the file stays as it is.
 - Merging two workspaces leaves the compliance benchmarks in the target's `config.yaml` as you typed them, whatever their shape. A list that could not be read in full is named in the log, and when none was copied for that reason the finished sheet says so too.
 - The copy of config.yaml kept before a save leaves out the webhook URL and the timestamp authority address in more cases.
+- The Overview and Trends keep the newest figures when two refreshes overlap, instead of sometimes going back to older ones until the next refresh.
 
 ## [2.12.0] - 2026-11-23
 

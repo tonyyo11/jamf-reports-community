@@ -223,9 +223,13 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
 
     /// Publish an off-main snapshot to the observable state. Fast (no I/O); must
     /// run on the main actor — the views call it from a `.task`. Clears `isLoading`.
-    /// Snapshots from a superseded generation are dropped (see `loadGeneration`).
-    func apply(_ snapshot: TrendSnapshot, profile: String, range: TrendRange, generation: Int) {
-        guard generation == loadGeneration else { return }
+    /// Snapshots from a superseded generation are dropped (see `loadGeneration`), and the
+    /// result says so.
+    @discardableResult
+    func apply(
+        _ snapshot: TrendSnapshot, profile: String, range: TrendRange, generation: Int
+    ) -> Bool {
+        guard generation == loadGeneration else { return false }
         allSummaries = snapshot.summaries
         latestSnapshotDate = snapshot.latestSnapshotDate
         hasEverFetchedLive = snapshot.hasEverFetchedLive
@@ -239,6 +243,23 @@ struct TrendPoint: Identifiable, Sendable, Equatable {
         currentRange = range
         filterSummaries(range: range)
         isLoading = false
+        return true
+    }
+
+    /// Both phases of a view's load, `apply` then `backfillHistory`, with `published` run between
+    /// them. A load that was overtaken does neither: its backfill would take the newer load's
+    /// generation with the history still held, and could finish after it.
+    @discardableResult
+    func finishLoad(
+        _ snapshot: TrendSnapshot, profile: String, range: TrendRange, generation: Int,
+        published: () -> Void = {}
+    ) async -> Bool {
+        guard apply(snapshot, profile: profile, range: range, generation: generation) else {
+            return false
+        }
+        published()
+        await backfillHistory(profile: profile)
+        return true
     }
 
     /// The second phase of a load, after `apply`: fills per-agent and mobile history for older

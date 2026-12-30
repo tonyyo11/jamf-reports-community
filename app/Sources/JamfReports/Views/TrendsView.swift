@@ -509,12 +509,16 @@ struct TrendsView: View {
             TrendStore.computeSnapshot(profile: profile)
         }.value
         // The range as it is now: a range picked during the scan already filtered the store.
-        trendStore.apply(snapshot, profile: profile, range: range, generation: generation)
-        // A cancelled task would run the rule over a cleared store, which offers every Mac figure.
-        if !Task.isCancelled, trendStore.isLoaded(for: profile) {
-            openFigure(afterApplyFor: entry, newestHasMobile: newestHasMobile)
-        }
-        await trendStore.backfillHistory(profile: profile)
+        guard await trendStore.finishLoad(
+            snapshot, profile: profile, range: range, generation: generation,
+            published: {
+                // A cancelled task would run the rule over a cleared store, which offers every
+                // Mac figure.
+                if !Task.isCancelled, trendStore.isLoaded(for: profile) {
+                    openFigure(afterApplyFor: entry, newestHasMobile: newestHasMobile)
+                }
+            })
+        else { return }
         if !Task.isCancelled, trendStore.isLoaded(for: profile),
            opening.afterBackfill(entry: entry) {
             openOnLargestPlatform()
