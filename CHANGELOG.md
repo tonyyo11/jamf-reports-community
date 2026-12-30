@@ -1245,6 +1245,7 @@ versions in this repository map to git tags.
 - After a collect, the Overview works its cards out against the new fleet total instead of the one from before it.
 - While the app catches up several workspaces, each one's "Collecting now" and sync time update when its own collect ends instead of when the last one does, and a collect in which every source failed no longer reads "Synced just now".
 - The app no longer uses processor time while idle when the jamf-cli status chip in the toolbar shows a warning.
+- The Schedules list shows when a schedule runs on two lines when one is not enough, instead of cutting it in the middle.
 
 ## [2.12.0] - 2026-11-23
 
