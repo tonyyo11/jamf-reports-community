@@ -88,7 +88,42 @@ struct OverviewView: View {
                 overviewUnmanaged: live.overviewUnmanagedMacs)
     }
 
+    private var checklistTaskID: String {
+        "\(workspace.demoMode)|\(workspace.profile)|\(workspace.overviewReloadCount)"
+    }
+
+    /// The jamf-cli version gates which sources the heavy-tier prompt expects.
+    private var heavyTierTaskID: String {
+        "\(checklistTaskID)|\(workspace.jamfCLIVersion ?? "")"
+    }
+
     var body: some View {
+        observedContent
+            .onChange(of: defaultTrendRangeRaw) { _, _ in
+                // Range change only re-filters cached data — no disk read.
+                if !workspace.demoMode { trendStore.setRange(defaultTrendRange) }
+            }
+            .task(id: checklistTaskID) {
+                guard !workspace.demoMode else { return }
+                await reloadChecklist()
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
+                workspace.reloadFromDisk()
+                Task {
+                    await loadTrendsOffMain()
+                    await loadLiveSectionsOffMain()
+                    await reloadChecklist()
+                    await workspace.refreshAutomationHealth()
+                }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: .popToRootNavigation)) { _ in
+                drill = nil
+            }
+    }
+
+    /// The first part of `body`'s modifiers, in order. As one chain they are more than Swift 6.1
+    /// can type-check.
+    private var observedContent: some View {
         Group {
             if let drill {
                 overviewDetail(drill)
@@ -130,8 +165,7 @@ struct OverviewView: View {
         }
         // The heavy-tier prompt is judged again whenever what it reads can have changed. The
         // jamf-cli version gates which sources are expected.
-        .task(id: "\(workspace.demoMode)|\(workspace.profile)|\(workspace.overviewReloadCount)|"
-              + "\(workspace.jamfCLIVersion ?? "")") {
+        .task(id: heavyTierTaskID) {
             await workspace.checkHeavyTierStaleness()
         }
         .onAppear {
@@ -157,26 +191,6 @@ struct OverviewView: View {
         // A run that ended wrote new totals: the cards divide by the trend store's.
         .onChange(of: workspace.overviewReloadCount) { _, _ in
             Task { await loadTrendsOffMain() }
-        }
-        .onChange(of: defaultTrendRangeRaw) { _, _ in
-            // Range change only re-filters cached data — no disk read.
-            if !workspace.demoMode { trendStore.setRange(defaultTrendRange) }
-        }
-        .task(id: "\(workspace.demoMode)|\(workspace.profile)|\(workspace.overviewReloadCount)") {
-            guard !workspace.demoMode else { return }
-            await reloadChecklist()
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
-            workspace.reloadFromDisk()
-            Task {
-                await loadTrendsOffMain()
-                await loadLiveSectionsOffMain()
-                await reloadChecklist()
-                await workspace.refreshAutomationHealth()
-            }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: .popToRootNavigation)) { _ in
-            drill = nil
         }
     }
 
