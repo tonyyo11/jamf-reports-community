@@ -1131,5 +1131,6 @@ limits).
   for up to 24 hours, although nothing is continuing it.
 - **Add environments**, and connecting a new Platform API profile to an existing workspace, check
   the jamf-cli logins on this Mac but not the names other workspaces use.
-- The Devices list judges MDM profile and certificate expiry at the time it last read new data; if
-  the app stays open without a new collect, reopen it to judge them at today's date.
+- The Devices list and device pages judge MDM profile and certificate expiry at the time the list
+  last read new data. If the app stays open without a new collect, quit and reopen it to judge
+  them at today's date.
