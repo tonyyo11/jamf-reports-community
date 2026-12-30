@@ -198,6 +198,8 @@ struct ConfigHeldBlock: Equatable, Sendable, Identifiable {
     var tabLine: Int?
     /// The Keep takes away only the tab, so the line sets what it sets now.
     var losesOnlyTab = false
+    /// The `tabLine` stands in no section, so the lines under it have none to go back to.
+    var isOutsideSections = false
     /// The `tabLine` stands in this block and is another section's, whose Keep comes first.
     var isBlocked = false
     /// The sections a Keep makes the screen take from the file and that hold unsaved changes.

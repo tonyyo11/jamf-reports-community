@@ -284,6 +284,14 @@ final class ConfigTabLineTests: XCTestCase {
              "html.section_limits"),
             ("charts:\n  os_adoption:\n    per_major_charts: false\n    words\n", "charts",
              "charts.os_adoption"),
+            ("charts:\n  compliance_trend:\n    enabled: false\n    words\n", "charts",
+             "charts.compliance_trend"),
+            ("charts:\n  device_state_trend:\n    enabled: false\n    words\n", "charts",
+             "charts.device_state_trend"),
+            ("security_policy:\n  on_values:\n    sip: Up\n    words\n", "security_policy",
+             "security_policy.on_values"),
+            ("security_policy:\n  off_values:\n    sip: Down\n    words\n", "security_policy",
+             "security_policy.off_values"),
         ] {
             let text = try await keepText(typed, block)
             XCTAssertTrue(text.contains("The settings under \(key) \(inUse)"), text)
@@ -344,6 +352,38 @@ final class ConfigTabLineTests: XCTestCase {
         let above = try await keepText(
             Self.real + Self.stuff + "\toutput: x\n" + Self.real, "output")
         XCTAssertEqual(above, used)
+        // Where the line stands in no section, the lines under it have none to go back to.
+        for (typed, line) in [
+            ("\toutput: x\n  words\n", 1), (Self.stuff + "---\n\toutput: x\n", 4),
+        ] {
+            let text = try await keepText(typed, "output")
+            XCTAssertEqual(text, """
+                Line \(line) of config.yaml starts with a tab and takes the place of output. That \
+                line is removed. Every other line stays as typed. A copy of config.yaml is made \
+                first. After this, the app reads output from the rest of the file, or uses the \
+                defaults.
+                """)
+        }
+    }
+
+    /// Without its first line this file would start with a list, which the app does not open.
+    func testAFileThatWouldStartWithAListStaysAsItIs() async throws {
+        let typed = "\toutput: x\n- a\n"
+        let (store, config) = try await makeStore(typed)
+        do {
+            _ = try await store.keepReadable(in: "output")
+            XCTFail("written")
+        } catch ConfigService.ConfigError.wouldNotOpen(let line) {
+            XCTAssertEqual(line, 2)
+        }
+        XCTAssertEqual(try read(config), typed)
+        XCTAssertEqual(try copies(config), [])
+        store.configState.staleDeviceDays = "61"
+        let saved = try await store.saveConfig()
+        XCTAssertEqual(saved.held.map(\.block), ["output"])
+        let after = try read(config)
+        XCTAssertTrue(after.hasPrefix(typed), after)
+        XCTAssertTrue(after.contains("stale_device_days: 61"), after)
     }
 
     /// What the confirmation says of the copy is what the note says after the write.

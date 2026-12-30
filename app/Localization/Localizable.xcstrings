@@ -103889,6 +103889,52 @@
         }
       }
     },
+    "Line %lld of config.yaml starts with a tab and takes the place of %@. That line is removed. Every other line stays as typed. A copy of config.yaml is made first. After this, the app reads %@ from the rest of the file, or uses the defaults." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld in config.yaml beginnt mit einem Tabulatorzeichen und nimmt den Platz von %@ ein. Diese Zeile wird entfernt. Jede andere Zeile bleibt unverändert. Zuerst wird eine Kopie von config.yaml erstellt. Danach liest die App %@ aus dem Rest der Datei oder verwendet die Standardwerte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld of config.yaml starts with a tab and takes the place of %2$@. That line is removed. Every other line stays as typed. A copy of config.yaml is made first. After this, the app reads %3$@ from the rest of the file, or uses the defaults."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %lld de config.yaml empieza con un tabulador y ocupa el lugar de %@. Esa línea se elimina. Todas las demás líneas se quedan tal como están. Antes se hace una copia de config.yaml. Después, la app lee %@ del resto del archivo o usa los valores predeterminados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %lld de config.yaml commence par une tabulation et prend la place de %@. Cette ligne est supprimée. Toutes les autres lignes restent telles quelles. Une copie de config.yaml est d’abord créée. Ensuite, l’app lit %@ dans le reste du fichier ou utilise les valeurs par défaut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La riga %lld di config.yaml inizia con una tabulazione e prende il posto di %@. Quella riga viene rimossa. Tutte le altre righe rimangono come sono. Prima viene creata una copia di config.yaml. In seguito l’app legge %@ dal resto del file oppure usa i valori predefiniti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの%lld行目はタブ文字で始まっており、%@の代わりに読み取られています。その行は削除されます。ほかの行はすべて入力されたまま残ります。先にconfig.yamlのコピーを作成します。この操作の後、アプリは%@をファイルの残りの部分から読み取るか、デフォルトを使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha %lld do config.yaml começa com uma tabulação e toma o lugar de %@. Essa linha é removida. Todas as outras linhas ficam como foram digitadas. Uma cópia do config.yaml é feita antes. Depois disso, o app lê %@ do restante do arquivo ou usa os padrões."
+          }
+        }
+      }
+    },
     "Line %lld of config.yaml starts with a tab, so %@ was left as typed. The Config screen can fix that line." : {
       "localizations" : {
         "de" : {

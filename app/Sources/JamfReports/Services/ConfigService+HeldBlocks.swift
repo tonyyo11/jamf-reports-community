@@ -93,7 +93,7 @@ extension ConfigService {
         }
         var held = ConfigHeldBlock(
             block: block, keys: [L("line \(line.number)")], logKeys: ["line \(line.number)"],
-            tabLine: line.number, isBlocked: own == nil)
+            tabLine: line.number, isOutsideSections: line.around.isEmpty, isBlocked: own == nil)
         guard own != nil else { return held }
         let value = document.root.mapping?.value(for: block)
         let known = ConfigSchema.knownKeys(at: [block]) ?? []

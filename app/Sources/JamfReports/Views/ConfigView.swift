@@ -446,20 +446,7 @@ struct ConfigView: View {
     /// What a Keep does to the section, for its confirmation.
     static func keepText(_ held: ConfigHeldBlock) -> String {
         if let line = held.tabLine {
-            let text = held.losesOnlyTab
-                ? L("""
-                    Line \(line) of config.yaml starts with a tab. Only that tab is removed, so \
-                    \(held.block) keeps the settings the app uses now. Every other line stays as \
-                    typed. A copy of config.yaml is made first.
-                    """)
-                : L("""
-                    Line \(line) of config.yaml starts with a tab and takes the place of \
-                    \(held.block). That line is removed, and the lines under it count for the \
-                    section above it again. Every other line stays as typed. A copy of \
-                    config.yaml is made first. After this, the app reads \(held.block) from the \
-                    rest of the file, or uses the defaults.
-                    """)
-            return ([text] + goingToo(held)).joined(separator: " ")
+            return ([tabLineText(held, line)] + goingToo(held)).joined(separator: " ")
         }
         var sentences = [held.keysText]
         if held.readsNothing {
@@ -481,6 +468,31 @@ struct ConfigView: View {
                 """))
         }
         return (sentences + goingToo(held)).joined(separator: " ")
+    }
+
+    private static func tabLineText(_ held: ConfigHeldBlock, _ line: Int) -> String {
+        if held.losesOnlyTab {
+            return L("""
+                Line \(line) of config.yaml starts with a tab. Only that tab is removed, so \
+                \(held.block) keeps the settings the app uses now. Every other line stays as \
+                typed. A copy of config.yaml is made first.
+                """)
+        }
+        if held.isOutsideSections {
+            return L("""
+                Line \(line) of config.yaml starts with a tab and takes the place of \
+                \(held.block). That line is removed. Every other line stays as typed. A copy of \
+                config.yaml is made first. After this, the app reads \(held.block) from the \
+                rest of the file, or uses the defaults.
+                """)
+        }
+        return L("""
+            Line \(line) of config.yaml starts with a tab and takes the place of \
+            \(held.block). That line is removed, and the lines under it count for the section \
+            above it again. Every other line stays as typed. A copy of config.yaml is made \
+            first. After this, the app reads \(held.block) from the rest of the file, or uses \
+            the defaults.
+            """)
     }
 
     private func entriesShown(in block: String) -> Int? {
@@ -1513,7 +1525,9 @@ private struct OutputTab: View {
                 backupOmitted: ["notify.url", "output.timestamp_authority"]),
             ConfigHeldBlock(
                 block: "platform", keys: ["line 52"], tabLine: 52,
-                editsLost: ["thresholds", "platform"], backupOmitted: ["notify.url"])
+                editsLost: ["thresholds", "platform"], backupOmitted: ["notify.url"]),
+            ConfigHeldBlock(
+                block: "charts", keys: ["line 1"], tabLine: 1, isOutsideSections: true)
         ]) { held in
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: ConfigView.keepTitle(held)).font(.headline)
