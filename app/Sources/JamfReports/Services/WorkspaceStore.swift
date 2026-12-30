@@ -616,10 +616,13 @@ final class WorkspaceStore {
 
     // Last parsed document (preserves unknown keys + original text for round-trip).
     private var _loadedDoc: YAMLCodec.YAMLDocument?
-    // config.yaml as configState was read from it; a save refuses once the file differs.
+    // config.yaml as configState was read from it; a save refuses once the file differs, and
+    // while it is nil (nothing read for this workspace).
     private var _loadedStamp: ConfigFileStamp?
     // Snapshot of state at last load/save.
     private var _savedState: ConfigState?
+    /// The workspace `configState` belongs to; nil before the first load.
+    private var _configProfile: String?
 
     /// True when configState has been edited since the last save or load.
     var hasUnsavedChanges: Bool { _savedState != nil && configState != _savedState }
@@ -904,10 +907,7 @@ final class WorkspaceStore {
     /// agent's connected_value. The demo values are dropped first, so a failed load cannot keep
     /// them.
     private func restoreLiveStateAfterDemo(refreshesHealth: Bool) {
-        configState = .defaultState
-        _loadedDoc = nil
-        _savedState = nil
-        rebuildCustomEAs()
+        dropLoadedConfig()
         Task {
             await loadConfigReportingError()
             guard refreshesHealth else { return }
@@ -997,6 +997,7 @@ final class WorkspaceStore {
                 backupName: backupName)
         }
         configError = nil
+        await loadConfigReportingError()
         reloadFromDisk()
         guard wrote else {
             toast = Toast(
@@ -1198,6 +1199,12 @@ final class WorkspaceStore {
             return
         }
         let started = profile
+        // Before the read, which can fail: only the same workspace's last good settings stay.
+        if _configProfile != started {
+            dropLoadedConfig()
+            configError = nil
+            _configProfile = started
+        }
         configLoadGeneration += 1
         let generation = configLoadGeneration
         let reader = readConfigSources
@@ -1232,14 +1239,22 @@ final class WorkspaceStore {
             configState = loaded.state
             configError = nil
             configRepairedKeys = loaded.document.repairedKeys.sorted()
+            rebuildCustomEAs()
         } catch ConfigService.ConfigError.missingConfig {
-            configState = .defaultState
-            _loadedDoc = nil
+            dropLoadedConfig()
             _loadedStamp = .absent
-            _savedState = nil
             configError = nil
             configRepairedKeys = []
         }
+    }
+
+    /// The defaults in place of a loaded config.yaml. With no stamp, `saveConfig` refuses to
+    /// write them until a load says what the workspace holds.
+    private func dropLoadedConfig() {
+        configState = .defaultState
+        _loadedDoc = nil
+        _loadedStamp = nil
+        _savedState = nil
         rebuildCustomEAs()
     }
 
@@ -1251,6 +1266,11 @@ final class WorkspaceStore {
         // config.yaml in the real workspaces root, where profile discovery and the
         // background item's all-profiles runs treat it as a real workspace.
         guard !demoMode else { return ConfigSaveReport() }
+        guard _configProfile == profile else { throw ConfigService.ConfigError.changedOnDisk }
+        guard let stamp = _loadedStamp else {
+            // No error yet means the load is still running: the notice offers Reload.
+            throw configError.map { ConfigService.ConfigError.doesNotLoad($0) } ?? .changedOnDisk
+        }
         let changedFolders = SharedConfigPin.changedFolderKeys(
             before: _savedState.map { ($0.outputDir, $0.archiveDir) },
             after: (configState.outputDir, configState.archiveDir))
@@ -1263,7 +1283,7 @@ final class WorkspaceStore {
             profile: profile,
             state: writtenState,
             existingDocument: _loadedDoc,
-            ifUnchangedSince: _loadedStamp
+            ifUnchangedSince: stamp
         )
         // After the write: a save that throws (changed on disk, a refused value) wrote nothing.
         noteConfigWritten()

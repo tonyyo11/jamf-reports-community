@@ -33,7 +33,8 @@ extension OnboardingFlow {
     ) -> String {
         var redacted = redacting(clientSecret, in: text)
         if clientID.count >= 8 {
-            redacted = redacted.replacingOccurrences(of: clientID, with: "[redacted]")
+            redacted = redacted.replacingOccurrences(
+                of: clientID, with: "[redacted]", options: .literal)
         }
         return redacted
     }

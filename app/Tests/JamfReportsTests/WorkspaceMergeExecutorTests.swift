@@ -484,6 +484,91 @@ extension WorkspaceMergeExecutorTests {
                        "platform:\n  compliance_benchmarks:\n    - \"Mine\"\n")
     }
 
+    /// What the target holds there is left as typed, a list or not; only nothing is filled in.
+    func testCopyBenchmarksLeavesWhatTheTargetHolds() throws {
+        try write("platform:\n  compliance_benchmarks:\n    - \"CIS L1\"\n", src, "config.yaml")
+        let typed = [
+            "platform:\n  compliance_benchmarks: \"Mine\"\n",
+            "platform:\n  compliance_benchmarks: |\n    Mine\n",
+            "platform:\n  compliance_benchmarks: [\n    Mine,\n  ]\n",
+            "platform:\n  compliance_benchmarks: {name: Mine}\n",
+            "platform:\n  compliance_benchmarks:\n    [Mine, Yours]\n",
+            "platform:\n  compliance_benchmarks:\n\t- Mine\n  enabled: true\n",
+            "platform:\n  compliance_benchmarks:\n\t- Mine\ncharts:\n  enabled: true\n",
+            "platform:\n\tcompliance_benchmarks:\n\t\t- Mine\n",
+            "platform:\n  compliance_benchmarks\n    - Mine\n",
+            "platform: Mine\n",
+            "platform: []\n",
+            "platform:\n  - Mine\n",
+            "\"platform\":\n  compliance_benchmarks:\n    - Mine\n",
+            "'platform':\n  compliance_benchmarks:\n    - Mine\n",
+            "charts:\n  enabled: true\n platform:\n  compliance_benchmarks:\n    - Mine\n",
+            "charts: x\n  platform:\n    compliance_benchmarks:\n      - Mine\n",
+            "platform\n  compliance_benchmarks:\n    - Mine\n",
+        ]
+        for text in typed {
+            try write(text, tgt, "config.yaml")
+            try WorkspaceMergeExecutor.copyBenchmarks(src, tgt)
+            XCTAssertEqual(read(url(tgt, "config.yaml")), text)
+        }
+        // A line that was not read under another key does not hold this one back, and neither does
+        // the login slot of the same name.
+        for empty in [
+            "", " null", " []", "  # - Old", "\ncharts:\n\t- Mine", "\nprofiles:\n  platform: Cloud",
+        ] {
+            try write("platform:\n  compliance_benchmarks:\(empty)\n", tgt, "config.yaml")
+            try WorkspaceMergeExecutor.copyBenchmarks(src, tgt)
+            XCTAssertTrue(read(url(tgt, "config.yaml"))?.contains("CIS L1") == true, empty)
+        }
+    }
+
+    func testCopyBenchmarksLogsAListItCouldNotRead() throws {
+        let listed = "platform:\n  compliance_benchmarks:\n    - \"CIS L1\"\n"
+        let unread = "platform:\n  compliance_benchmarks:\n\t- Mine\n"
+        let text = "platform:\n  compliance_benchmarks: Mine\n"
+        for (source, target, side) in [
+            (unread, "platform:\n  enabled: true\n", src), (text, "", src), (listed, unread, tgt),
+            ("platform: Mine\n", "", src), (listed, "platform: Mine\n", tgt),
+            (listed, "\"platform\":\n  compliance_benchmarks:\n    - Mine\n", tgt),
+        ] {
+            try write(source, src, "config.yaml")
+            try write(target, tgt, "config.yaml")
+            LogBuffer.shared.clear()
+            try WorkspaceMergeExecutor.copyBenchmarks(src, tgt)
+            XCTAssertEqual(read(url(tgt, "config.yaml")), target)
+            XCTAssertTrue(
+                LogBuffer.shared.snapshot().contains {
+                    $0.message.contains("compliance_benchmarks") && $0.message.contains(side)
+                }, "\(side): \(source)")
+        }
+    }
+
+    /// The merge goes past benchmarks it left as typed, and its finished sheet can say so.
+    func testAMergeFinishesPastBenchmarksItLeftAndSaysSo() async throws {
+        let listed = "platform:\n  compliance_benchmarks:\n    - \"CIS L1\"\n"
+        let partly = listed + "\t- \"CIS L2\"\n"
+        for (source, target, left) in [
+            (listed, "platform: Mine\n", true),
+            (listed, "platform:\n  compliance_benchmarks:\n\t- Mine\n", true),
+            // The lines that were read were copied: the log names the rest.
+            (partly, "platform:\n  enabled: true\n", false),
+            (listed, "platform:\n  enabled: true\n", false),
+            (listed, "platform:\n  compliance_benchmarks:\n    - Mine\n", false),
+            ("platform:\n  enabled: true\n", "", false),
+        ] {
+            try tearDownWithError()
+            try setUpWithError()
+            try write(source, src, "config.yaml")
+            try write(target, tgt, "config.yaml")
+            let merge = try journal()
+            var live = deps()
+            live.copyBenchmarks = { try WorkspaceMergeExecutor.copyBenchmarks($0, $1) }
+            try await WorkspaceMergeExecutor.run(merge, deps: live) { _, _ in }
+            XCTAssertEqual(
+                WorkspaceMergeExecutor.leftBenchmarks(of: merge.plan), left, source + target)
+        }
+    }
+
     /// A link at the source's config.yaml would copy another file's list into the target.
     func testCopyBenchmarksRefusesALinkedSourceConfig() throws {
         try write("platform:\n  compliance_benchmarks:\n    - \"Elsewhere\"\n", src, "other.yaml")

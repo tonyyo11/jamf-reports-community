@@ -302,7 +302,9 @@ final class ConfigSaveHardeningTests: XCTestCase {
     /// quoted, as itself in single quotes (the reader keeps a quoted key's quotes), never as
     /// another key, and its value never moves.
     func testAKeyReadsBackAsItselfOrInQuotesWhateverTheValueIs() throws {
-        let alphabet = ["a", " ", "'", "\"", "#", ":", "\\", "-", "{"]
+        let alphabet = [
+            "a", " ", "'", "\"", "#", ":", "\\", "-", "{", "'\u{301}", "\"\u{FE0F}",
+        ]
         var keys = [""]
         var level = [""]
         for _ in 1...4 {

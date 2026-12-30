@@ -6,16 +6,10 @@ import XCTest
 //
 // Tests for secret-redaction and credential-clearing behavior in OnboardingFlow.
 //
-// SEAM GAP (documented, not worked around):
-// `redactedCredentialOutput`, `platformRedactedOutput`, `protectRedactedOutput`, and
-// `schoolRedactedOutput` are all `private` instance methods. `@testable import` exposes
-// `internal` but NOT `private` — these four methods have no callable seam from the test
-// target. Adding `internal` modifiers to them (or introducing an `internal` wrapper
-// that delegates to the private ones) would create a testable seam without weakening
-// the security model. Until that seam exists, the redaction logic is covered only at
-// the integration boundary (an actual PTY run, which is not exercised here).
+// The four per-product helpers that take the typed IDs out of jamf-cli's answer are covered by
+// `EscapeEveryCharacterTests.testSetupAnswers` and `SchoolPlatformSetupTests`.
 //
-// What IS testable without source changes:
+// Covered here:
 // 1. Clearing properties via `previousStep()` (the only caller of the `clear*` family
 //    that is reachable without spawning a process).
 // 2. The `set*` finalization methods, which are `func` (non-private) and prove the

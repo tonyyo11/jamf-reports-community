@@ -222,4 +222,161 @@ final class WorkspaceStoreConfigReadTests: XCTestCase {
             XCTAssertNotEqual(store.percentFormat, standard)
         }
     }
+
+    // MARK: A config.yaml that does not load
+
+    private static let good = "thresholds:\n  stale_device_days: 45\ncustom_eas:\n"
+        + "  - name: Battery\n    column: Battery\n    type: text\n"
+    private static let broken = "thresholds:\n  stale_device_days: 60\njamf_cli:\n  api_key: x\n"
+
+    /// A store whose jamf-cli lists `profile`, so a reload stays out of demo mode.
+    private func listedStore() -> WorkspaceStore {
+        let listed = [JamfCLIProfile(name: profile, url: "", schedules: 0, status: .ok)]
+        let store = WorkspaceStore(
+            demoMode: false, tickerRegistrar: StubTickerRegistrar(),
+            discoverProfiles: { listed }, jamfCLIInstallation: { nil })
+        store.profile = profile
+        return store
+    }
+
+    private func configURL(_ name: String) throws -> URL {
+        try XCTUnwrap(ProfileService.workspaceURL(for: name)).appendingPathComponent("config.yaml")
+    }
+
+    /// `profile` loaded with an unsaved edit, then the store switched to a workspace whose
+    /// config.yaml holds `yaml`.
+    private func switchedStore(to yaml: String) async throws -> (WorkspaceStore, URL) {
+        let store = try makeStore(Self.good)
+        try await store.loadConfig()
+        XCTAssertEqual(store.configState.staleDeviceDays, "45")
+        XCTAssertEqual(store.customEAs.count, 1)
+        store.configState.orgName = "Acme"
+        let url = try configURL("read-beta")
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try yaml.write(to: url, atomically: true, encoding: .utf8)
+        store.profile = "read-beta"
+        return (store, url)
+    }
+
+    func testAWorkspaceThatDoesNotLoadKeepsNoSettingOfTheLastOne() async throws {
+        let (store, _) = try await switchedStore(to: Self.broken)
+        await store.loadConfigReportingError()
+        XCTAssertNotNil(store.configError)
+        XCTAssertEqual(store.configState, .defaultState)
+        XCTAssertTrue(store.customEAs.isEmpty)
+        XCTAssertFalse(store.hasUnsavedChanges)
+    }
+
+    private func assertRefused(
+        _ store: WorkspaceStore, file: StaticString = #filePath, line: UInt = #line
+    ) async throws {
+        do {
+            try await store.saveConfig()
+            XCTFail("the defaults were saved", file: file, line: line)
+        } catch ConfigService.ConfigError.doesNotLoad {
+        }
+    }
+
+    /// The defaults shown for a file that did not load are not saved over it, even when it holds
+    /// the last workspace's text by the time of the save, and no file is made of them when both
+    /// workspaces have none by then.
+    func testASaveAfterAFailedLoadWritesNothing() async throws {
+        let (store, url) = try await switchedStore(to: Self.broken)
+        await store.loadConfigReportingError()
+        try Self.good.write(to: url, atomically: true, encoding: .utf8)
+        _ = try? await store.saveConfig()
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), Self.good)
+        try await assertRefused(store)
+
+        try FileManager.default.removeItem(at: try configURL(profile))
+        store.profile = profile
+        try await store.loadConfig()
+        try Self.broken.write(to: url, atomically: true, encoding: .utf8)
+        store.profile = "read-beta"
+        await store.loadConfigReportingError()
+        try FileManager.default.removeItem(at: url)
+        _ = try? await store.saveConfig()
+        XCTAssertFalse(FileManager.default.fileExists(atPath: url.path))
+        try await assertRefused(store)
+    }
+
+    /// Between a workspace switch and the load that follows it.
+    func testASaveBeforeTheLoadAfterASwitchWritesNothing() async throws {
+        let (store, url) = try await switchedStore(to: Self.good)
+        _ = try? await store.saveConfig()
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), Self.good)
+    }
+
+    /// Restore default loads the file it wrote, so what is typed next can be saved.
+    func testAnEditAfterRestoreDefaultIsSaved() async throws {
+        _ = try makeStore(Self.broken)
+        let store = listedStore()
+        await store.loadConfigReportingError()
+        XCTAssertNotNil(store.configError)
+        let failure = await store.restoreDefaultConfig()
+        XCTAssertNil(failure)
+        XCTAssertNil(store.configError)
+        store.configState.staleDeviceDays = "45"
+        try await store.saveConfig()
+        XCTAssertTrue(try String(contentsOf: try configURL(profile), encoding: .utf8)
+            .contains("stale_device_days: 45"))
+    }
+
+    /// A config.yaml that Restore default kept, since another Mac put it there, and that does
+    /// not load either still says so.
+    func testRestoreDefaultThatKeepsABrokenFileKeepsTheError() async throws {
+        _ = try makeStore(Self.broken)
+        let store = listedStore()
+        let url = try configURL(profile)
+        let failure = await store.restoreDefaultConfig(reseed: { _ in
+            try Self.broken.write(to: url, atomically: true, encoding: .utf8)
+            return false
+        })
+        XCTAssertNil(failure)
+        XCTAssertNotNil(store.configError)
+    }
+
+    func testASaveAfterTheFirstLoadOfASessionFailedWritesNothing() async throws {
+        let store = try makeStore(Self.broken)
+        await store.loadConfigReportingError()
+        let url = try configURL(profile)
+        try Self.good.write(to: url, atomically: true, encoding: .utf8)
+        try await assertRefused(store)
+        XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), Self.good)
+    }
+
+    /// Between leaving demo mode and the end of the load that follows it.
+    func testASaveBeforeTheLoadAfterDemoModeWritesNothing() async throws {
+        let forced = AppSupport.defaults.object(forKey: WorkspaceStore.forceDemoModeKey)
+        addTeardownBlock {
+            AppSupport.defaults.set(forced, forKey: WorkspaceStore.forceDemoModeKey)
+        }
+        _ = try makeStore(Self.good)
+        let store = listedStore()
+        try await store.loadConfig()
+        store.setDemoMode(true)
+        store.setDemoMode(false)
+        XCTAssertFalse(store.demoMode)
+        do {
+            try await store.saveConfig()
+            XCTFail("the defaults were saved")
+        } catch ConfigService.ConfigError.changedOnDisk {
+        }
+        XCTAssertEqual(
+            try String(contentsOf: try configURL(profile), encoding: .utf8), Self.good)
+    }
+
+    /// The same workspace's file breaking keeps what was read from it, unsaved edits included.
+    func testAReloadThatFailsKeepsTheSameWorkspacesSettingsAndEdits() async throws {
+        let store = try makeStore(Self.good)
+        try await store.loadConfig()
+        store.configState.orgName = "Acme"
+        try Self.broken.write(to: try configURL(profile), atomically: true, encoding: .utf8)
+        await store.loadConfigReportingError()
+        XCTAssertNotNil(store.configError)
+        XCTAssertEqual(store.configState.staleDeviceDays, "45")
+        XCTAssertEqual(store.configState.orgName, "Acme")
+        XCTAssertTrue(store.hasUnsavedChanges)
+    }
 }

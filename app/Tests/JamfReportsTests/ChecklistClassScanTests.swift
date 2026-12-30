@@ -16,6 +16,12 @@ final class ChecklistClassScanTests: XCTestCase {
         #"BinaryMissing\.(managed|isUnmanaged)\([^)]*managedState|keeps\(managedText"#
     private static let managedOffReading = #"\.reading\(\.managed, *\.off\)"#
     private static let wholeFolderRemoval = #"\.removeItem\(|AtomicInstall\.discard\("#
+    /// A replacement that writes an escape spelled out in the call (`&…;`, a backslash pair, a
+    /// quote doubled or closed) with neither `.literal` nor `.regularExpression`. An escape kept in
+    /// a constant, or built character by character, is left to review.
+    private static let escapeWithoutLiteral =
+        ##"with: *#?"(&[A-Za-z#0-9]+;|\\\\|\\"(\\"|(?="#))|''|'\\{1,2}'')[^"\n]*(\\"[^"\n]*)?"##
+        + ##""#?\s*(\)|,\s*options:(?! *\[?\.(literal|regularExpression)))"##
     private static let literalFont = #"\.font\(\.system\(size:"#
     private static let literalColorOrRadius = #"Color\(hex:|cornerRadius: *[0-9]"#
     private static let redrawsEveryFrame =
@@ -112,6 +118,14 @@ final class ChecklistClassScanTests: XCTestCase {
             .map { "\(path):\($0.offset + 1)  \($0.element.trimmingCharacters(in: .whitespaces))" }
     }
 
+    /// The count must equal the baseline: a site that goes away lowers it, so none can take its
+    /// place unseen.
+    func testEveryEscapeIsLiteral() throws {
+        XCTAssertEqual(
+            try counts(Self.escapeWithoutLiteral), ChecklistScanBaselines.escapesWithoutLiteral,
+            "add options: .literal to a replacement that escapes")
+    }
+
     /// Class 20: fonts, colors and radii come from `Theme`, so one change reaches every screen.
     func testNoLiteralFontColorOrRadiusAppearsInViews() throws {
         assertNoGrowth(
@@ -146,6 +160,17 @@ final class ChecklistClassScanTests: XCTestCase {
             (Self.managedOffReading, "if row.reading(.managed, .off) { skip() }"),
             (Self.wholeFolderRemoval, "try FileManager.default.removeItem(at: folder)"),
             (Self.wholeFolderRemoval, "AtomicInstall.discard(old)"),
+            (Self.escapeWithoutLiteral, #"s.replacingOccurrences(of: "&", with: "&amp;")"#),
+            (Self.escapeWithoutLiteral, #"s.replacingOccurrences(of: "\"", with: "\"\"")"#),
+            (Self.escapeWithoutLiteral, #"s.replacingOccurrences(of: "\"", with: "\\\"")"#),
+            (Self.escapeWithoutLiteral, #"s.replacingOccurrences(of: "\n", with: "\\n")"#),
+            (Self.escapeWithoutLiteral, ##"s.replacingOccurrences(of: "'", with: #"'\''"#)"##),
+            (Self.escapeWithoutLiteral, #"s.replacingOccurrences(of: "'", with: "'\\''")"#),
+            (Self.escapeWithoutLiteral, ##"s.replacingOccurrences(of: "“", with: #"\""#)"##),
+            (Self.escapeWithoutLiteral, #"s.replacing("&", with: "&#X26;")"#),
+            (Self.escapeWithoutLiteral, "s.replacingOccurrences(of: a, with: \"&lt;\"\n)"),
+            (Self.escapeWithoutLiteral,
+             #"s.replacingOccurrences(of: a, with: "&lt;", options: .caseInsensitive)"#),
             (Self.literalFont, "Text(x).font(.system(size: 12, weight: .medium))"),
             (Self.literalColorOrRadius, "Rectangle().fill(Color(hex: 0x111827))"),
             (Self.literalColorOrRadius, "RoundedRectangle(cornerRadius: 8)"),
@@ -164,6 +189,11 @@ final class ChecklistClassScanTests: XCTestCase {
             (Self.ownFlagMembership, "let kept = FleetScope.partition(rows, keys: keys)"),
             (Self.managedOffReading, "if row.reading(.managed, .on) { count += 1 }"),
             (Self.wholeFolderRemoval, "try AtomicInstall.removeFolder(url, holding: names)"),
+            (Self.escapeWithoutLiteral,
+             #"s.replacingOccurrences(of: "&", with: "&amp;", options: .literal)"#),
+            (Self.escapeWithoutLiteral,
+             #"s.replacingOccurrences(of: "[&]", with: "&amp;", options: .regularExpression)"#),
+            (Self.escapeWithoutLiteral, #"s.replacingOccurrences(of: "_", with: " ")"#),
             (Self.literalFont, "Text(x).font(Theme.Fonts.mono(12))"),
             (Self.literalFont, "Text(x).font(.callout)"),
             (Self.literalColorOrRadius, "Rectangle().fill(Theme.Colors.fg)"),

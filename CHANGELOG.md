@@ -1255,6 +1255,9 @@ versions in this repository map to git tags.
 - The Schedules list shows when a schedule runs on two lines when one is not enough, instead of cutting it in the middle.
 - With data collected some time ago, the Overview's Recent devices list now marks a Mac stale, counts its days and orders the Macs at the collect date, not at today. When the computer inventory and device compliance files are from different days, it counts to the newer one.
 - Under a `stale_basis` that reads inventory or contact dates, the Checked in share on Security Posture and Scoring is now judged at the collect date, so with older data it can differ from before. When the computer inventory and device compliance files are from different days, it counts to the newer one.
+- The CSV files, the HTML report, the workbook, webhook cards, saved settings and the commands the app shows to copy now handle more characters.
+- When a workspace's `config.yaml` does not load, the app shows the default settings with the error, not the settings of the workspace you had open before. A Config save does not write over a `config.yaml` the app has not been able to read; the save is refused, and the file stays as it is.
+- Merging two workspaces leaves the compliance benchmarks in the target's `config.yaml` as you typed them, whatever their shape. A list that could not be read in full is named in the log, and when none was copied for that reason the finished sheet says so too.
 
 ## [2.12.0] - 2026-11-23
 

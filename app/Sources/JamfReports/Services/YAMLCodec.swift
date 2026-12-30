@@ -259,6 +259,27 @@ enum YAMLCodec {
         }
     }
 
+    /// Whether every line under the top-level `key` was read as indented there, up to the next
+    /// top-level key. An unread or tab-indented line can be why a value reads as absent, and so
+    /// can the key itself: in quotes, or on a line that was not read.
+    static func isFullyRead(_ key: String, in document: YAMLDocument) -> Bool {
+        let unread = Set(document.parseNotes.filter { note in
+            if case .tab = note.kind { return true }
+            return note.isUnread
+        }.map(\.line))
+        var inBlock = false
+        let lines = document.originalText.components(separatedBy: .newlines)
+        return !lines.enumerated().contains { offset, line in
+            let atMargin = line.first?.isWhitespace == false
+            if atMargin, let found = topLevelKey(in: line) { inBlock = found == key }
+            let word = line.trimmingCharacters(in: .whitespaces)
+                .prefix { $0 != ":" && !$0.isWhitespace }
+            let names = word.trimmingCharacters(in: CharacterSet(charactersIn: "\"'")) == key
+            return unread.contains(offset + 1) ? inBlock || names
+                : atMargin && names && word != key
+        }
+    }
+
     /// `text` without its `#` comments: a line that is only a comment is dropped, a trailing
     /// comment is cut with its indentation kept. A `#` inside quotes or not after a space stays.
     /// A quote opens only at the start of a scalar, as YAML defines it, so the apostrophe in
@@ -451,7 +472,8 @@ enum YAMLCodec {
         let probe = parseKeyValue(stripInlineComment(key + ": x"))
         let startsStructure = key.hasPrefix("- ") || key.first == "{" || key.first == "["
         if probe?.key == key, probe?.value == "x", !startsStructure { return key }
-        return "'" + key.replacingOccurrences(of: "'", with: "''") + "'"
+        // Doubles the quotes `parseKeyValue` counts.
+        return "'" + key.map { $0 == "'" ? "''" : String($0) }.joined() + "'"
     }
 
     private static func emitScalar(_ scalar: YAMLScalar) -> String {
@@ -493,10 +515,10 @@ enum YAMLCodec {
         // \n and \r are always escaped so a value containing a literal newline
         // cannot break the YAML line structure even when wrapped in quotes.
         let escaped = value
-            .replacingOccurrences(of: "\\", with: "\\\\")
-            .replacingOccurrences(of: "\"", with: "\\\"")
-            .replacingOccurrences(of: "\n", with: "\\n")
-            .replacingOccurrences(of: "\r", with: "\\r")
+            .replacingOccurrences(of: "\\", with: "\\\\", options: .literal)
+            .replacingOccurrences(of: "\"", with: "\\\"", options: .literal)
+            .replacingOccurrences(of: "\n", with: "\\n", options: .literal)
+            .replacingOccurrences(of: "\r", with: "\\r", options: .literal)
         return "\"\(escaped)\""
     }
 
@@ -975,8 +997,8 @@ private struct Parser {
 
     private func unescapeDoubleQuoted(_ value: String) -> String {
         value
-            .replacingOccurrences(of: "\\\"", with: "\"")
-            .replacingOccurrences(of: "\\\\", with: "\\")
+            .replacingOccurrences(of: "\\\"", with: "\"", options: .literal)
+            .replacingOccurrences(of: "\\\\", with: "\\", options: .literal)
     }
 
     private func trimmedContent(_ line: String) -> String {

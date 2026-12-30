@@ -500,7 +500,8 @@ enum CLIRun {
     /// does, with every line after the first indented, so a name from a peer's file that holds
     /// a line feed cannot start a line that reads as a row of its own.
     static func rowText(_ text: String) -> String {
-        terminalSafe(text).replacingOccurrences(of: "\n", with: "\n            ")
+        terminalSafe(text)
+            .replacingOccurrences(of: "\n", with: "\n            ", options: .literal)
     }
 
     /// The bytes written for `line`: credentials masked, since jamf-cli echoes its own errors

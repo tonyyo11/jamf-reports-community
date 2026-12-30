@@ -1,4 +1,5 @@
 import XCTest
+import os
 @testable import JamfReports
 
 @MainActor
@@ -85,6 +86,22 @@ final class WorkspaceMergeModelTests: XCTestCase {
         let model = model(spy)
         await model.choose(source: "Acme-P")
         XCTAssertEqual(model.phase, .ready(plan))
+    }
+
+    /// The finished sheet says when the benchmarks were not copied; the next run starts afresh.
+    func testAFinishedMergeSaysTheBenchmarksWereLeft() async {
+        let plan = plan
+        let left = OSAllocatedUnfairLock(initialState: true)
+        let model = WorkspaceMergeModel(target: "Acme", deps: .init(
+            hostVerdict: { _, _ in .same }, makePlan: { _, _ in plan }, run: { _, _ in },
+            pending: { _ in nil }, leftBenchmarks: { _ in left.withLock { $0 } }))
+        await model.choose(source: "Acme-P")
+        await model.merge()
+        XCTAssertTrue(model.leftBenchmarks)
+        left.withLock { $0 = false }
+        await model.choose(source: "Acme-P")
+        await model.merge()
+        XCTAssertFalse(model.leftBenchmarks)
     }
 
     func testMergeFinishesAndAFailureKeepsItsMessage() async {
