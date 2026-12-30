@@ -10,9 +10,9 @@ struct TickState: Codable, Sendable {
 
     var lastStarted: [String: Date] = [:]
     var lastSucceeded: [String: Date] = [:]
-    /// The first fire or catch-up of the local day it was stored for: retries and continuations
-    /// restamp `lastStarted` and never move it, so this is what a paid day's finish is measured
-    /// from. Absent, or stored for another day than `lastStarted`, reads as `lastStarted`.
+    /// The start of the last fire or catch-up, the one that paid `paidDay`: retries and
+    /// continuations restamp `lastStarted` and never move it, so this is what that day's finish
+    /// is measured from. Absent, or from another date than `lastStarted`, reads as `lastStarted`.
     var dayFirstStarted: [String: Date] = [:]
     /// Retries run for the fire `lastStarted` belongs to; a new fire resets it.
     var retryCount: [String: Int] = [:]
@@ -125,10 +125,7 @@ struct TickState: Codable, Sendable {
         }
         switch reason {
         case .fire, .catchUp:
-            let previous = lastStarted[label].map { dayFirstStarted[label] ?? $0 }
-            if previous.map({ !Calendar.current.isDate($0, inSameDayAs: now) }) ?? true {
-                dayFirstStarted[label] = now
-            }
+            dayFirstStarted[label] = now
             lastStarted[label] = now
             paidDay[label] = paid ?? now
             openedAt[label] = now

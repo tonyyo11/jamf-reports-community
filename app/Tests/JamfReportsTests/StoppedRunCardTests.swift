@@ -448,8 +448,9 @@ final class StoppedRunCardTests: XCTestCase {
         let outcome = try await continuation(
             split, onData: ":", computers: "[]", mode: .snapshotOnly)
 
-        try await assertCovered(1, outcome: outcome, state: state)
+        // Read before assertCovered, which starts the capture again.
         XCTAssertEqual(WebhookCapture.posted, [])
+        try await assertCovered(1, outcome: outcome, state: state)
     }
 
     private func stamp(_ source: String, at date: Date) throws {
@@ -513,6 +514,23 @@ final class StoppedRunCardTests: XCTestCase {
         StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
             .record(.failed(exitCode: 1), report: kind, at: Date().addingTimeInterval(-30))
         XCTAssertEqual(rest(), ["device scan"], "a later attempt failed")
+    }
+
+    /// Only a snapshot dates the School scan, not another file in its folder.
+    func testAnotherFileInTheSchoolScanFolderIsNotASnapshot() throws {
+        let since = Date().addingTimeInterval(-3_600)
+        let kind = ReportEngine.schoolDeviceDetailKind
+        try stamp(kind, at: Date().addingTimeInterval(-60))
+        let dir = try WorkspacePaths.dataDir(for: profile)
+            .appendingPathComponent(kind, isDirectory: true)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        try "note".write(
+            to: dir.appendingPathComponent("notes.txt"), atomically: true, encoding: .utf8)
+
+        XCTAssertEqual(
+            ReportEngine.notCovered(
+                ["device scan"], since: since, now: Date(), collectSkip: [], profile: profile),
+            ["device scan"])
     }
 
     private static let scanKinds = [

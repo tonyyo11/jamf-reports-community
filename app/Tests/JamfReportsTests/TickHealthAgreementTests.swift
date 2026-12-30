@@ -193,6 +193,34 @@ final class TickHealthAgreementTests: XCTestCase {
         XCTAssertEqual(due.map(\.reason).filter { $0 == .fire || $0 == .catchUp }, [])
     }
 
+    /// A fire that starts just after midnight pays the day before, so the next night's fire starts
+    /// on the same date for a new day: if that run dies, the day must read overdue.
+    func testARunThatDiesAfterALateStartOnTheSameDateReadsOverdue() throws {
+        let workspace = root.appendingPathComponent(profile, isDirectory: true)
+        let automation = workspace.appendingPathComponent("automation")
+        try fm.createDirectory(at: automation, withIntermediateDirectories: true)
+        try fm.setAttributes(
+            [.creationDate: at("00:00", day: -30)], ofItemAtPath: workspace.path)
+        let label = "com.github.tonyyo11.jamf-reports-community.\(profile).nightly"
+        let schedule = Schedule(
+            name: "nightly", profile: profile, schedule: "Daily 23:58", cadence: "custom",
+            mode: .snapshotOnly, next: "—", last: "—", lastStatus: .ok, artifacts: [],
+            enabled: true, launchAgentLabel: label)
+        var state = TickState()
+        state.noteStarted(label, at: at("00:00"), reason: .fire, paid: at("23:58", day: -1))
+        state.noteStarted(label, at: at("23:59"), reason: .fire, paid: at("23:58"))
+        let stamp = ISO8601DateFormatter().string(from: at("00:05"))
+        try Data(#"{"success": true, "finished_at": "\#(stamp)"}"#.utf8).write(
+            to: automation.appendingPathComponent("\(label)_status.json"))
+
+        let inputs = LaunchAgentService.healthInputs(
+            schedules: [schedule], statusProfile: nil, now: at("01:00", day: 1), tickState: state,
+            refusal: { _ in nil })
+        let issues = AutomationHealth.evaluate(inputs: inputs, now: at("01:00", day: 1))
+
+        XCTAssertEqual(issues.filter { $0.kind == .overdue }.count, 1, "\(issues)")
+    }
+
     /// Row 18: two daily entries, started at the first. Today's scheduler rule (any start on the
     /// fire's day answers for it), pinned so a change is a decision.
     func testTwoDailyEntriesAreAnsweredByAnEarlierStartTheSameDay() {

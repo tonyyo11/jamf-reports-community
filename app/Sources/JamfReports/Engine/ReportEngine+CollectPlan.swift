@@ -504,7 +504,10 @@ extension ReportEngine {
               let dir = try? WorkspacePaths.dataDir(for: profile)
                   .appendingPathComponent(school, isDirectory: true)
         else { return false }
-        return isSince(SnapshotFreshness.newestSnapshotMTime(in: dir, now: now))
+        // Only a snapshot dates the scan, not another file in its folder.
+        let entries = FileManager.snapshotFolderEntries(in: dir) ?? []
+        return isSince(FileManager.newestSnapshotDate(
+            among: entries.filter { $0.pathExtension.lowercased() == "json" }, now: now))
     }
 
     // MARK: - Sources collected after the matrix
