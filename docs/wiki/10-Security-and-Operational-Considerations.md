@@ -246,7 +246,8 @@ them. A part is complete when it succeeded and its files are all still there; an
 Protect export does not count. Clean-up also keeps a backup it cannot judge (one an earlier
 version made without a Jamf Protect part, or one with fewer files than it counted) while no
 complete Jamf Pro backup is newer. There are never more of those than the Mac had before the
-upgrade, plus any damaged since, and once a complete backup is made the older ones age out. The
+upgrade, plus any that were damaged or came out with no files since, and once a complete backup
+is made the older ones age out. The
 Jamf Pro rules end once the ten newest all record no Jamf Pro, so after a move to Jamf School the
 old Jamf Pro backups age out ten School backups later. A backup whose files have not all arrived
 yet, as in a folder still syncing, is not removed while it may be the newest complete one. When
