@@ -104,7 +104,7 @@ jamf_cli:
   max_cache_age_hours: 168
   # Hard-fail on snapshot integrity violations (SHA-256 mismatch or corrupt
   # manifest). When true, collected Jamf Pro snapshots are also recorded in a
-  # per-kind manifest.json (2.6), so tamper detection works end-to-end:
+  # per-kind manifest.json (2.6), so a report can check them:
   # generate aborts on .mismatch/.corrupt; legacy snapshots with no manifest
   # (.absent/.omitted) are tolerated. AuditView surfaces verify results
   # regardless of this setting. Some snapshots are saved without a manifest entry,

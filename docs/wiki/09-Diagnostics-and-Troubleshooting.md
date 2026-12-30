@@ -471,7 +471,8 @@ Cloud ones among them, so the check does not cover them. Health Audit's snapshot
 `verified` (hash matches), `mismatch` (hash does not match — the likely-tampered case),
 `omitted` (the manifest exists but does not list this file — a partial collect),
 `corrupt` (the manifest itself is unparseable), or `absent` (no manifest exists — legacy
-snapshots, or the file was collected before `require_manifest` was turned on). A manifest
+snapshots, the file was collected before `require_manifest` was turned on, or the check does
+not cover that kind). A manifest
 write failure does not fail the collect — it appears as a `[warn]` line in Run History
 naming the affected kind, and that snapshot subsequently verifies as unverified rather
 than `verified`.
