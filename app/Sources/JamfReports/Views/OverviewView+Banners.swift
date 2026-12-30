@@ -67,9 +67,9 @@ extension OverviewView {
             TrendStore.computeSnapshot(profile: profile)
         }.value
         // The range as it is now: a range changed during the scan already filtered the store.
-        trendStore.apply(
+        guard await trendStore.finishLoad(
             snapshot, profile: profile, range: defaultTrendRange, generation: generation)
-        await trendStore.backfillHistory(profile: profile)
+        else { return }
         // `backfillHistory` returns without a signal when the load was overtaken.
         if !Task.isCancelled, trendStore.isLoaded(for: profile) { revalidateLens(for: profile) }
     }
