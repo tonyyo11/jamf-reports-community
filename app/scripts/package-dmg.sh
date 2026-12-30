@@ -82,12 +82,9 @@ fi
 # Junco-<version>-beta<build>.dmg, or Junco-<version>.dmg on release.
 DMG_PATH="$(jr_artifact_path "${WORK_DIR}/build" "$APP_VERSION" "$APP_BUILD" "$APP_CHANNEL" dmg)"
 
-# Clean up old staging and DMG
+# Clean up old staging. An old image stays until hdiutil -ov replaces it after the checks.
 if [[ -d "$STAGING_DIR" ]]; then
   rm -rf -- "$STAGING_DIR"
-fi
-if [[ -f "$DMG_PATH" ]]; then
-  rm -f -- "$DMG_PATH"
 fi
 
 echo "→ Creating DMG staging directory..."
@@ -98,6 +95,7 @@ echo "→ Copying app to staging..."
 cp -a "$APP_PATH" "$STAGING_DIR/"
 jr_verify_layout "$STAGING_DIR/Junco.app" || exit 1
 jr_verify_seal "$STAGING_DIR/Junco.app" || exit 1
+jr_verify_no_build_paths "$STAGING_DIR/Junco.app" "${WORK_DIR%/*}" || exit 1
 
 # Create Applications symlink
 echo "→ Creating Applications symlink..."

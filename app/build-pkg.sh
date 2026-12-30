@@ -52,7 +52,7 @@ PKG_SCRIPTS="build/pkg-scripts"
 PKG_BUNDLE_ID="com.tonyyo.jamfreports.pkg"
 
 if [[ ! -d "$APP_PATH" ]]; then
-  echo "✗ $APP_PATH not found. Run ./build-app.sh ${CONFIG} first." >&2
+  echo "✗ $APP_PATH not found. Run ./build-app.sh release first." >&2
   exit 1
 fi
 
@@ -118,6 +118,8 @@ jr_verify_layout "$PKG_STAGING/Junco.app" || exit 1
 # (com.apple.quarantine from the original .app download, com.apple.provenance).
 xattr -cr "$PKG_STAGING"
 jr_verify_seal "$PKG_STAGING/Junco.app" || exit 1
+# Refuses a debug app, or one built without stripping, in either configuration.
+jr_verify_no_build_paths "$PKG_STAGING/Junco.app" "${PWD%/*}" || exit 1
 
 # Pin the bundle as non-relocatable so an install always lands in /Applications,
 # whatever the build host's pkgbuild default is (it was relocatable before macOS 27).

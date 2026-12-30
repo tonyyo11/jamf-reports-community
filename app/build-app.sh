@@ -217,6 +217,27 @@ cat > "$APP_OUT/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
+# The shipped program carries no path from the build Mac. Its symbols go to a dSYM outside the
+# bundle (the only way to get line numbers for a crash report: keep it, never ship it), then the
+# debug entries, which name the object files by full path, are stripped. Keyed on the
+# configuration, so betas are stripped too; a debug build keeps its entries and stays local.
+if [[ "$CONFIG" == "release" ]]; then
+  # Named by version, build and UUID, so a later build leaves a shipped build's symbols alone.
+  DSYM_UUID="$(xcrun dwarfdump --uuid "$APP_OUT/Contents/MacOS/Junco" | awk 'NR == 1 {print $2}')"
+  DSYM_OUT="build/dSYMs/Junco-${MARKETING_VERSION}-${BUILD_NUMBER}-${DSYM_UUID}.dSYM"
+  [[ -n "$DSYM_UUID" ]] || { echo "✗ no UUID in the built program" >&2; exit 1; }
+  mkdir -p build/dSYMs
+  echo "→ saving symbols to $DSYM_OUT, then stripping"
+  DSYM_LOG="$(xcrun dsymutil "$APP_OUT/Contents/MacOS/Junco" -o "$DSYM_OUT" 2>&1)" || {
+    echo "${DSYM_LOG}" >&2
+    echo "✗ dsymutil failed" >&2
+    exit 1
+  }
+  jr_verify_dsym "$APP_OUT/Contents/MacOS/Junco" "$DSYM_OUT" "$DSYM_LOG" || exit 1
+  xcrun strip -S -no_code_signature_warning "$APP_OUT/Contents/MacOS/Junco" || exit 1
+  jr_verify_no_build_paths "$APP_OUT" "${PWD%/*}" || exit 1
+fi
+
 # Strip extended attributes (com.apple.quarantine, com.apple.provenance, etc.)
 # from the whole .app. Leftover xattrs invalidate the code-signing seal under
 # Gatekeeper strict-mode validation on quarantined launches.

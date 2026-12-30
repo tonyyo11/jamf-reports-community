@@ -3,7 +3,8 @@
 # (the build number and channel it stamps into Info.plist, and its Swift
 # toolchain check), build-pkg.sh and scripts/package-dmg.sh (the names they give
 # the .pkg and .dmg), and scripts/release.sh (the channel it builds and the DMG path
-# it prints). One copy,
+# it prints). Also the checks a release build makes on what it ships: that its dSYM has symbols,
+# and that no file carries a path from the build Mac. One copy,
 # so they cannot drift apart; scripts/test-versioning.zsh covers it in CI.
 #
 # Sourced, never executed. It defines jr_* functions and nothing else (no
@@ -132,6 +133,88 @@ jr_artifact_path() {
   local name
   name="$(jr_artifact_name "$2" "$3" "$4" "$5")" || return
   printf '%s/%s\n' "${1%/}" "$name"
+}
+
+# jr_verify_dsym <program> <dSYM> <what dsymutil printed>
+# Run before the program is stripped: afterwards nothing can make its symbols again. dsymutil
+# exits 0 with a matching UUID even when it could not open an object file or find a symbol,
+# so any warning stops the build.
+jr_verify_dsym() {
+  local program="${1-}" dsym="${2-}" log="${3-}"
+  local program_dump dsym_dump unit_dump program_id dsym_id units
+  [[ -z "$log" ]] || printf '%s\n' "$log" >&2
+  if [[ "$log" == *"warning:"* || "$log" == *"error:"* ]]; then
+    echo "✗ dSYM check: dsymutil reported a problem, so $dsym may be short of symbols." \
+      "Build again from a clean .build." >&2
+    return 1
+  fi
+  # Each status is checked here: callers use '|| exit 1', which turns errexit off.
+  program_dump="$(xcrun dwarfdump --uuid "$program")" &&
+    dsym_dump="$(xcrun dwarfdump --uuid "$dsym")" &&
+    unit_dump="$(xcrun dwarfdump --debug-info --recurse-depth=0 "$dsym")" || {
+    echo "✗ dSYM check: dwarfdump could not read $program or $dsym" >&2
+    return 1
+  }
+  program_id="$(awk '{print $2}' <<< "$program_dump")"
+  dsym_id="$(awk '{print $2}' <<< "$dsym_dump")"
+  if [[ -z "$program_id" || "$program_id" != "$dsym_id" ]]; then
+    echo "✗ dSYM check: $dsym (UUID '$dsym_id') is not for $program (UUID '$program_id')" >&2
+    return 1
+  fi
+  units="$(grep -c DW_TAG_compile_unit <<< "$unit_dump")"
+  if (( units == 0 )); then
+    echo "✗ dSYM check: $dsym has no compile units" >&2
+    return 1
+  fi
+}
+
+# jr_verify_no_build_paths <app> <checkout folder>
+# Fails when a file in the bundle carries a path from the Mac that built it: anything under a
+# home folder in /Users, the checkout, or this user's home. Links are not followed.
+jr_verify_no_build_paths() {
+  local app="${1-}" checkout="${2-}" physical files file homes literals found code bad=0
+  if [[ ! -d "$app" || -z "$checkout" || "$checkout" == "/" ]]; then
+    echo "✗ build path check: want a bundle and a checkout folder, got '$app' '$checkout'" >&2
+    return 1
+  fi
+  physical="$(cd -- "$checkout" && pwd -P)" || return 1
+  local wanted=(-e "$checkout/" -e "$physical/") home="${HOME:-}"
+  home="${home%/}"
+  if [[ -n "$home" ]]; then
+    wanted+=(-e "$home/")
+    [[ ! -d "$home" ]] || wanted+=(-e "$(cd -- "$home" && pwd -P)/")
+  fi
+  files="$(find "$app" -type f)" || return 1
+  if [[ -z "$files" ]]; then
+    echo "✗ build path check: no files in $app" >&2
+    return 1
+  fi
+  while IFS= read -r file; do
+    # grep exits 1 when it finds nothing; anything above that is a failure to look.
+    code=0
+    homes="$(LC_ALL=C grep -a -o -E '/Users/[A-Za-z0-9._-]+/[[:alnum:]._/ -]*' "$file")" ||
+      code=$?
+    if (( code <= 1 )); then
+      code=0
+      literals="$(LC_ALL=C grep -a -o -F "${wanted[@]}" "$file")" || code=$?
+    fi
+    if (( code > 1 )); then
+      echo "✗ build path check: could not search $file" >&2
+      return 1
+    fi
+    found="${homes:-$literals}"
+    if [[ -n "$found" ]]; then
+      echo "✗ build path check: $file holds $(grep -c '' <<< "$found") path(s) from the Mac" \
+        "that built it, such as ${found%%$'\n'*}" >&2
+      bad=1
+    fi
+  done <<< "$files"
+  if (( bad )); then
+    echo "  Build it with 'build-app.sh release', which strips the program. If a path is still" \
+      "there, a source literal holds it (#filePath, or Bundle.module outside #if DEBUG):" \
+      "use #fileID or Bundle.main." >&2
+    return 1
+  fi
 }
 
 # jr_swift_at_least <major.minor> <swift --version text>

@@ -108,4 +108,5 @@ echo "Distribution DMG:"
 echo "  ${DMG_PATH}"
 echo
 echo "Next: upload the .dmg to a GitHub Release."
+echo "Keep this build's dSYM from app/build/dSYMs/ beside it. Never upload it."
 echo
