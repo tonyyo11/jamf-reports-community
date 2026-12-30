@@ -79401,7 +79401,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todos os dias úteis às %@"
+            "value" : "De seg. a sex. às %@"
           }
         }
       }
@@ -114334,13 +114334,13 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "In diesem Zeitraum liegen keine erfassten Daten, daher gibt es nichts zu berichten."
+            "value" : "In diesem Zeitraum liegen keine erfassten Daten, daher kann kein Bericht erstellt werden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No hay datos recopilados dentro de ese periodo, así que no hay nada que informar."
+            "value" : "No hay datos recopilados dentro de ese periodo, así que no hay nada que incluir en el informe."
           }
         },
         "fr" : {
@@ -114352,7 +114352,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nessun dato raccolto rientra in quel periodo, quindi non c’è nulla da riportare."
+            "value" : "Nessun dato raccolto rientra in quel periodo, quindi non c’è nulla da includere nel report."
           }
         },
         "ja" : {
@@ -114364,7 +114364,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nenhum dado coletado está dentro desse período, então não há nada a relatar."
+            "value" : "Nenhum dado coletado está dentro desse período, então não há o que incluir no relatório."
           }
         }
       }
@@ -169484,7 +169484,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "«Riepilogo» e il pulsante «Copia» nascondono le forme comuni di password e chiavi; «Grezzo» le mostra. Rilegga una copia prima di condividerla."
+            "value" : "«Riepilogo» e il pulsante «Copia» nascondono le forme comuni di password e chiavi; «Grezzo» le mostra. Rileggere una copia prima di condividerla."
           }
         },
         "ja" : {
@@ -172228,7 +172228,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La parte de Jamf Pro de la última copia de seguridad ha fallado, así que solo contiene lo que ha exportado Jamf Protect. El Historial de ejecuciones indica el error; Diff compara copias de seguridad de Jamf Pro y omite esta."
+            "value" : "La parte de Jamf Pro de la última copia de seguridad ha fallado, así que la copia solo contiene lo que ha exportado Jamf Protect. El Historial de ejecuciones indica el error; Diff compara copias de seguridad de Jamf Pro y omite esta."
           }
         },
         "fr" : {
@@ -172240,7 +172240,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La parte Jamf Pro dell’ultimo backup non è riuscita, quindi contiene solo ciò che Jamf Protect ha esportato. La Cronologia esecuzioni indica l’errore; Diff confronta i backup di Jamf Pro e salta questo."
+            "value" : "La parte Jamf Pro dell’ultimo backup non è riuscita, quindi il backup contiene solo ciò che Jamf Protect ha esportato. La Cronologia esecuzioni indica l’errore; Diff confronta i backup di Jamf Pro e salta questo."
           }
         },
         "ja" : {
@@ -172268,7 +172268,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La parte de Jamf Pro de la última copia de seguridad ha fallado, así que solo contiene lo que ha exportado Jamf Protect. El error apareció en «Salida de la copia»; si ya no está, inténtelo otra vez con «Nueva copia de seguridad». Diff compara copias de seguridad de Jamf Pro y omite esta."
+            "value" : "La parte de Jamf Pro de la última copia de seguridad ha fallado, así que la copia solo contiene lo que ha exportado Jamf Protect. El error apareció en «Salida de la copia»; si ya no está, inténtelo otra vez con «Nueva copia de seguridad». Diff compara copias de seguridad de Jamf Pro y omite esta."
           }
         },
         "fr" : {
@@ -172280,7 +172280,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La parte Jamf Pro dell’ultimo backup non è riuscita, quindi contiene solo ciò che Jamf Protect ha esportato. L’errore è apparso in «Output del backup»; se non c’è più, riprovare con «Nuovo backup». Diff confronta i backup di Jamf Pro e salta questo."
+            "value" : "La parte Jamf Pro dell’ultimo backup non è riuscita, quindi il backup contiene solo ciò che Jamf Protect ha esportato. L’errore è apparso in «Output del backup»; se non c’è più, riprovare con «Nuovo backup». Diff confronta i backup di Jamf Pro e salta questo."
           }
         },
         "ja" : {
@@ -189326,7 +189326,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dias úteis"
+            "value" : "Segunda a sexta"
           }
         }
       }
