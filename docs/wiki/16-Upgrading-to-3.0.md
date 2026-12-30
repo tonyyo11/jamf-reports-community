@@ -242,6 +242,24 @@ sudo ln -sfn /Applications/JamfReports.app/Contents/MacOS/JamfReports /usr/local
 `Junco.app` is gone. Look with `ls -l /usr/local/bin/junco`; if it ends in a path inside
 `Junco.app`, remove it with `sudo rm /usr/local/bin/junco`.
 
+### Script text in older saved files
+
+From 3.0, the saved lists of scripts and computer extension attributes no longer include script
+text. Files saved by earlier versions are not changed. To remove them:
+
+1. Update every Mac that collects in the workspace to 3.0.
+2. Run a collect, and check that both folders below have a file dated after the update. If a source
+   is turned off in Data Sources, delete all its `.json` files in step 3.
+3. In `scripts` and `computer-extension-attributes`, delete the older `.json` files and keep the
+   new one and `manifest.json`. Do this in the data folder (`jamf-cli-data`, or your
+   `jamf_cli.data_dir`).
+4. Delete the same two folders under `jamf-cli-data` in the snapshot archive (`_archive`, or your
+   `retention.archive_dir`).
+
+Copies in a sync provider's version history, Time Machine or another backup are not reached. If a
+script held a password or token and other people could read the folder, change that password or
+token. Jamf Pro backups still include scripts.
+
 ## What can break automation
 
 **Do this before you upgrade a fleet:**
@@ -1048,3 +1066,5 @@ recounted.
   same file at the same instant.
 - After you install by dragging, or move the app yourself, scheduled runs can stay stopped until
   you open Junco and then restart the Mac.
+- A `config.yaml` in the workspaces folder that does not load stops new connections until it is
+  repaired, unless the workspace already names the login.

@@ -542,6 +542,9 @@ saved, these are removed:
 - the usernames in the device rows of the app status and profile status reports
 - the administrator and organization contact fields of an Automated Device Enrollment instance
 
+The script text is also left out of the saved lists of scripts and computer extension attributes,
+whatever the account-name setting says. Files saved by earlier versions are not changed.
+
 What stays, and why:
 
 - the assigned user's username and email, because Offline Outreach uses them to contact the
