@@ -66,9 +66,10 @@ The From config.yaml tab shows all of these read-only.
 Hand-editing is safe alongside the GUI: a save from the Config screen rewrites only the
 blocks that screen edits and keeps the rest, and scheduled runs read `config.yaml` fresh
 at each run — an edit to `alerts:` or `notify:` takes effect on the next scheduled run,
-no relaunch required. Inside a block the screen rewrites, comments and lines the app
-could not read are not kept: the app copies the file first, and refuses a save when the
-file changed on disk after the screen loaded it. See
+no relaunch required. Inside a block the screen rewrites, comments are not kept: the app
+copies the file first. A block that holds a line or a value the app could not read is left
+as typed, and the screen names the line or the setting. A save is refused when the file
+changed on disk after the screen loaded it. See
 [A hand-edited config.yaml](#a-hand-edited-configyaml).
 
 - **`security_agents`** — a list of third-party agents. Each entry drives a row in the
@@ -691,13 +692,26 @@ keep what they loaded. Anything that looks like a URL, token or password shows `
 
 **Saving.** A save from the Config screen rewrites only the blocks that screen edits. It
 keeps the blank lines and comments between blocks, keys the screen does not show on an
-agent or custom EA, and keys typed in the Notifications and AI blocks. Comments and lines
-the app could not read *inside* a block the screen rewrites are not kept; before such a
-save the app copies the file to `config.yaml.bak-<date-time>` beside it (the newest five
-are kept) and says where. If config.yaml changed on disk after the screen loaded it, the
-save is refused and the screen offers Reload. A `custom_eas` or `security_agents` block
-that is not a list is left as typed. Onboarding and `junco scaffold --out` copy an
-existing config.yaml the same way before replacing it.
+agent or custom EA, and keys typed in the Notifications and AI blocks. Comments *inside* a
+block the screen rewrites are not kept; before such a save the app copies the file to
+`config.yaml.bak-<date-time>` beside it (the newest five are kept) and says where. A block
+that holds a line or a value the app could not read is left as typed, and so is a
+`custom_eas` or `security_agents` block that is not a list. If config.yaml changed on disk
+after the screen loaded it, the save is refused and the screen offers Reload. Onboarding
+and `junco scaffold --out` copy an existing config.yaml the same way before replacing it.
+
+**Sections left as typed.** When a section of `config.yaml` holds a line or a value the
+app could not read, a save leaves that section as you typed it, saves your other changes,
+and names the setting or line on the Config screen. For a section this screen edits, the
+save then offers **Replace thresholds with what this screen shows**, which writes that one
+section from the screen and removes what the app could not read in it. For a section other
+screens write, **Keep what the app could read in notify** is there as soon as you open
+Config and removes what the app could not read; the same button, for any section, fixes a
+line that starts with a tab before a section's name. Both ask first, say what will go, and
+copy config.yaml before they write. Both are refused, with the file unchanged, when
+config.yaml changed on disk after the screen loaded it, when the app could no longer open
+the result, or when another section would lose settings: "Nothing was saved. This change
+would also take settings away from exceptions. The file has not changed."
 
 ## Checking your config
 
