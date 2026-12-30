@@ -451,7 +451,7 @@ versions in this repository map to git tags.
 - A scheduled Jamf School or Jamf Protect run whose every call is refused at sign-in now names the sign-in as the cause, as a Jamf Pro run does, instead of "usually a network error". A Protect-only run that fails for want of permission or on a locked keychain names that too, and the sign-in message now reads "credentials", since a School key and a Protect login are not an API client.
 ### Fixed
 - The Devices list now judges MDM profile and certificate expiry again when you refresh it, or when it next reloads on a later day, not only when it reads new data.
-- A data file stamped later than this Mac's clock now counts only to the current time in the mobile findings, the School Overview's device tiles, Present and the Protect alert ages.
+- A data file stamped later than this Mac's clock now counts only to the current time in the mobile findings, the School Overview's device tiles, Present and the Protect alert ages. Until the next collect, a Devices list loaded earlier can then sit up to 26 hours behind a screen loaded now.
 - With unmanaged devices left out, Trends, Overview and Present no longer fill a day's missing mobile figures from the full device list. Such a day shows no mobile figures instead of figures that count the devices you left out.
 - The Overview's AI summary of a fleet with no Macs, on a day every mobile device was left out as unmanaged, now says they were left out instead of reporting 0 mobile devices.
 - The Blueprints screen no longer freezes on a large fleet. At 10,000 Macs it could stop responding for more than 20 seconds on every visit.

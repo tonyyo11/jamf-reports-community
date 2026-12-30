@@ -619,7 +619,8 @@ final class DeviceAgeDateTests: XCTestCase {
         XCTAssertEqual(ages.filter { $0.count > 0 }.map(\.band), [.oneToSevenDays])
     }
 
-    /// The contact-gap finding already counts no later than its reader.
+    /// The contact-gap findings, the Audit screen's and the report's, already count no later
+    /// than their reader.
     func testAContactGapCountsNoLaterThanItsReader() throws {
         try workspace("agegapsahead")
         let now = clock
@@ -629,8 +630,11 @@ final class DeviceAgeDateTests: XCTestCase {
         try put("computers", [silent], at: ahead(now))
 
         let inputs = try html().loadInputs(for: Set(SectionID.allCases))
+        let audit = auditContactGapFindings(
+            DeviceInventoryService.load(profile: "agegapsahead", demoMode: false))
 
         XCTAssertEqual(inputs.contactGapCounts, [.binarySilent: 1])
+        XCTAssertEqual(audit.map(\.affected), [1, 0], "the Audit screen: binary, inventory")
     }
 
     // MARK: - Daily summary
