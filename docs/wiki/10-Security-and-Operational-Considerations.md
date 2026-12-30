@@ -279,6 +279,10 @@ are. Config Doctor warns when it sees a peer reporting a different version.
 so leave "Set date and time automatically" on everywhere. Config Doctor warns when a
 peer's timestamps are more than five minutes ahead.
 
+If Macs in different time zones share a workspace, a report made in another time zone than the one
+that collected the data can show some Jamf Pro ages a day too low or too high (two at most),
+because the data files' names carry no time zone.
+
 **Conflict copies.** When two machines do write the same file at once, providers
 keep both as `summary_2026-08-20 2.json` or `computers_… (1).json`. The app
 ignores any file whose name is not in canonical form, so no report is ever built

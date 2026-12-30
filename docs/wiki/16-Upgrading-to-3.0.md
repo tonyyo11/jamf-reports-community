@@ -1060,6 +1060,10 @@ contact gaps, than one counted to today. When two files supplied Macs, the newer
 used, except for the device compliance report's own check-in day counts, which stay as of that
 report.
 
+Ages are full 24-hour days up to the time the data was collected, so a device can show one day
+less than the difference between the two dates, and can become stale a day later than the dates
+suggest.
+
 ## Known limits
 
 - On Security Posture and Scoring, **macOS current** and **XProtect current** are still judged against
@@ -1167,3 +1171,9 @@ report.
   card on **Config → Scoring** and **Config Doctor** show a warning with the text you typed and
   the level in use. Pick the level you want on the card, or use the button beside the warning to
   accept the level in use. Until then, saving another level leaves the mistyped one as it is.
+- Ages are full 24-hour days up to the time the data was collected, so a device can show one day
+  less than the difference between the two dates, and can become stale a day later than the dates
+  suggest.
+- If Macs in different time zones share a workspace, a report made in another time zone than the
+  one that collected the data can show some Jamf Pro ages a day too low or too high (two at most),
+  because the data files' names carry no time zone.
