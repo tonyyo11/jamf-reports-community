@@ -35,7 +35,7 @@ extension HtmlReport {
                 ? scopeRows(CoreDashboard.complianceKinds) : inputs.deviceCompliance)
         let secData = inputs.security.first { $0["section"] as? String == "summary" }?["data"]
             as? [String: Any]
-        let fromSecurity = secData.flatMap { asInt($0["total_devices"]) }
+        let fromSecurity = secData.flatMap { asCountToAdd($0["total_devices"]) }
         let inventory = loadJSONData(kinds: CoreDashboard.inventorySummaryKinds).flatMap {
             try? JSONDecoder().decode([InventorySummaryRow].self, from: $0.nullAsEmptyList)
         }

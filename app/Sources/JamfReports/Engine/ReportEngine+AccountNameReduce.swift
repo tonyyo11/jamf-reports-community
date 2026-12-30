@@ -31,9 +31,13 @@ extension ReportEngine {
         /// Files planned but not reached (the budget or a stop).
         var left = 0
 
-        /// Retried by the next pass: they keep it incomplete.
+        /// Retried by the next pass: they keep it incomplete. The sum is capped.
         var retries: Int {
-            skipped.unreadable + skipped.writeFailed + skipped.placeholder + skipped.folderFailed
+            [skipped.unreadable, skipped.writeFailed, skipped.placeholder, skipped.folderFailed]
+                .reduce(0) {
+                    let (sum, overflow) = $0.addingReportingOverflow(max(0, $1))
+                    return overflow ? .max : sum
+                }
         }
 
         /// Whether an incomplete record says what is left. It does not when the pass was

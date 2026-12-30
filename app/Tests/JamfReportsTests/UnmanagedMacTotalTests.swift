@@ -105,6 +105,30 @@ final class UnmanagedMacTotalTests: XCTestCase {
         }
     }
 
+    /// A total above the accepted range is not the report's aggregate, as in the workbook.
+    func testASecurityTotalOutOfRangeIsNotTheReportsAggregate() throws {
+        try writeInventory(30)
+        let (report, loaded) = try fixture.inputs()
+        var inputs = loaded
+        inputs.security = try rowsWithATotalOutOfRangeFirst()
+        XCTAssertEqual(report.makeScopeRun(inputs)?.aggregate, 30)
+    }
+
+    func testAReportWithASecurityTotalOutOfRangeLoads() throws {
+        try writeInventory(30)
+        try fixture.write("security", rows: rowsWithATotalOutOfRangeFirst())
+        XCTAssertNotNil(try fixture.inputs().1.p0)
+    }
+
+    private func rowsWithATotalOutOfRangeFirst() throws -> [[String: Any]] {
+        let rows = try fixture.fixtureRows("security")
+        var first = rows[0]
+        var data = try XCTUnwrap(first["data"] as? [String: Any])
+        data["total_devices"] = 4_000_000_000_000_000_000
+        first["data"] = data
+        return [first] + rows
+    }
+
     /// No reader pairs a total with a base by hand again: the raw init stays for tests, and the
     /// engine's own file is the one place that builds a run from its parts. The raw init has one
     /// label, `pairedByHand:`, so a call with a call in its `keys:` argument, a `.init(` or a

@@ -121,6 +121,28 @@ final class AccountNameReduceTests: XCTestCase {
         }
     }
 
+    /// Counts outside the accepted range read as the nearest one in it.
+    func testARecordWithCountsOutOfRangeReads() throws {
+        let state = dataDir.appendingPathComponent("state", isDirectory: true)
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        let json = """
+            {"version":1,"startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:00:00Z",
+             "complete":false,"checked":0,"reduced":0,"left":0,
+             "skipped":{"permanent":0,"unreadable":\(Int.max),"writeFailed":\(Int.max),
+                        "placeholder":1,"folderFailed":1}}
+            """
+        try Data(json.utf8).write(
+            to: state.appendingPathComponent(ReportEngine.accountNamesResultFile))
+        let record = try XCTUnwrap(ReportEngine.accountNameReduceRecord(dataDir: dataDir))
+        XCTAssertEqual(record.retries, .max)
+        XCTAssertTrue(record.saysWhatIsLeft)
+        var negative = record
+        negative.skipped = .init()
+        negative.skipped.unreadable = -5
+        negative.skipped.placeholder = 1
+        XCTAssertEqual(negative.retries, 1)
+    }
+
     /// Newest first: a pass stopped after one file has reduced the newest.
     func testA1TheNewestFileIsReducedFirst() throws {
         let older = try snapshot("computers", "2026-01-01T000000", Self.names)
