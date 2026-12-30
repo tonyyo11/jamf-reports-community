@@ -448,8 +448,9 @@ final class StoppedRunCardTests: XCTestCase {
         let outcome = try await continuation(
             split, onData: ":", computers: "[]", mode: .snapshotOnly)
 
-        try await assertCovered(1, outcome: outcome, state: state)
+        // Read before assertCovered, which starts the capture again.
         XCTAssertEqual(WebhookCapture.posted, [])
+        try await assertCovered(1, outcome: outcome, state: state)
     }
 
     private func stamp(_ source: String, at date: Date) throws {
