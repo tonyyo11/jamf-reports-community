@@ -1363,7 +1363,7 @@ struct AuditView: View {
                 // found, which is the DEFAULT state, not an unreleased feature —
                 // the old copy said "a future release" and talked operators out
                 // of a setting they already have.
-                Text("No snapshot integrity manifests found. Turn on Config › Output › jamf-cli Cache › “Require snapshot manifest” to stamp a checksum beside each snapshot as it is collected; report generation then refuses to run on a snapshot that fails verification.")
+                Text("Some snapshots have no checksum on record. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud. To use it, turn on Config › Output › jamf-cli Cache › “Require snapshot manifest”, then collect. The workbook, HTML, PDF and Jamf School reports then stop when the check fails.")
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }

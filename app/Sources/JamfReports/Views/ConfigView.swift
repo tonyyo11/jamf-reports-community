@@ -1170,7 +1170,7 @@ private struct OutputTab: View {
                         Divider().background(Theme.Hairline.standard).padding(.vertical, 10)
                         outputToggleRow(
                             title: L("Require snapshot manifest"),
-                            detail: L("jamf_cli.require_manifest — hard-fail on tampered (mismatched or corrupt) snapshots; missing/legacy manifests are tolerated"),
+                            detail: L("jamf_cli.require_manifest — records most Jamf Pro snapshots and hard-fails on tampered (mismatched or corrupt) ones; missing/legacy manifests are tolerated"),
                             isOn: $ws.configState.jamfCLIRequireManifest
                         )
                     }

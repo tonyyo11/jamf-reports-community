@@ -118981,46 +118981,6 @@
         }
       }
     },
-    "No snapshot integrity manifests found. Turn on Config › Output › jamf-cli Cache › “Require snapshot manifest” to stamp a checksum beside each snapshot as it is collected; report generation then refuses to run on a snapshot that fails verification." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keine Integritätsmanifeste für Snapshots gefunden. Schalten Sie Konfiguration › Ausgabe › jamf-cli Cache › „Snapshot-Manifest verlangen“ ein, um beim Erfassen neben jedem Snapshot eine Prüfsumme abzulegen; die Berichterstellung verweigert dann einen Snapshot, der die Prüfung nicht besteht."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se encontraron manifiestos de integridad de instantáneas. Active Configuración › Salida › Caché de jamf-cli › “Exigir manifiesto de instantáneas” para guardar una suma de comprobación junto a cada instantánea al recopilarla; la generación de informes se negará entonces a usar una instantánea que no supere la verificación."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Aucun manifeste d’intégrité d’instantané trouvé. Activez Config › Sortie › Cache jamf-cli › « Exiger le manifeste des instantanés » pour enregistrer une somme de contrôle à côté de chaque instantané lors de la collecte ; la génération des rapports refuse alors un instantané qui échoue à la vérification."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nessun manifest di integrità degli snapshot trovato. Attiva Config › Output › Cache di jamf-cli › “Richiedi manifest dello snapshot” per salvare un checksum accanto a ogni snapshot durante la raccolta; la generazione dei report rifiuterà poi uno snapshot che non supera la verifica."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スナップショットの整合性マニフェストが見つかりません。構成 › 出力 › jamf-cliキャッシュ › 「スナップショットのマニフェストを必須にする」をオンにすると、収集時に各スナップショットの横にチェックサムを記録します。その後、検証に失敗したスナップショットではレポートを作成しません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nenhum manifesto de integridade de snapshot encontrado. Ative Config › Saída › Cache do jamf-cli › “Exigir manifesto do snapshot” para gravar uma soma de verificação ao lado de cada snapshot durante a coleta; a geração de relatórios então recusa um snapshot que falhe na verificação."
-          }
-        }
-      }
-    },
     "No snapshots" : {
       "localizations" : {
         "de" : {
@@ -162886,6 +162846,46 @@
         }
       }
     },
+    "Some snapshots have no checksum on record. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud. To use it, turn on Config › Output › jamf-cli Cache › “Require snapshot manifest”, then collect. The workbook, HTML, PDF and Jamf School reports then stop when the check fails." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für einige Snapshots ist keine Prüfsumme gespeichert. Die Prüfung deckt die meisten Snapshots einer Jamf-Pro-Erfassung ab und keine aus Jamf School, Jamf Protect oder Jamf Security Cloud. Um sie zu nutzen, schalten Sie Konfiguration › Ausgabe › jamf-cli Cache › „Snapshot-Manifest verlangen“ ein und führen Sie dann die Erfassung aus. Die Arbeitsmappe und der HTML-, PDF- und Jamf-School-Bericht brechen dann ab, wenn die Prüfung fehlschlägt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunas instantáneas no tienen ninguna suma de comprobación registrada. La comprobación abarca la mayoría de las instantáneas de una recopilación de Jamf Pro, y ninguna de Jamf School, Jamf Protect o Jamf Security Cloud. Para usarla, active Configuración › Salida › Caché de jamf-cli › “Exigir manifiesto de instantáneas” y, a continuación, recopile. El libro y los informes HTML, PDF y de Jamf School se detienen entonces si la comprobación falla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains instantanés n’ont pas de somme de contrôle enregistrée. La vérification couvre la plupart des instantanés d’une collecte Jamf Pro, et aucun de ceux de Jamf School, Jamf Protect ou Jamf Security Cloud. Pour l’utiliser, activez Config › Sortie › Cache jamf-cli › « Exiger le manifeste des instantanés », puis lancez une collecte. Le classeur et les rapports HTML, PDF et Jamf School s’arrêtent alors lorsque la vérification échoue."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per alcuni snapshot non è registrato alcun checksum. Il controllo copre la maggior parte degli snapshot di una raccolta Jamf Pro, e nessuno di quelli di Jamf School, Jamf Protect o Jamf Security Cloud. Per usarlo, attiva Config › Output › Cache di jamf-cli › “Richiedi manifest dello snapshot”, poi esegui una raccolta. La cartella di lavoro e i report HTML, PDF e di Jamf School si interrompono quindi quando il controllo non riesce."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部のスナップショットには、チェックサムが記録されていません。このチェックの対象は、Jamf Pro の収集で保存されるスナップショットの大部分です。Jamf School、Jamf Protect、Jamf Security Cloud のスナップショットは対象外です。利用するには、構成 › 出力 › jamf-cliキャッシュ › 「スナップショットのマニフェストを必須にする」をオンにしてから、収集を実行してください。その後、チェックに失敗すると、ワークブック、HTML、PDF、Jamf School の各レポートは中止されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns snapshots não têm soma de verificação registrada. A verificação abrange a maioria dos snapshots de uma coleta do Jamf Pro, e nenhum do Jamf School, Jamf Protect ou Jamf Security Cloud. Para usá-la, ative Config › Saída › Cache do jamf-cli › “Exigir manifesto do snapshot” e depois faça uma coleta. A pasta de trabalho e os relatórios HTML, PDF e do Jamf School então param quando a verificação falha."
+          }
+        }
+      }
+    },
     "Something that lists names to hide could not be read, so some names may not be hidden." : {
       "localizations" : {
         "de" : {
@@ -202405,42 +202405,42 @@
         }
       }
     },
-    "jamf_cli.require_manifest — hard-fail on tampered (mismatched or corrupt) snapshots; missing/legacy manifests are tolerated" : {
+    "jamf_cli.require_manifest — records most Jamf Pro snapshots and hard-fails on tampered (mismatched or corrupt) ones; missing/legacy manifests are tolerated" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest — bei manipulierten (nicht übereinstimmenden oder beschädigten) Snapshots hart fehlschlagen; fehlende oder ältere Manifeste werden toleriert"
+            "value" : "jamf_cli.require_manifest — hält die meisten Jamf-Pro-Snapshots im Manifest fest und schlägt bei manipulierten (nicht übereinstimmenden oder beschädigten) hart fehl; fehlende oder ältere Manifeste werden toleriert"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest — fallo definitivo con instantáneas manipuladas (con discrepancias o corruptas); se toleran los manifiestos ausentes o heredados"
+            "value" : "jamf_cli.require_manifest — registra la mayoría de las instantáneas de Jamf Pro y falla de forma definitiva ante las manipuladas (con discrepancias o corruptas); se toleran los manifiestos ausentes o heredados"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest — échec strict sur les instantanés altérés (non concordants ou corrompus) ; les manifestes absents ou hérités sont tolérés"
+            "value" : "jamf_cli.require_manifest — enregistre la plupart des instantanés Jamf Pro et échoue strictement sur ceux qui sont altérés (non concordants ou corrompus) ; les manifestes absents ou hérités sont tolérés"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest: errore bloccante per snapshot manomessi (non corrispondenti o danneggiati); i manifest mancanti o legacy sono tollerati"
+            "value" : "jamf_cli.require_manifest: registra la maggior parte degli snapshot Jamf Pro e si blocca con errore su quelli manomessi (non corrispondenti o danneggiati); i manifest mancanti o legacy sono tollerati"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest: 改ざんされた （不一致または破損した） スナップショットは失敗として扱います。マニフェストがない場合や旧形式の場合は許容されます"
+            "value" : "jamf_cli.require_manifest: Jamf Pro のスナップショットの大部分を記録し、改ざんされた（不一致または破損した）ものは失敗として扱います。マニフェストがない場合や旧形式の場合は許容されます"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest — falha total em snapshots adulterados (incompatíveis ou corrompidos); manifestos ausentes ou legados são tolerados"
+            "value" : "jamf_cli.require_manifest — registra a maioria dos snapshots do Jamf Pro e falha totalmente nos adulterados (incompatíveis ou corrompidos); manifestos ausentes ou legados são tolerados"
           }
         }
       }
