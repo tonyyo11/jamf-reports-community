@@ -1152,3 +1152,10 @@ report.
   take days since check-in from the device compliance report, so when that file is the older one a
   silent Mac can read low by the gap (at most a day within one collect) and be missed as stale, as
   today.
+- On **Device Compliance**, **Active Devices**, **Compliance Posture**, **Patch Summary
+  Dashboard** and **Executive Summary**, when `thresholds.stale_basis` lists inventory or contact
+  and the device compliance report is dated an earlier calendar day than the computer inventory,
+  **Ages counted to** names the newer day, but days since check-in are as of the report's date.
+  The **Days Since Check-in** columns on Device Compliance and Compliance Posture can then read
+  low by the gap. If `stale_basis` also lists check-in, a Mac that has stopped checking in while
+  its other listed dates are recent can be missed as stale on all five sheets.
