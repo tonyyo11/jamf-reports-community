@@ -1319,29 +1319,60 @@ final class WorkspaceStore {
     /// is now: a save on another card moves the lines a name can give.
     func heldSections() -> [ConfigHeldBlock] {
         guard !demoMode, _loadedDoc != nil else { return [] }
-        do {
-            return ConfigService.heldSections(in: try ConfigService.load(profile: profile).document)
-        } catch {
-            // The screen's own cards say why the file does not read.
-            return _loadedDoc.map(ConfigService.heldSections) ?? []
+        // The screen's own cards say why a file does not read.
+        guard let file = (try? ConfigService.load(profile: profile).document) ?? _loadedDoc
+        else { return [] }
+        return ConfigService.heldSections(in: file).map { held in
+            var held = notingEdits(held)
+            guard !held.isBlocked,
+                  let text = try? ConfigService.keptText(of: held.block, in: file),
+                  let kept = try? YAMLCodec.decode(text) else { return held }
+            held.editsLost = changedSections(from: file, to: kept).filter(hasEdits)
+            return held
         }
+    }
+
+    private func notingEdits(_ held: ConfigHeldBlock) -> ConfigHeldBlock {
+        var held = held
+        held.edited = hasEdits(in: held.block)
+        return held
+    }
+
+    private func hasEdits(in block: String) -> Bool {
+        let before = _savedState ?? .defaultState
+        var typed = before
+        typed.take([block], from: configState)
+        return typed != before
+    }
+
+    /// The sections on the screen that read differently in `kept`, the file after a Keep.
+    private func changedSections(
+        from file: YAMLCodec.YAMLDocument, to kept: YAMLCodec.YAMLDocument
+    ) -> [String] {
+        let (before, after) = (
+            ConfigService.readableRoot(of: file), ConfigService.readableRoot(of: kept))
+        return ConfigService.screenBlocks.filter { before.value(for: $0) != after.value(for: $0) }
     }
 
     /// Cuts one of `heldSections` down to what the app read (`ConfigService.keepReadable`). The
     /// file is read again, since these sections feed other screens; the edits on the Config
-    /// screen are not written and stay on it.
+    /// screen are not written and stay on it, but for a section the Keep makes the file read
+    /// differently: the next save would write the old values over that.
     func keepReadable(in block: String) async throws -> ConfigSaveReport {
         guard !demoMode else { return ConfigSaveReport() }
         guard _configProfile == profile, let stamp = _loadedStamp else {
             throw ConfigService.ConfigError.changedOnDisk
         }
-        let (started, edits) = (profile, configState)
+        let (started, edits, file) = (profile, configState, _loadedDoc)
         let saved = try ConfigService.keepReadable(
             in: block, profile: started, ifUnchangedSince: stamp)
         noteConfigWritten()
         try await loadConfig()
         guard profile == started, !demoMode else { return ConfigSaveReport() }
         configState = edits
+        if let file {
+            configState.take(changedSections(from: file, to: saved.document), from: saved.state)
+        }
         rebuildCustomEAs()
         overviewReloadCount += 1
         return noteSavedBlocks(saved.report, replacing: block)
@@ -1355,17 +1386,14 @@ final class WorkspaceStore {
         let before = _savedState ?? .defaultState
         var saved = before
         saved.take(
-            block.map { [$0] }
+            // A Keep wrote no value of the screen's.
+            block.map { report.keptReadable == nil ? [$0] : [] }
                 ?? ConfigService.screenBlocks.filter { !report.keptBlocks.contains($0) },
             from: configState)
         _savedState = saved
         var report = report
         report.savedEdits = saved != before
-        for index in report.held.indices {
-            var typed = before
-            typed.take([report.held[index].block], from: configState)
-            report.held[index].edited = typed != before
-        }
+        report.held = report.held.map(notingEdits)
         if block != nil {
             var others = saved
             others.take(

@@ -27,7 +27,11 @@ extension ConfigService {
     static func heldBlocks(
         _ blocks: [String], in document: YAMLCodec.YAMLDocument
     ) -> [ConfigHeldBlock] {
-        unread(blocks, in: document).map { block, unread in
+        let tabbed = tabLines(in: document)
+        let found = Dictionary(uniqueKeysWithValues: unread(blocks, in: document))
+        return blocks.compactMap { block in
+            if let held = heldBlock(block, atTabLineOf: tabbed, in: document) { return held }
+            guard let unread = found[block] else { return nil }
             let known = ConfigSchema.knownKeys(at: [block]) ?? []
             func text(_ lines: ClosedRange<Int>, from: String? = nil) -> String {
                 if lines.count == 1 { return L("line \(lines.lowerBound)") }
@@ -47,7 +51,99 @@ extension ConfigService {
                             ? path.text(in: block)
                             : text((unread.paths[path] ?? 1)...(unread.paths[path] ?? 1))
                     } + unread.runs.map { text($0.lines) }
-                })
+                },
+                inUse: settingsInUse(block, paths.filter(unread.cleared.contains), in: document))
+        }
+    }
+
+    /// A line led by a tab that carries the name of a section the app reads, counted from 1. The
+    /// reader takes such a line for the section itself, wherever it stands, so which lines set the
+    /// section is not what a person sees in the file.
+    private struct TabLine {
+        let name: String
+        let number: Int
+        /// The sections, as typed, it stands in.
+        let around: Set<String>
+    }
+
+    private static func tabLines(in document: YAMLCodec.YAMLDocument) -> [TabLine] {
+        let tabbed = document.parseNotes.filter { $0.kind == .tab(spaces: 0) }.map(\.line)
+        guard !tabbed.isEmpty else { return [] }
+        let names = ConfigSchema.knownKeys(at: []) ?? []
+        let lines = document.originalText.components(separatedBy: .newlines)
+        let sections = YAMLCodec.sections(in: lines)
+        return tabbed.compactMap { line in
+            guard let name = YAMLCodec.blockKey(
+                in: lines[line - 1].trimmingCharacters(in: .whitespaces)), names.contains(name)
+            else { return nil }
+            return TabLine(
+                name: name, number: line,
+                around: Set(sections.filter { $0.lines.contains(line - 1) }.map(\.name)))
+        }
+    }
+
+    /// `block` as held for a line of `tabbed`, whatever else in it was not read: the last of its
+    /// own, which is the one the reader takes, or else one of another section that stands in it.
+    private static func heldBlock(
+        _ block: String, atTabLineOf tabbed: [TabLine], in document: YAMLCodec.YAMLDocument
+    ) -> ConfigHeldBlock? {
+        let own = tabbed.last { $0.name == block }
+        guard let line = own ?? tabbed.last(where: { $0.around.contains(block) }) else {
+            return nil
+        }
+        var held = ConfigHeldBlock(
+            block: block, keys: [L("line \(line.number)")], logKeys: ["line \(line.number)"],
+            tabLine: line.number, isBlocked: own == nil)
+        guard own != nil else { return held }
+        let value = document.root.mapping?.value(for: block)
+        let known = ConfigSchema.knownKeys(at: [block]) ?? []
+        // Without the line, those under it would set the section above. So the line stays when it
+        // sets anything the app reads, and when the section typed below it does.
+        held.losesOnlyTab = value?.mapping?.entries.contains { known.contains($0.key) }
+            ?? (value?.sequence?.isEmpty == false)
+            || YAMLCodec.sections(in: document.originalText.components(separatedBy: .newlines))
+                .contains { $0.isReadable && $0.name == block && $0.lines.lowerBound >= line.number }
+        return held
+    }
+
+    /// Those of `paths`, which go with all they hold, whose list or mapping still has something in
+    /// it that the app reads and no field of the Config screen shows.
+    private static func settingsInUse(
+        _ block: String, _ paths: [UnreadPath], in document: YAMLCodec.YAMLDocument
+    ) -> [String] {
+        let shown = ["platform.compliance_benchmarks", "thresholds.stale_basis"]
+        let known = ConfigSchema.knownKeys(at: [block]) ?? []
+        guard let value = document.root.mapping?.value(for: block) else { return [] }
+        let wrongShape = Set(unreadValues(block, value))
+        let names = paths.compactMap { path -> (key: String, text: String)? in
+            guard path.entry == nil, path.item == nil, let key = path.key, known.contains(key),
+                  !wrongShape.contains(path), !shown.contains(path.text(in: block)),
+                  value.mapping?.value(for: key).map(holdsSomething) == true else { return nil }
+            return (key, path.text(in: block))
+        }
+        guard !names.isEmpty, let read = misread(of: block, value).kept?.mapping else { return [] }
+        return names.filter { read.value(for: $0.key).map(holdsSomething) == true }.map(\.text)
+    }
+
+    private static func holdsSomething(_ value: YAMLCodec.YAMLValue) -> Bool {
+        value.mapping?.entries.isEmpty == false || value.sequence?.isEmpty == false
+    }
+
+    /// `heldBlocks` as the Config screen reports them, with what a copy of the file leaves out.
+    static func reportedBlocks(in document: YAMLCodec.YAMLDocument) -> [ConfigHeldBlock] {
+        noting(heldBlocks(in: document), in: document)
+    }
+
+    private static func noting(
+        _ held: [ConfigHeldBlock], in document: YAMLCodec.YAMLDocument
+    ) -> [ConfigHeldBlock] {
+        guard !held.isEmpty else { return held }
+        let copy = scrubbedForBackup(Data(document.originalText.utf8))
+        let omitted = omittedKeys(in: String(data: copy, encoding: .utf8) ?? "")
+        return held.map { held in
+            var held = held
+            held.backupOmitted = omitted
+            return held
         }
     }
 
@@ -58,7 +154,8 @@ extension ConfigService {
     ) -> ConfigHeldBlock? {
         var held = heldBlocks([block], in: document).first
             ?? ConfigHeldBlock(block: block, keys: [])
-        guard !held.isWhole, let value = document.root.mapping?.value(for: block),
+        guard !held.isWhole, held.tabLine == nil,
+              let value = document.root.mapping?.value(for: block),
               value != .scalar(.null) else { return held.keys.isEmpty ? nil : held }
         for path in misread(of: block, value).paths where !held.keys.contains(path) {
             held.keys.append(path)
@@ -70,19 +167,22 @@ extension ConfigService {
         return held.keys.isEmpty ? nil : held
     }
 
-    /// The `keepBlocks` that are held, for the Config screen to offer a way out of.
+    /// The held blocks the Config screen offers a Keep for: the `keepBlocks`, and any section held
+    /// for its own line led by a tab, which a Replace would leave in the file.
     static func heldSections(in document: YAMLCodec.YAMLDocument) -> [ConfigHeldBlock] {
         let sections = YAMLCodec.sections(
             in: document.originalText.components(separatedBy: .newlines))
-        return keepBlocks.compactMap { block in
+        let tabbed = Set(tabLines(in: document).map(\.name)).subtracting(keepBlocks).sorted()
+        return noting(heldBlocks(tabbed, in: document) + keepBlocks.compactMap { block in
             guard var held = heldForWriting(block, in: document) else { return nil }
-            held.readsNothing = readValue(of: block, in: document) == nil
+            guard held.tabLine == nil else { return held }
+            held.readsNothing = held.inUse.isEmpty && readValue(of: block, in: document) == nil
             if let lines = section(block, of: sections)?.lines {
                 held.hasComment = YAMLCodec.hasComment(
                     document, onLines: [(lines.lowerBound + 1)...max(lines.upperBound, 1)])
             }
             return held
-        }
+        }, in: document)
     }
 
     /// `block` without what `heldForWriting` names; nil when that leaves no setting.

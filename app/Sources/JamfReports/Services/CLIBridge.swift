@@ -3458,7 +3458,8 @@ try await ReportEngine.inventoryCSV(
         let fix: String
         switch error {
         case .heldBlock(let held):
-            fix = "\(held.logText) The Config screen can replace it."
+            fix = held.tabLine == nil
+                ? "\(held.logText) The Config screen can replace it." : held.logText
         case .symlinkDestination:
             fix = "the file is a symbolic link; replace it with the file it points to."
         case .linkedWorkspacesFolder:

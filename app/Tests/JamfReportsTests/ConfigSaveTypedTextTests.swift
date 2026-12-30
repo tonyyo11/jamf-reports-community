@@ -235,7 +235,7 @@ final class ConfigSaveTypedTextTests: XCTestCase {
         let backup = folder.appendingPathComponent("config.yaml.bak-20261220-010203")
         try "notify: { url: \" <removed> \" }\noutput:\n  timestamp_authority: \"\t<removed>\t\"\n"
             .write(to: backup, atomically: true, encoding: .utf8)
-        XCTAssertEqual(ConfigService.omittedKeys(in: backup),
+        XCTAssertEqual(ConfigService.omittedKeys(inCopyAt: backup),
                        ["notify.url", "output.timestamp_authority"])
     }
 

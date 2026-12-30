@@ -103843,6 +103843,190 @@
         }
       }
     },
+    "Line %lld of config.yaml starts with a tab and takes the place of %@. That line is removed, and the lines under it count for the section above it again. Every other line stays as typed. A copy of config.yaml is made first. After this, the app reads %@ from the rest of the file, or uses the defaults." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld in config.yaml beginnt mit einem Tabulatorzeichen und nimmt den Platz von %@ ein. Diese Zeile wird entfernt, und die Zeilen darunter zählen wieder zum Abschnitt darüber. Jede andere Zeile bleibt unverändert. Zuerst wird eine Kopie von config.yaml erstellt. Danach liest die App %@ aus dem Rest der Datei oder verwendet die Standardwerte."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld of config.yaml starts with a tab and takes the place of %2$@. That line is removed, and the lines under it count for the section above it again. Every other line stays as typed. A copy of config.yaml is made first. After this, the app reads %3$@ from the rest of the file, or uses the defaults."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %lld de config.yaml empieza con un tabulador y ocupa el lugar de %@. Esa línea se elimina, y las líneas que tiene debajo vuelven a contar para la sección de encima. Todas las demás líneas se quedan tal como están. Antes se hace una copia de config.yaml. Después, la app lee %@ del resto del archivo o usa los valores predeterminados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %lld de config.yaml commence par une tabulation et prend la place de %@. Cette ligne est supprimée, et les lignes en dessous comptent de nouveau pour la section au-dessus. Toutes les autres lignes restent telles quelles. Une copie de config.yaml est d’abord créée. Ensuite, l’app lit %@ dans le reste du fichier ou utilise les valeurs par défaut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La riga %lld di config.yaml inizia con una tabulazione e prende il posto di %@. Quella riga viene rimossa e le righe sotto di essa contano di nuovo per la sezione soprastante. Tutte le altre righe rimangono come sono. Prima viene creata una copia di config.yaml. In seguito l’app legge %@ dal resto del file oppure usa i valori predefiniti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの%lld行目はタブ文字で始まっており、%@の代わりに読み取られています。その行は削除され、その下の行は再び上のセクションの内容として扱われます。ほかの行はすべて入力されたまま残ります。先にconfig.yamlのコピーを作成します。この操作の後、アプリは%@をファイルの残りの部分から読み取るか、デフォルトを使用します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha %lld do config.yaml começa com uma tabulação e toma o lugar de %@. Essa linha é removida, e as linhas abaixo dela voltam a contar para a seção acima. Todas as outras linhas ficam como foram digitadas. Uma cópia do config.yaml é feita antes. Depois disso, o app lê %@ do restante do arquivo ou usa os padrões."
+          }
+        }
+      }
+    },
+    "Line %lld of config.yaml starts with a tab, so %@ was left as typed. The Config screen can fix that line." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld in config.yaml beginnt mit einem Tabulatorzeichen, daher wurde %@ unverändert gelassen. Der Bildschirm „Konfiguration“ kann diese Zeile korrigieren."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld of config.yaml starts with a tab, so %2$@ was left as typed. The Config screen can fix that line."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %lld de config.yaml empieza con un tabulador, así que %@ se ha dejado tal como estaba. La pantalla Configuración puede corregir esa línea."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %lld de config.yaml commence par une tabulation ; %@ a donc été laissé tel quel. L’écran Config peut corriger cette ligne."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La riga %lld di config.yaml inizia con una tabulazione, quindi %@ è stato lasciato com’era. La schermata Config può correggere quella riga."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの%lld行目はタブ文字で始まっているため、%@は入力されたまま残しました。構成画面でその行を修正できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha %lld do config.yaml começa com uma tabulação, então %@ foi mantido como digitado. A tela Config pode corrigir essa linha."
+          }
+        }
+      }
+    },
+    "Line %lld of config.yaml starts with a tab. Only that tab is removed, so %@ keeps the settings the app uses now. Every other line stays as typed. A copy of config.yaml is made first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld in config.yaml beginnt mit einem Tabulatorzeichen. Nur dieses Tabulatorzeichen wird entfernt, daher behält %@ die Einstellungen, die die App jetzt verwendet. Jede andere Zeile bleibt unverändert. Zuerst wird eine Kopie von config.yaml erstellt."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld of config.yaml starts with a tab. Only that tab is removed, so %2$@ keeps the settings the app uses now. Every other line stays as typed. A copy of config.yaml is made first."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La línea %lld de config.yaml empieza con un tabulador. Solo se elimina ese tabulador, así que %@ conserva los ajustes que la app usa ahora. Todas las demás líneas se quedan tal como están. Antes se hace una copia de config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %lld de config.yaml commence par une tabulation. Seule cette tabulation est supprimée ; %@ conserve donc les réglages que l’app utilise actuellement. Toutes les autres lignes restent telles quelles. Une copie de config.yaml est d’abord créée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La riga %lld di config.yaml inizia con una tabulazione. Viene rimossa solo quella tabulazione, quindi %@ mantiene le impostazioni che l’app usa ora. Tutte le altre righe rimangono come sono. Prima viene creata una copia di config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlの%lld行目はタブ文字で始まっています。削除されるのはそのタブ文字だけなので、%@はアプリが現在使用している設定を保持します。ほかの行はすべて入力されたまま残ります。先にconfig.yamlのコピーを作成します。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha %lld do config.yaml começa com uma tabulação. Só essa tabulação é removida, então %@ mantém os ajustes que o app usa agora. Todas as outras linhas ficam como foram digitadas. Uma cópia do config.yaml é feita antes."
+          }
+        }
+      }
+    },
+    "Line %lld was removed from config.yaml. A copy of the file as it was is at %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zeile %lld wurde aus config.yaml entfernt. Eine Kopie der Datei im ursprünglichen Zustand liegt unter %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Line %1$lld was removed from config.yaml. A copy of the file as it was is at %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha eliminado la línea %lld de config.yaml. Hay una copia del archivo tal como estaba en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ligne %lld a été supprimée de config.yaml. Une copie du fichier d’origine se trouve à l’emplacement %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La riga %lld è stata rimossa da config.yaml. Una copia del file com’era si trova in %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlから%lld行目を削除しました。元のファイルのコピーは%@にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A linha %lld foi removida do config.yaml. Uma cópia do arquivo como estava fica em %@."
+          }
+        }
+      }
+    },
     "Line it up with the other keys of its block." : {
       "localizations" : {
         "de" : {
@@ -126610,6 +126794,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada foi mantido, então o último resultado salvo é conservado"
+          }
+        }
+      }
+    },
+    "Nothing was saved. With this change the app could no longer open config.yaml, because of line %lld. The file has not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts gesichert. Mit dieser Änderung könnte die App config.yaml wegen Zeile %lld nicht mehr öffnen. Die Datei wurde nicht geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó nada. Con este cambio, la app ya no podría abrir config.yaml, debido a la línea %lld. El archivo no ha cambiado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été enregistré. Avec cette modification, l’app ne pourrait plus ouvrir config.yaml, à cause de la ligne %lld. Le fichier n’a pas changé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato salvato nulla. Con questa modifica l’app non potrebbe più aprire config.yaml, a causa della riga %lld. Il file non è cambiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も保存されませんでした。この変更を行うと、%lld行目が原因でアプリがconfig.yamlを開けなくなります。ファイルは変更されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi salvo. Com esta alteração, o app não conseguiria mais abrir o config.yaml, por causa da linha %lld. O arquivo não mudou."
+          }
+        }
+      }
+    },
+    "Nothing was saved. With this change the app could no longer open config.yaml. The file has not changed." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es wurde nichts gesichert. Mit dieser Änderung könnte die App config.yaml nicht mehr öffnen. Die Datei wurde nicht geändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se guardó nada. Con este cambio, la app ya no podría abrir config.yaml. El archivo no ha cambiado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n’a été enregistré. Avec cette modification, l’app ne pourrait plus ouvrir config.yaml. Le fichier n’a pas changé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non è stato salvato nulla. Con questa modifica l’app non potrebbe più aprire config.yaml. Il file non è cambiato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も保存されませんでした。この変更を行うと、アプリがconfig.yamlを開けなくなります。ファイルは変更されていません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi salvo. Com esta alteração, o app não conseguiria mais abrir o config.yaml. O arquivo não mudou."
           }
         }
       }
@@ -175681,6 +175945,46 @@
         }
       }
     },
+    "The settings under %@ that the app uses now go too, and go back to their defaults." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Einstellungen unter %@, die die App jetzt verwendet, werden ebenfalls entfernt und auf ihre Standardwerte zurückgesetzt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Los ajustes de %@ que la app usa ahora también se eliminan y vuelven a sus valores predeterminados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les réglages sous %@ que l’app utilise actuellement sont aussi supprimés et reprennent leurs valeurs par défaut."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anche le impostazioni in %@ che l’app usa ora vengono rimosse e tornano ai valori predefiniti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリが現在使用している%@の下の設定も削除され、デフォルトに戻ります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os ajustes em %@ que o app usa agora também são removidos e voltam aos padrões."
+          }
+        }
+      }
+    },
     "The signature of that copy could not be checked in time, so it was left where it is." : {
       "localizations" : {
         "de" : {
@@ -175917,6 +176221,52 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Os arquivos de resumo existem, mas nenhum pôde ser lido. Colete novamente e abra o modo de apresentação."
+          }
+        }
+      }
+    },
+    "The tab at the start of line %lld was removed from config.yaml. A copy of the file as it was is at %@." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Tabulatorzeichen am Anfang von Zeile %lld wurde aus config.yaml entfernt. Eine Kopie der Datei im ursprünglichen Zustand liegt unter %@."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The tab at the start of line %1$lld was removed from config.yaml. A copy of the file as it was is at %2$@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se ha eliminado de config.yaml el tabulador al principio de la línea %lld. Hay una copia del archivo tal como estaba en %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tabulation au début de la ligne %lld a été supprimée de config.yaml. Une copie du fichier d’origine se trouve à l’emplacement %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La tabulazione all’inizio della riga %lld è stata rimossa da config.yaml. Una copia del file com’era si trova in %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "config.yamlから%lld行目の先頭のタブ文字を削除しました。元のファイルのコピーは%@にあります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A tabulação no início da linha %lld foi removida do config.yaml. Uma cópia do arquivo como estava fica em %@."
           }
         }
       }
@@ -194232,6 +194582,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seu segredo fica local"
+          }
+        }
+      }
+    },
+    "Your unsaved changes to %@ on this screen go too." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ihre nicht gesicherten Änderungen an %@ auf diesem Bildschirm gehen ebenfalls verloren."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sus cambios sin guardar en %@ en esta pantalla también se pierden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vos modifications non enregistrées de %@ sur cet écran sont aussi perdues."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Anche le modifiche a %@ non salvate in questa schermata vanno perse."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この画面での%@への未保存の変更も失われます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suas alterações não salvas em %@ nesta tela também são perdidas."
           }
         }
       }

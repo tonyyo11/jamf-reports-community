@@ -155,7 +155,9 @@ struct ConfigView: View {
                 saveNoticeCard(
                     notice ?? (title: L("Some sections of config.yaml were not read in full"),
                                lines: []),
-                    held: changedOnDisk ? [] : report?.held ?? [], sections: sections)
+                    // A line led by a tab goes with a Keep, among the sections.
+                    held: changedOnDisk ? [] : (report?.held ?? []).filter { $0.tabLine == nil },
+                    sections: sections)
             }
             tabContent
         }
@@ -413,7 +415,28 @@ struct ConfigView: View {
             included, only after someone confirms them in Config Doctor on that Mac. A copy of \
             config.yaml is made first.
             """))
-        return sentences.joined(separator: " ")
+        return (sentences + goingToo(held)).joined(separator: " ")
+    }
+
+    /// What goes with a Replace or a Keep besides the text the app could not read.
+    private static func goingToo(_ held: ConfigHeldBlock) -> [String] {
+        var sentences: [String] = []
+        if !held.inUse.isEmpty {
+            sentences.append(L("""
+                The settings under \(Localization.joinedNarrow(held.inUse)) that the app uses now \
+                go too, and go back to their defaults.
+                """))
+        }
+        if !held.editsLost.isEmpty {
+            sentences.append(L("""
+                Your unsaved changes to \(Localization.joined(held.editsLost)) on this screen go \
+                too.
+                """))
+        }
+        if let omitted = ConfigSaveReport.omissionNote(for: held.backupOmitted) {
+            sentences.append(omitted)
+        }
+        return sentences
     }
 
     static func keepTitle(_ held: ConfigHeldBlock) -> String {
@@ -422,6 +445,22 @@ struct ConfigView: View {
 
     /// What a Keep does to the section, for its confirmation.
     static func keepText(_ held: ConfigHeldBlock) -> String {
+        if let line = held.tabLine {
+            let text = held.losesOnlyTab
+                ? L("""
+                    Line \(line) of config.yaml starts with a tab. Only that tab is removed, so \
+                    \(held.block) keeps the settings the app uses now. Every other line stays as \
+                    typed. A copy of config.yaml is made first.
+                    """)
+                : L("""
+                    Line \(line) of config.yaml starts with a tab and takes the place of \
+                    \(held.block). That line is removed, and the lines under it count for the \
+                    section above it again. Every other line stays as typed. A copy of \
+                    config.yaml is made first. After this, the app reads \(held.block) from the \
+                    rest of the file, or uses the defaults.
+                    """)
+            return ([text] + goingToo(held)).joined(separator: " ")
+        }
         var sentences = [held.keysText]
         if held.readsNothing {
             sentences.append(L("""
@@ -441,7 +480,7 @@ struct ConfigView: View {
                 you connect it again.
                 """))
         }
-        return sentences.joined(separator: " ")
+        return (sentences + goingToo(held)).joined(separator: " ")
     }
 
     private func entriesShown(in block: String) -> Int? {
@@ -479,13 +518,19 @@ struct ConfigView: View {
                     PNPButton(title: Self.replaceTitle(block), size: .sm) { replacing = block }
                 }
                 ForEach(sections) { block in
-                    Text(block.keysText)
-                        .font(.footnote)
-                        .foregroundStyle(Theme.Text.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
-                    PNPButton(title: Self.keepTitle(block), size: .sm) {
-                        heldSections = workspace.heldSections()
-                        keeping = heldSections.first { $0.id == block.id }
+                    let text = block.tabNote ?? block.keysText
+                    // After a save the notice says it of a section this screen writes.
+                    if !notice.lines.contains(where: { $0.hasPrefix(text) }) {
+                        Text(text)
+                            .font(.footnote)
+                            .foregroundStyle(Theme.Text.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    if !block.isBlocked {
+                        PNPButton(title: Self.keepTitle(block), size: .sm) {
+                            heldSections = workspace.heldSections()
+                            keeping = heldSections.first { $0.id == block.id }
+                        }
                     }
                 }
             }
@@ -1440,18 +1485,35 @@ private struct OutputTab: View {
                 edited: true)
         ], savedEdits: true)))
 }
-#Preview("Config: sections of other screens held") {
-    pagePreview(ConfigView(pinnedSections: [
+/// Sections of other screens held, and a line led by a tab in one of them.
+@MainActor func configHeldPreview() -> ConfigView {
+    ConfigView(pinnedSections: [
+        ConfigHeldBlock(block: "output", keys: ["line 52"], tabLine: 52),
+        ConfigHeldBlock(block: "backup", keys: ["backup"], readsNothing: true),
         ConfigHeldBlock(block: "notify", keys: ["notify.heartbeat", "line 41"]),
-        ConfigHeldBlock(block: "backup", keys: ["backup"], readsNothing: true)
-    ]))
+        ConfigHeldBlock(block: "profiles", keys: ["line 52"], tabLine: 52, isBlocked: true)
+    ])
 }
+#Preview("Config: sections of other screens held") { pagePreview(configHeldPreview()) }
 #Preview("Config: Keep confirmation text") {
+    configKeepTextPreview().preferredColorScheme(.dark)
+}
+/// Each confirmation of a Keep at the width of its dialog, and the refusal of a write.
+@MainActor func configKeepTextPreview() -> some View {
     VStack(alignment: .leading, spacing: 24) {
         ForEach([
             ConfigHeldBlock(
                 block: "profiles", keys: ["profiles.protect", "lines 12 to 14"], hasComment: true),
-            ConfigHeldBlock(block: "backup", keys: ["backup"], readsNothing: true)
+            ConfigHeldBlock(block: "backup", keys: ["backup"], readsNothing: true),
+            ConfigHeldBlock(
+                block: "security_policy", keys: ["security_policy.controls"],
+                inUse: ["security_policy.controls"]),
+            ConfigHeldBlock(
+                block: "output", keys: ["line 52"], tabLine: 52, losesOnlyTab: true,
+                backupOmitted: ["notify.url", "output.timestamp_authority"]),
+            ConfigHeldBlock(
+                block: "platform", keys: ["line 52"], tabLine: 52,
+                editsLost: ["thresholds", "platform"], backupOmitted: ["notify.url"])
         ]) { held in
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: ConfigView.keepTitle(held)).font(.headline)
@@ -1459,20 +1521,26 @@ private struct OutputTab: View {
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
+        Text(verbatim: ConfigService.ConfigError.wouldNotOpen(line: 52).localizedDescription)
+            .font(.callout)
+            .fixedSize(horizontal: false, vertical: true)
     }
-    .frame(width: 420).padding(24).preferredColorScheme(.dark)
+    .frame(width: 420).padding(24)
 }
 /// The confirmation's text at the width of its dialog, which a preview cannot open.
 #Preview("Config: Replace confirmation text") {
     VStack(alignment: .leading, spacing: 24) {
         ForEach([
             ConfigHeldBlock(block: "jamf_cli", keys: ["jamf_cli"]),
-            ConfigHeldBlock(block: "custom_eas", keys: ["custom_eas[1].type", "custom_eas[7]"])
+            ConfigHeldBlock(block: "custom_eas", keys: ["custom_eas[1].type", "custom_eas[7]"]),
+            ConfigHeldBlock(
+                block: "compliance", keys: ["compliance.baselines"],
+                inUse: ["compliance.baselines"], backupOmitted: ["notify.url"])
         ]) { held in
             VStack(alignment: .leading, spacing: 8) {
                 Text(verbatim: ConfigView.replaceTitle(held)).font(.headline)
                 Text(verbatim: ConfigView.replaceText(
-                    held, entriesShown: held.isWhole ? nil : 7)).font(.callout)
+                    held, entriesShown: held.block == "custom_eas" ? 7 : nil)).font(.callout)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

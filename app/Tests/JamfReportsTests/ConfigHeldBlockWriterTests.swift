@@ -74,7 +74,7 @@ extension ConfigHeldBlockTests {
         ("jamf_cli:\n  use_cached_data: maybe\n", "profile", ["jamf_cli.use_cached_data"]),
         ("jamf_cli:\n\tcollect_skip: [a]\n", "profile", ["jamf_cli.collect_skip"]),
         ("security_policy:\n  controls:\n    sip: warn\n  words\n", "edr_agent", ["line 4"]),
-        ("profiles:\n  jamf_pro: main\n\tprotect: pr\n", "pro", ["profiles.protect"]),
+        ("profiles:\n  jamf_pro: main\n\tprotect: pr\n", "pro", ["line 3"]),
         ("profiles:\n  platform other\n  pro: main\n", "pro", ["profiles.platform"]),
     ]
 
@@ -94,7 +94,8 @@ extension ConfigHeldBlockTests {
                     let note = $0.localizedDescription
                     XCTAssertTrue(note.contains("\(block) was left as typed"), note)
                     XCTAssertEqual(
-                        note.contains("Config screen"), ConfigService.screenBlocks.contains(block))
+                        note.contains("Config screen"),
+                        ConfigService.screenBlocks.contains(block) || held.tabLine != nil)
                 }
                 XCTAssertEqual(try read(url), text)
                 XCTAssertEqual(try copies(url), [])
