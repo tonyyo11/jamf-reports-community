@@ -835,6 +835,90 @@ final class FleetDeviceStoreTests: XCTestCase {
         }
     }
 
+    /// The Overview row and the card's "also stale" split for one Mac that both Mac files last
+    /// saw at `seen`, its MDM profile expiring within the warning days.
+    private func overviewAndCard(
+        _ profile: String, computers: Date, compliance: Date, seen: Date
+    ) async throws -> (lastSeen: String, stale: Bool, alsoStale: String, checkingIn: String) {
+        let write = try makeWorkspace(profile, computers: nil)
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.dateFormat = "yyyyMMdd'T'HHmmss"
+        let iso = ISO8601DateFormatter()
+        let soon = iso.string(from: Date().addingTimeInterval(10 * 86_400))
+        try write("""
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastCheckIn":"\(iso.string(from: seen))","reportDate":"\(iso.string(from: seen))",\
+            "mdmProfileExpiration":"\(soon)"}}]
+            """, "computers", stamp.string(from: computers))
+        try write("""
+            [{"id":"1","name":"Lab","serial":"C1","managed":true,\
+            "last_contact":"\(iso.string(from: seen))"}]
+            """, "device-compliance", stamp.string(from: compliance))
+        let live = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.recentActivity])
+        let row = try XCTUnwrap(live.recentDevices.first)
+        let card = try XCTUnwrap(ManagementCard.load(
+            profile: profile,
+            inventory: DeviceInventoryService.load(profile: profile, demoMode: false),
+            warningDays: 30, diskLevels: .defaults))
+        let rows = card.gaps + card.warnings + card.counts
+        func value(_ finding: ManagementHealth.Finding) throws -> String {
+            try XCTUnwrap(rows.first { $0.id == "finding.\(finding.rawValue)" }).value
+        }
+        return (row.lastSeen, row.isStale, try value(.profileExpiringStale),
+                try value(.profileExpiringCheckingIn))
+    }
+
+    /// A collect that refreshed the compliance report and not the computer inventory: check-ins
+    /// are counted to the newer file's day.
+    func testANewerComplianceFileDatesTheOverviewAndTheCard() async throws {
+        let compliance = Date().addingTimeInterval(-3_600)
+        let shown = try await overviewAndCard(
+            "fleetnewercompliance",
+            computers: compliance.addingTimeInterval(-6 * 86_400), compliance: compliance,
+            seen: compliance.addingTimeInterval(-31.25 * 86_400))
+        XCTAssertEqual(shown.lastSeen, L("\(31) days"), "Overview days")
+        XCTAssertTrue(shown.stale, "Overview stale mark")
+        XCTAssertEqual(shown.alsoStale, L("\(1) of \(1) Macs"), "card: also stale")
+        XCTAssertEqual(shown.checkingIn, L("\(0) of \(1) Macs"), "card: still checking in")
+    }
+
+    /// A stamp from a Mac in a zone ahead reads later than now: the count stops at now.
+    func testAStampAheadOfNowCountsNoFurtherThanNow() async throws {
+        let now = Date()
+        let shown = try await overviewAndCard(
+            "fleetstampahead",
+            computers: now.addingTimeInterval(-6 * 86_400),
+            compliance: now.addingTimeInterval(20 * 3_600),
+            seen: now.addingTimeInterval(-30.5 * 86_400))
+        XCTAssertEqual(shown.lastSeen, L("\(30) days"))
+        XCTAssertFalse(shown.stale)
+        XCTAssertEqual(shown.alsoStale, L("\(0) of \(1) Macs"))
+    }
+
+    /// A `computers` stamp too far ahead to date the file leaves the card at today, not at an
+    /// older compliance date.
+    func testAnUndatedInventoryKeepsTheCardAtNow() async throws {
+        let now = Date()
+        let shown = try await overviewAndCard(
+            "fleetundated",
+            computers: now.addingTimeInterval(2 * 86_400),
+            compliance: now.addingTimeInterval(-6 * 86_400),
+            seen: now.addingTimeInterval(-31.25 * 86_400))
+        XCTAssertEqual(shown.alsoStale, L("\(1) of \(1) Macs"))
+    }
+
+    /// Both files from one collect, read days later: counted to the collect, as before.
+    func testOneCollectReadLaterStillCountsToTheCollect() async throws {
+        let collect = Date().addingTimeInterval(-5 * 86_400)
+        let shown = try await overviewAndCard(
+            "fleetonecollect", computers: collect, compliance: collect,
+            seen: collect.addingTimeInterval(-31.25 * 86_400))
+        XCTAssertEqual(shown.lastSeen, L("\(31) days"))
+        XCTAssertEqual(shown.alsoStale, L("\(1) of \(1) Macs"))
+    }
+
     /// Under a basis that reads inventory dates, "Checked in" is judged at the collect date, so
     /// it counts the Macs the Devices list calls current.
     func testTheCheckedInFactorCountsTheMacsDevicesCallsCurrent() async throws {

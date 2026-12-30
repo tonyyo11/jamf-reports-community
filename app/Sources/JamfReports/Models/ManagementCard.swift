@@ -214,10 +214,15 @@ struct ManagementCard: Sendable, Equatable {
     ) -> ManagementCard? {
         let health = inventory.devices.contains { $0.management != nil }
             ? ManagementHealth(
-                // As the Devices list judges them: the loader counted check-in days at today.
+                // Counted from their dates: the loader counted check-in days at today.
                 records: inventory.devices.map(FleetDeviceStore.judged),
                 rule: StaleRule(days: inventory.staleDays, basis: inventory.staleBasis),
-                warningDays: warningDays, now: now, checkInsAsOf: inventory.computersDate,
+                warningDays: warningDays, now: now,
+                // The newer of the two Mac files' days, never past now. An undated `computers`
+                // file leaves now, not an older compliance day.
+                checkInsAsOf: inventory.computersDate.map {
+                    min(now, max($0, inventory.fileDates["device-compliance"] ?? $0))
+                },
                 serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
                 sections: MacSectionFacts.load(dataDir: dataDir, now: now),
                 diskLevels: diskLevels)
