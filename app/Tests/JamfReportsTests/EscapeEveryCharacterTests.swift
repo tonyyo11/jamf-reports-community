@@ -134,6 +134,37 @@ final class EscapeEveryCharacterTests: XCTestCase {
         }
     }
 
+    private static let addressKeys = [("notify", "url"), ("output", "timestamp_authority")]
+
+    func testBackupCopyOfEachAddress() {
+        let url = "https://hooks.example.com/token-1"
+        for (section, key) in Self.addressKeys {
+            for next in Self.followers {
+                let copy = ConfigService.scrubbedForBackup(
+                    Data("\(section):\n  \(key): \"\(url)\"\n# old: \(url)\(next)\n".utf8))
+                XCTAssertNil(
+                    copy.range(of: Data("token".utf8)), "\(section) \(next.debugDescription)")
+            }
+        }
+    }
+
+    /// The comment's address is taken out too, and the text beside it stays as typed.
+    func testBackupCopyComment() {
+        let url = "https://hooks.example.com/caf\u{E9}/token-1"
+        let forms = [url, url.decomposedStringWithCanonicalMapping]
+        for (section, key) in Self.addressKeys {
+            for (typed, noted) in [(forms[0], forms[1]), (forms[1], forms[0])] {
+                let file = "\(section):\n  \(key): \"\(typed)\"\n"
+                    + "# caf\u{E9} \(noted) cafe\u{301}\n"
+                let copy = String(
+                    decoding: ConfigService.scrubbedForBackup(Data(file.utf8)), as: UTF8.self)
+                assertScalars(
+                    copy.components(separatedBy: "\n").dropLast().last ?? "",
+                    "# caf\u{E9} <removed> cafe\u{301}")
+            }
+        }
+    }
+
     /// Every line of a check row after the first is indented.
     func testCheckRowLines() {
         for next in Self.followers {
@@ -161,6 +192,26 @@ final class EscapeEveryCharacterTests: XCTestCase {
             assertScalars(
                 OnboardingFlow.redactedPlatformOutput(
                     answer, clientID: "client-12345", clientSecret: Data()), shown)
+        }
+    }
+
+    @MainActor
+    func testSetupAnswerIDs() {
+        let id = "client-caf\u{E9}-1"
+        let forms = [id, id.decomposedStringWithCanonicalMapping]
+        for (typed, answered) in [(forms[0], forms[1]), (forms[1], forms[0])] {
+            let answer = "caf\u{E9} \(answered) cafe\u{301}"
+            let shown = "caf\u{E9} [redacted] cafe\u{301}"
+            let flow = OnboardingFlow()
+            flow.clientID = typed
+            flow.protectClientID = typed
+            flow.schoolNetworkID = typed
+            assertScalars(flow.redactedCredentialOutput(answer), shown)
+            assertScalars(flow.protectRedactedOutput(answer), shown)
+            assertScalars(flow.schoolRedactedOutput(answer), shown)
+            assertScalars(
+                OnboardingFlow.redactedPlatformOutput(
+                    answer, clientID: typed, clientSecret: Data()), shown)
         }
     }
 }
