@@ -1308,6 +1308,7 @@ versions in this repository map to git tags.
 - A save ends each section of `config.yaml` where the next one starts, also when the next one's name has no colon, so saving one section leaves the text of the one below it alone.
 - Under a `profiles` block, a refused Jamf School login now says that Jamf School uses its own workspace and to add one with Settings › Add connection. The other logins point to the Environment card in Data Sources.
 - After a Keep on the Config screen, a Save is refused if another Mac changed `config.yaml` while the Keep was finishing, and that change stays in the file. The confirmations to keep a section, restore the default config, turn off a data source and disconnect Jamf Protect now close when the workspace changes.
+- The sheet that updates credentials names the login it saves to for as long as it is open. The sheet that adopts extension attributes starts again when the workspace changes, with the attributes of the workspace shown.
 
 ## [2.12.0] - 2026-11-23
 
