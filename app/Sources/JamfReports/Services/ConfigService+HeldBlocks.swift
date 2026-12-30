@@ -214,8 +214,13 @@ extension ConfigService {
     private static func misread(
         of block: String, _ value: YAMLCodec.YAMLValue
     ) -> (paths: [String], kept: YAMLCodec.YAMLValue?) {
-        var paths: [String] = []
-        var kept = value
+        // These come at once, numbered as typed, so the last goes first.
+        var paths = block == "security_policy"
+            ? SecurityPolicyConfigLoader.unreadPaths(in: value) : []
+        var kept = paths.reversed().reduce(value) { value, path in
+            let keys = path.components(separatedBy: ".").dropFirst()
+            return removing(keys, from: value) ?? value
+        }
         while let path = misreadValues(of: block, kept).first {
             // An entry of a list goes with its list, and an absent key with what lacks it.
             var keys = path.components(separatedBy: ".").dropFirst()
@@ -230,12 +235,28 @@ extension ConfigService {
         return (paths, kept)
     }
 
-    /// `value` without the setting at `keys`; nil when it holds none there.
+    /// `value` without the setting at `keys`, the last of which can name a list's entry
+    /// (`score_factors[2]`); nil when it holds none there.
     private static func removing(
         _ keys: ArraySlice<String>, from value: YAMLCodec.YAMLValue
     ) -> YAMLCodec.YAMLValue? {
-        guard let key = keys.first, var mapping = value.mapping,
-              let inner = mapping.value(for: key) else { return nil }
+        guard let key = keys.first, var mapping = value.mapping else { return nil }
+        if key.hasSuffix("]") {
+            let parts = key.dropLast().components(separatedBy: "[")
+            guard parts.count == 2, let index = Int(parts[1]),
+                  var items = mapping.value(for: parts[0])?.sequence,
+                  items.indices.contains(index) else { return nil }
+            if keys.count == 1 {
+                items.remove(at: index)
+            } else {
+                guard let smaller = removing(keys.dropFirst(), from: items[index])
+                else { return nil }
+                items[index] = smaller
+            }
+            mapping.set(parts[0], value: .sequence(items))
+            return .mapping(mapping)
+        }
+        guard let inner = mapping.value(for: key) else { return nil }
         if keys.count == 1 {
             mapping.entries.removeAll { $0.key == key }
         } else {
@@ -245,8 +266,7 @@ extension ConfigService {
         return .mapping(mapping)
     }
 
-    /// A `security_policy` word no level reads is not one of them: the Scoring tab shows it beside
-    /// its control, a save of another level keeps it, and picking a level replaces it.
+    /// The first keys of `block` the app refuses or reads as something else.
     private static func misreadValues(
         of block: String, _ value: YAMLCodec.YAMLValue
     ) -> [String] {

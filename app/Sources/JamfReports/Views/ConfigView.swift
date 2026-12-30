@@ -483,7 +483,10 @@ struct ConfigView: View {
                         .font(.footnote)
                         .foregroundStyle(Theme.Text.secondary)
                         .fixedSize(horizontal: false, vertical: true)
-                    PNPButton(title: Self.keepTitle(block), size: .sm) { keeping = block }
+                    PNPButton(title: Self.keepTitle(block), size: .sm) {
+                        heldSections = workspace.heldSections()
+                        keeping = heldSections.first { $0.id == block.id }
+                    }
                 }
             }
         }

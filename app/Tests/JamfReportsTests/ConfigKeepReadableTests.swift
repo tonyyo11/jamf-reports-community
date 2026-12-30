@@ -190,6 +190,15 @@ final class ConfigKeepReadableTests: XCTestCase {
         XCTAssertTrue(other.hasUnsavedChanges)
     }
 
+    /// A save on another card moves lines; the confirmation numbers them as the file has them.
+    func testTheNamesFollowASaveOfAnotherSection() async throws {
+        let (store, _) = try await makeStore(
+            "security_policy:\n  controls:\n    sip: fail\nschool_cli:\n  words\n")
+        XCTAssertEqual(store.heldSections().map(\.keys), [["line 5"]])
+        try store.saveSecurityLevel(.warning, for: .gatekeeper)
+        XCTAssertEqual(store.heldSections().map(\.keys), [["line 6"]])
+    }
+
     func testKeepIsRefusedOnAFileChangedSinceItWasRead() async throws {
         let (store, config) = try await makeStore("notify:\n  heartbeat: maybe\n")
         let now = "notify:\n  heartbeat: true\n"

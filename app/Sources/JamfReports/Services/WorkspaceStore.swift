@@ -1315,9 +1315,16 @@ final class WorkspaceStore {
         return report
     }
 
-    /// The sections other screens write that hold something the app could not read.
+    /// The sections other screens write that hold something the app could not read, as the file
+    /// is now: a save on another card moves the lines a name can give.
     func heldSections() -> [ConfigHeldBlock] {
-        demoMode ? [] : _loadedDoc.map(ConfigService.heldSections) ?? []
+        guard !demoMode, _loadedDoc != nil else { return [] }
+        do {
+            return ConfigService.heldSections(in: try ConfigService.load(profile: profile).document)
+        } catch {
+            // The screen's own cards say why the file does not read.
+            return _loadedDoc.map(ConfigService.heldSections) ?? []
+        }
     }
 
     /// Cuts one of `heldSections` down to what the app read (`ConfigService.keepReadable`). The
