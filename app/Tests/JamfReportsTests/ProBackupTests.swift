@@ -1296,6 +1296,7 @@ final class ProBackupTests: XCTestCase {
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(
                 at: dir.appendingPathComponent("protect"), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: dir.appendingPathComponent("protect/plans.yaml"))
             try JSONSerialization.data(withJSONObject: manifest)
                 .write(to: dir.appendingPathComponent("manifest.json"))
         }

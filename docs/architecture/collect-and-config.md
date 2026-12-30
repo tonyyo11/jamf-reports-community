@@ -1103,8 +1103,11 @@ is ok with as many objects on disk as its manifest recorded (at least one), so p
 cannot push either out. A backup newer than the newest complete one (any, while there is none)
 that cannot be judged (no mark, files missing, a folder that cannot be listed) is kept too: it
 may be the newest that restores. Such backups come from an earlier version or from damage, since
-every backup this version writes is marked and counted, so they do not pile up run after run, and
-a new backup is still refused, with a failure card, when the volume is nearly full
+every backup this version writes is marked and counted, so they do not pile up run after run.
+The folders are read again as they are removed, since one still syncing reads short and then
+whole: a backup newer than the newest complete one that now reads complete is kept, and so is a
+Protect part marked ok and newer than the newest whole one.
+A new backup is still refused, with a failure card, when the volume is nearly full
 (`BackupSpace.shortfall`). Neither Jamf Pro rule applies once the newest ten (the run's `keep`)
 all record no Jamf Pro, so one mistaken run does not end them. The pruner returns the sentence
 a partial backup's log and card add, scheduled or `jamf-reports backup` (`failureDetail`) ("Newest complete ... backup on this Mac: ...").

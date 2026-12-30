@@ -442,6 +442,7 @@ final class ProtectBackupTests: XCTestCase {
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(
                 at: dir.appendingPathComponent("protect"), withIntermediateDirectories: true)
+            try write("x", to: dir.appendingPathComponent("protect/plans.yaml"))
             try JSONSerialization.data(withJSONObject: ["label": "scheduled-x", "file_count": 3, "products": [
                 "pro": pro.manifestValue, "protect": ok.manifestValue]])
                 .write(to: dir.appendingPathComponent("manifest.json"))
@@ -1158,7 +1159,9 @@ final class ProtectBackupTests: XCTestCase {
                 "pro": ["state": pro, "exit_code": pro == "ok" ? 0 : 1],
                 "protect": ok.manifestValue]]
             let dir = backups.appendingPathComponent(name, isDirectory: true)
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: dir.appendingPathComponent("protect"), withIntermediateDirectories: true)
+            try write("x", to: dir.appendingPathComponent("protect/plans.yaml"))
             try JSONSerialization.data(withJSONObject: manifest)
                 .write(to: dir.appendingPathComponent("manifest.json"))
         }
@@ -1190,7 +1193,9 @@ final class ProtectBackupTests: XCTestCase {
                 try FileManager.default.createDirectory(
                     at: dir.appendingPathComponent(folder), withIntermediateDirectories: true)
             }
-            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: dir.appendingPathComponent("protect"), withIntermediateDirectories: true)
+            try write("x", to: dir.appendingPathComponent("protect/plans.yaml"))
             try JSONSerialization.data(withJSONObject: manifest)
                 .write(to: dir.appendingPathComponent("manifest.json"))
             try write("host", to: dir.appendingPathComponent(".jrc-host"))

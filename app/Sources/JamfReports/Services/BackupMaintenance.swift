@@ -341,8 +341,12 @@ enum BackupMaintenance {
             ? newestFirst.first { jamfProContent(of: $0) == .complete } : nil
         let newestProtect = newestFirst.first(where: holdsWholeProtectPart)
         // One that cannot be judged and is newer than the newest complete backup (any, while
-        // there is none) may be the newest that restores.
+        // there is none) may be the newest that restores. So may one that read short above and
+        // whole now, as a folder still syncing does; a Protect part marked ok counts for the same.
         let undecided = Set(hasJamfPro ? newestFirst.prefix { $0 != newestComplete } : [])
+        let undecidedProtect = Set(newestFirst.prefix { $0 != newestProtect }.filter {
+            BackupProductResult.protect(inBackup: $0)?.state == .ok
+        })
         var unjudged = 0
         let doomed = (expired + outranked).filter { url in
             if url == newestComplete || url == newestProtect {
@@ -353,17 +357,17 @@ enum BackupMaintenance {
                         + "backup"))
                 return false
             }
-            guard undecided.contains(url), jamfProContent(of: url) == .unknown else {
-                return true
-            }
+            let unsettled = undecided.contains(url)
+                && [.unknown, .complete].contains(jamfProContent(of: url))
+            guard unsettled || undecidedProtect.contains(url) else { return true }
             unjudged += 1
             return false
         }
         if unjudged > 0 {
             onLine?(.init(
                 timestamp: Date(), level: .warn,
-                text: "[warn] keeping \(unjudged) older backup(s) that cannot be judged and "
-                    + "that no complete Jamf Pro backup is newer than"))
+                text: "[warn] keeping \(unjudged) older backup(s) that may be the newest "
+                    + "complete one"))
         }
         let note = completeBackupNote(
             newestComplete, kept: newestFirst.filter { !doomed.contains($0) },

@@ -63,6 +63,56 @@ final class BackupCompleteRetentionTests: XCTestCase {
             .filter { $0.hasPrefix("2026") }.sorted()
     }
 
+    /// `remaining`, with `hidden` unreadable until the clean-up says `said`: a share or synced
+    /// folder that reads short once and whole a moment later.
+    private func remaining(keep: Int, hiding hidden: String, until said: String) throws
+        -> [String] {
+        let path = backupsRoot.appendingPathComponent(hidden).path
+        let restore: @Sendable () -> Void = {
+            try? FileManager.default.setAttributes(
+                [.posixPermissions: 0o700], ofItemAtPath: path)
+        }
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: path)
+        addTeardownBlock { restore() }
+        BackupMaintenance.pruneScheduledBackups(profile: profile, keep: keep) { line in
+            if line.text.contains(said) { restore() }
+        }
+        return try FileManager.default.contentsOfDirectory(atPath: backupsRoot.path)
+            .filter { $0.hasPrefix("2026") }.sorted()
+    }
+
+    func testACompleteBackupThatReadShortOnceIsKept() throws {
+        let partial = ["computers/1.xml", "_failures.yaml"]
+        try backup(1, pro: "ok")
+        try backup(2, pro: "partial", protect: "ok", files: partial + ["protect/a.yaml"])
+        try backup(3, pro: "partial", files: partial)
+
+        let left = try remaining(
+            keep: 1, hiding: name(1) + "/computers", until: "newest complete Jamf Protect backup")
+
+        XCTAssertEqual(left, [name(1), name(2), name(3)])
+    }
+
+    func testTheOnlyWholeProtectPartThatReadShortOnceIsKept() throws {
+        let partial = ["computers/1.xml", "_failures.yaml"]
+        try backup(1, pro: "partial", protect: "ok", files: partial + ["protect/a.yaml"])
+        try backup(2, pro: "ok")
+        try backup(3, pro: "partial", files: partial)
+
+        let left = try remaining(
+            keep: 1, hiding: name(1) + "/protect", until: "newest complete Jamf Pro backup")
+
+        XCTAssertEqual(left, [name(1), name(2), name(3)])
+    }
+
+    func testPartialsAloneAreNotHeld() throws {
+        for day in 1...5 {
+            try backup(day, pro: "partial", files: ["computers/1.xml", "_failures.yaml"])
+        }
+
+        XCTAssertEqual(try remaining(keep: 2), [name(4), name(5)])
+    }
+
     func testNewerPartialsNeverPushOutTheLastCompleteBackup() throws {
         try backup(1, pro: "ok")
         for day in 2...5 {
