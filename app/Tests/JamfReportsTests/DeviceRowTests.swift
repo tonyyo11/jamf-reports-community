@@ -97,6 +97,20 @@ final class DeviceRowTests: XCTestCase {
     /// A full table (name and four data columns) fills the page's table width exactly in every
     /// language, at the spacing `columnsWidth` counts: name takes what the others leave, so the
     /// rows neither stop short of the page edge nor scroll sideways.
+    /// The list filters by Security Cloud risk too, so the app's own score says it is its own.
+    /// The list offers Jamf Security Cloud's risk beside this one, so the score says whose it
+    /// is: on the device page and on hover, where there is room.
+    func testTheRiskScoreSaysWhoseItIs() {
+        var mac = FleetDevice(key: "m", source: .jamfProComputer, platform: .macOS, name: "Mac",
+                              sourceID: "1", collected: Date())
+        mac.riskLevel = .high
+
+        for text in [DeviceColumns.sourcedRiskTitle, DeviceCell.riskHelp(mac)] {
+            XCTAssertTrue(text.contains(ProductName.display), "no source named: \(text)")
+        }
+        XCTAssertEqual(DeviceColumns.title(.risk), "Risk", "the column and the CSV keep it short")
+    }
+
     func testAFullSetOfScreenColumnsFitsTheMinimumPageInEveryLanguage() {
         let keys = ["Clean", "Low", "Medium", "High", "Critical"]
         let catalog = LocalizationCatalogTests.catalog

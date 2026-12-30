@@ -30,7 +30,7 @@ extension DevicePageView {
                         fact(L("Last inventory"), inventory)
                     }
                     if device.riskLevel != nil {
-                        fact(L("Risk"), DeviceColumns.text(.risk, of: device))
+                        fact(DeviceColumns.sourcedRiskTitle, DeviceColumns.text(.risk, of: device))
                     }
                 }
             }

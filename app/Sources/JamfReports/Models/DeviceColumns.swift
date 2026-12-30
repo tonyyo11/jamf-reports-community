@@ -143,6 +143,11 @@ enum DeviceColumns {
         }
     }
 
+    /// The risk score is the app's own, and Devices offers Jamf Security Cloud's beside it, so
+    /// text with room for it says whose. The column heading has none: the longer title takes
+    /// Name below the width that shows a Mac's name whole.
+    static var sourcedRiskTitle: String { L("\(ProductName.display) risk") }
+
     static func title(_ column: DeviceColumn) -> String {
         switch column {
         case .name: L("Name")

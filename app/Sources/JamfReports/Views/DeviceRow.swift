@@ -100,7 +100,7 @@ struct DeviceCell: View {
     @ViewBuilder private var risk: some View {
         if let level = device.riskLevel {
             Pill(text: Self.riskPillText(level), tone: Self.riskTone(for: level))
-                .help(Self.priorityRiskBadgeText(device))
+                .help(Self.riskHelp(device))
         }
     }
 
@@ -154,6 +154,11 @@ struct DeviceCell: View {
     /// The level and the score ("High · 72"); the level alone without a score.
     static func priorityRiskBadgeText(_ device: FleetDevice) -> String {
         DeviceColumns.riskText(device)
+    }
+
+    /// The list offers Jamf Security Cloud's risk beside this one, so hover says whose it is.
+    static func riskHelp(_ device: FleetDevice) -> String {
+        L("\(ProductName.display) risk: \(priorityRiskBadgeText(device))")
     }
 }
 
