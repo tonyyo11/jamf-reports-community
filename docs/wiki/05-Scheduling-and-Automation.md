@@ -443,10 +443,10 @@ While the app is open it also re-collects a source that has fallen behind on its
 most once an hour and only the sources actually behind.
 
 A scheduled run or catch-up from the background item, and `--scheduled-run` from your own
-scheduler, run even when a full collection already ran earlier that day, a manual one included.
-Each source is fetched again only when it is due, except on a Protect-only workspace and a Jamf
-School **Refresh + Generate** schedule, which fetch everything. **Run now** and `junco schedules
-run` are unchanged.
+scheduler, run even when that day's summary is already written, whether by an earlier collect, a
+manual one included, or by a report run. Each source is fetched again only when it is due, except
+on a Protect-only workspace and a Jamf School **Refresh + Generate** schedule, which fetch
+everything. **Run now** and `junco schedules run` are unchanged.
 
 The app does not throttle `jamf-cli` — it inherits whatever limits your tenant enforces.
 Persistent HTTP 429s in the logs mean you should stagger profiles or lean on the weekly
