@@ -248,8 +248,32 @@ extension ConfigHeldBlockTests {
         .init(id: "a retired section", typed: "columns:\n  a: b\nwords\n  c: d\n" + html),
     ]
 
+    /// An entry of the wrong shape goes with a Replace, and the list's other entries stay.
+    static let listEntries: [HeldBlockCase] = [
+        .init(id: "a skipped source typed as a key",
+              typed: "jamf_cli:\n  collect_skip:\n    - patch:\n    - computers\n",
+              replace: "jamf_cli", held: ["jamf_cli": ["jamf_cli.collect_skip[0]"]],
+              writes: ["    - computers"], gone: ["patch"]),
+        .init(id: "two entries of one list",
+              typed: "jamf_cli:\n  collect_opt_in: [a, {b: c}, d, [e]]\n", replace: "jamf_cli",
+              held: ["jamf_cli": ["jamf_cli.collect_opt_in[1]", "jamf_cli.collect_opt_in[3]"]],
+              writes: ["    - a", "    - d"], gone: ["b: c", "- e"]),
+        .init(id: "an entry of both lists",
+              typed: "jamf_cli:\n  collect_skip: [a, [b]]\n  collect_opt_in: [{c: d}, f]\n",
+              replace: "jamf_cli",
+              held: ["jamf_cli": ["jamf_cli.collect_skip[1]", "jamf_cli.collect_opt_in[0]"]],
+              writes: ["    - a", "    - f"], gone: ["- b", "c: d"]),
+        .init(id: "two entries inside an attribute",
+              typed: "custom_eas:\n  - name: A\n    column: B\n    type: version\n"
+                + "    current_versions: [v1, {b: c}, v2, [e]]\n",
+              replace: "custom_eas",
+              held: ["custom_eas": [
+                "custom_eas[0].current_versions[1]", "custom_eas[0].current_versions[3]"]],
+              writes: ["      - v1", "      - v2"], gone: ["b: c", "- e"]),
+    ]
+
     static let everyCase = missingColons + otherKeys + margin + readValues + named + asBefore
-        + added
+        + added + listEntries
 
     // MARK: The cases
 

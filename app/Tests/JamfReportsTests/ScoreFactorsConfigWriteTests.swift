@@ -227,7 +227,7 @@ final class ScoreFactorsConfigWriteTests: XCTestCase {
         }
     }
 
-    /// A value of the wrong shape under the key is replaced when a list is saved.
+    /// A value of the wrong shape under the key refuses the save, whichever list it holds.
     func testAKeyOfTheWrongShapeIsLeftAsTyped() throws {
         try withWorkspacesRoot {
             try write("security_policy:\n  score_factors: 5\n")

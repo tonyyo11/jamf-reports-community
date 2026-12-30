@@ -351,6 +351,13 @@ extension ConfigService {
             var kept = mapping
             kept.entries.removeAll { cleared.contains(UnreadPath(entry: entry, key: $0.key)) }
             return .mapping(kept)
+            // An item that was not read goes, and the rest of its list stays.
+            for key in Set(cleared.filter { $0.entry == entry && $0.item != nil }.map(\.key)) {
+                guard let key, let items = kept.value(for: key)?.sequence else { continue }
+                kept.set(key, value: .sequence(items.enumerated().filter {
+                    !cleared.contains(UnreadPath(entry: entry, key: key, item: $0.offset))
+                }.map(\.element)))
+            }
         }
         switch value {
         case .mapping(let mapping): return dropping(mapping, entry: nil)
@@ -414,8 +421,7 @@ extension ConfigService {
             var unread = scan.unread(in: section, lines: lines)
             for path in unreadValues(block, value) {
                 unread.paths[path] = unread.paths[path] ?? section.lines.lowerBound + 1
-                // An unread list item is left to the reader of the list, which takes those it can.
-                if path.item == nil { unread.cleared.insert(path) }
+                unread.cleared.insert(path)
             }
             return unread.isEmpty ? nil : (block, unread)
         }
