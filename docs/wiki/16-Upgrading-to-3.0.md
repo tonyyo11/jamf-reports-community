@@ -1144,3 +1144,8 @@ report.
 - If a data file is stamped later than this Mac's clock, a Devices list loaded earlier can sit up
   to 26 hours behind a screen loaded now, until the next collect. Refresh does not change it;
   switching workspace or restarting the app does.
+- When the two Mac files are from different days, ages counted from a date use the newer file's
+  day and may read high; the workbook's stale counts, the daily summary and the Checked in share
+  take days since check-in from the device compliance report, so when that file is the older one a
+  silent Mac can read low by the gap (at most a day within one collect) and be missed as stale, as
+  today.
