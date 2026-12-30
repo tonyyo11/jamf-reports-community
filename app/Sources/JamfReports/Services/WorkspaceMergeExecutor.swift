@@ -552,25 +552,64 @@ enum WorkspaceMergeExecutor {
         return (slots["platform"] as? String)?.trimmingCharacters(in: .whitespaces)
     }
 
-    /// `platform.compliance_benchmarks` from the source, when the target lists none.
+    /// `platform.compliance_benchmarks` from the source, when the target holds nothing there. A
+    /// value the target holds in any other shape stays as typed, and so does a block with a line
+    /// that was not read, since a list can be why it reads as empty.
     static func copyBenchmarks(_ source: String, _ target: String) throws {
-        func benchmarks(_ name: String) throws -> YAMLCodec.YAMLValue? {
-            let url = try workspace(name).appendingPathComponent("config.yaml")
-            guard FileManager.default.fileExists(atPath: url.path) else { return nil }
-            try ConfigService.rejectLinkedWorkspaceFolder(url)
-            // The list is copied into the target, so a link at the name is refused, not followed.
-            let document = try YAMLCodec.decode(
-                ConfigLoader.readText(at: url, followSymlinks: false))
-            guard case .mapping(let root) = document.root else { return nil }
-            let value = root.value(for: "platform")?.mapping?.value(for: "compliance_benchmarks")
-            return value?.sequence?.isEmpty == false ? value : nil
+        func log(_ message: String) {
+            AppLogger.event(.collect, .notice, "merge: platform.compliance_benchmarks \(message)")
         }
-        guard let list = try benchmarks(source), try benchmarks(target) == nil else { return }
-        _ = try ConfigService.saveBlock(key: "platform", profile: target) { root in
+        let from = try benchmarks(in: workspace(source))
+        let into = try benchmarks(in: workspace(target))
+        guard holdsNothing(into.value) else { return }
+        if !from.read || (from.value?.sequence == nil && !holdsNothing(from.value)) {
+            log("of \(ConfigSchema.displayText(source)) could not be read in full")
+        }
+        guard let list = from.value, list.sequence?.isEmpty == false else { return }
+        guard into.read else {
+            log("of \(ConfigSchema.displayText(target)) could not be read, so none was copied")
+            return
+        }
+        let saved = try ConfigService.saveBlock(key: "platform", profile: target) { root in
             var block = root.value(for: "platform")?.mapping ?? .init(entries: [])
             block.set("compliance_benchmarks", value: list)
             root.set("platform", value: .mapping(block))
         }
+        if let backup = saved.report.backupName {
+            log("copied; the file as it was is at \(ConfigSchema.displayText(backup))")
+        }
+    }
+
+    /// `platform.compliance_benchmarks` of the config.yaml in `folder`. Not `read` when a line
+    /// of the block was not, or when `platform` holds something other than settings.
+    private static func benchmarks(
+        in folder: URL
+    ) throws -> (value: YAMLCodec.YAMLValue?, read: Bool) {
+        let url = folder.appendingPathComponent("config.yaml")
+        guard FileManager.default.fileExists(atPath: url.path) else { return (nil, true) }
+        try ConfigService.rejectLinkedWorkspaceFolder(url)
+        // The list is copied into the target, so a link at the name is refused, not followed.
+        let document = try YAMLCodec.decode(ConfigLoader.readText(at: url, followSymlinks: false))
+        let block = document.root.mapping?.value(for: "platform") ?? .scalar(.null)
+        return (block.mapping?.value(for: "compliance_benchmarks"),
+                (block.mapping != nil || block == .scalar(.null))
+                    && YAMLCodec.isFullyRead("platform", in: document))
+    }
+
+    private static func holdsNothing(_ value: YAMLCodec.YAMLValue?) -> Bool {
+        value == nil || value == .scalar(.null) || value == .sequence([])
+    }
+
+    /// Whether a finished merge left the source's benchmarks out of a target that shows none:
+    /// one of the two could not be read. The source's config.yaml is the archived one by then.
+    static func leftBenchmarks(of plan: WorkspaceMergePlan) -> Bool {
+        let archive = URL(fileURLWithPath: plan.mergedFolder, isDirectory: true)
+            .appendingPathComponent("archive/config")
+        guard (try? plan.requireConfined()) != nil,
+              let from = try? benchmarks(in: archive),
+              let folder = try? workspace(plan.target),
+              let into = try? benchmarks(in: folder) else { return false }
+        return holdsNothing(into.value) && !(from.read && holdsNothing(from.value))
     }
 
     // MARK: - Files

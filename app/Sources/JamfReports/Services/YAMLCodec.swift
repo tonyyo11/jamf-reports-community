@@ -259,6 +259,27 @@ enum YAMLCodec {
         }
     }
 
+    /// Whether every line under the top-level `key` was read as indented there, up to the next
+    /// top-level key. An unread or tab-indented line can be why a value reads as absent, and so
+    /// can the key itself: in quotes, or on a line that was not read.
+    static func isFullyRead(_ key: String, in document: YAMLDocument) -> Bool {
+        let unread = Set(document.parseNotes.filter { note in
+            if case .tab = note.kind { return true }
+            return note.isUnread
+        }.map(\.line))
+        var inBlock = false
+        let lines = document.originalText.components(separatedBy: .newlines)
+        return !lines.enumerated().contains { offset, line in
+            let atMargin = line.first?.isWhitespace == false
+            if atMargin, let found = topLevelKey(in: line) { inBlock = found == key }
+            let word = line.trimmingCharacters(in: .whitespaces)
+                .prefix { $0 != ":" && !$0.isWhitespace }
+            let names = word.trimmingCharacters(in: CharacterSet(charactersIn: "\"'")) == key
+            return unread.contains(offset + 1) ? inBlock || names
+                : atMargin && names && word != key
+        }
+    }
+
     /// `text` without its `#` comments: a line that is only a comment is dropped, a trailing
     /// comment is cut with its indentation kept. A `#` inside quotes or not after a space stays.
     /// A quote opens only at the start of a scalar, as YAML defines it, so the apostrophe in

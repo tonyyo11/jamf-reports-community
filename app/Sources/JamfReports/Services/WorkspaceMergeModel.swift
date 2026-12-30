@@ -50,6 +50,7 @@ final class WorkspaceMergeModel {
         /// with none, so a test with no folders needs no value.
         var olderBackups: @Sendable (WorkspaceMergePlan) -> WorkspaceMergeExecutor.OlderBackups? =
             { _ in nil }
+        var leftBenchmarks: @Sendable (WorkspaceMergePlan) -> Bool = { _ in false }
 
         /// `rewritePolicy` is the GUI's: it owns the stored `AutomationPolicy`.
         static func live(
@@ -77,13 +78,16 @@ final class WorkspaceMergeModel {
                         journal, deps: .live(rewritePolicy: rewritePolicy), progress: progress)
                 },
                 pending: { WorkspaceMergeJournal.pending(target: $0) },
-                olderBackups: { WorkspaceMergeExecutor.olderBackups(of: $0) })
+                olderBackups: { WorkspaceMergeExecutor.olderBackups(of: $0) },
+                leftBenchmarks: { WorkspaceMergeExecutor.leftBenchmarks(of: $0) })
         }
     }
 
     var phase: Phase = .choose
     /// Set with `.finished` when an older build's merge left backup folders to account for.
     var olderBackups: WorkspaceMergeExecutor.OlderBackups?
+    /// Set with `.finished` when the source's benchmarks were not copied.
+    var leftBenchmarks = false
     let target: String
     private let deps: Dependencies
 
@@ -137,13 +141,14 @@ final class WorkspaceMergeModel {
     private func run(_ journal: WorkspaceMergeJournal) async {
         let total = journal.plan.steps.count
         olderBackups = nil
+        leftBenchmarks = false
         phase = .running(done: journal.done, total: total)
         do {
             try await deps.run(journal) { [weak self] done, total in
                 Task { @MainActor in self?.progress(done, total) }
             }
-            let plan = journal.plan, note = deps.olderBackups
-            olderBackups = await Task.detached { note(plan) }.value
+            let plan = journal.plan, note = deps.olderBackups, left = deps.leftBenchmarks
+            (olderBackups, leftBenchmarks) = await Task.detached { (note(plan), left(plan)) }.value
             phase = .finished(mergedFolder: plan.mergedFolder)
         } catch {
             let text = ConfigSchema.fullDisplayText(error.localizedDescription).text

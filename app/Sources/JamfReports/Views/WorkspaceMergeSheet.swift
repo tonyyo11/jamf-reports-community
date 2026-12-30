@@ -81,6 +81,11 @@ struct WorkspaceMergeSheet: View {
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
             Text(L("Any backups it held stay in that folder."))
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
+            if model.leftBenchmarks {
+                let key = "platform.compliance_benchmarks"
+                Text(L("These settings differ, and this workspace's values stay: \(key)"))
+                    .font(.callout).fixedSize(horizontal: false, vertical: true)
+            }
             if let older = model.olderBackups { olderBackupsNote(older) }
         case .failed(let text):
             banner(text, .danger)
@@ -232,7 +237,8 @@ struct WorkspaceMergeSheet: View {
 
 #if DEBUG
 @MainActor private func previewModel(
-    _ phase: WorkspaceMergeModel.Phase, older: WorkspaceMergeExecutor.OlderBackups? = nil
+    _ phase: WorkspaceMergeModel.Phase, older: WorkspaceMergeExecutor.OlderBackups? = nil,
+    leftBenchmarks: Bool = false
 ) -> WorkspaceMergeModel {
     let model = WorkspaceMergeModel(target: "Acme", deps: .init(
         hostVerdict: { _, _ in .same },
@@ -240,6 +246,7 @@ struct WorkspaceMergeSheet: View {
         run: { _, _ in }, pending: { _ in nil }))
     model.phase = phase
     model.olderBackups = older
+    model.leftBenchmarks = leftBenchmarks
     return model
 }
 
@@ -268,6 +275,15 @@ private let previewPlan = WorkspaceMergePlan(
 #Preview("Merge sheet, finished") {
     WorkspaceMergeSheet(
         model: previewModel(.finished(mergedFolder: previewPlan.mergedFolder)),
+        candidates: ["Acme-Platform"], onFinished: { _ in })
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 440)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Merge sheet, finished without the benchmarks") {
+    WorkspaceMergeSheet(
+        model: previewModel(
+            .finished(mergedFolder: previewPlan.mergedFolder), leftBenchmarks: true),
         candidates: ["Acme-Platform"], onFinished: { _ in })
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 440)
         .preferredColorScheme(.dark)
