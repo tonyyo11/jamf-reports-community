@@ -110,10 +110,6 @@ struct DDMDeviceStatusService: Sendable {
 
         /// Most affected devices first, then most devices, then identifier.
         var byIdentifier: [IdentifierSummary] {
-            struct Tally {
-                var active = 0, inactive = 0, invalid = 0, mixed = 0
-                var devices: [DeviceRef] = []
-            }
             var order: [String] = []
             var perId: [String: Tally] = [:]
             for r in records where r.ddmReported {
@@ -268,4 +264,10 @@ struct DDMDeviceStatusService: Sendable {
         else { return FileManager.default.fileExists(atPath: computersURL.path) ? nil : (0, 0) }
         return (rows.filter(\.ddmEnabled).count, rows.count)
     }
+}
+
+/// One identifier's devices while `Snapshot.byIdentifier` counts them.
+private struct Tally {
+    var active = 0, inactive = 0, invalid = 0, mixed = 0
+    var devices: [DeviceRef] = []
 }
