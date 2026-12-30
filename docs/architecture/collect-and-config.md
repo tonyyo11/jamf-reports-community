@@ -914,8 +914,10 @@ split posts one, at the run that finishes it; a run nothing will continue (a Run
 day's first part keeps its own. A fire or catch-up replaces the label's split, one that runs past
 its day is dropped, and `SplitClose.tell` says what was left first: one Run History line and, for
 a schedule that is on, one partial card per workspace (stamps under `split-cards/`). The card is
-claimed before it is sent and marked only when the webhook took it, so a refused one is sent
-again; while no stamp can be written nothing is said and the run waits. A continuation that
+claimed before it is sent and marked only when the webhook took it. A refused one is sent again
+while the split is kept, which is a split left past its day; the split a fire or catch-up replaces,
+and a part that is dropped, are not kept for the card. While no stamp can be written nothing is
+said and the run waits. A continuation that
 stands down for a peer's recent collect judges each source it had left by that source's own
 last success (`ReportEngine.notCovered`; the peer's stamp says only that it ran). The SOFA
 and patch-release-date feeds need a success since this Mac left them; the device scan a
