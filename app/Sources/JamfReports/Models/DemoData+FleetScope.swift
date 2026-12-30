@@ -75,7 +75,7 @@ extension DemoData {
             devices.map { MobileSummary.device($0) }, latestByFeed: demoLatestByFeed,
             staleDays: 30, now: referenceDate)
         let macMaps = SummaryDeviceMaps.computers(
-            macs.kept, rule: StaleRule(days: 30), now: referenceDate)
+            macs.kept, rule: StaleRule(days: 30), judging: .now(referenceDate))
         let mobileMaps = SummaryDeviceMaps.mobile(devices, now: referenceDate)
         return ScopedFleet(
             scope: scope, mobile: snapshot, macRecords: macs.kept, mobileLeftOut: leftOut ?? 0,

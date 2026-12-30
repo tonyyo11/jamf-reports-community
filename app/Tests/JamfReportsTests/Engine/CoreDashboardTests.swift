@@ -616,7 +616,9 @@ final class CoreDashboardTests: XCTestCase {
         return try XCTUnwrap(workbook.sheet(named: "Check-in Health"))
     }
 
-    private func subtitlePrefix(_ days: Int) -> String { "Threshold: \(days) days | Generated: " }
+    private func subtitlePrefix(_ days: Int) -> String {
+        "Threshold: \(days) days | Ages counted to "
+    }
 
     private func text(_ sheet: Worksheet, row: Int, col: Int) -> String? {
         for cell in sheet.cells where cell.row == row && cell.col == col {

@@ -19,7 +19,7 @@ extension CoreDashboard {
             health = ManagementReport.health(
                 computers: computers, compliance: managementCompliance(),
                 complianceDate: managementComplianceDate(), rule: config.staleRule,
-                warningDays: warningDays, now: now,
+                warningDays: warningDays, checkInsAsOf: macJudging, now: now,
                 serverVersion: ManagementHealth.serverVersion(dataDir: dataDir),
                 sections: MacSectionFacts.load(dataDir: dataDir, now: now),
                 diskLevels: config.thresholds?.resolvedDiskLevels ?? .defaults, onLine: onLine)
@@ -41,7 +41,8 @@ extension CoreDashboard {
         guard let health else { return }
 
         let ws = workbook.addSheet("Management Health")
-        var row = writeManagementHeader(ws, warningDays: warningDays, now: now)
+        var row = writeManagementHeader(
+            ws, warningDays: warningDays, now: now, counted: Self.agesCounted(macJudging))
         row = writeManagementSummary(ws, health, row: row)
         row = writeManagementToggles(ws, health, row: row + 1)
         row = writeManagementValues(ws, health, row: row + 1)
@@ -110,11 +111,16 @@ extension CoreDashboard {
             maxCacheAgeHours: ReportConfig.cacheAgeHours(config), now: now)
     }
 
-    private func writeManagementHeader(_ ws: Worksheet, warningDays: Int, now: Date) -> Int {
+    /// `counted` names the day the profile expiry split counts check-ins to; the safety net
+    /// written alone counts nothing to it.
+    private func writeManagementHeader(
+        _ ws: Worksheet, warningDays: Int, now: Date, counted: String? = nil
+    ) -> Int {
         let row = ws.writeSheetHeader(
             title: t("Management Health"),
-            subtitle: "Profile warning window: \(warningDays) days | "
-                + "Generated: \(ISO8601Time.string(now))",
+            subtitle: Self.subtitleText(
+                "Profile warning window: \(warningDays) days", counted,
+                "Generated: \(ISO8601Time.string(now))"),
             ncols: 5)
         ws.setColumnWidth(0, 0, 46)
         ws.setColumnWidth(1, 1, 22)

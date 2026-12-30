@@ -8,18 +8,26 @@ import Foundation
 struct StaleSource: Codable, Sendable, Equatable {
     var snapshot: String
     var measuredAt: Date
+    /// The `computers` file the same count read its dates from, by name; nil on days saved before
+    /// it was recorded, or where none could be read. A bad value reads as absent.
+    var computers: String?
 
-    init(snapshot: String, measuredAt: Date) {
+    init(snapshot: String, measuredAt: Date, computers: String? = nil) {
         self.snapshot = snapshot
         self.measuredAt = measuredAt
+        self.computers = computers
     }
 
-    private enum CodingKeys: String, CodingKey { case snapshot, measuredAt }
+    private enum CodingKeys: String, CodingKey { case snapshot, measuredAt, computers }
+
+    private static func isFileName(_ name: String) -> Bool {
+        !name.isEmpty && name.count <= 255 && !name.contains("/")
+    }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let name = try container.decode(String.self, forKey: .snapshot)
-        guard !name.isEmpty, name.count <= 255, !name.contains("/"),
+        guard Self.isFileName(name),
               let at = ISO8601Time.parse(try container.decode(String.self, forKey: .measuredAt))
         else {
             throw DecodingError.dataCorruptedError(
@@ -27,12 +35,15 @@ struct StaleSource: Codable, Sendable, Equatable {
         }
         snapshot = name
         measuredAt = at
+        let named = (try? container.decodeIfPresent(String.self, forKey: .computers)) ?? nil
+        computers = named.flatMap { Self.isFileName($0) ? $0 : nil }
     }
 
     func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(snapshot, forKey: .snapshot)
         try container.encode(ISO8601DateFormatter().string(from: measuredAt), forKey: .measuredAt)
+        try container.encodeIfPresent(computers, forKey: .computers)
     }
 }
 
@@ -193,13 +204,14 @@ struct StaleAgeCounts: Codable, Sendable, Equatable {
     /// rule the ages were measured under (check-in alone when the rule needs `computers` and
     /// there is none). The daily summary's stale count is read from these.
     static func measure(
-        _ rows: [DeviceComplianceRow], rule: StaleRule, computers: ComputerDateIndex?, now: Date
+        _ rows: [DeviceComplianceRow], rule: StaleRule, computers: ComputerDateIndex?,
+        judging: JudgingDate
     ) -> (ages: StaleAgeCounts, rule: StaleRule) {
         let applied = rule.applied(computers: computers)
         // A Mac's missing Jamf binary is read only where the rule reads `computers` (its dates).
         let index = applied.needsComputers ? computers : nil
         let ages = StaleAgeCounts(measured: rows.map { row in
-            (row.staleAge(applied, computers: computers, now: now), row.stale == true,
+            (row.staleAge(applied, computers: computers, judging: judging), row.stale == true,
              row.isBinaryMissing(computers: index))
         })
         return (ages, applied)

@@ -91,8 +91,12 @@ struct ReportEngine: Sendable {
         csvFolder: Bool = false,
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         now: Date = Date(),
+        clock: @Sendable () -> Date = { Date() },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) async throws -> GeneratedReport {
+        // When the report began: the latest day its device ages can count to. A scheduled run's
+        // `now` is its start, before the collect saved the files.
+        let run = clock()
         // A share a caller already bound (one generateAll across formats) is the run's.
         let share = PatchVelocityBuilder.runShare ?? patchHistoryShare
         share.adopt(now: now)
@@ -101,7 +105,8 @@ struct ReportEngine: Sendable {
             try await PatchVelocityBuilder.$runShare.withValue(share) {
                 try await generateReportBody(
                     outputURL: outputURL, template: template, aiNarrative: aiNarrative,
-                    csvFolder: csvFolder, locateJamfCLI: locateJamfCLI, now: now, onLine: onLine)
+                    csvFolder: csvFolder, locateJamfCLI: locateJamfCLI, now: now, run: run,
+                    onLine: onLine)
             }
         }
     }
@@ -113,6 +118,7 @@ struct ReportEngine: Sendable {
         csvFolder: Bool,
         locateJamfCLI: @Sendable () -> URL?,
         now: Date,
+        run: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) async throws -> GeneratedReport {
         let workspaceName = workspace?.name ?? ""
@@ -165,7 +171,7 @@ struct ReportEngine: Sendable {
                                      profile: workspaceName),
                                  includesPlatformAudit: AuditRows.includesPlatform(
                                      config: config, workspace: workspaceName),
-                                 protectOnly: protectOnly, now: now)
+                                 protectOnly: protectOnly, now: now, run: run)
         let registry = SheetRegistry(plan: editPlan(core.sheetPlan, workbook))
         for sheetID in sheetTemplate.includedSheets {
             AppLogger.report.debug("sheet \(sheetID.rawValue, privacy: .public)")
@@ -262,7 +268,7 @@ struct ReportEngine: Sendable {
             onLine: onLine)
 
         finishWorkbook(at: outputURL, templateID: template.identifier,
-                       profile: workspaceName, provenance: prov, day: now, onLine: onLine)
+                       profile: workspaceName, provenance: prov, day: now, run: run, onLine: onLine)
 
         return GeneratedReport(failures: coreFailures, csvFolder: csvFolderURL)
     }
@@ -327,7 +333,7 @@ struct ReportEngine: Sendable {
     /// trend summary.
     private func finishWorkbook(
         at outputURL: URL, templateID: String, profile: String,
-        provenance prov: Provenance, day: Date,
+        provenance prov: Provenance, day: Date, run: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) {
         // Write a SHA-256 manifest alongside the artifact for federal compliance.
@@ -346,7 +352,8 @@ struct ReportEngine: Sendable {
         rotateRuns(besides: outputURL, profile: profile, onLine: onLine)
 
         if let summariesDir = resolvedSummariesDir(profile: profile, onLine: onLine) {
-            emitSummaryJSON(summariesDir: summariesDir, provenance: prov, day: day, onLine: onLine)
+            emitSummaryJSON(
+                summariesDir: summariesDir, provenance: prov, day: day, run: run, onLine: onLine)
         }
     }
 
@@ -771,6 +778,8 @@ struct ReportEngine: Sendable {
     ///   - onLine: When provided, warnings are emitted here in addition to `print`.
     ///   - day: The day the summary is dated. `collect` passes the day it started, so a run
     ///     that crosses midnight writes the day its guard checked, not the next one.
+    ///   - run: The instant of this write, after the files it reads were saved: the latest day its
+    ///     device ages can count to. Never `day`, which a collect takes before it saves anything.
     /// - Returns: What happened, so a caller can tell "today's point is on
     ///   disk" from "nothing was written, and here is why". Deliberately not a
     ///   bare Bool: the caller also has to know whether the `[partial]` marker
@@ -781,6 +790,7 @@ struct ReportEngine: Sendable {
         provenance: Provenance? = nil,
         liveKinds: Set<String>? = nil,
         day: Date,
+        run: Date,
         changes: ScopedChanges? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> SummaryEmitOutcome {
@@ -821,7 +831,7 @@ struct ReportEngine: Sendable {
             let existing = try? SummaryJSONParser.decode(existingData)
             // A day with no marker counted every Mac.
             if let built = buildSummaryFromCLI(
-                date: today, provenance: provenance, liveKinds: liveKinds, now: day,
+                date: today, provenance: provenance, liveKinds: liveKinds, now: day, run: run,
                 dayWholeFleet: existing.map { $0.fleetScope?.securityWholeFleet ?? true },
                 onLine: onLine
                ).map({ var summary = $0; summary.attach(changes, under: config); return summary }),
@@ -863,7 +873,7 @@ struct ReportEngine: Sendable {
         }
 
         guard var summary = buildSummaryFromCLI(
-            date: today, provenance: provenance, liveKinds: liveKinds, now: day,
+            date: today, provenance: provenance, liveKinds: liveKinds, now: day, run: run,
             onLine: onLine) else {
             // buildSummaryFromCLI returns nil when no cached jamf-cli snapshots
             // are available to summarize (fresh workspace, failed/skipped collect).
@@ -1161,13 +1171,15 @@ struct ReportEngine: Sendable {
         provenance: Provenance? = nil,
         liveKinds: Set<String>? = nil,
         now: Date,
+        run: Date,
         dayWholeFleet: Bool? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> DailySummary? {
         // Load each snapshot kind once; cache by kind name to avoid repeated I/O + JSON parses.
         var snapshotCache: [String: Data] = [:]
-        // The file each cached kind was read from, for what names it later.
+        // The file each cached kind was read from, and its date as this write reads it.
         var snapshotNames: [String: String] = [:]
+        var snapshotDates: [String: Date] = [:]
         // R4: per-input provenance — which of the digest's source kinds came
         // from this run (live), an older snapshot (cache), or nowhere (absent).
         // Only recorded when the caller (collect) knows its live kinds.
@@ -1204,6 +1216,7 @@ struct ReportEngine: Sendable {
                 let d = read.data
                 snapshotCache[kind] = d
                 snapshotNames[kind] = read.url.lastPathComponent
+                snapshotDates[kind] = FileManager.snapshotDate(of: read.url, now: run)
                 recordSource(kind: kind, present: true)
                 return d
             } catch let expired as SnapshotCacheExpired {
@@ -1317,7 +1330,10 @@ struct ReportEngine: Sendable {
         var mobileKey: String? = nil
         var mobileLeftOut: Int? = nil
         var mobileUnknown: Int? = nil
-        if let mobileData = cachedData(kind: "mobile-devices-list") {
+        let mobileData = cachedData(kind: "mobile-devices-list")
+        // The day mobile ages are counted to: their file's date, never past this write.
+        let mobileDay = JudgingDate.file(snapshotDates["mobile-devices-list"], run: run).day
+        if let mobileData {
             mobileDeviceCount = MobileFleetService.deviceCount(fromMobileDevicesListData: mobileData)
             // Read past `cachedData` so the scan does not join the digest's sources.
             let scan = turnedOff.contains("update-device-failures") ? nil
@@ -1335,9 +1351,9 @@ struct ReportEngine: Sendable {
                 mobileLeftOut = kept.leftOut
                 mobileUnknown = kept.unknown
                 mobileDeviceCount = kept.kept.count
-                mobile = mobileFigures(kept.kept, updateFailures: scan, now: now)
+                mobile = mobileFigures(kept.kept, updateFailures: scan, now: mobileDay)
             } else {
-                mobile = mobileFigures(mobileData, updateFailures: scan, now: now)
+                mobile = mobileFigures(mobileData, updateFailures: scan, now: mobileDay)
             }
         }
 
@@ -1376,8 +1392,9 @@ struct ReportEngine: Sendable {
             return Self.mobileOnlySummary(
                 date: date, mobileDeviceCount: mobileDeviceCount, mobile: mobile,
                 maps: SummaryDeviceMaps.jamfPro(
-                    computersData: nil, mobileData: cachedData(kind: "mobile-devices-list"),
-                    rule: config.staleRule, now: now, scope: scope),
+                    computersData: nil, mobileData: mobileData,
+                    rule: config.staleRule, judging: .now(run), mobileDay: mobileDay,
+                    scope: scope),
                 collectionSources: liveKinds != nil && !sourceStatus.isEmpty ? sourceStatus : nil,
                 collectedByHost: Self.collectingHostLabel(dataDir: dataDir),
                 fleetScope: scopeRun.recorded, wholeFleet: whole)
@@ -1399,11 +1416,23 @@ struct ReportEngine: Sendable {
         var complianceRows: [DeviceComplianceRow]? = nil
         var computerDates: ComputerDateIndex? = nil
         var allComplianceRows: [DeviceComplianceRow]? = nil
+        // The day the Macs' ages are counted to: the newer of the files that supply them, never
+        // past this write. `computers` is read on every basis, to date and name it.
+        let computersFile = cachedData(kind: "computers")
+        let computersIndex = computersFile.flatMap(ComputerDateIndex.init)
+        let everyComplianceRow = cachedData(kind: "device-compliance").flatMap {
+            try? JSONDecoder().decode([DeviceComplianceRow].self, from: $0.unwrappingResults)
+        }
+        let judging = JudgingDate(
+            [
+                .init(date: snapshotDates["computers"],
+                      suppliesDevices: (computersIndex?.macCount ?? 0) > 0),
+                .init(date: snapshotDates["device-compliance"],
+                      suppliesDevices: everyComplianceRow?.isEmpty == false)
+            ], run: run)
         // A `null` list stays unread, so the stale count stays nil: `[]` is a measured zero, and
         // `null` must not become that zero.
-        if let compData = cachedData(kind: "device-compliance"),
-           let everyRow = try? JSONDecoder().decode(
-               [DeviceComplianceRow].self, from: compData.unwrappingResults) {
+        if let everyRow = everyComplianceRow {
             allComplianceRows = everyRow
             let rows = everyRow.filter {
                 macScope.keeps(jamfID: $0.jamfID, serial: $0.serial, keys: scopeKeys).isKept
@@ -1412,8 +1441,7 @@ struct ReportEngine: Sendable {
             // the dates such a basis counts. No file at all counts the check-in alone, as before.
             var computersUnread = false
             if staleRule.needsComputers {
-                let computersFile = cachedData(kind: "computers")
-                computerDates = computersFile.flatMap(ComputerDateIndex.init)
+                computerDates = computersIndex
                 if computerDates == nil, computersFile != nil || refusedKinds.contains("computers") {
                     computersUnread = true
                 } else if computerDates == nil {
@@ -1436,14 +1464,17 @@ struct ReportEngine: Sendable {
                 // (`TrendStore.resolvingStale`); the count is read from them so the two agree.
                 // They also hold the Active split (`DailySummary.activeDeviceCount`).
                 let measure = StaleAgeCounts.measure(
-                    rows, rule: staleRule, computers: computerDates, now: now)
+                    rows, rule: staleRule, computers: computerDates, judging: judging)
                 staleMeasure = measure
-                // The file `cachedData` read, so a later basis change measures it at this instant.
-                staleSource = snapshotNames["device-compliance"]
-                    .map { StaleSource(snapshot: $0, measuredAt: now) }
+                // The files `cachedData` read, so a later basis change measures them at this day.
+                staleSource = snapshotNames["device-compliance"].map {
+                    StaleSource(
+                        snapshot: $0, measuredAt: judging.day,
+                        computers: computersIndex == nil ? nil : snapshotNames["computers"])
+                }
                 staleCount = measure.ages.count(atDays: measure.rule.days)
                     ?? rows.filter {
-                        $0.isStale(measure.rule, computers: computerDates, now: now)
+                        $0.isStale(measure.rule, computers: computerDates, judging: judging)
                     }.count
             }
             complianceRows = rows
@@ -1557,7 +1588,8 @@ struct ReportEngine: Sendable {
         // The agent factor stays over the whole fleet (its numerator counts every Mac that reports).
         let scoreMeasures = SecurityScoreInputs.measures(
             for: scoreFactors, fleet: shareFleet, wholeFleet: securityScoped ? fleet : nil,
-            wholeFleetMacs: wholeMacs, sources: scoreSources, config: config, now: now)
+            wholeFleetMacs: wholeMacs, sources: scoreSources, config: config, now: now,
+            checkedIn: judging)
         let score = SecurityScoreCalculator.score(factors: scoreFactors, measures: scoreMeasures)
         // Score is only meaningful when at least one factor contributed. Its value is
         // already rounded to a tenth by `SecurityScoreCalculator`.
@@ -1584,9 +1616,8 @@ struct ReportEngine: Sendable {
 
         // Same rule as `staleCount`; the dates come from the `computers` snapshot read above.
         let maps = SummaryDeviceMaps.jamfPro(
-            computersData: computersData,
-            mobileData: cachedData(kind: "mobile-devices-list"),
-            rule: staleRule, now: now, scope: scope,
+            computersData: computersData, mobileData: mobileData,
+            rule: staleRule, judging: judging, mobileDay: mobileDay, scope: scope,
             keys: scopeRun.macsScoped ? scopeKeys : nil)
 
         return DailySummary(
@@ -3255,6 +3286,7 @@ struct ReportEngine: Sendable {
         scanBudget: TimeInterval? = nil,
         scanStop: (@Sendable (Int) -> Bool)? = nil,
         now: Date = Date(),
+        clock: @Sendable () -> Date = { Date() },
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async throws -> CollectDisposition {
         guard ProfileService.isValid(profile) else {
@@ -3422,7 +3454,7 @@ struct ReportEngine: Sendable {
             await Self.writeEarlySummary(
                 config: config, workspace: workspace, bin: bin, dataDir: dataDir,
                 outcomes: outcomes, savedKinds: savedKinds, workspacePaths: workspacePaths,
-                day: collectDay, onLine: onLine)
+                day: collectDay, run: clock(), onLine: onLine)
         }
         for (index, planned) in plan.enumerated() {
             let (args, kind) = (planned.args, planned.kind)
@@ -3611,7 +3643,8 @@ struct ReportEngine: Sendable {
             dataDir: dataDir, savedKinds: savedKinds, nothingLandedReason: nothingLandedReason,
             loadedConfig: loadedConfig, refreshSOFA: refreshSOFA,
             workspacePaths: workspacePaths, stateStore: stateStore,
-            patchDefinitionLimits: patchDefinitionLimits, day: collectDay, onLine: onLine
+            patchDefinitionLimits: patchDefinitionLimits, day: collectDay, clock: clock,
+            onLine: onLine
         )
         recordSiteScope(
             workspacePaths: workspacePaths, profile: profile, auth: profileAuth?.method,
@@ -3886,7 +3919,7 @@ struct ReportEngine: Sendable {
     private static func writeEarlySummary(
         config: ReportConfig, workspace: WorkspaceID, bin: URL, dataDir: URL,
         outcomes: [CollectOutcome], savedKinds: Set<String>,
-        workspacePaths: WorkspacePaths.Type, day: Date,
+        workspacePaths: WorkspacePaths.Type, day: Date, run: Date,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async {
         guard !outcomes.isEmpty, outcomes.allSatisfy({ savedKinds.contains($0.kind) }),
@@ -3901,7 +3934,7 @@ struct ReportEngine: Sendable {
         let outcome = early.emitSummaryJSON(
             summariesDir: summariesDir, provenance: provenance,
             liveKinds: buildLiveKinds(savedKinds: savedKinds, sofaRefreshed: false),
-            day: day, onLine: { _ in })
+            day: day, run: run, onLine: { _ in })
         if outcome == .wrote {
             onLine(.init(timestamp: Date(), level: .info, text: earlySummaryWrittenLine))
         }
@@ -3925,6 +3958,7 @@ struct ReportEngine: Sendable {
         stateStore: StateFileStore?,
         patchDefinitionLimits: DeviceCallLimits,
         day: Date,
+        clock: @Sendable () -> Date,
         onLine: @Sendable @escaping (CLIBridge.LogLine) -> Void
     ) async {
         // SOFA OS currency: refresh all 4 platform feeds when the "sofa" kind
@@ -3991,7 +4025,7 @@ struct ReportEngine: Sendable {
                                                 sofaRefreshed: sofaRefreshSucceeded)
             unwritten = engine.emitSummaryJSON(
                 summariesDir: summariesDir, provenance: prov,
-                liveKinds: liveKinds, day: day,
+                liveKinds: liveKinds, day: day, run: clock(),
                 changes: ScopedChanges { scope in
                     Self.landedSources.flatMap {
                         Self.fleetChanges(
@@ -5346,8 +5380,10 @@ struct ReportEngine: Sendable {
         aiNarrative: String? = nil,
         locateJamfCLI: @Sendable () -> URL? = { ExecutableLocator.locate("jamf-cli") },
         now: Date = Date(),
+        clock: @Sendable () -> Date = { Date() },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) async throws -> HtmlReport.Written {
+        let run = clock()
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to HTML
         // generation too — otherwise the GUI's "Require snapshot manifest"
         // toggle would be a false promise for users who generate HTML reports.
@@ -5356,7 +5392,7 @@ struct ReportEngine: Sendable {
         let report = htmlReport(
             config: config, dataDir: dataDir, workspace: workspace, template: template,
             aiNarrative: aiNarrative, expandAll: false, locateJamfCLI: locateJamfCLI,
-            now: now, onLine: onLine)
+            now: now, run: run, onLine: onLine)
         let configProfile = workspace?.name ?? ""
         if let note = EnvironmentProfiles.reportRefusalNote(
             config: config, workspace: configProfile) {
@@ -5410,6 +5446,7 @@ struct ReportEngine: Sendable {
         expandAll: Bool,
         locateJamfCLI: @Sendable () -> URL?,
         now: Date = Date(),
+        run: Date? = nil,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) -> HtmlReport {
         var report = HtmlReport(
@@ -5419,6 +5456,7 @@ struct ReportEngine: Sendable {
         report.openSections = Set(template.htmlOpenSections)
         report.expandAll = expandAll
         report.now = now
+        report.run = run
         report.jamfCLIVersion = locateJamfCLI()
             .flatMap { JamfCLIInstaller.installedVersion(at: $0) }
         return report
@@ -6037,8 +6075,10 @@ struct ReportEngine: Sendable {
         workspace: WorkspaceID? = nil,
         csvFolder: Bool = false,
         now: Date = Date(),
+        clock: @Sendable () -> Date = { Date() },
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) async throws -> GeneratedReport {
+        let run = clock()
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to School
         // generation too. School snapshots live under the same workspace data
         // dir and share the manifest discipline; integrity violations here
@@ -6054,13 +6094,15 @@ struct ReportEngine: Sendable {
                 .map(SummaryJSONParser.parseDirectory) ?? [],
             rule: StaleRule(days: config.staleRule.days), dataDir: nil)
         let protect = CoreDashboard(
-            config: config, dataDir: dataDir, workbook: workbook, onLine: onLine, now: now)
+            config: config, dataDir: dataDir, workbook: workbook, onLine: onLine, now: now,
+            run: run)
         var core = SchoolDashboard(
             config: config, dataDir: dataDir, workbook: workbook, summaries: summaries,
             now: now, collectSkip: workspace.map {
                 SharedConfigPin.collectSkip(
                     configured: config.jamfCli?.collectSkip, profile: $0.name)
             } ?? [])
+        core.run = run
         core.protect = protect
         let sheets = sheetSettings(config, tabs: core.sheetPlan.map(\.name), onLine: onLine)
         let (written, ran) = core.writeAll(sheets: sheets, onLine: onLine)

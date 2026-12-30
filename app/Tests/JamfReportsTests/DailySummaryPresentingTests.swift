@@ -91,7 +91,7 @@ final class DailySummaryPresentingTests: XCTestCase {
         "DailySummary.serverCredentialExpiries",
         "Provenance.runID", "Provenance.generatedAt", "Provenance.profile",
         "Provenance.jamfCLIVersion", "Provenance.jamfTenantURL", "Provenance.operatorUserHost",
-        "StaleSource.snapshot", "StaleSource.measuredAt",
+        "StaleSource.snapshot", "StaleSource.measuredAt", "StaleSource.computers",
     ]
     /// The text fields that reach Present: product and configuration vocabulary, stamps and
     /// dates. Every other planted text must be gone after `forPresenting()`.
@@ -236,7 +236,8 @@ final class DailySummaryPresentingTests: XCTestCase {
                 (age: .days(-1), flag: false, binaryMissing: false),
                 (age: nil, flag: false, binaryMissing: false),
             ]),
-            staleSource: StaleSource(snapshot: plant("snapshot"), measuredAt: Self.fixed),
+            staleSource: StaleSource(
+                snapshot: plant("snapshot"), measuredAt: Self.fixed, computers: plant("computers")),
             osVersionCounts: [plant("version"): 9],
             matchesCarried: CarriedMatches(protect: true, securityCloud: true, securityScore: true),
             fleetScope: RecordedFleetScope(

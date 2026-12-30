@@ -179,13 +179,14 @@ extension HtmlReport {
     /// counts has never had it, so it is the oldest of all, unless it is unmanaged and has
     /// never checked in: that is `binaryMissingComputers`, not stale.
     func staleComputers(
-        _ computers: [[String: Any]], now: Date,
+        _ computers: [[String: Any]], judging: JudgingDate,
         interventions: ManagementReport.Interventions = .none
     ) -> [(item: [String: Any], age: StaleAge)] {
         computers.compactMap { item -> (item: [String: Any], age: StaleAge)? in
             let facts = interventions.facts(of: item)
             guard !facts.binaryMissing,
-                  let age = staleRuleAge(facts.dates, checkInDays: facts.checkInDays, now: now),
+                  let age = staleRuleAge(
+                      facts.dates, checkInDays: facts.checkInDays, judging: judging),
                   isStale(age) else { return nil }
             return (item, age)
         }.sorted { $0.age > $1.age }
@@ -193,13 +194,13 @@ extension HtmlReport {
 
     /// The stale rule's age of a Mac, whether or not it is past the threshold.
     private func staleRuleAge(
-        _ dates: ComputerDates, checkInDays: Int? = nil, now: Date
+        _ dates: ComputerDates, checkInDays: Int? = nil, judging: JudgingDate
     ) -> StaleAge? {
         config.staleRule.age(
             of: StaleInputs(
                 checkInDays: checkInDays, checkIn: dates.checkIn, inventory: dates.inventory,
                 contact: dates.contact, carriesDates: true),
-            now: now)
+            judging: judging)
     }
 
     private func isStale(_ age: StaleAge) -> Bool { age > .days(config.staleRule.days) }
@@ -207,7 +208,8 @@ extension HtmlReport {
     /// The gap a Mac shows (`ContactGap`), nil when none: the one place the report reads it, so
     /// the attention sentences, the group headline and the intervention list agree.
     func contactGap(
-        of item: [String: Any], now: Date, interventions: ManagementReport.Interventions = .none
+        of item: [String: Any], judging: JudgingDate,
+        interventions: ManagementReport.Interventions = .none
     ) -> ContactGap? {
         let facts = interventions.facts(of: item)
         guard !facts.binaryMissing else { return nil }
@@ -216,17 +218,17 @@ extension HtmlReport {
             checkIn: dates.checkIn, checkInDays: facts.checkInDays,
             checkInDaysAsOf: facts.checkInDaysAsOf, inventory: dates.inventory,
             contact: dates.contact, staleDays: config.staleRule.days,
-            gapDays: config.contactGapDays, now: now)
+            gapDays: config.contactGapDays, now: judging.day)
     }
 
     /// The Macs MDM reaches whose check-in or inventory lags (`ContactGap`), counted by kind.
     func contactGapCounts(
-        _ computers: [[String: Any]], now: Date,
+        _ computers: [[String: Any]], judging: JudgingDate,
         interventions: ManagementReport.Interventions = .none
     ) -> [ContactGap: Int] {
         var counts: [ContactGap: Int] = [:]
         for item in computers {
-            if let gap = contactGap(of: item, now: now, interventions: interventions) {
+            if let gap = contactGap(of: item, judging: judging, interventions: interventions) {
                 counts[gap, default: 0] += 1
             }
         }
@@ -267,23 +269,24 @@ extension HtmlReport {
     /// the Macs a management finding lists (`interventions`), then the Macs that are only stale,
     /// oldest first. One row per Mac: of the rows of one Mac, the one that checked in last.
     func interventionMacs(
-        _ computers: [[String: Any]], now: Date,
+        _ computers: [[String: Any]], judging: JudgingDate,
         interventions: ManagementReport.Interventions = .none
     ) -> [InterventionMac] {
         let perMac = interventions.onePerMac(computers) {
-            staleRuleAge(ComputerDates(item: $0), now: now)
+            staleRuleAge(ComputerDates(item: $0), judging: judging)
         }
         let rows = perMac.compactMap { entry -> InterventionMac? in
             let item = entry.item
             let facts = interventions.facts(of: item)
-            let age = staleRuleAge(facts.dates, checkInDays: facts.checkInDays, now: now)
+            let age = staleRuleAge(
+                facts.dates, checkInDays: facts.checkInDays, judging: judging)
             if facts.binaryMissing {
                 return InterventionMac(
                     item: item, age: age, isStale: false, gap: nil,
                     contact: facts.dates.contact, binaryMissing: true)
             }
             let isStale = age.map(isStale) ?? false
-            let gap = contactGap(of: item, now: now, interventions: interventions)
+            let gap = contactGap(of: item, judging: judging, interventions: interventions)
             let findings = entry.owner.flatMap { interventions.findings[$0] } ?? []
             guard isStale || gap != nil || !findings.isEmpty else { return nil }
             return InterventionMac(
@@ -311,9 +314,10 @@ extension HtmlReport {
     /// The rows with each Mac once, the rows `interventionMacs` lists, for the counts that sit
     /// beside the list.
     func rowsOnePerMac(
-        _ rows: [[String: Any]], interventions: ManagementReport.Interventions, now: Date
+        _ rows: [[String: Any]], interventions: ManagementReport.Interventions,
+        judging: JudgingDate
     ) -> [[String: Any]] {
-        interventions.onePerMac(rows) { staleRuleAge(ComputerDates(item: $0), now: now) }
+        interventions.onePerMac(rows) { staleRuleAge(ComputerDates(item: $0), judging: judging) }
             .map(\.item)
     }
 
@@ -324,7 +328,7 @@ extension HtmlReport {
     /// stale and a gap has one row with both. Titled by the stale rule alone when no other
     /// reason applies.
     func buildInterventionList(
-        computersInventory: [[String: Any]], now: Date,
+        computersInventory: [[String: Any]], judging: JudgingDate,
         interventions: ManagementReport.Interventions = .none
     ) -> HtmlBlock {
         let f = HtmlSectionFormatters.self
@@ -333,7 +337,8 @@ extension HtmlReport {
             return .omitted(Self.omission(
                 "no computers snapshot", refused: CoreDashboard.computersKinds))
         }
-        let macs = interventionMacs(computersInventory, now: now, interventions: interventions)
+        let macs = interventionMacs(
+            computersInventory, judging: judging, interventions: interventions)
         guard !macs.isEmpty else {
             return .omitted(
                 "no Mac has gone more than \(rule.days) days without a \(rule.basisPhrase)")
@@ -351,10 +356,18 @@ extension HtmlReport {
             ? "\(staleTitle) (\(macs.count))" : "Macs to follow up (\(macs.count))"
         return .shown(f.block(
             id: "intervention-list", title: title,
-            body: interventionNote(macs, rule: rule) + f.renderCappedTable(
+            body: countedNote(judging) + interventionNote(macs, rule: rule) + f.renderCappedTable(
                 headers: ["Computer", "Serial", "Primary User", "Days Since \(rule.basisHeading)",
                           "Last Contact", "Reason"],
                 rows: tableRows, maxRows: f.maxInterventionRows, expanded: expandAll)))
+    }
+
+    /// The day the list's ages are counted to, as the workbook's subtitle names it.
+    private func countedNote(_ judging: JudgingDate) -> String {
+        let text = judging.isDated
+            ? "Ages as of \(CoreDashboard.dayText(judging.day))."
+            : "Collect date unknown, ages counted to the report's date."
+        return "<p class=\"block-note\">\(HtmlSectionFormatters.escapeHTML(text))</p>\n"
     }
 
     /// The paragraph above the intervention list that splits its rows by reason; empty when

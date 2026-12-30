@@ -651,19 +651,19 @@ final class FleetDeviceStoreTests: XCTestCase {
         // The file was just written, so its modified time is today: the stamp is shown instead.
         let stamp = try XCTUnwrap(FileManager.snapshotDate(
             of: URL(fileURLWithPath: "computers_20261101T060000.json")))
-        XCTAssertEqual(mac.collected, stamp, "the date its ages are judged at")
+        XCTAssertEqual(mac.collected, stamp, "the date the list shows")
         XCTAssertEqual(store.collected[.jamfProComputer], stamp)
         XCTAssertTrue(mac.reasons.contains(.stale))
         XCTAssertNotNil(mac.riskScore)
 
         // A compliance snapshot collected later with a day count for the same Mac: the dated
-        // check-in still decides, at the computers snapshot's date.
+        // check-in still decides, counted to the newer file's day.
         try write(#"[{"id":"1","name":"Lab","serial":"C1","days_since_contact":20}]"#,
                   "device-compliance", "20261105T060000")
         await store.load(workspace: profile, rules: rules(days: 5), demoMode: false,
                          products: proOnly)
         XCTAssertEqual(store.devices.count, 1)
-        XCTAssertEqual(store.devices.first?.staleAge, .days(7))
+        XCTAssertEqual(store.devices.first?.staleAge, .days(11))
     }
 
     /// The Audit card's contact-gap count and the list it opens use one date, the snapshot's:
@@ -1452,6 +1452,75 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(
             Set(search.apply(to: store.devices, resolved: .none).rows.map(\.sourceID)),
             ids { [$0.name, $0.serial].contains { $0.lowercased().contains("ipad") } })
+    }
+
+    /// A list left open judges a profile that has expired since it was read when it is
+    /// refreshed, or on a new day. A plain reload keeps the day it has, and check-in ages
+    /// never move with it.
+    func testARefreshedListJudgesExpiryAgain() async throws {
+        let profile = "fleetexpiryclock"
+        try writeExpiringMac(profile)
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        let read = try XCTUnwrap(store.macGuidance(sourceID: "1")).now
+        let age = store.devices.first?.staleAge
+        let reads = store.factReads
+        XCTAssertEqual(store.devices.first?.managementFindings, [.profileExpiringCheckingIn])
+
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: proOnly,
+            now: read.addingTimeInterval(1))
+        XCTAssertEqual(store.macGuidance(sourceID: "1")?.now, read, "a reload keeps the day")
+
+        let later = read.addingTimeInterval(7_200)
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: proOnly,
+            refresh: true, now: later)
+        XCTAssertEqual(store.macGuidance(sourceID: "1")?.now, later)
+        XCTAssertEqual(store.devices.first?.managementFindings, [.profileExpired])
+        XCTAssertEqual(store.devices.first?.staleAge, age, "check-in ages do not move")
+        XCTAssertEqual(store.factReads, reads, "no file is read again")
+
+        let tomorrow = later.addingTimeInterval(2 * 86_400)
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: proOnly, now: tomorrow)
+        XCTAssertEqual(store.macGuidance(sourceID: "1")?.now, tomorrow, "a new day")
+        XCTAssertEqual(store.factReads, reads)
+    }
+
+    /// A plain reload that overtakes a Refresh does not lose it.
+    func testARefreshOvertakenByAReloadStillJudgesExpiryAgain() async throws {
+        let profile = "fleetexpiryovertaken"
+        try writeExpiringMac(profile)
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        let read = try XCTUnwrap(store.macGuidance(sourceID: "1")).now
+        let gate = LoadGate()
+        store.beforeLanding = { await gate.pass() }
+        let refreshed = Task { await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: proOnly,
+            refresh: true, now: read.addingTimeInterval(7_200)) }
+        try await gate.waitUntilHeld()
+
+        await store.load(
+            workspace: profile, rules: rules(), demoMode: false, products: proOnly,
+            now: read.addingTimeInterval(7_201))
+        gate.release()
+        await refreshed.value
+
+        XCTAssertEqual(store.devices.first?.managementFindings, [.profileExpired])
+    }
+
+    /// A Mac that checked in yesterday, whose MDM profile runs out an hour from now.
+    private func writeExpiringMac(_ profile: String) throws {
+        let iso = ISO8601DateFormatter()
+        let seen = iso.string(from: Date().addingTimeInterval(-86_400))
+        let soon = iso.string(from: Date().addingTimeInterval(3_600))
+        _ = try makeWorkspace(profile, computers: """
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1","managed":true,\
+            "lastCheckIn":"\(seen)","reportDate":"\(seen)",\
+            "mdmProfileExpiration":"\(soon)","remoteManagement":{"managed":true}}}]
+            """)
     }
 
     /// A changed certificate warning window reaches the Macs' management findings without a

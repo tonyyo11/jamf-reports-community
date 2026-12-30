@@ -139,7 +139,7 @@ struct OutreachView: View {
     }
 
     private func ageCell(_ device: DeviceInventoryRecord) -> (text: String, spoken: String) {
-        let age = device.staleAge(staleRule, now: screenNow)
+        let age = device.staleAge(staleRule, judging: screenJudging)
             ?? device.daysSinceContact.map(StaleAge.days)
         return Self.daysSinceCell(age, basis: staleRule.basisPhrase)
     }
@@ -184,7 +184,7 @@ struct OutreachView: View {
                 from: DemoData.outreachRecords,
                 staleDays: staleDays,
                 dataCollectedDate: DemoData.referenceDate,
-                now: DemoData.referenceDate,
+                judging: .now(DemoData.referenceDate),
                 scope: FleetScope(excludesUnmanaged: workspace.configState.excludeUnmanaged)
             )
             loadedSource = source
@@ -420,7 +420,7 @@ struct OutreachView: View {
                             Text(cell.text)
                                 .font(Theme.Fonts.mono(11, weight: .semibold))
                                 .foregroundStyle(Self.daysSinceColor(
-                                    device.staleAge(staleRule, now: screenNow),
+                                    device.staleAge(staleRule, judging: screenJudging),
                                     rule: staleRule, contrast: contrast))
                                 .monospacedDigit()
                                 // The relative date had a column of its own, which made the
@@ -493,7 +493,8 @@ struct OutreachView: View {
             let email = StaleDeviceService.csvField(device.email)
             let dept = StaleDeviceService.csvField(device.department)
             let age = Self.csvAge(
-                device.staleAge(staleRule, now: screenNow), fallbackDays: device.daysSinceContact)
+                device.staleAge(staleRule, judging: screenJudging),
+                fallbackDays: device.daysSinceContact)
             csv += "\(name),\(serial),\(email),\(dept),\(age)\n"
         }
         copy(text: csv, then: L("Copied table data"))
@@ -569,6 +570,11 @@ struct OutreachView: View {
     /// the date the tiers judged it at, so a cell agrees with its tier.
     private var screenNow: Date {
         Self.screenNow(demoMode: workspace.demoMode, judgedAt: snapshot.judgedAt)
+    }
+
+    private var screenJudging: JudgingDate {
+        if workspace.demoMode { return .now(DemoData.referenceDate) }
+        return snapshot.judging ?? .now(Date())
     }
 
     static func screenNow(demoMode: Bool, judgedAt: Date?) -> Date {

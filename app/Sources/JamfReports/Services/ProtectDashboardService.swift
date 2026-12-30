@@ -349,10 +349,12 @@ struct ProtectDashboardService: Sendable {
     }
 
     /// Every band in order, over the open alerts, aged against `asOf`, the alerts snapshot's own
-    /// date (never today, which would age a file as it sits). Nil with no date: "Not collected".
-    /// A `created` after `asOf` is in the first band.
-    static func openAlertAges(_ alerts: [ProtectAlertRow], asOf: Date?) -> [AgeBandCount]? {
-        guard let asOf else { return nil }
+    /// date and never later than `now` (not today, which would age a file as it sits). Nil with no
+    /// date: "Not collected". A `created` after `asOf` is in the first band.
+    static func openAlertAges(
+        _ alerts: [ProtectAlertRow], asOf: Date?, now: Date = Date()
+    ) -> [AgeBandCount]? {
+        guard let asOf = asOf.map({ JudgingDate.file($0, run: now).day }) else { return nil }
         var counts: [AlertAgeBand: Int] = [:]
         for alert in alerts where alert.isOpen {
             counts[ageBand(created: alert.created, asOf: asOf), default: 0] += 1

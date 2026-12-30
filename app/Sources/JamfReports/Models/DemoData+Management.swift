@@ -100,7 +100,8 @@ extension DemoData {
     static var managementHealth: ManagementHealth {
         ManagementHealth(
             records: outreachRecords, rule: StaleRule(days: 30), now: referenceDate,
-            serverVersion: BinaryVersion("11.33.0"), sections: macSections, diskLevels: .defaults)
+            checkInsAsOf: .now(referenceDate), serverVersion: BinaryVersion("11.33.0"),
+            sections: macSections, diskLevels: .defaults)
     }
 
     /// The per-Mac section findings on the nine Macs the demo Devices screen lists (IDs 1001 to

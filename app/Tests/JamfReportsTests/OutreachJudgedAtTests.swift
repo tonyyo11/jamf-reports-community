@@ -3,8 +3,8 @@ import XCTest
 @testable import JamfReports
 
 /// Outreach tiers a Mac as the Devices list does: from its check-in date, at the date of the
-/// computers snapshot, not from a day count the loader took at its own clock. A Mac whose
-/// check-in is after that snapshot is in no tier on both screens.
+/// computers snapshot, not from a day count the loader took at its own clock. A check-in after
+/// that snapshot counts 0 days; one after today is in no tier on both screens.
 @MainActor
 final class OutreachJudgedAtTests: XCTestCase {
     private let profile = "outreachjudged"
@@ -51,19 +51,22 @@ final class OutreachJudgedAtTests: XCTestCase {
         (snapshot.devicesByTier[tier] ?? []).map(\.displayName).sorted()
     }
 
-    func testAMacWhoseCheckInIsAfterTheSnapshotIsInNoTierAndOthersAgeAtTheSnapshot() throws {
+    func testACheckInAfterTheSnapshotCountsZeroAndOneAfterTodayIsInNoTier() throws {
         try installComputers([
             "Recent": try checkIn(day: 30, month: 12, year: 2024, hour: 9),
             "Ahead": try checkIn(day: 3, hour: 9),
+            // Two days after the real clock: after the run, so it stays uncounted.
+            "Future": ISO8601DateFormatter().string(
+                from: Date().addingTimeInterval(2 * 86_400)),
         ])
         let snapshot = StaleDeviceService.snapshot(
             profile: profile, demoMode: false, staleDays: 30)
-        XCTAssertEqual(names(snapshot, in: .recent), ["Recent"],
-                       "2 days old at the snapshot, whatever today's date is")
+        XCTAssertEqual(names(snapshot, in: .recent), ["Ahead", "Recent"],
+                       "2 days and 0 days at the snapshot, whatever today's date is")
         for tier in StaleDeviceService.Tier.allCases {
-            XCTAssertFalse(names(snapshot, in: tier).contains("Ahead"), "\(tier)")
+            XCTAssertFalse(names(snapshot, in: tier).contains("Future"), "\(tier)")
         }
-        XCTAssertEqual(snapshot.undatedDevices.map(\.displayName), ["Ahead"],
+        XCTAssertEqual(snapshot.undatedDevices.map(\.displayName), ["Future"],
                        "counted apart, as the Devices list gives it no tier")
         let judged = try XCTUnwrap(snapshot.judgedAt)
         XCTAssertEqual(Calendar.current.component(.year, from: judged), 2025,

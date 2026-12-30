@@ -28,7 +28,7 @@ struct PartHostView: View {
             }
             .task(id: coverageKey) { await loadCoverage() }
             .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
-                if needsStore { Task { await workspace.loadFleetDevices() } }
+                if needsStore { Task { await workspace.loadFleetDevices(refresh: true) } }
             }
     }
 

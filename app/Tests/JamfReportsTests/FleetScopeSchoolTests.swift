@@ -21,7 +21,8 @@ final class FleetScopeSchoolTests: XCTestCase {
         dataDir = root.appendingPathComponent("data", isDirectory: true)
         summariesDir = root.appendingPathComponent("summaries", isDirectory: true)
         try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
-        try SchoolScopeFleet.write(into: dataDir)
+        // After the 09:00 check-ins, so no zone's clock change moves an age across a whole day.
+        try SchoolScopeFleet.write(into: dataDir, stamp: "20261217T120000")
     }
 
     override func tearDownWithError() throws {

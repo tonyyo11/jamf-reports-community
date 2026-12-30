@@ -511,8 +511,8 @@ struct DeviceComplianceRow: Decodable, Sendable {
     /// otherwise falls back to the server-side `stale` flag (coarser ~90-100d cadence, but
     /// honest when no day count is emitted). This is `isStale(_:computers:)` on the default
     /// basis, the last check-in alone.
-    func isStale(atDays threshold: Int, now: Date = Date()) -> Bool {
-        isStale(StaleRule(days: threshold), computers: nil, now: now)
+    func isStale(atDays threshold: Int, judging: JudgingDate) -> Bool {
+        isStale(StaleRule(days: threshold), computers: nil, judging: judging)
     }
 
     /// What the stale rule reads from this row. A row carries only the check-in day count, so
@@ -537,15 +537,15 @@ struct DeviceComplianceRow: Decodable, Sendable {
     /// Whether the device is stale under `rule`. `computers` is read only when the rule counts
     /// the inventory or contact date.
     func isStale(
-        _ rule: StaleRule, computers: ComputerDateIndex?, now: Date
+        _ rule: StaleRule, computers: ComputerDateIndex?, judging: JudgingDate
     ) -> Bool {
-        rule.isStale(staleInputs(rule, computers: computers), now: now)
+        rule.isStale(staleInputs(rule, computers: computers), judging: judging)
     }
 
     func staleAge(
-        _ rule: StaleRule, computers: ComputerDateIndex?, now: Date
+        _ rule: StaleRule, computers: ComputerDateIndex?, judging: JudgingDate
     ) -> StaleAge? {
-        rule.age(of: staleInputs(rule, computers: computers), now: now)
+        rule.age(of: staleInputs(rule, computers: computers), judging: judging)
     }
 
     /// Whether this is a Mac `BinaryMissing` describes: it never checked in (no check-in date in
@@ -572,11 +572,13 @@ struct DeviceComplianceRow: Decodable, Sendable {
 
     /// Whether the Mac is in contact under `rule` (`StaleRule.isActive`): the verdict the
     /// workbook and the score's `checked_in` factor ask, as the daily summary's ages answer it.
-    func isActive(_ rule: StaleRule, computers: ComputerDateIndex?, now: Date) -> Bool {
+    func isActive(
+        _ rule: StaleRule, computers: ComputerDateIndex?, judging: JudgingDate
+    ) -> Bool {
         rule.isActive(
             staleInputs(rule, computers: computers),
             binaryMissing: isBinaryMissing(computers: rule.needsComputers ? computers : nil),
-            now: now)
+            judging: judging)
     }
 }
 

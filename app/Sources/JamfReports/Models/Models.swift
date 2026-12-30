@@ -840,18 +840,18 @@ struct DeviceInventoryRecord: Identifiable, Sendable, Hashable {
     /// old, so a Mac at exactly the threshold is not. A record with none of those dates keeps
     /// the `stale` flag its sources set. A Mac whose Jamf binary is missing is never stale: it
     /// has its own state (`BinaryMissing`).
-    func isStale(_ rule: StaleRule, now: Date) -> Bool {
-        rule.isStale(staleInputs, binaryMissing: isBinaryMissing, now: now)
+    func isStale(_ rule: StaleRule, judging: JudgingDate) -> Bool {
+        rule.isStale(staleInputs, binaryMissing: isBinaryMissing, judging: judging)
     }
 
     /// `isStale` on the default basis, the last check-in alone.
-    func isStale(atDays thresholdDays: Int, now: Date) -> Bool {
-        isStale(StaleRule(days: thresholdDays), now: now)
+    func isStale(atDays thresholdDays: Int, judging: JudgingDate) -> Bool {
+        isStale(StaleRule(days: thresholdDays), judging: judging)
     }
 
     /// How old the oldest counted date is; nil when the record has none of them.
-    func staleAge(_ rule: StaleRule, now: Date) -> StaleAge? {
-        rule.age(of: staleInputs, now: now)
+    func staleAge(_ rule: StaleRule, judging: JudgingDate) -> StaleAge? {
+        rule.age(of: staleInputs, judging: judging)
     }
 
     /// The contact gap the Mac shows, if any (`ContactGap.of`). A Mac whose Jamf binary is
@@ -893,9 +893,12 @@ struct DeviceInventorySnapshot: Sendable {
     /// In memory for this load only. Every per-row Mac screen asks them which Macs are left out
     /// (`FleetScope.partition(_:keys:)`), so a count and the summary leave out the same Macs.
     var keys: UnmanagedKeys?
-    /// What a Mac is judged at: the date of each file read, under `computers`,
-    /// `device-compliance` and `patch-device-failures`. A kind not read or undated is absent.
+    /// The date of each file read, under `computers`, `device-compliance` and
+    /// `patch-device-failures`. A kind not read or undated is absent.
     var fileDates: [String: Date] = [:]
+    /// The day the Macs' ages are counted to: the newer of the two Mac files that supplied them.
+    /// Nil for a snapshot built from no files, which its readers judge at now.
+    var judging: JudgingDate?
 
     static let empty = DeviceInventorySnapshot(
         devices: [], patchTitles: [], sourceFiles: [], warnings: [],

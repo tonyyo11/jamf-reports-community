@@ -316,32 +316,41 @@ final class ManagementReadersMergedTests: XCTestCase {
         XCTAssertEqual(try figure(health, .profileExpiringCheckingIn).count, 0)
     }
 
-    /// A Mac the `computers` row last saw 40 days ago and the newest `device-compliance` row says
-    /// checked in 3 days ago (a count, true on that snapshot's day): the merge keeps the later
-    /// check-in, so its expiring profile is under "still checking in" in the workbook and in the
-    /// HTML report. The workbook passes the snapshot's day, as the report does, so the count is
-    /// not left with no time and passed over for the older dated one.
+    /// A Mac the `computers` row last saw 40 days ago and `device-compliance` saw 3 days ago. A
+    /// row as jamf-cli writes it has `last_contact` beside its count: the merge keeps the later
+    /// date and the Mac is aged from it, so its expiring profile is under "still checking in" in
+    /// the workbook and in the HTML report. A row with a count and no date (jamf-cli writes
+    /// none) leaves the older check-in: stale in both, as Devices judges it.
     func testTheWorkbookDatesTheComplianceCountAsTheReportDoes() throws {
         var row = mac(1, profile: 60, approved: true)
         var general = row["general"] as? [String: Any] ?? [:]
         general["lastCheckIn"] = iso(days: -40)
         general["reportDate"] = iso(days: -40)
         row["general"] = general
-        var counted = complianceRow(1, managed: true)
-        counted["days_since_contact"] = 3
+        var written = complianceRow(1, lastContact: iso(days: -3), managed: true)
+        written["days_since_contact"] = 3
+        var countOnly = written
+        countOnly["last_contact"] = nil
         let rows = [row, mac(2, profile: 400, approved: true)]
 
-        let all = try sheet(try dataDir(rows, compliance: [counted]))
-        func workbook(_ title: String) -> String? {
-            all.first { $0[0] == title }?[1]
+        for (label, compliance, checkingIn, stale)
+            in [("as written", written, 1, 0), ("count only", countOnly, 0, 1)] {
+            let all = try sheet(try dataDir(rows, compliance: [compliance]))
+            func workbook(_ title: String) -> String? {
+                all.first { $0[0] == title }?[1]
+            }
+            let pair = try inputs(
+                try dataDir(rows, compliance: [compliance], folder: "jamf-cli-data"))
+            XCTAssertEqual(
+                try figure(pair.1.management, .profileExpiringCheckingIn).count, checkingIn,
+                "the HTML report, \(label)")
+            XCTAssertEqual(try figure(pair.1.management, .profileExpiringStale).count, stale,
+                           "the HTML report, \(label)")
+            XCTAssertEqual(workbook("MDM profile expiring, still checking in"),
+                           String(checkingIn), "the workbook, \(label)")
+            XCTAssertEqual(workbook("MDM profile expiring, also stale"), String(stale),
+                           "the workbook, \(label)")
         }
-        let pair = try inputs(try dataDir(rows, compliance: [counted], folder: "jamf-cli-data"))
-        XCTAssertEqual(try figure(pair.1.management, .profileExpiringCheckingIn).count, 1,
-                       "the HTML report")
-        XCTAssertEqual(try figure(pair.1.management, .profileExpiringStale).count, 0,
-                       "the HTML report")
-        XCTAssertEqual(workbook("MDM profile expiring, still checking in"), "1", "the workbook")
-        XCTAssertEqual(workbook("MDM profile expiring, also stale"), "0", "the workbook")
     }
 
     /// Two Macs on one serial and a row that fits both: a serial held by two Jamf records and a

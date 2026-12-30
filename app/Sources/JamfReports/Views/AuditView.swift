@@ -2523,7 +2523,7 @@ private extension AuditFinding {
 /// The Audit screen's Contact gap findings for the live inventory, judged at the Macs' collect
 /// date as the Devices list they open is.
 func auditContactGapFindings(_ inventory: DeviceInventorySnapshot) -> [AuditFinding] {
-    contactGapFindings(inventory, now: inventory.computersDate ?? Date())
+    contactGapFindings(inventory, now: (inventory.judging ?? .now(Date())).day)
 }
 
 /// The devices behind a finding the app computes: a mobile finding's devices, or the Macs with a

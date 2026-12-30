@@ -32,6 +32,11 @@ struct CoreDashboard: Sendable {
     let protectOnly: Bool
     /// The generate run's one time, so the tabs of a workbook agree on days left.
     let now: Date
+    /// When the report began, the latest day its device ages can count to. A scheduled run's
+    /// `now` is its start, before the collect.
+    let run: Date
+    private let macJudgingCache = OnceCache<JudgingDate>()
+    private let mobileJudgingCache = OnceCache<JudgingDate>()
     /// Shared by the copies of this struct that `sheetPlan`'s closures hold.
     private let hardwareIndex = OnceCache<[String: Bool]>()
     /// The `computers` snapshot's dates, read once for every sheet that grades by the stale rule.
@@ -73,9 +78,11 @@ struct CoreDashboard: Sendable {
         optInKinds: Set<String> = [],
         includesPlatformAudit: Bool = false,
         protectOnly: Bool = false,
-        now: Date = Date()
+        now: Date = Date(),
+        run: Date? = nil
     ) {
         self.now = now
+        self.run = run ?? now
         self.onLine = onLine
         self.optInKinds = optInKinds
         self.includesPlatformAudit = includesPlatformAudit
@@ -948,7 +955,7 @@ struct CoreDashboard: Sendable {
         var row = ws.writeSheetHeader(title: t("Device Compliance"),
                                       subtitle: snapshotSubtitle(
                                           names: ["device-compliance", "device_compliance"],
-                                          generated: ts),
+                                          generated: ts, prefix: ruleDayNote ?? ""),
                                       ncols: 5, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 16)
@@ -1005,7 +1012,26 @@ struct CoreDashboard: Sendable {
 
     private func isStale(_ row: DeviceComplianceRow, rule: StaleRule) -> Bool {
         let index = computerDates(for: rule)
-        return row.isStale(rule.applied(computers: index), computers: index, now: now)
+        return row.isStale(rule.applied(computers: index), computers: index, judging: macJudging)
+    }
+
+    /// The day Mac ages are counted to: the newer of the `computers` and `device-compliance`
+    /// files that hold Macs (`JudgingDate`).
+    var macJudging: JudgingDate {
+        macJudgingCache.value {
+            JudgingDate(
+                [judgingFile(Self.computersKinds), judgingFile(Self.complianceKinds)], run: run)
+        }
+    }
+
+    private func judgingFile(_ names: [String]) -> JudgingDate.File {
+        let url = (try? latestSnapshot(names: names))?.url
+        let rows = (try? loadLatestJSON(names: names)).flatMap {
+            ReportEngine.snapshotRows(object: $0, kinds: names)
+        }
+        return .init(
+            date: url.flatMap { FileManager.snapshotDate(of: $0, now: run) },
+            suppliesDevices: rows?.isEmpty == false)
     }
 
     /// Whether a Mac is in contact within `stale_device_days` and has a Jamf binary: the
@@ -1018,7 +1044,8 @@ struct CoreDashboard: Sendable {
 
     private func isActive(_ row: DeviceComplianceRow, rule: StaleRule) -> Bool {
         let index = computerDates(for: rule)
-        return row.isActive(rule.applied(computers: index), computers: index, now: now)
+        return row.isActive(
+            rule.applied(computers: index), computers: index, judging: macJudging)
     }
 
     /// The row for the Macs a count leaves out because they are in neither the stale nor the
@@ -1032,6 +1059,17 @@ struct CoreDashboard: Sendable {
     /// so it never states a basis the figures did not use.
     private var appliedStaleRule: StaleRule {
         config.staleRule.applied(computers: computerDates(for: config.staleRule))
+    }
+
+    /// The day a sheet on the stale rule names. A date only `computers` has is counted to the
+    /// collect day here; jamf-cli's own day count is not counted from any day.
+    private var ruleDayNote: String? {
+        appliedStaleRule.needsComputers ? Self.agesCounted(macJudging) : nil
+    }
+
+    /// A sheet subtitle's parts, those that apply.
+    static func subtitleText(_ parts: String?...) -> String {
+        parts.compactMap { $0 }.joined(separator: " | ")
     }
 
     /// The dates of each Mac in `computers`, only when `rule` counts a date the
@@ -1344,8 +1382,11 @@ struct CoreDashboard: Sendable {
 
         let ws = workbook.addSheet("Mobile Fleet Summary")
         let ts = ISO8601Time.string(now)
+        // Profiles alone write this sheet too, with no device to age.
+        let counted = everyMobileRow.isEmpty ? nil : Self.agesCounted(mobileJudging)
         var row = ws.writeSheetHeader(title: t("Mobile Fleet Summary"),
-                                      subtitle: "Generated: \(ts)", ncols: 3, scope: scopeNoteText)
+                                      subtitle: Self.subtitleText(counted, "Generated: \(ts)"),
+                                      ncols: 3, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 20)
         ws.setColumnWidth(2, 2, 20)
@@ -1463,7 +1504,9 @@ struct CoreDashboard: Sendable {
         let ws = workbook.addSheet("Mobile Inventory")
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(title: t("Mobile Inventory"),
-                                      subtitle: "Generated: \(ts)", ncols: 20, scope: scopeNoteText)
+                                      subtitle: Self.subtitleText(
+                                          Self.agesCounted(mobileJudging), "Generated: \(ts)"),
+                                      ncols: 20, scope: scopeNoteText)
 
         var summaryPairs: [(String, Any)] = [
             ("Total Mobile Devices", summary.total),
@@ -1698,9 +1741,18 @@ struct CoreDashboard: Sendable {
         let appliedOverdueRule = overdueRule.applied(computers: computerDates(for: overdueRule))
         let ws = workbook.addSheet("Check-in Health")
         let ts = ISO8601Time.string(now)
+        let judging = macJudging
+        var counted = Self.agesCounted(judging)
+        // jamf-cli's day counts are as of the compliance file, which can be older.
+        if judging.isDated, let compliance = managementComplianceDate(),
+           Calendar.current.compare(compliance, to: judging.day, toGranularity: .day)
+               == .orderedAscending {
+            counted += " | Check-in counts from \(Self.dayText(compliance))"
+        }
         var row = ws.writeSheetHeader(
             title: t("Check-in Health"),
-            subtitle: "\(ruleSubtitle(appliedOverdueRule, window: "Threshold")) | Generated: \(ts)",
+            subtitle: "\(ruleSubtitle(appliedOverdueRule, window: "Threshold")) | \(counted) "
+                + "| Generated: \(ts)",
             ncols: 6, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 30)
         ws.setColumnWidth(1, 1, 18)
@@ -1755,7 +1807,7 @@ struct CoreDashboard: Sendable {
                 names: ["computers", "computers-list", "computers_list"]),
               let computers = raw as? [[String: Any]] else { return }
         let gapDays = config.contactGapDays
-        let now = self.now
+        let (now, judging) = (self.now, macJudging)
         let (scope, keys) = (macScope, macKeys)
         // Each Mac's dates and Jamf-binary state as the Management Health card and the HTML
         // report's follow-up list read them: a check-in only `device-compliance` carries keeps a
@@ -1785,7 +1837,7 @@ struct CoreDashboard: Sendable {
                 of: StaleInputs(
                     checkInDays: nil, checkIn: own.checkIn, inventory: own.inventory,
                     contact: own.contact, carriesDates: true),
-                now: now)
+                judging: judging)
         }.map(\.item)
         let entries: [Entry] = onePerMac.compactMap { item in
             let facts = found.facts(of: item)
@@ -1793,7 +1845,7 @@ struct CoreDashboard: Sendable {
             let inputs = StaleInputs(
                 checkInDays: facts.checkInDays, checkIn: dates.checkIn,
                 inventory: dates.inventory, contact: dates.contact, carriesDates: true)
-            let age = overdueRule.age(of: inputs, now: now)
+            let age = overdueRule.age(of: inputs, judging: judging)
             let binaryMissing = facts.binaryMissing
             // A Mac with no Jamf binary is unmanaged by definition and stays: that finding is
             // not a figure the scope counts. Any other left-out Mac is out of the list.
@@ -1805,7 +1857,7 @@ struct CoreDashboard: Sendable {
                 checkIn: dates.checkIn, checkInDays: facts.checkInDays,
                 checkInDaysAsOf: facts.checkInDaysAsOf, inventory: dates.inventory,
                 contact: dates.contact, staleDays: config.staleRule.days, gapDays: gapDays,
-                now: now)
+                now: judging.day)
             let overdue = age.map { $0 > .days(overdueRule.days) } ?? false
             guard gap != nil || overdue || binaryMissing else { return nil }
             let general = item["general"] as? [String: Any]
@@ -1835,6 +1887,12 @@ struct CoreDashboard: Sendable {
             }
             row += 1
         }
+    }
+
+    /// What a subtitle says about the day its ages are counted to.
+    static func agesCounted(_ judging: JudgingDate) -> String {
+        judging.isDated ? "Ages counted to \(dayText(judging.day))"
+            : "Ages: collect date unknown, counted to the report's date"
     }
 
     /// A date as `yyyy-MM-dd`, empty when the Mac has none.
@@ -1979,7 +2037,8 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Active Devices"),
-            subtitle: "\(ruleSubtitle(appliedStaleRule)) | Generated: \(ts)", ncols: 2,
+            subtitle: Self.subtitleText(
+                ruleSubtitle(appliedStaleRule), ruleDayNote, "Generated: \(ts)"), ncols: 2,
             scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 32)
         ws.setColumnWidth(1, 1, 14)
@@ -2159,14 +2218,30 @@ struct CoreDashboard: Sendable {
     /// newer legacy `mobile-device-inventory-details` snapshot, whose rows carry sections.
     /// Same choice the mobile screens make (`MobileFleetService.inventorySource`).
     private func loadMobileInventoryRows() -> [MobileDeviceInventoryItem] {
+        mobileInventorySource()?.devices ?? []
+    }
+
+    private func mobileInventorySource() -> (url: URL, devices: [MobileDeviceInventoryItem])? {
         let newestPerKind = [
             ["mobile-devices-list", "mobile_devices_list"],
             ["mobile-device-inventory-details", "mobile_device_inventory_details"],
         ].compactMap { Self.newestSnapshot(names: $0, dataDir: dataDir) }
         guard let source = MobileFleetService.inventorySource(
-            among: newestPerKind, inside: dataDir) else { return [] }
+            among: newestPerKind, inside: dataDir) else { return nil }
         SnapshotManifest.verify(snapshot: source.url, data: source.data)
-        return source.devices
+        return (source.url, source.devices)
+    }
+
+    /// The day mobile ages are counted to: the date of the file the mobile rows come from.
+    private var mobileJudging: JudgingDate {
+        mobileJudgingCache.value {
+            let rich = mobileInventorySource()
+            let url = rich?.devices.isEmpty == false
+                ? rich?.url
+                : Self.newestSnapshot(
+                    names: ["mobile-devices-list", "mobile_devices_list"], dataDir: dataDir)
+            return .file(url.flatMap { FileManager.snapshotDate(of: $0, now: run) }, run: run)
+        }
     }
 
     /// Whether a mobile device file is on disk and could not be read, which the sheets say
@@ -2260,7 +2335,9 @@ struct CoreDashboard: Sendable {
             "Department": user?.department ?? "",
             "Building": user?.building ?? "",
             "Last Inventory Update": lastInventory,
-            "Days Since Inventory": daysSinceDate(lastInventory) as Any,
+            "Days Since Inventory": DateParser().parse(lastInventory).map {
+                max(mobileJudging.wholeDays(since: $0), 0)
+            } as Any,
             "Activation Lock": yesNoUnknown(MobileFleetService.activationLockEnabled(of: device)),
             "Passcode Compliant": yesNoUnknown(MobileFleetService.passcodeCompliant(of: device)),
             "Data Protection": yesNoUnknown(MobileFleetService.dataProtected(of: device)),
@@ -3028,8 +3105,10 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         var row = ws.writeSheetHeader(
             title: t("Patch Summary Dashboard"),
-            subtitle: "Source: patch-status + device-compliance | "
-                + "\(ruleSubtitle(appliedStaleRule, window: "Active window")) | Generated: \(ts)",
+            subtitle: Self.subtitleText(
+                "Source: patch-status + device-compliance",
+                ruleSubtitle(appliedStaleRule, window: "Active window"), ruleDayNote,
+                "Generated: \(ts)"),
             ncols: 9
         )
         ws.setColumnWidth(0, 0, 32)
@@ -3607,7 +3686,8 @@ struct CoreDashboard: Sendable {
             factors: factors,
             measures: SecurityScoreInputs.measures(
                 for: factors, fleet: basis.shares, wholeFleet: basis.recounted ? basis.whole : nil,
-                wholeFleetMacs: scopeRun?.wholeMacs, sources: sources, config: config, now: now))
+                wholeFleetMacs: scopeRun?.wholeMacs, sources: sources, config: config, now: now,
+                checkedIn: macJudging))
         m.securityScoreParts = score.parts
         if !score.parts.isEmpty {
             m.securityScore = score.value
@@ -3656,7 +3736,7 @@ struct CoreDashboard: Sendable {
         for tier in StaleDeviceService.Tier.allCases { tierCounts[tier] = 0 }
         var unaged = 0
         for item in items {
-            let age = item.staleAge(applied, computers: computers, now: now)
+            let age = item.staleAge(applied, computers: computers, judging: macJudging)
             // "Recent" is the Macs in contact, the verdict Active Devices gives: no usable date,
             // a future date or no Jamf binary is in no tier.
             guard let tier = StaleDeviceService.Tier.tier(
@@ -3812,7 +3892,8 @@ struct CoreDashboard: Sendable {
         let subtitle = snapshotSubtitle(
             names: read,
             generated: ts,
-            prefix: "KPI source: security + patch-status + device-compliance"
+            prefix: Self.subtitleText(
+                "KPI source: security + patch-status + device-compliance", ruleDayNote)
         )
 
         let ws = workbook.addSheet("Executive Summary")
@@ -4007,7 +4088,8 @@ struct CoreDashboard: Sendable {
         let ts = ISO8601Time.string(now)
         let framework = config.compliance?.resolvedFramework ?? ""
         var row = ws.writeSheetHeader(title: t("Compliance Posture"),
-                                      subtitle: "Generated: \(ts)", ncols: 3, scope: scopeNoteText)
+                                      subtitle: Self.subtitleText(ruleDayNote, "Generated: \(ts)"),
+                                      ncols: 3, scope: scopeNoteText)
         ws.setColumnWidth(0, 0, 36)
         ws.setColumnWidth(1, 1, 12)
         ws.setColumnWidth(2, 2, 10)

@@ -51,7 +51,7 @@ struct DeviceListView: View {
         }
         // The Refresh command rereads the cached snapshots.
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
-            Task { await workspace.loadFleetDevices() }
+            Task { await workspace.loadFleetDevices(refresh: true) }
         }
         .task(id: ComputeKey(
             query: query, revision: store.revision, loaded: store.state == .loaded,

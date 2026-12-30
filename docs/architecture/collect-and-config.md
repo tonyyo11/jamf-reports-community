@@ -189,11 +189,13 @@ list it apart. The daily summary's `stale_count` and jamf-cli's percentages are 
 summary loader (`TrendStore.readSummaries`, the HTML report, the workbook charts, the School
 workbook) runs `TrendStore.resolvingStale`: a changed threshold recounts each day from its ages,
 a changed basis re-measures the day from the `device-compliance` snapshot its summary read
-(`staleSource`: the file name and the instant, recorded since 2.13 and matched only against the
-listed files; without it the newest snapshot by the end of the day within
+(`staleSource`: the `device-compliance` file name and the instant, recorded since 2.13, and since
+3.0 the `computers` file name, all matched only against the listed files;
+without it the newest snapshot by the end of the day within
 `jamf_cli.max_cache_age_hours`, an earlier day's only while both rules count the check-in alone),
-plus a `computers` one within the cache age before that instant for inventory or contact, and
-only when that snapshot gives back the day's recorded count under its recorded rule. Measurements
+plus a `computers` one for inventory or contact (the named file, else the newest within the cache
+age before that instant), and only when that snapshot gives back the day's recorded count under its
+recorded rule. Measurements
 are cached per Mac in Application Support with a 10-second budget per load and none on the main
 thread (only ages already measured), and a config.yaml that does not load leaves every day as
 recorded. Days are recounted from the newest back; the first that cannot be keeps every older
@@ -261,6 +263,19 @@ stale (a flagged one with no counted date is Offline and stays in `totalDevices`
 future is in no tier flagged or not), and the screen counts the Macs in no tier apart (`Snapshot.undatedDevices`, outside `totalDevices` and the tiles, named in the subtitle,
 and given the CSV's Stale Tier `Not counted`), so Recent is exactly the Macs `StaleRule.isActive` gives. `DeviceComplianceRow.isBinaryMissing` reads the `computers` managed
 text first and the row's own flag second, as the Devices record does.
+
+**The day device ages are counted to** (3.0, `JudgingDate`). Ages counted from a date (days since
+check-in, inventory or contact) run to the date of the newest file that supplies the Macs
+(`computers`, `device-compliance`), and for mobile devices the `mobile-devices-list` file's date,
+never past the run's own instant; a date after that day is 0 days. A summary takes that instant at
+its own write (`emitSummaryJSON(run:)`), after the files are saved, never at the collect's start,
+and records the day as `staleSource.measuredAt`. A recount applies the 0-day rule only to a source
+that names its `computers` file; an older day keeps the reading it was saved under. The stale and
+active counts in the workbook and the daily summary, and the Checked in share, count inventory and
+contact to the newer file's date but take days since check-in from the device compliance report,
+as of that report's date. The HTML report's stale count and security score come from the newest
+daily summary, while its follow-up list, contact-gap counts and management findings use the newer
+file's date.
 
 **An unusable snapshot folder (3.0).** The shared pick (`CoreDashboard.newestSnapshot(names:dataDir:)`) lists every spelling of a kind before it picks. A folder that is a link, a plain file or cannot be listed refuses the whole kind: the report, the run log and Needs attention name it as not read (`BoundedFile.noteOtherRefusal`), and no older flat file or other spelling stands in. The exception is a stray entry at an old spelling. The current spelling is the one in `ReportEngine.knownCollectKinds` (`CoreDashboard.currentSpelling`; list order does not say which it is): a link at another spelling is passed over when the current one has a snapshot, a plain file there whenever any other spelling has one, both with their own flat files (`computers_list_<stamp>.json`) and named once in the log (`BoundedFile.noteSkippedFolder`). An old spelling that cannot be listed still refuses. The Devices list (`DeviceInventoryService.latestCachedJSON`) and the School tabs (`SchoolDashboard.loadSchoolJSON`) pick through the same function; a newest file that is a link is the pick and its read is refused. A reader that lists a kind folder itself asks `FileManager.kindFolderProblem` the same way: the extension-attribute tab, the dashboard, the device scan's earlier snapshot and Devices report such a folder as unreadable, not as a kind nobody collected.
 

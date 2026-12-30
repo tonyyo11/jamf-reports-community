@@ -108,7 +108,7 @@ func mobileDevicesFindings(
     return (mobileDevicesFindings(
         // Ages at the devices' file date, as the Devices list judges them.
         snapshot, context: snapshot.findingContext(
-            staleDays: staleDays, now: loaded.inventoryDate ?? now),
+            staleDays: staleDays, now: JudgingDate.file(loaded.inventoryDate, run: now).day),
         previous: previous, scope: scope, whole: loaded), note, false)
 }
 
