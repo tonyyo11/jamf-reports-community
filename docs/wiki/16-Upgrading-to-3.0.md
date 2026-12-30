@@ -252,7 +252,8 @@ text. Files saved by earlier versions are not changed. To remove them:
    is turned off in Data Sources, delete all its `.json` files in step 3.
 3. In `scripts` and `computer-extension-attributes`, delete the older `.json` files and keep the
    new one and `manifest.json`. Do this in the data folder (`jamf-cli-data`, or your
-   `jamf_cli.data_dir`).
+   `jamf_cli.data_dir`). If `.json` files whose names start with `scripts_` or
+   `computer-extension-attributes_` sit directly in the data folder, delete those too.
 4. Delete the same two folders under `jamf-cli-data` in the snapshot archive (`_archive`, or your
    `retention.archive_dir`).
 
@@ -1022,9 +1023,11 @@ you share it.
 
 **Stand-downs.** A scheduled collect that stands down for another Mac is recorded as skipped and
 exits 0. It is not a failure, but its Run History row reads Partial, because nothing was collected
-on this Mac. A split collect that is being continued checks each source it had left. If another
-Mac collected them all, the run reads OK (Skipped while another Mac is writing the report); if
-not, it reads Partial, names them in Run History and counts them on its card.
+on this Mac. A split collect that is being continued stands down too. After a stand-down for a
+recent collect it then checks each source it had left. If another Mac collected them all, the run
+reads OK (Skipped while another Mac is writing the report); if not, it reads Partial, names them
+in Run History and counts them on its card. After a stand-down for a live claim it makes no such
+check and is recorded as partial, like any other.
 
 **Stale devices.** "Active" now means in contact within the stale days, so a Mac without a
 usable date or without a Jamf binary no longer counts as active. Your first 3.0 figures can
@@ -1039,7 +1042,8 @@ recounted.
 **The date a screen judges from.** The Devices list, the Overview's Recent Activity, Offline
 Outreach, Management health on Health Audit and the Checked in share on Security Posture and
 Scoring judge check-ins at the date the data was collected. MDM profile and identity certificate
-expiry on Macs are judged against today.
+expiry on Macs are judged against today, except on the Devices list and device pages (see Known
+limits).
 
 ## Known limits
 
@@ -1125,3 +1129,8 @@ expiry on Macs are judged against today.
   the **Automation** screen.
 - With the background item off, a schedule whose collect stopped early can read **In progress**
   for up to 24 hours, although nothing is continuing it.
+- **Add environments**, and connecting a new Platform API profile to an existing workspace, check
+  the jamf-cli logins on this Mac but not the names other workspaces use.
+- The Devices list and device pages judge MDM profile and certificate expiry at the time the list
+  last read new data. If the app stays open without a new collect, quit and reopen it to judge
+  them at today's date.

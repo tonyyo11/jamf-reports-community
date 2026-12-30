@@ -88,11 +88,11 @@ when that happens: snapshots are written under unique timestamped names and read
 back in filename order, never by modification date. You simply get two collects
 where you wanted one.
 
-**Coordination covers every product of the environment.** The once-a-day guard and
-the claim run before any product, so when a collect stands down for another Mac,
-or a command or **Run now** skips because today's collect already ran, Jamf Pro, Jamf School and
-Jamf Protect all stand down together and the run log says so. Protect has no claim or cadence of
-its own. The one exception: a Jamf Pro or Jamf School collect that fails as a whole (for example
+**Coordination covers every product of the environment.** The once-a-day guard and the claim run
+before any product, so when a collect stands down for another Mac, or a full, unforced command or
+**Run now** skips because today's summary is already written, Jamf Pro, Jamf School and Jamf
+Protect all stand down together and the run log says so. Protect has no claim or cadence of its
+own. The one exception: a Jamf Pro or Jamf School collect that fails as a whole (for example
 rejected credentials) still lets Protect run, since it has its own login.
 
 **Every Mac must reach Jamf the same way under the same profile name.** A
@@ -242,8 +242,10 @@ The app never runs
 
 Clean-up does not remove the newest scheduled backup with a complete Jamf Pro export, or the
 newest with a complete Jamf Protect export; either is kept beside the ten when it is older than
-them. A part is complete when it succeeded and its files are all still there; an empty Jamf
-Protect export does not count. Clean-up also keeps a backup it cannot judge (one an earlier
+them. A part counts as complete when it succeeded and the backup still has at least as many files
+as were recorded; clean-up counts files and does not check which ones are there. An empty Jamf
+Protect export does not count.
+Clean-up also keeps a backup it cannot judge (one an earlier
 version made without a Jamf Protect part, or one with fewer files than it counted) while no
 complete Jamf Pro backup is newer. There are never more of those than the Mac had before the
 upgrade, plus any that were damaged or came out with no files since, and once a complete backup
