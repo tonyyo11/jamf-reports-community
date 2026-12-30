@@ -360,6 +360,7 @@ final class ConfigTabLineTests: XCTestCase {
             let text = ConfigView.keepText(try XCTUnwrap(store.heldSections().first, typed))
             let report = try await store.keepReadable(in: block)
             XCTAssertEqual(report.backupOmissionNote, wanted, typed)
+            XCTAssertEqual(report.notes.last == wanted, wanted != nil, "\(report.notes)")
             XCTAssertEqual(text.contains("The copy leaves out"), wanted != nil, text)
             if let wanted { XCTAssertTrue(text.contains(wanted), text) }
         }

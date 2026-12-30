@@ -1622,6 +1622,39 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         }
     }
 
+    func testStagedConfigOfTypedExceptions() throws {
+        let config = try stagedConfig("""
+        exceptions:
+          - id: 7101
+            description: 2026-04-02
+            linked_finding: yes
+            signed_off_by: Jane Q. Admin
+            signed_off_date: 2026-03-01
+            control_id: 12
+          - id: EX-2
+            description: true
+            signed_off_by: ""
+        thresholds:
+          stale_device_days: 30
+        """)
+        XCTAssertEqual(config, """
+        exceptions:
+          - id: "<string 12 chars>"
+            description: "<string 12 chars>"
+            linked_finding: "<string 12 chars>"
+            signed_off_by: "<string 13 chars>"
+            signed_off_date: 2026-03-01
+            control_id: 12
+          - id: "<string 12 chars>"
+            description: "<string 12 chars>"
+            signed_off_by: ""
+
+        thresholds:
+          stale_device_days: 30
+
+        """)
+    }
+
     func testStagedConfigEndsTheExceptionsWhereTheReaderDoes() throws {
         let config = try stagedConfig("""
         exceptions:

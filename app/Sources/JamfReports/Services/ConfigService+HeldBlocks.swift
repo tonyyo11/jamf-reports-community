@@ -102,7 +102,9 @@ extension ConfigService {
         held.losesOnlyTab = value?.mapping?.entries.contains { known.contains($0.key) }
             ?? (value?.sequence?.isEmpty == false)
             || YAMLCodec.sections(in: document.originalText.components(separatedBy: .newlines))
-                .contains { $0.isReadable && $0.name == block && $0.lines.lowerBound >= line.number }
+                .contains {
+                    $0.isReadable && $0.name == block && $0.lines.lowerBound >= line.number
+                }
         return held
     }
 

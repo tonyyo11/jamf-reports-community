@@ -1529,6 +1529,9 @@ private struct OutputTab: View {
 }
 /// The confirmation's text at the width of its dialog, which a preview cannot open.
 #Preview("Config: Replace confirmation text") {
+    configReplaceTextPreview().preferredColorScheme(.dark)
+}
+@MainActor func configReplaceTextPreview() -> some View {
     VStack(alignment: .leading, spacing: 24) {
         ForEach([
             ConfigHeldBlock(block: "jamf_cli", keys: ["jamf_cli"]),
@@ -1545,7 +1548,7 @@ private struct OutputTab: View {
             }
         }
     }
-    .frame(width: 420).padding(24).preferredColorScheme(.dark)
+    .frame(width: 420).padding(24)
 }
 #Preview("Config, Output tab") { pagePreview(OutputTab()) }
 #endif
