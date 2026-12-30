@@ -162,6 +162,8 @@ struct TickState: Codable, Sendable {
 struct BusyWake: Codable, Sendable, Equatable {
     let since: Date
     let pid: Int32
+    /// Seconds the Mac had been awake when the wake began; nil in a mark from an earlier build.
+    var awake: TimeInterval?
 }
 
 /// From one wake interval after a wake began to when it ended.

@@ -34,6 +34,9 @@ final class TickLongRunTests: XCTestCase {
         return TickSimulation(schedule: schedule, state: state)
     }
 
+    /// The simulation's awake clock at `time` when no run has slept.
+    private func awake(at time: Date) -> TimeInterval { time.timeIntervalSinceReferenceDate }
+
     private func wakes(_ start: Date, _ end: Date) -> [Date] {
         TickSimulation.wakes(from: start, to: end)
     }
@@ -100,7 +103,8 @@ final class TickLongRunTests: XCTestCase {
     /// A wake that was killed left `busy` and its pid in the lock file, last touched at 07:40.
     func testAReportDueDuringAKilledRunRunsOnTheNextWake() async throws {
         let sim = busySim(reportAt: "07:10")
-        sim.state.busy = BusyWake(since: date(7, 7, 0), pid: 4242)
+        sim.state.busy = BusyWake(
+            since: date(7, 7, 0), pid: 4242, awake: awake(at: date(7, 7, 0)))
         sim.state.lastStarted["\(prefix).collect"] = date(7, 7, 0)
         sim.state.lastTick = date(7, 7, 0)
         sim.holder = (4242, date(7, 7, 40))
@@ -114,7 +118,8 @@ final class TickLongRunTests: XCTestCase {
     /// Another process's name in the lock file says nothing about the run that was marked.
     func testABusyWakeAnotherProcessSupersededIsNotRecovered() async {
         let sim = busySim(reportAt: "07:10")
-        sim.state.busy = BusyWake(since: date(7, 7, 0), pid: 4242)
+        sim.state.busy = BusyWake(
+            since: date(7, 7, 0), pid: 4242, awake: awake(at: date(7, 7, 0)))
         sim.state.lastStarted["\(prefix).collect"] = date(7, 7, 0)
         sim.state.lastTick = date(7, 7, 0)
         sim.holder = (4343, date(7, 7, 40))
@@ -128,7 +133,8 @@ final class TickLongRunTests: XCTestCase {
     /// file that names nobody: no span.
     func testALockFileThatNamesNoHolderGivesNoSpan() async {
         let sim = busySim(reportAt: "07:10")
-        sim.state.busy = BusyWake(since: date(7, 7, 0), pid: 4242)
+        sim.state.busy = BusyWake(
+            since: date(7, 7, 0), pid: 4242, awake: awake(at: date(7, 7, 0)))
         sim.state.lastStarted["\(prefix).collect"] = date(7, 7, 0)
         sim.state.lastTick = date(7, 7, 0)
 
@@ -136,6 +142,88 @@ final class TickLongRunTests: XCTestCase {
 
         XCTAssertEqual(sim.names, [])
         XCTAssertNil(sim.state.busy)
+    }
+
+    /// A wake that began at `since` and was killed with its last heartbeat at `beat`. `awake` is
+    /// the mark's awake reading; a daily collect last ran the evening of the 6th.
+    private func killed(since: Date, beat: Date, awake: TimeInterval?) -> TickSimulation {
+        let sim = sim(
+            schedule("collect", "Daily 18:00"), lastStarted: date(6, 18, 0), lastTick: since)
+        sim.state.busy = BusyWake(since: since, pid: 4242, awake: awake)
+        sim.holder = (4242, beat)
+        return sim
+    }
+
+    /// Asleep from 23:10 to 07:00 with a run going, then killed: the night is not the run's.
+    func testAKilledRunTheMacSleptThroughStillReadsAsOff() async {
+        let wake = date(7, 7, 5)
+        let sim = killed(
+            since: date(6, 23, 0), beat: date(7, 7, 2), awake: awake(at: wake) - 20 * 60)
+
+        let runs = await sim.run(wakes: [wake])
+
+        XCTAssertEqual(runs.map(\.reason), [.catchUp])
+    }
+
+    /// An awake clock lower than the mark's was started again since.
+    func testAKilledRunAfterARestartReadsAsOff() async {
+        let wake = date(7, 6, 44)
+        let sim = killed(
+            since: date(7, 6, 0), beat: date(7, 6, 40), awake: awake(at: wake) + 3600)
+
+        let runs = await sim.run(wakes: [wake])
+
+        XCTAssertEqual(runs.map(\.reason), [.catchUp])
+    }
+
+    /// The same, soon after the mark: the report that had not started is not carried over.
+    func testAMarkFromBeforeARestartIsNotUsedByAWakeSoonAfterIt() async {
+        let wake = date(7, 7, 10)
+        let sim = busySim(reportAt: "06:52")
+        sim.state.busy = BusyWake(
+            since: date(7, 7, 0), pid: 4242, awake: awake(at: wake) + 60)
+        sim.state.lastStarted["\(prefix).collect"] = date(7, 7, 0)
+        sim.state.lastTick = date(7, 7, 0)
+        sim.holder = (4242, date(7, 7, 6))
+
+        _ = await sim.run(wakes: [wake])
+
+        XCTAssertEqual(sim.names, [])
+    }
+
+    /// A mark an earlier build left says nothing about sleep, so it is not used.
+    func testABusyMarkWithoutAnAwakeReadingIsNotRecovered() async {
+        let sim = killed(since: date(7, 6, 0), beat: date(7, 6, 40), awake: nil)
+
+        let runs = await sim.run(wakes: [date(7, 6, 45)])
+
+        XCTAssertEqual(runs.map(\.reason), [.catchUp])
+    }
+
+    /// An hour the clock gained during the run reads as sleep, as at a run's own end.
+    func testAClockSetAheadDuringAKilledRunReadsAsOff() async {
+        let wake = date(7, 7, 45)
+        let sim = killed(
+            since: date(7, 6, 0), beat: date(7, 7, 40), awake: awake(at: wake) - 45 * 60)
+
+        let runs = await sim.run(wakes: [wake])
+
+        XCTAssertEqual(runs.map(\.reason), [.catchUp])
+    }
+
+    /// A state file from an earlier build has a mark with no awake reading.
+    func testABusyMarkReadsBackWithAndWithoutItsAwakeReading() throws {
+        for awake in [nil, 12_345.5] as [TimeInterval?] {
+            var state = TickState()
+            state.busy = BusyWake(since: date(7, 7, 0), pid: 4242, awake: awake)
+            let url = FileManager.default.temporaryDirectory
+                .appendingPathComponent("busy-mark-\(UUID().uuidString).json")
+            defer { try? FileManager.default.removeItem(at: url) }
+
+            try state.save(url: url)
+
+            XCTAssertEqual(TickState.load(url: url).busy, state.busy)
+        }
     }
 
     /// 14 minutes late still pays the fire's day; 16 minutes late pays the start's.

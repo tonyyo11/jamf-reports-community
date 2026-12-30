@@ -158,8 +158,11 @@ func runTick(
     let read = TickState.read(url: environment.stateURL)
     var state = read.state
     // A wake that was killed left `busy`: its run lasted as far as the last heartbeat. (A wake
-    // that gave the lock up emptied the file, so it is not recovered.)
-    if let busy = state.busy, let lastHolder, lastHolder.pid == busy.pid {
+    // that gave the lock up emptied the file, so it is not recovered.) As at a clean end, no span
+    // if the Mac slept more than `offGap` since; a lower awake reading means a restart.
+    if let busy = state.busy, let lastHolder, lastHolder.pid == busy.pid,
+       let awake = busy.awake, awakeAtStart >= awake,
+       now.timeIntervalSince(busy.since) - (awakeAtStart - awake) <= TickScheduler.offGap {
         state.busySpan = BusySpan(
             start: busy.since.addingTimeInterval(TickLock.wakeInterval), end: lastHolder.touched)
     }
@@ -179,7 +182,7 @@ func runTick(
     if !isRunNow {
         state.lastWake = now
         // This wake's own runs are marked until it ends.
-        if !due.isEmpty { state.busy = BusyWake(since: now, pid: getpid()) }
+        if !due.isEmpty { state.busy = BusyWake(since: now, pid: getpid(), awake: awakeAtStart) }
     } else if let latest = blocked?.latest, latest <= now {
         // A wake that was turned away is consumed here, and a Run now stamps none of its own.
         state.lastWake = max(state.lastWake ?? .distantPast, latest)
