@@ -541,6 +541,9 @@ read", "Jamf Pro backup" and "Changes".
   [New check finding ids](#new-check-finding-ids) for all of them.
 - A Protect only workspace no longer offers **Remove** or **Disconnect** for its login. Setting up
   a login under a name that jamf-cli already has for a different Jamf service is refused.
+- Connecting Jamf Pro, Jamf School or Jamf Protect under a jamf-cli login name that another
+  workspace uses is now refused, unless the workspace you are connecting already uses that login. To
+  connect the same tenant to two workspaces, give each its own login name.
 - `html` and `backup` now write a Run History record and post the `notify:` cards, as
   `collect` and `generate` do.
 - Error messages printed by the command line are redacted, as Run History already was.
@@ -1066,5 +1069,6 @@ recounted.
   same file at the same instant.
 - After you install by dragging, or move the app yourself, scheduled runs can stay stopped until
   you open Junco and then restart the Mac.
-- A `config.yaml` in the workspaces folder that does not load stops new connections until it is
-  repaired, unless the workspace already names the login.
+- While another workspace's `config.yaml` does not load, connecting Jamf Pro, Jamf School or Jamf
+  Protect is refused until you repair that file, unless the workspace you are connecting already
+  uses that login.

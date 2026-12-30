@@ -543,7 +543,9 @@ saved, these are removed:
 - the administrator and organization contact fields of an Automated Device Enrollment instance
 
 The script text is also left out of the saved lists of scripts and computer extension attributes,
-whatever the account-name setting says. Files saved by earlier versions are not changed.
+whatever the account-name setting says. Lists saved by earlier versions keep it until you delete
+them: see [Script text in older saved
+files](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0#script-text-in-older-saved-files).
 
 What stays, and why:
 
