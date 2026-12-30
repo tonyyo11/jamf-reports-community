@@ -737,6 +737,68 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(finding.affected, listed, "the card against its list")
     }
 
+    /// The Audit screen's Management card and the list a row opens judge at the same dates:
+    /// expiry today, check-ins at the snapshot's date.
+    func testTheManagementCardCountsWhatItsListShows() async throws {
+        let profile = "fleetmanagementdate"
+        let write = try makeWorkspace(profile, computers: nil)
+        let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(10 * 86_400))
+        // Both Macs checked in the day before the collect. One profile ran out after it; the
+        // other runs out within the warning days of today.
+        try write("""
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastCheckIn":"2026-02-28T12:00:00Z","reportDate":"2026-02-28T12:00:00Z",\
+            "mdmProfileExpiration":"2026-03-20T12:00:00Z"}},\
+            {"id":"2","general":{"name":"Desk","serialNumber":"C2",\
+            "lastCheckIn":"2026-02-28T12:00:00Z","reportDate":"2026-02-28T12:00:00Z",\
+            "mdmProfileExpiration":"\(soon)"}}]
+            """, "computers", "20260301T060000")
+        // The first Mac's identity certificate ran out after the collect too.
+        try write("""
+            [{"id":"1","certificates":[{"identity":true,\
+            "expirationDate":"2026-03-20T12:00:00Z"}]}]
+            """, "computer-certificates", "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+
+        let card = try XCTUnwrap(ManagementCard.load(
+            profile: profile,
+            inventory: DeviceInventoryService.load(profile: profile, demoMode: false),
+            warningDays: 30, diskLevels: .defaults))
+
+        for finding in [
+            ManagementHealth.Finding.profileExpired, .profileExpiringCheckingIn,
+            .identityCertExpired,
+        ] {
+            let id = "finding.\(finding.rawValue)"
+            let row = try XCTUnwrap((card.gaps + card.warnings).first { $0.id == id }, id)
+            let query = try XCTUnwrap(row.opens, "\(id) opens its Macs")
+            let listed = query.apply(to: store.devices, resolved: await store.resolve(query)).total
+            XCTAssertEqual(listed, 1, id)
+            XCTAssertEqual(query.shown?.count, listed, "\(id): the card against its list")
+        }
+    }
+
+    /// The page of a Mac the list calls expired says so too: it judges expiry today.
+    func testAMacListedAsExpiredOpensAPageThatSaysExpired() async throws {
+        let profile = "fleetexpiredpage"
+        let write = try makeWorkspace(profile, computers: nil)
+        try write("""
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastCheckIn":"2026-02-28T12:00:00Z","reportDate":"2026-02-28T12:00:00Z",\
+            "mdmProfileExpiration":"2026-03-20T12:00:00Z"}}]
+            """, "computers", "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+
+        XCTAssertEqual(store.devices.first?.managementFindings, [.profileExpired])
+        let guidance = try XCTUnwrap(store.macGuidance(sourceID: "1"))
+        let steps = ManagementDetail.remediation(
+            try XCTUnwrap(guidance.record.management),
+            warningDays: guidance.certWarningDays, now: guidance.now)
+        XCTAssertEqual(steps, [L("The MDM profile has expired. Re-enroll the Mac.")])
+    }
+
     /// A Mac known only by jamf-cli's day count keeps that count: it was counted at its own
     /// collect, so it needs no date to be judged at.
     func testADayCountWithNoDateIsKept() async throws {
@@ -1202,10 +1264,12 @@ final class FleetDeviceStoreTests: XCTestCase {
     /// new read.
     func testAChangedCertWarningWindowReachesTheManagementFindings() async throws {
         let profile = "fleetcertwindow"
+        // Expiry is judged today, so the profile's date is set from today.
+        let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(10 * 86_400))
         _ = try makeWorkspace(profile, computers: """
             [{"id":"1","general":{"name":"Lab","serialNumber":"C1","managed":true,\
             "lastCheckIn":"2026-10-31T06:00:00Z","reportDate":"2026-10-31T06:00:00Z",\
-            "mdmProfileExpiration":"2026-11-11T06:00:00Z","remoteManagement":{"managed":true}}}]
+            "mdmProfileExpiration":"\(soon)","remoteManagement":{"managed":true}}}]
             """)
         let store = FleetDeviceStore()
         var wide = rules()

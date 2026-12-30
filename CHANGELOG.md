@@ -428,7 +428,8 @@ versions in this repository map to git tags.
 - HTML report: every Cleanup analysis tab can now be reached with the keyboard, and a printed or PDF copy shows every category's list under its name instead of the first one only.
 - HTML report: the selected Cleanup analysis tab is now marked by an underline in the accent colour instead of being filled with it, so its text stays readable with a light branding colour.
 - HTML report: long names in the bar charts now wrap instead of being cut off.
-- Four counts are now judged at the date their data was collected, not today, as the Devices lists behind them already are: the Health Audit's contact gap and mobile stale counts, and the Jamf School stale count on Overview and in Present. With older data these figures can differ from before.
+- Stale, contact and check-in figures are now judged at the date their data was collected, not today, as the Devices lists behind them already are: the Health Audit's contact gap, mobile stale and Management card counts, and the Jamf School stale count on Overview and in Present. With older data these figures can differ from before.
+- MDM profile expiry in the Devices list and on a Mac's page, and identity certificate expiry in the Devices list, are now judged at today's date, as the Health Audit's Management card already judges them. With older data, a Mac can now read as expired there.
 
 ### Removed
 
