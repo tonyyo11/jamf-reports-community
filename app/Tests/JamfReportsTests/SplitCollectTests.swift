@@ -9,15 +9,22 @@ final class SplitCollectTests: XCTestCase {
     func testOnlyABudgetStopLeavesTheSuccessCardToALaterRun() {
         let budget = ReportEngine.RunStop.budgetUsed(minutes: 45)
         XCTAssertFalse(SplitCollect.postsDaySignals(
-            stop: budget, mode: .snapshotOnly, protectOnly: false))
+            stop: budget, mode: .snapshotOnly, protectOnly: false, continuedByTick: true))
         XCTAssertTrue(SplitCollect.postsDaySignals(
-            stop: .manualRefresh(sameWorkspaceFull: true), mode: .snapshotOnly, protectOnly: false))
+            stop: .manualRefresh(sameWorkspaceFull: true), mode: .snapshotOnly, protectOnly: false,
+            continuedByTick: true))
         XCTAssertTrue(SplitCollect.postsDaySignals(
-            stop: budget, mode: .snapshotOnly, protectOnly: true))
+            stop: budget, mode: .snapshotOnly, protectOnly: true, continuedByTick: true))
         XCTAssertTrue(SplitCollect.postsDaySignals(
-            stop: budget, mode: .jamfCLIOnly, protectOnly: false))
+            stop: budget, mode: .jamfCLIOnly, protectOnly: false, continuedByTick: true))
         XCTAssertTrue(SplitCollect.postsDaySignals(
-            stop: nil, mode: .snapshotOnly, protectOnly: false))
+            stop: nil, mode: .snapshotOnly, protectOnly: false, continuedByTick: true))
+    }
+
+    func testARunNothingContinuesNeverHoldsItsCard() {
+        XCTAssertTrue(SplitCollect.postsDaySignals(
+            stop: .budgetUsed(minutes: 45), mode: .jamfCLIFull, protectOnly: false,
+            continuedByTick: false))
     }
 
     func testEmptyOutcomesDoNotSpendTheEarlySummaryWrite() {

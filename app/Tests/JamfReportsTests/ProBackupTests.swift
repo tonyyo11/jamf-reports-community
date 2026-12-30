@@ -226,7 +226,8 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(run.exit, 0)
         XCTAssertEqual(try ctx.calls().count, 1)
         XCTAssertFalse(run.lines.contains { $0.contains("Jamf Pro not backed up") })
-        XCTAssertNil(try ctx.manifest(of: try ctx.onlyBackup())["products"])
+        let products = try ctx.manifest(of: try ctx.onlyBackup())["products"] as? [String: Any]
+        XCTAssertEqual(products.map { Array($0.keys) }, ["pro"], "Jamf Pro's result alone")
         XCTAssertEqual(run.changes[.proBackupChoiceNeeded], .cleared)
     }
 
@@ -670,8 +671,8 @@ final class ProBackupTests: XCTestCase {
         XCTAssertEqual(audit.count, 1, "\(second.lines)")
         XCTAssertTrue(audit[0].contains("backup.pro_on_synced_storage allows it"), audit[0])
         XCTAssertFalse(second.lines.contains { $0.hasPrefix("[partial]") })
-        XCTAssertEqual(BackupProductResult.pro(inBackup: try newestBackup(ctx))?.state, nil,
-                       "a workspace without Protect writes no products when Jamf Pro ran")
+        let products = try ctx.manifest(of: try newestBackup(ctx))["products"] as? [String: Any]
+        XCTAssertEqual(products.map { Array($0.keys) }, ["pro"], "Jamf Pro's result alone")
     }
 
     func test_backup_explicitFalseIsTheOperatorsDecisionNotAPartialRun() async throws {
@@ -1295,6 +1296,7 @@ final class ProBackupTests: XCTestCase {
             let dir = backups.appendingPathComponent(name, isDirectory: true)
             try FileManager.default.createDirectory(
                 at: dir.appendingPathComponent("protect"), withIntermediateDirectories: true)
+            try Data("x".utf8).write(to: dir.appendingPathComponent("protect/plans.yaml"))
             try JSONSerialization.data(withJSONObject: manifest)
                 .write(to: dir.appendingPathComponent("manifest.json"))
         }

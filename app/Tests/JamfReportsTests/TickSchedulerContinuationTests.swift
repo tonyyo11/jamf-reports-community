@@ -3,7 +3,7 @@ import XCTest
 @testable import JamfReports
 
 /// Phase 3 of the split collect: a run that stopped at its budget is continued at the next free
-/// wake, never turned into a retry, until its sources land or local midnight.
+/// wake, never turned into a retry, until its sources land or a day has passed since it started.
 final class TickSchedulerContinuationTests: XCTestCase {
     private let day = Calendar.current.startOfDay(for: Date(timeIntervalSince1970: 1_790_000_000))
     private func at(_ hours: Double) -> Date { day.addingTimeInterval(hours * 3600) }
@@ -100,14 +100,18 @@ final class TickSchedulerContinuationTests: XCTestCase {
             .map(\.reason), [.continuation], "the backoffs are spent: the rest of the day goes on")
     }
 
-    func testNothingContinuesPastMidnight() async {
+    func testAStoppedRunIsContinuedPastMidnightForADayFromItsStart() async {
         let weekly = schedule("weekly", cadence: "Mon 23:00")
         let state = await tick(
             .init(schedule: weekly, reason: .fire), from: TickState(), at: at(23),
             outcome: stopped())
-        XCTAssertTrue(TickScheduler.due(
-            schedules: [weekly], state: state, runNowLabels: [], now: at(24.2))
-            .filter { $0.reason == .continuation }.isEmpty)
+        func continuations(_ time: Date) -> Int {
+            TickScheduler.due(schedules: [weekly], state: state, runNowLabels: [], now: time)
+                .filter { $0.reason == .continuation }.count
+        }
+        XCTAssertEqual(continuations(at(24.2)), 1)
+        XCTAssertEqual(continuations(at(46.9)), 1)
+        XCTAssertEqual(continuations(at(47.1)), 0)
     }
 
     func testContinueNowRunsAsAContinuationEvenWithAnotherScheduleDue() async {

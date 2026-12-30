@@ -121,7 +121,7 @@ final class BackupRetryTests: XCTestCase {
         state = TickState.load(url: file)
         XCTAssertEqual(due(state, at(7, 8, 5)).map(\.reason), [.retry])
 
-        state.noteStarted(label, at: at(7, 8, 5), reason: .retry)
+        state.noteStarted(label, at: at(7, 8, 5), reason: .retry, paid: nil)
         try state.save(url: file)
         XCTAssertEqual(TickState.load(url: file).backupRetriedOn, [label: at(7, 8, 5)])
         XCTAssertTrue(due(TickState.load(url: file), at(7, 9, 30)).isEmpty)
@@ -132,7 +132,7 @@ final class BackupRetryTests: XCTestCase {
     func testAnotherMacOnTheWorkspaceTriesNothing() {
         XCTAssertTrue(due(TickState(), at(7, 8, 5)).isEmpty)
         var fine = TickState()
-        fine.noteStarted(label, at: at(7, 7), reason: .fire)
+        fine.noteStarted(label, at: at(7, 7), reason: .fire, paid: nil)
         fine.noteSucceeded(label, startedAt: at(7, 7))
         XCTAssertTrue(due(fine, at(7, 8, 5)).isEmpty)
     }
@@ -146,7 +146,7 @@ final class BackupRetryTests: XCTestCase {
     /// excluded within the hour must not make it run any other.
     func testARetryOfAllWorkspacesRunsOnlyTheOnesThatFailed() {
         var state = TickState()
-        state.noteStarted(label, at: at(7, 7), reason: .fire)
+        state.noteStarted(label, at: at(7, 7), reason: .fire, paid: nil)
         state.backupRetry[label] = BackupRetry(at: at(7, 8), profiles: ["two"])
         let run = due(state, at(7, 8, 5), all: true).first
         XCTAssertEqual(run?.reason, .retry)

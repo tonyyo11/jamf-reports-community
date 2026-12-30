@@ -267,7 +267,7 @@ final class TickSchedulerTests: XCTestCase {
         let fresh = TickScheduler.due(
             schedules: [s], state: state, runNowLabels: [], now: date(2026, 9, 7, 6, 2))
         XCTAssertEqual(fresh.map(\.reason), [.fire])
-        state.noteStarted(label, at: date(2026, 9, 7, 6, 2), reason: .fire)
+        state.noteStarted(label, at: date(2026, 9, 7, 6, 2), reason: .fire, paid: nil)
         XCTAssertEqual(state.retryCount[label], 0)
         // …so today's failed run gets retries of its own.
         XCTAssertEqual(TickScheduler.due(
@@ -294,20 +294,20 @@ final class TickSchedulerTests: XCTestCase {
     func testNoteStartedAndSucceededKeepTheRetryCountHonest() {
         var state = TickState()
         let fire = date(2026, 9, 7, 6, 0)
-        state.noteStarted("x", at: fire, reason: .fire)
+        state.noteStarted("x", at: fire, reason: .fire, paid: nil)
         XCTAssertEqual(state.lastStarted["x"], fire)
         XCTAssertEqual(state.retryCount["x"], 0)
-        state.noteStarted("x", at: date(2026, 9, 7, 7, 5), reason: .retry)
-        state.noteStarted("x", at: date(2026, 9, 7, 9, 6), reason: .retry)
+        state.noteStarted("x", at: date(2026, 9, 7, 7, 5), reason: .retry, paid: nil)
+        state.noteStarted("x", at: date(2026, 9, 7, 9, 6), reason: .retry, paid: nil)
         XCTAssertEqual(state.retryCount["x"], 2)
         XCTAssertEqual(state.lastStarted["x"], date(2026, 9, 7, 9, 6))
         // Run now writes nothing: it pays no day and touches no retry.
-        state.noteStarted("x", at: date(2026, 9, 7, 9, 30), reason: .runNow)
+        state.noteStarted("x", at: date(2026, 9, 7, 9, 30), reason: .runNow, paid: nil)
         XCTAssertEqual(state.retryCount["x"], 2)
         XCTAssertEqual(state.lastStarted["x"], date(2026, 9, 7, 9, 6))
         XCTAssertNil(state.lastSucceeded["x"])
         // A catch-up is stamped as a fire.
-        state.noteStarted("x", at: date(2026, 9, 7, 9, 40), reason: .catchUp)
+        state.noteStarted("x", at: date(2026, 9, 7, 9, 40), reason: .catchUp, paid: nil)
         XCTAssertEqual(state.retryCount["x"], 0)
         XCTAssertEqual(state.lastStarted["x"], date(2026, 9, 7, 9, 40))
         state.noteSucceeded("x", startedAt: date(2026, 9, 7, 9, 40))
