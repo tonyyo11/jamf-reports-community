@@ -1012,8 +1012,18 @@ force at that collect. The Security Score can step once, because a Mac with no u
 a date in the future or no Jamf binary no longer counts as checked in; past scores are not
 recounted.
 
+**The date a screen judges from.** The Devices list, the Overview's Recent devices, Outreach, the
+Health Audit's Management card and the Checked in share on Security Posture and Scoring judge
+check-ins at the date the data was collected. MDM profile and identity certificate expiry on Macs
+are judged against today.
+
 ## Known limits
 
+- On Security Posture and Scoring, **macOS current** and **XProtect current** are still judged against
+  today, not the date the data was collected.
+- The Overview's collecting line checks for another process's run once a minute, so **Collecting
+  now** can be up to a minute late.
+- The jamf-cli warning dot still pulses; its glow no longer moves.
 - In a Jamf Pro workspace, a day's point on Trends can be built from data saved
   earlier. A summary written today from older data can make Overview report a recent collection
   although nothing was collected then. See
@@ -1022,6 +1032,9 @@ recounted.
   are new in 3.0, such as a data file that could not be read or was read only in part. Its next
   run that saves the list leaves them out, so the 3.0 Macs lose the warning too, until one of
   their runs finds the same thing again. Upgrade every Mac that shares a workspace together.
+- In a shared workspace, a Mac on an older version may show an extra backslash in some rare values
+  that 3.0 wrote, and keeps it if it saves the settings. Upgrade every Mac that shares a workspace
+  together.
 - While this Mac cannot list a workspace's folder or the workspaces folder, a workspace that is not
   shared, and that this Mac has no record of, uses its default folders too, whatever its
   `config.yaml` names, and its other held settings use their safe values. Sources you turned off are

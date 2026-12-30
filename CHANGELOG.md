@@ -424,6 +424,7 @@ versions in this repository map to git tags.
 - A backup whose Jamf Pro part is complete and whose Jamf Protect part was skipped, after a `[warn] Jamf Protect not backed up:` line, now logs `[warn] backup written without a Jamf Protect part: <folder>` where it logged `[ok] backup written: <folder>`. A script that matches the old line needs the new one. A workspace without Jamf Protect logs the old line as before.
 - Leaving demo mode no longer deletes anything. Versions before 2.8.1 could create a workspace named meridian-prod while in demo mode. If you have one that holds nothing you use, turn demo mode off, select it, delete any schedule for it in Automation, choose Reveal Workspace in Settings, and move that folder to the Trash.
 - `jamf-reports check` and `jamf-reports check --json` hide more passwords, tokens and keys in their text, by the same rules as a shared log. A word that only looks like one can read as hidden. The levels and the exit code do not change.
+- While the Period report sheet writes its workbook, a scheduled or command-line run started from outside the app in those seconds is not run then and exits with code 75, as during any other report run.
 
 ### Removed
 
