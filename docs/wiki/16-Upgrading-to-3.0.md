@@ -1049,15 +1049,6 @@ limits).
 
 - On Security Posture and Scoring, **macOS current** and **XProtect current** are still judged against
   today, not the date the data was collected.
-- A report made from cached data counts some days since check-in to the day it is made, so the
-  HTML report and the workbook's **Check-in Health** list can show more stale or overdue Macs than
-  the counts beside them. Collect before reporting.
-- If a collect refreshes the device compliance report but not the computer inventory, the Devices
-  list and **Offline Outreach** count check-ins to the older inventory's date, so a Mac can look
-  more recently seen there than it is, and one just past the stale limit may not be marked stale.
-  Other screens and reports can then show a different figure, for example the Overview,
-  **Management health** on Health Audit, and the Checked in share on Security Posture and Scoring.
-  Collecting the computer inventory again corrects it.
 - The Overview's collecting line checks for another process's run once a minute, so **Collecting
   now** can be up to a minute late.
 - The jamf-cli warning dot still pulses; its glow no longer moves.
