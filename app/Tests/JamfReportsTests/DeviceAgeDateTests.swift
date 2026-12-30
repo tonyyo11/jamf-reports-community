@@ -533,4 +533,216 @@ final class DeviceAgeDateTests: XCTestCase {
         })
         XCTAssertTrue(XLSXReader.matches(active[1], csv: "1"), "active: \(active[1])")
     }
+
+    // MARK: - Daily summary
+
+    private let bothBasis = "thresholds:\n  stale_basis: [check_in, inventory]\n"
+
+    private var summaries: URL {
+        root.appendingPathComponent("snapshots/summaries", isDirectory: true)
+    }
+
+    /// The day's summary as a collect writes it: dated `day`, its start, and written at `run`.
+    private func emit(
+        _ yaml: String = "", day: Date = Date(), run: Date = Date()
+    ) throws -> DailySummary {
+        ReportEngine(config: try ConfigLoader.loadFromString(yaml), dataDir: dataDir)
+            .emitSummaryJSON(summariesDir: summaries, day: day, run: run)
+        return try XCTUnwrap(SummaryJSONParser.parseDirectory(summaries).first)
+    }
+
+    /// `day` with another saved `computers` name (nil: saved before the name was recorded).
+    private func saved(
+        _ day: DailySummary, computers: String?, dated date: String? = nil
+    ) throws -> DailySummary {
+        var object = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: JSONEncoder().encode(day)) as? [String: Any])
+        var source = try XCTUnwrap(object["staleSource"] as? [String: Any])
+        source["computers"] = computers
+        object["staleSource"] = source
+        if let date { object["date"] = date }
+        return try JSONDecoder().decode(
+            DailySummary.self, from: JSONSerialization.data(withJSONObject: object))
+    }
+
+    private func recount(
+        _ days: [DailySummary], basis: [StaleBasis], maxAge: Int = 0
+    ) -> [DailySummary] {
+        TrendStore.resolvingStale(
+            days, rule: StaleRule(days: 30, basis: basis), dataDir: dataDir,
+            computersMaxAgeHours: maxAge, budget: 10)
+    }
+
+    /// Lab is 29 days from its files' date and 32 today; Desk is 90.
+    private func putLabAndDesk() throws {
+        try put("security", security)
+        try put("computers", [mac(1, checkIn: days(29)), mac(2, checkIn: days(90))])
+        try put("device-compliance", [row(1, count: 29), row(2, count: 90)])
+    }
+
+    func testTheSummaryAndTheListUnderItCountTheSameStaleMacs() throws {
+        try workspace("sumlist")
+        try putLabAndDesk()
+        XCTAssertEqual(try emit(bothBasis).staleCount, 1, "summary")
+        let inputs = try html(bothBasis).loadInputs(for: Set(SectionID.allCases))
+        XCTAssertEqual(HtmlReport.staleFigure(inputs)?.count, 1, "headline")
+        XCTAssertEqual(inputs.staleMacCount, 1, "list")
+    }
+
+    func testTheDayIsMeasuredAtItsFilesDateAndCountedThereAgain() throws {
+        try workspace("sumrecount")
+        try putLabAndDesk()
+        let day = try emit(bothBasis)
+        XCTAssertEqual(day.staleSource?.measuredAt, stamp)
+        XCTAssertEqual(day.staleSource?.computers?.hasPrefix("computers_"), true)
+        XCTAssertEqual(day.staleAges?.count(atDays: 31), 1, "a changed threshold")
+        let again = try XCTUnwrap(recount([day], basis: [.inventory]).first)
+        XCTAssertEqual(again.staleRule?.rule?.basis, [.inventory], "not counted again")
+        XCTAssertEqual(again.staleCount, 1, "a changed basis")
+    }
+
+    /// A collect saves `device-compliance` before `computers`, both after it starts.
+    func testTheDayIsNotMeasuredBeforeTheFilesItsCollectSaved() throws {
+        try workspace("sumsplit")
+        let before = stamp.addingTimeInterval(-7 * 86_400)
+        try put("security", security)
+        try put("computers", [mac(1, checkIn: days(60, before: before))], at: before)
+        try put("device-compliance", [row(1, count: 29), row(2, count: 90)],
+                at: stamp.addingTimeInterval(-300))
+        try put("computers", [mac(1, checkIn: days(1)), mac(2, checkIn: days(90))])
+        let day = try emit(bothBasis, day: stamp.addingTimeInterval(-600))
+        XCTAssertGreaterThanOrEqual(day.staleSource?.measuredAt ?? .distantPast, stamp)
+        let again = try XCTUnwrap(recount([day], basis: [.inventory]).first)
+        XCTAssertEqual(again.staleRule?.rule?.basis, [.inventory], "not counted again")
+        XCTAssertEqual(again.staleCount, 1)
+    }
+
+    /// One `computers` file stamped ahead of the write, as a Mac in another zone stamps it, and
+    /// one past the cache limit at the day's date: the recount reads the file the day names.
+    func testARecountReadsTheComputersFileTheDayNames() throws {
+        let cases = [
+            ("ahead", stamp.addingTimeInterval(7_200), stamp, 0),
+            ("old", stamp.addingTimeInterval(-24.5 * 3_600), stamp.addingTimeInterval(-3_600), 24),
+        ]
+        for (label, stamped, start, maxAge) in cases {
+            try workspace("sum\(label)")
+            let before = stamp.addingTimeInterval(-7 * 86_400)
+            try put("security", security)
+            try put("computers", [mac(1, checkIn: days(60, before: before))], at: before)
+            try put("computers", [mac(1, checkIn: days(1)), mac(2, checkIn: days(90))], at: stamped)
+            try put("device-compliance", [row(1, count: 29), row(2, count: 90)])
+            let day = try emit(bothBasis, day: start, run: stamp.addingTimeInterval(600))
+            XCTAssertEqual(day.staleCount, 1, label)
+            let again = try XCTUnwrap(
+                recount([day], basis: [.inventory], maxAge: maxAge).first)
+            XCTAssertEqual(again.staleRule?.rule?.basis, [.inventory], "\(label): not counted again")
+            XCTAssertEqual(again.staleCount, 1, label)
+        }
+    }
+
+    /// A Mac inventoried after its file's stamp and before the write is 0 days old on the day,
+    /// and stays active when the day is counted again. A day saved without the `computers` name
+    /// keeps the reading it was saved under.
+    func testAMacSeenDuringTheWriteStaysActiveWhenTheDayIsCountedAgain() throws {
+        try workspace("sumseen")
+        try put("security", security)
+        try put("computers", [mac(1, checkIn: stamp.addingTimeInterval(1_800))])
+        try put("device-compliance", [row(1, count: 0)])
+        let day = try emit(run: stamp.addingTimeInterval(3_600))
+        XCTAssertEqual(day.activeDeviceCount, 1)
+        XCTAssertEqual(recount([day], basis: [.inventory]).first?.activeDeviceCount, 1, "named")
+        let older = try saved(day, computers: nil)
+        XCTAssertEqual(recount([older], basis: [.inventory]).first?.activeDeviceCount, 0, "older")
+    }
+
+    func testDaysWithAndWithoutTheComputersNameAreMeasuredApart() throws {
+        try workspace("sumapart")
+        try put("security", security)
+        try put("computers", [mac(1, checkIn: stamp.addingTimeInterval(1_800))])
+        try put("device-compliance", [row(1, count: 0)])
+        let day = try emit(run: stamp.addingTimeInterval(3_600))
+        let yesterday = SummaryJSONParser.dateFormatter.string(
+            from: Date().addingTimeInterval(-86_400))
+        let older = try saved(day, computers: nil, dated: yesterday)
+        let both = recount([older, day], basis: [.inventory]).sorted { $0.date < $1.date }
+        XCTAssertEqual(both.map(\.activeDeviceCount), [0, 1])
+    }
+
+    func testABadOrGoneComputersNameFallsBackToThePickByDate() throws {
+        for bad in ["5", "\"a/b.json\"", "\"\""] {
+            let text = #"{"snapshot":"a.json","measuredAt":"2026-01-01T00:00:00Z","computers":"#
+                + bad + "}"
+            let source = try JSONDecoder().decode(StaleSource.self, from: Data(text.utf8))
+            XCTAssertEqual(source.snapshot, "a.json", bad)
+            XCTAssertNil(source.computers, bad)
+        }
+        try workspace("sumgone")
+        try putLabAndDesk()
+        let gone = try saved(
+            try emit(bothBasis), computers: "computers_20000101T000000.json")
+        let again = try XCTUnwrap(recount([gone], basis: [.inventory]).first)
+        XCTAssertEqual(again.staleRule?.rule?.basis, [.inventory], "not counted again")
+    }
+
+    func testAnUnreadableComputersFileCostsNothingOnTheCheckInBasis() throws {
+        try workspace("sumnull")
+        try put("security", security)
+        try put("device-compliance", [row(1, count: 29), row(2, count: 90)])
+        try Data("null".utf8).write(to: try put("computers", [[String: Any]]()))
+        let day = try emit()
+        XCTAssertEqual(day.staleCount, 1)
+        XCTAssertNotNil(day.staleSource)
+        XCTAssertNil(day.staleSource?.computers)
+    }
+
+    func testEveryAgeInTheSummaryIsCountedToItsFilesDate() throws {
+        try workspace("sumfigures")
+        try put("security", security)
+        try put("computers", [mac(1, checkIn: days(29)), mac(2, checkIn: days(4))])
+        try put("device-compliance", [row(1, count: 29), row(2, count: 4)])
+        let phone: [String: Any] = [
+            "id": "1", "name": "Phone", "serialNumber": "MSER1", "deviceType": "iOS",
+            "general": ["lastInventoryUpdateDate": iso(days(29))],
+        ]
+        try put("mobile-devices-list", [phone])
+        let day = try emit(
+            bothBasis + "security_policy:\n  score_factors:\n"
+                + "    - factor: checked_in\n      weight: 1\n")
+        XCTAssertEqual(day.securityScore, 100, "checked_in")
+        XCTAssertEqual(day.lastSeenBuckets?.computers?.underSevenDays, 1, "4 days, not 7")
+        XCTAssertEqual(day.lastSeenBuckets?.computers?.sevenDaysOrMore, 1)
+        XCTAssertEqual(day.mobile?.stale, 0, "29 days, not 32")
+    }
+
+    /// A collect takes its start before it saves anything: its day is measured at the files.
+    func testACollectMeasuresItsDayAfterTheFilesItSaves() async throws {
+        try workspace("sumcollect", "jamf_cli:\n  profile: \"sumcollect\"\n")
+        let started = Date()
+        let seen = iso(started.addingTimeInterval(-86_400))
+        let stub = root.appendingPathComponent("stub-cli")
+        try """
+        #!/bin/sh
+        [ "$1 $2" = "config list" ] && { printf '%s' '[{"name":"sumcollect"}]'; exit 0; }
+        case "$*" in
+          *"report security"*) printf '%s' '[{"section":"summary","data":{"total_devices":1}}]' ;;
+          *"report device-compliance"*)
+            printf '%s' '[{"id":"1","serial":"SER1","days_since_contact":"1"}]' ;;
+          *"computers list"*CERTIFICATES*) printf '[]' ;;
+          *"computers list"*)
+            printf '%s' '[{"id":"1","general":{"name":"Mac-1","lastCheckIn":"\(seen)"}}]' ;;
+          *) printf '[]' ;;
+        esac
+        """.write(to: stub, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
+        _ = try await ReportEngine.collect(
+            workspace: WorkspaceID(validating: "sumcollect"), profile: "sumcollect",
+            workspacePaths: WorkspacePaths.self, force: true,
+            authConfirmationProbe: { _, _ in true }, locateJamfCLI: { stub },
+            refreshSOFA: { _ in (.empty, []) }, now: started.addingTimeInterval(-7_200),
+            onLine: { _ in })
+        let folder = try WorkspacePaths.summariesDir(for: "sumcollect")
+        let day = try XCTUnwrap(SummaryJSONParser.parseDirectory(folder).first)
+        XCTAssertGreaterThanOrEqual(
+            day.staleSource?.measuredAt ?? .distantPast, started.addingTimeInterval(-2))
+    }
 }

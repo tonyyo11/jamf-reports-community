@@ -176,3 +176,45 @@ extension StaleDeviceService {
             dataCollectedDate: dataCollectedDate, judging: .now(now), scope: scope, keys: keys)
     }
 }
+
+extension ReportEngine {
+    /// A summary written at `day` itself, for tests with no collect before the write.
+    @discardableResult
+    func emitSummaryJSON(
+        summariesDir: URL, provenance: Provenance? = nil, liveKinds: Set<String>? = nil,
+        day: Date, changes: ScopedChanges? = nil,
+        onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
+    ) -> SummaryEmitOutcome {
+        emitSummaryJSON(
+            summariesDir: summariesDir, provenance: provenance, liveKinds: liveKinds, day: day,
+            run: day, changes: changes, onLine: onLine)
+    }
+}
+
+extension StaleAgeCounts {
+    static func measure(
+        _ rows: [DeviceComplianceRow], rule: StaleRule, computers: ComputerDateIndex?, now: Date
+    ) -> (ages: StaleAgeCounts, rule: StaleRule) {
+        measure(rows, rule: rule, computers: computers, judging: .now(now))
+    }
+}
+
+extension SummaryDeviceMaps {
+    static func computers(
+        _ records: [DeviceInventoryRecord], rule: StaleRule, now: Date
+    ) -> (
+        osMajor: [String: Int], modelFamily: [String: Int], lastSeen: LastSeenBuckets.Counts?,
+        osVersion: [String: Int]
+    ) {
+        computers(records, rule: rule, judging: .now(now))
+    }
+
+    static func jamfPro(
+        computersData: Data?, mobileData: Data?, rule: StaleRule, now: Date,
+        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
+    ) -> Fields {
+        jamfPro(
+            computersData: computersData, mobileData: mobileData, rule: rule, judging: .now(now),
+            mobileDay: now, scope: scope, keys: keys)
+    }
+}

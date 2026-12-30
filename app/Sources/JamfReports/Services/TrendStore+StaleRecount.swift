@@ -204,17 +204,27 @@ extension TrendStore {
             snapshotPaths: Set(snapshots.map { StaleAgesStore.relativePath($0.url, in: dataDir) }))
         let started = Date()
         var outOfTime = false
-        func ages(_ snapshot: (url: URL, date: Date), under rule: StaleRule, at instant: Date)
-            -> StaleAgeCounts? {
+        // `named` is the `computers` file the day says it was counted from.
+        func ages(
+            _ snapshot: (url: URL, date: Date), under rule: StaleRule, at instant: Date,
+            named: String?
+        ) -> StaleAgeCounts? {
+            // The named file while it is listed, past the cache limit or not, since the writer
+            // took it; else the newest at `instant` within the limit.
             let computersFile = rule.needsComputers
-                ? computers.last { $0.date <= instant
-                    && within(computersMaxAgeHours, from: $0.date, to: instant) }
+                ? computers.last { $0.url.lastPathComponent == named }
+                    ?? computers.last { $0.date <= instant
+                        && within(computersMaxAgeHours, from: $0.date, to: instant) }
                 : nil
             if rule.needsComputers, computersFile == nil { return nil }
+            // A day that names its file was counted to `measuredAt`, a date after it being 0
+            // days; an older day keeps the reading it was saved under.
+            let judging = named == nil ? JudgingDate.now(instant) : .file(instant, run: started)
             func keyed(_ version: Int?) -> String {
                 StaleAgesStore.key(
                     snapshot.url, computers: computersFile?.url, basis: rule.basis, in: dataDir,
-                    at: instant == snapshot.date ? nil : instant, version: version)
+                    at: instant == snapshot.date ? nil : instant, dated: named != nil,
+                    version: version)
             }
             let key = keyed(StaleAgesStore.version)
             if let hit = store.entry(key) { return hit }
@@ -236,7 +246,8 @@ extension TrendStore {
                 return nil
             }
             let measured = measure(
-                snapshot, computers: computersFile?.url, rule: rule, at: instant, dataDir: dataDir)
+                snapshot, computers: computersFile?.url, rule: rule, judging: judging,
+                dataDir: dataDir)
             // nil: a read failed, which a later load may not; record nothing so it retries.
             guard let outcome = measured else { return servedIfUnread }
             store.record(key, outcome)
@@ -250,27 +261,32 @@ extension TrendStore {
                   let end = Calendar.current.date(byAdding: .day, value: 1, to: start)
             else { continue }
             let check = expected[day]
-            var candidates: [(url: URL, date: Date, at: Date)]
+            var candidates: [(url: URL, date: Date, at: Date, computers: String?)]
             if let source = check?.source,
                let named = snapshots.last(where: { $0.url.lastPathComponent == source.snapshot }) {
-                candidates = [(named.url, named.date, source.measuredAt)]
+                candidates = [(named.url, named.date, source.measuredAt, source.computers)]
             } else {
                 let carries = !rule.needsComputers && check?.rule.needsComputers != true
                 candidates = snapshots.reversed().filter { snapshot in
                     snapshot.date < end
                         && (carries ? within(computersMaxAgeHours, from: snapshot.date, to: end)
                             : snapshot.date >= start)
-                }.map { ($0.url, $0.date, $0.date) }
+                }.map { ($0.url, $0.date, $0.date, nil) }
             }
             for candidate in candidates {
                 let snapshot = (url: candidate.url, date: candidate.date)
-                guard let found = ages(snapshot, under: rule, at: candidate.at) else {
+                guard let found = ages(
+                    snapshot, under: rule, at: candidate.at, named: candidate.computers)
+                else {
                     if outOfTime { break }
                     continue
                 }
                 if let check {
                     let reproduced = check.rule.basis == rule.basis
-                        ? found : ages(snapshot, under: check.rule, at: candidate.at)
+                        ? found
+                        : ages(
+                            snapshot, under: check.rule, at: candidate.at,
+                            named: candidate.computers)
                     guard reproduced?.count(atDays: check.rule.days) == check.count else {
                         if outOfTime { break }
                         continue
@@ -296,8 +312,8 @@ extension TrendStore {
     /// or is over the read limit), both worth recording; nil when a read failed for a reason
     /// that may pass (an evicted or busy file), which must be tried again.
     private nonisolated static func measure(
-        _ snapshot: (url: URL, date: Date), computers: URL?, rule: StaleRule, at instant: Date,
-        dataDir: URL
+        _ snapshot: (url: URL, date: Date), computers: URL?, rule: StaleRule,
+        judging: JudgingDate, dataDir: URL
     ) -> StaleAgeCounts?? {
         let read = BoundedFile.readLoggedResult(
             snapshot.url, inside: dataDir, category: .report, record: false)
@@ -317,7 +333,8 @@ extension TrendStore {
             guard let parsed = ComputerDateIndex(snapshot: computersData) else { return .some(nil) }
             index = parsed
         }
-        return .some(StaleAgeCounts.measure(rows, rule: rule, computers: index, now: instant).ages)
+        return .some(
+            StaleAgeCounts.measure(rows, rule: rule, computers: index, judging: judging).ages)
     }
 
     private nonisolated static func refusedForGood(
@@ -382,7 +399,7 @@ final class StaleAgesStore: @unchecked Sendable {
 
     static func key(
         _ snapshot: URL, computers: URL?, basis: [StaleBasis], in dataDir: URL,
-        at instant: Date? = nil, version: Int? = StaleAgesStore.version
+        at instant: Date? = nil, dated: Bool = false, version: Int? = StaleAgesStore.version
     ) -> String {
         func part(_ url: URL?) -> String {
             guard let url else { return "" }
@@ -392,8 +409,10 @@ final class StaleAgesStore: @unchecked Sendable {
         // A measurement at another instant than the snapshot's stamp is its own entry.
         let when = instant.map { "|@\(Int($0.timeIntervalSince1970))" } ?? ""
         let tag = version.map { "|v\($0)" } ?? ""
+        // The same files at the same instant count differently when the day names its file.
+        let mode = dated ? "|dated" : ""
         return [part(snapshot), part(computers), basis.map(\.rawValue).joined(separator: ",")]
-            .joined(separator: "|") + tag + when
+            .joined(separator: "|") + tag + when + mode
     }
 
     func entry(_ key: String) -> StaleAgeCounts?? { entries[key] }

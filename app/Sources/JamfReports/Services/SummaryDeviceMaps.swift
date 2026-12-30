@@ -58,12 +58,12 @@ enum SummaryDeviceMaps {
     }
 
     static func computers(
-        _ records: [DeviceInventoryRecord], rule: StaleRule, now: Date
+        _ records: [DeviceInventoryRecord], rule: StaleRule, judging: JudgingDate
     ) -> (
         osMajor: [String: Int], modelFamily: [String: Int], lastSeen: LastSeenBuckets.Counts?,
         osVersion: [String: Int]
     ) {
-        let ages = records.compactMap { $0.staleAge(rule, judging: .now(now)) }
+        let ages = records.compactMap { FleetDeviceStore.judged($0).staleAge(rule, judging: judging) }
         return (
             tally(records.map { osMajorKey(platform: "macOS", version: $0.osVersion) }),
             tally(records.map { modelFamily($0.marketingModel) }),
@@ -140,8 +140,8 @@ enum SummaryDeviceMaps {
     /// snapshots; either may be absent. With `scope` on, the Macs the keys name as unmanaged and
     /// the mobile devices that report unmanaged are left out of every map.
     static func jamfPro(
-        computersData: Data?, mobileData: Data?, rule: StaleRule, now: Date,
-        scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
+        computersData: Data?, mobileData: Data?, rule: StaleRule, judging: JudgingDate,
+        mobileDay: Date, scope: FleetScope = .whole, keys: UnmanagedKeys? = nil
     ) -> Fields {
         var fields = Fields()
         var os: [String: Int] = [:]
@@ -152,8 +152,11 @@ enum SummaryDeviceMaps {
             as? [[String: Any]], case let items = scope.keptComputers(all, keys: keys),
             !items.isEmpty {
             let result = computers(
-                items.map { DeviceInventoryService.recordFromComputer($0, source: "computers", now: now) },
-                rule: rule, now: now)
+                items.map {
+                    DeviceInventoryService.recordFromComputer(
+                        $0, source: "computers", now: judging.day)
+                },
+                rule: rule, judging: judging)
             os = result.osMajor
             versions = result.osVersion
             fields.modelFamily = nilIfEmpty(result.modelFamily)
@@ -163,7 +166,7 @@ enum SummaryDeviceMaps {
            case let rows = scope.partition(all, managed: { MobileSummary.managedFlag(of: $0.item) })
                .kept,
            !rows.isEmpty {
-            let result = mobile(rows.map(\.item), listRows: rows.map(\.list), now: now)
+            let result = mobile(rows.map(\.item), listRows: rows.map(\.list), now: mobileDay)
             os.merge(result.osMajor, uniquingKeysWith: +)
             versions.merge(result.osVersion, uniquingKeysWith: +)
             fields.formFactor = nilIfEmpty(result.formFactor)

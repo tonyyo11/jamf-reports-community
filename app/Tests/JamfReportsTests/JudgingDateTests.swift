@@ -55,8 +55,10 @@ final class JudgingDateTests: XCTestCase {
             .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
             .appendingPathComponent("Sources/JamfReports/Engine", isDirectory: true)
         let files = try FileManager.default.contentsOfDirectory(atPath: engine.path).filter {
-            ["HtmlReport", "CoreDashboard", "SchoolDashboard", "ManagementReport"]
-                .contains(where: $0.hasPrefix) && $0.hasSuffix(".swift")
+            // `ReportEngine.swift` writes the daily summary, which counts the same ages.
+            (["HtmlReport", "CoreDashboard", "SchoolDashboard", "ManagementReport"]
+                .contains(where: $0.hasPrefix) && $0.hasSuffix(".swift"))
+                || $0 == "ReportEngine.swift"
         }
         XCTAssertGreaterThanOrEqual(files.count, 8, "the scan no longer finds the report paths")
         var calls = 0
