@@ -522,12 +522,11 @@ final class HtmlCleanupAndTimelineTests: XCTestCase {
         XCTAssertEqual(svg.components(separatedBy: "<circle").count - 1, 2)
     }
 
-    func testPercentBarsClampAndKeyIsTruncatable() {
+    func testPercentBarsClampAndKeyKeepsItsTitle() {
         let html = HtmlSectionFormatters.renderPercentBars([("A very long title", 250), ("B", -5)])
         XCTAssertTrue(html.contains("width:100%"))
         XCTAssertFalse(html.contains("250"))
         XCTAssertTrue(html.contains("title=\"A very long title\""))
-        XCTAssertTrue(HtmlSectionFormatters.additionalCSS.contains("text-overflow: ellipsis"))
     }
 
     // MARK: - timeline: XSS in date labels

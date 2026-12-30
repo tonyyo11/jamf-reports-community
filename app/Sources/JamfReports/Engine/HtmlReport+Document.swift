@@ -272,7 +272,9 @@ extension HtmlReport {
         details.group > summary::before { content: "▸"; display: inline-block;
                                           margin-right: 0.6rem; color: var(--subtext); }
         details.group[open] > summary::before { content: "▾"; }
-        .grp-title { font-weight: 600; overflow-wrap: anywhere; }
+        /* A group title is a heading that reads as part of its summary line. */
+        .grp-title { display: inline; font-size: inherit; font-weight: 600; margin: 0;
+                     border: 0; padding: 0; overflow-wrap: anywhere; }
         .grp-sum { color: var(--subtext); font-size: 0.9rem; }
         .group-body { padding: 0 1rem 1rem; }
         .block { margin-top: 1rem; overflow-x: auto; }
@@ -502,12 +504,10 @@ extension HtmlReport {
           container.querySelectorAll('.cleanup-tab').forEach(function(t) {
             t.classList.remove('active');
             t.setAttribute('aria-selected', 'false');
-            t.setAttribute('tabindex', '-1');
           });
           // Activate the clicked tab.
           btn.classList.add('active');
           btn.setAttribute('aria-selected', 'true');
-          btn.setAttribute('tabindex', '0');
           // Deactivate all panes in the same block, then activate the target.
           var block = btn.closest('.block');
           if (block) {

@@ -837,6 +837,15 @@ final class HtmlReportLayoutTests: XCTestCase {
         XCTAssertFalse(html.contains("Stale-Mac-0"), "no Mac is named")
     }
 
+    /// 1.3.1: a group's title is a heading, so the report can be navigated by headings.
+    func testEveryGroupTitleIsAHeading() async throws {
+        let html = try await render(Fleet(dashboard: true))
+        XCTAssertFalse(matches(#"<h2 class="grp-title">([^<]+)</h2>"#, in: html).isEmpty)
+        XCTAssertEqual(matches(#"<(span) class="grp-title">"#, in: html), [])
+        XCTAssertTrue(html.contains(#"<h2 class="grp-title">Jamf Fleet Dashboard</h2>"#))
+        XCTAssertTrue(html.contains(#"<h2 class="grp-title">Audit appendix</h2>"#))
+    }
+
     // MARK: - Controls, print and the PDF
 
     func testTheExpandAndCollapseButtonsAndThePrintHandlersAreThere() async throws {

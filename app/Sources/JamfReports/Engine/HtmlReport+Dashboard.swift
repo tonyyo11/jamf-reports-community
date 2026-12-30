@@ -157,7 +157,7 @@ extension HtmlReport {
         // model, and nothing is styled inline, so the print rule can hide the frame.
         return .embedded("""
         <details class="group dashboard" id="jamf-dashboard" open>
-          <summary><span class="grp-title">Jamf Fleet Dashboard</span></summary>
+          <summary><h2 class="grp-title">Jamf Fleet Dashboard</h2></summary>
           <div class="group-body">
           <style>
             #jamf-dashboard .jrc-dashboard-wrap {
@@ -233,7 +233,7 @@ extension HtmlReport {
     private static func dashboardNoteSection(_ note: String) -> String {
         """
         <details class="group dashboard" id="jamf-dashboard" open>
-          <summary><span class="grp-title">Jamf Fleet Dashboard</span></summary>
+          <summary><h2 class="grp-title">Jamf Fleet Dashboard</h2></summary>
           <div class="group-body">
             <p class="note">\(HtmlSectionFormatters.escapeHTML(note))</p>
           </div>

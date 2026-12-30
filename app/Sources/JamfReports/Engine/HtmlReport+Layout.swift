@@ -240,7 +240,7 @@ extension HtmlReport {
         let html = """
         <section class="group-section">
         <details class="group" id="\(group.anchor)"\(isOpen ? " open" : "")>
-          <summary><span class="grp-title">\(HtmlSectionFormatters.escapeHTML(group.title))</span>\
+          <summary><h2 class="grp-title">\(HtmlSectionFormatters.escapeHTML(group.title))</h2>\
         <span class="grp-sum">\(headline)</span></summary>
           <div class="group-body">
         \(parts.filter { !$0.isEmpty }.joined(separator: "\n"))
