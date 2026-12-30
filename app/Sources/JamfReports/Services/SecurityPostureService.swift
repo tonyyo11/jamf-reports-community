@@ -246,20 +246,22 @@ struct SecurityPostureService: Sendable {
                 wholeFleetMacs: snapshot.wholeFleetMacs, sources: sources, config: config,
                 now: asOf)
         }
-        // "Checked in" reads contact and staleness, judged at the collect date as the Devices
-        // list judges them; the other factors stay on today.
+        // "Checked in" reads contact and staleness, counted to the newer Mac file's day; the
+        // other factors stay on today.
         let checkedIn = factors.filter { $0.kind == .checkedIn }
         return measured(factors, asOf: Date())
             .merging(measured(checkedIn, asOf: collectDate(dataDir))) { $1 }
     }
 
-    /// The date of the newest `computers` snapshot, else of `device-compliance`; today with none.
+    /// The newer day of the newest `computers` and `device-compliance` snapshots, never past
+    /// now: a stamp carries no zone and can read ahead. With neither dated, now.
     private static func collectDate(_ dataDir: URL) -> Date {
         // A date only, so the shared picker without its read.
-        ["computers", "device-compliance"].lazy
+        let dated = ["computers", "device-compliance"]
             .compactMap { SnapshotKindRow(name: $0, nullIsEmpty: false).newestFile(in: dataDir) }
             .compactMap { FileManager.snapshotDate(of: $0) }
-            .first ?? Date()
+        let now = Date()
+        return min(dated.max() ?? now, now)
     }
 
     /// The line that stands in for the empty state where the workspace has no Macs, which are

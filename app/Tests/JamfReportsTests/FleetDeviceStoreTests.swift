@@ -810,7 +810,7 @@ final class FleetDeviceStoreTests: XCTestCase {
         "lastCheckIn":"2025-12-01T12:00:00Z","reportDate":"2025-12-01T12:00:00Z"}}]
         """
 
-    /// The Overview's recent Macs are marked, aged and ordered as the Devices list judges them.
+    /// With one collect, the Overview's recent Macs are marked, aged and ordered as Devices does.
     func testTheOverviewMarksStaleAsDevicesDoes() async throws {
         let profile = "fleetoverviewstale"
         let write = try makeWorkspace(profile, computers: nil)
@@ -835,26 +835,73 @@ final class FleetDeviceStoreTests: XCTestCase {
         }
     }
 
+    /// The snapshot file stamp for `date`: local time, as a collect names its files.
+    private func fileStamp(_ date: Date) -> String {
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.dateFormat = "yyyyMMdd'T'HHmmss"
+        return stamp.string(from: date)
+    }
+
+    /// Posture's "Checked in" under an inventory basis, for one Mac inventoried at `inventoried`.
+    private func checkedInShare(
+        _ profile: String, computers: Date, compliance: Date, inventoried: Date
+    ) throws -> (passing: Int, evaluated: Int) {
+        let write = try makeWorkspace(profile, computers: nil)
+        let seen = ISO8601DateFormatter().string(from: inventoried)
+        try write("""
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastCheckIn":"\(seen)","reportDate":"\(seen)"}}]
+            """, "computers", fileStamp(computers))
+        try write("""
+            [{"name":"Lab","serial":"C1","managed":true,"days_since_contact":"10"}]
+            """, "device-compliance", fileStamp(compliance))
+        try write(#"[{"section":"summary","data":{"total_devices":1}}]"#,
+                  "security", fileStamp(compliance))
+        let root = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try Data("thresholds:\n  stale_basis: [inventory]\n".utf8)
+            .write(to: root.appendingPathComponent("config.yaml"))
+        let measure = try XCTUnwrap(SecurityPostureService.load(profile: profile)
+            .scoreMeasures[SecurityScoreFactor.Kind.checkedIn.rawValue])
+        return (measure.passing, measure.evaluated)
+    }
+
+    func testANewerComplianceFileDatesTheCheckedInShare() throws {
+        let compliance = Date().addingTimeInterval(-3_600)
+        let computers = compliance.addingTimeInterval(-6 * 86_400)
+        let share = try checkedInShare(
+            "fleetnewershare", computers: computers, compliance: compliance,
+            inventoried: computers.addingTimeInterval(-29.25 * 86_400))
+        XCTAssertEqual(share.evaluated, 1)
+        XCTAssertEqual(share.passing, 0, "inventoried 35 days before the newer file")
+    }
+
+    func testAStampAheadOfNowDoesNotAgeTheCheckedInShare() throws {
+        let now = Date()
+        let share = try checkedInShare(
+            "fleetaheadshare", computers: now.addingTimeInterval(-6 * 86_400),
+            compliance: now.addingTimeInterval(20 * 3_600),
+            inventoried: now.addingTimeInterval(-30.5 * 86_400))
+        XCTAssertEqual(share.passing, 1, "30 days at now, 31 at the stamp")
+    }
+
     /// The Overview row and the card's "also stale" split for one Mac that both Mac files last
     /// saw at `seen`, its MDM profile expiring within the warning days.
     private func overviewAndCard(
         _ profile: String, computers: Date, compliance: Date, seen: Date
     ) async throws -> (lastSeen: String, stale: Bool, alsoStale: String, checkingIn: String) {
         let write = try makeWorkspace(profile, computers: nil)
-        let stamp = DateFormatter()
-        stamp.locale = Locale(identifier: "en_US_POSIX")
-        stamp.dateFormat = "yyyyMMdd'T'HHmmss"
         let iso = ISO8601DateFormatter()
         let soon = iso.string(from: Date().addingTimeInterval(10 * 86_400))
         try write("""
             [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
             "lastCheckIn":"\(iso.string(from: seen))","reportDate":"\(iso.string(from: seen))",\
             "mdmProfileExpiration":"\(soon)"}}]
-            """, "computers", stamp.string(from: computers))
+            """, "computers", fileStamp(computers))
         try write("""
             [{"id":"1","name":"Lab","serial":"C1","managed":true,\
             "last_contact":"\(iso.string(from: seen))"}]
-            """, "device-compliance", stamp.string(from: compliance))
+            """, "device-compliance", fileStamp(compliance))
         let live = try await OverviewLiveDataLoader.load(
             profile: profile, sections: [.recentActivity])
         let row = try XCTUnwrap(live.recentDevices.first)

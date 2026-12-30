@@ -189,9 +189,8 @@ struct ManagementHealth: Sendable {
     /// this filter, `addProfile`, `addFlags` and `addAttestation`: a change to what any of them
     /// counts bumps it, so Trends and alerts never compare two definitions.
     ///
-    /// Expiry is judged at `now`, today on a screen; contact and staleness at `checkInsAsOf`, the
-    /// snapshot's date, so a count and the Devices list it opens agree. Nil is `now`, for a
-    /// report or summary made at the collect.
+    /// Expiry is judged at `now`, today on a screen; check-in ages at `checkInsAsOf`, the date the
+    /// data was collected. Nil is `now`, for a report or summary made at the collect.
     init(
         records: [DeviceInventoryRecord], rule: StaleRule,
         warningDays: Int = ManagementHealth.defaultWarningDays, now: Date,
