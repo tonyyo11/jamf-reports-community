@@ -36,7 +36,7 @@ final class TickSchedulerSplitBoundaryTests: XCTestCase {
         for reason in [TickScheduler.Reason.fire, .catchUp] {
             var state = TickState()
             state.splitDay[label] = openDay(on: at(6))
-            state.noteStarted(label, at: at(7), reason: reason)
+            state.noteStarted(label, at: at(7), reason: reason, paid: nil)
             XCTAssertNil(state.splitDay[label], "\(reason)")
         }
     }
@@ -44,7 +44,7 @@ final class TickSchedulerSplitBoundaryTests: XCTestCase {
     func testAContinuationStampsItsStartAndSpendsNoRetry() {
         var state = TickState()
         state.retryCount[label] = 2
-        state.noteStarted(label, at: at(8), reason: .continuation)
+        state.noteStarted(label, at: at(8), reason: .continuation, paid: nil)
         XCTAssertEqual(state.lastStarted[label], at(8))
         XCTAssertEqual(state.retryCount[label], 2)
     }

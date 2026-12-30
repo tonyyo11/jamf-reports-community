@@ -524,6 +524,7 @@ enum LaunchAgentService {
                     TickScheduler.fireAnsweredFrom(
                         fire: $0, mode: schedule.mode, entries: entries,
                         lastStarted: tickState.lastStarted[label],
+                        paidDay: tickState.paidDay[label],
                         dayFirstStarted: tickState.dayFirstStarted[label], now: now)
                 },
                 nextFire: nextRunDate(from: entries, now: now),

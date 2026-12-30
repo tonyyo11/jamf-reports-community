@@ -27,8 +27,8 @@ struct SplitCollectRow: Identifiable, Equatable, Sendable {
                 label: label, name: schedule.name,
                 done: agree ? progress.planned.count - progress.left.count : nil,
                 of: agree ? progress.planned.count : nil, left: progress.left.count,
-                retrying: split.failed
-                    && (state.retryCount[label] ?? 0) < TickScheduler.retryBackoffs.count)
+                retrying: split.failed && !TickScheduler.retriesOver(
+                    schedule, label: label, state: state, now: now))
         }
     }
 

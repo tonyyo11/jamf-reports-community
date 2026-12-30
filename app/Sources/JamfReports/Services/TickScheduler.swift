@@ -10,9 +10,9 @@ struct TickState: Codable, Sendable {
 
     var lastStarted: [String: Date] = [:]
     var lastSucceeded: [String: Date] = [:]
-    /// The first scheduled start of the local day `lastStarted` is on: retries and continuations
-    /// restamp `lastStarted`, so this is what a paid day's finish is measured from. Absent reads
-    /// as `lastStarted`.
+    /// The first fire or catch-up of the local day it was stored for: retries and continuations
+    /// restamp `lastStarted` and never move it, so this is what a paid day's finish is measured
+    /// from. Absent, or stored for another day than `lastStarted`, reads as `lastStarted`.
     var dayFirstStarted: [String: Date] = [:]
     /// Retries run for the fire `lastStarted` belongs to; a new fire resets it.
     var retryCount: [String: Int] = [:]
@@ -23,6 +23,20 @@ struct TickState: Codable, Sendable {
     /// or `schedules run` also stamps `lastTick` and says nothing about the agent. Nil on a store
     /// from before it; `TickerWakeCheck` reads it.
     var lastWake: Date?
+    /// A wake with runs to do that has not ended. Left behind only by a kill, a crash or the lock
+    /// give-up.
+    var busy: BusyWake?
+    /// How far the last wake's own runs ran past the next wake's time: launchd skips firings while
+    /// the item runs, so without this its own run reads as the Mac being off.
+    var busySpan: BusySpan?
+    /// The instant each daily schedule's day is paid by (`TickScheduler.fireAnsweredFrom`): a run
+    /// just after midnight that answers the fire of the day before pays that day. Absent reads as
+    /// `lastStarted`.
+    var paidDay: [String: Date] = [:]
+    /// The fire or catch-up the current retries belong to: a continuation after midnight restamps
+    /// `lastStarted` and must not give yesterday's run another day of retries. Absent reads as
+    /// `lastStarted`.
+    var openedAt: [String: Date] = [:]
     /// Labels whose last run failed in a way a retry repeats (`ScheduleRunOutcome.retryCouldHelp`
     /// false): the hourly retries after the backoffs skip them.
     var retryWouldRepeat: Set<String> = []
@@ -55,6 +69,10 @@ struct TickState: Codable, Sendable {
         retryCount = try c.decodeIfPresent([String: Int].self, forKey: .retryCount) ?? [:]
         lastTick = try c.decodeIfPresent(Date.self, forKey: .lastTick)
         lastWake = try c.decodeIfPresent(Date.self, forKey: .lastWake)
+        busy = try? c.decodeIfPresent(BusyWake.self, forKey: .busy)
+        busySpan = try? c.decodeIfPresent(BusySpan.self, forKey: .busySpan)
+        paidDay = (try? c.decodeIfPresent([String: Date].self, forKey: .paidDay)) ?? [:]
+        openedAt = (try? c.decodeIfPresent([String: Date].self, forKey: .openedAt)) ?? [:]
         retryWouldRepeat = try c.decodeIfPresent(Set<String>.self, forKey: .retryWouldRepeat) ?? []
         // An unreadable entry reads as no outcome (the retry runs every profile); it must not
         // cost the stamps above, which would re-run every schedule.
@@ -96,18 +114,24 @@ struct TickState: Codable, Sendable {
 
     /// Stamp a scheduled start, which pays its local day. A fire or a catch-up restarts the retry
     /// count, a retry advances it. A Run now writes nothing: it pays no day and ends no retries.
-    mutating func noteStarted(_ label: String, at now: Date, reason: TickScheduler.Reason) {
+    /// `paid` is the fire this start answers when it was on time for it (`DueRun.paid`); nil pays
+    /// the start's own day.
+    mutating func noteStarted(
+        _ label: String, at now: Date, reason: TickScheduler.Reason, paid: Date?
+    ) {
         if reason != .runNow {
             if reason == .retry, backupRetry[label] != nil { backupRetriedOn[label] = now }
             backupRetry[label] = nil
+        }
+        switch reason {
+        case .fire, .catchUp:
             let previous = lastStarted[label].map { dayFirstStarted[label] ?? $0 }
             if previous.map({ !Calendar.current.isDate($0, inSameDayAs: now) }) ?? true {
                 dayFirstStarted[label] = now
             }
-        }
-        switch reason {
-        case .fire, .catchUp:
             lastStarted[label] = now
+            paidDay[label] = paid ?? now
+            openedAt[label] = now
             retryCount[label] = 0
             // Yesterday's outcomes must not decide today's retry if this run dies mid-way.
             profileOutcomes[label] = nil
@@ -135,6 +159,18 @@ struct TickState: Codable, Sendable {
     mutating func noteRetry(_ label: String, couldHelp: Bool) -> Bool {
         couldHelp ? retryWouldRepeat.remove(label) != nil : retryWouldRepeat.insert(label).inserted
     }
+}
+
+/// The wake that is running its schedules: when it began and which process it is.
+struct BusyWake: Codable, Sendable, Equatable {
+    let since: Date
+    let pid: Int32
+}
+
+/// From one wake interval after a wake began to when it ended.
+struct BusySpan: Codable, Sendable, Equatable {
+    let start: Date
+    let end: Date
 }
 
 /// Sends one failure card, told whether the later try it would name was saved.
@@ -249,8 +285,8 @@ extension ProfileOutcome {
     }
 }
 
-/// One label's split day: the local day its collect stopped at the budget, and per profile
-/// (`""` for a single-profile schedule) what the day planned and what is still left.
+/// One label's split collect: the collect that stopped at the budget, and per profile (`""` for a
+/// single-profile schedule) what it planned and what is still left.
 struct SplitDay: Codable, Sendable, Equatable {
     struct ProfileProgress: Codable, Sendable, Equatable {
         var planned: [String]
@@ -262,28 +298,42 @@ struct SplitDay: Codable, Sendable, Equatable {
     var profiles: [String: ProfileProgress]
     /// The newest run also failed in a way a retry could fetch: the 1, 2, 4 h retries go first.
     var failed: Bool
+    /// The first part's start, which bounds how long it is continued; nil in older state.
+    var opened: Date?
+    /// The workspace a single-profile split (`""`) belongs to; nil in older state.
+    var workspace: String?
 
+    static let maxAge: TimeInterval = 24 * 3600
+
+    /// Still continued: for a day's length from its first part, over midnight included. Older
+    /// state keeps the local day it was stored for.
     func isOpen(on now: Date) -> Bool {
-        !profiles.isEmpty && Calendar.current.isDate(day, inSameDayAs: now)
+        guard !profiles.isEmpty else { return false }
+        guard let opened else { return Calendar.current.isDate(day, inSameDayAs: now) }
+        // A start stamped beyond clock skew ahead must not hold it open for longer.
+        return opened.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance
+            && now < opened.addingTimeInterval(Self.maxAge)
     }
+
+    var hasLeft: Bool { profiles.values.contains { !$0.left.isEmpty } }
 }
 
 extension TickState {
-    /// Folds a run's outcome into the label's split day. A continuable stop opens or updates a
-    /// profile's entry, anything else closes it; a run started on another day starts over. A
+    /// Folds a run's outcome into the label's split. A continuable stop opens or updates a
+    /// profile's entry, anything else closes it; a run started once it is over starts a new one. A
     /// profile the run no longer answers for (removed, excluded, no jamf-cli profile) loses its
     /// entry, as in `noteProfileOutcomes`. `failed` is the label's failure verdict over every
     /// profile's stored outcome, not only those that ran. A plain Run now records nothing. True
     /// when the split day changed.
     mutating func noteSplitDay(
         _ label: String, outcome: ScheduleRunOutcome, failed: Bool,
-        reason: TickScheduler.Reason, startedAt: Date, finishedAt: Date
+        reason: TickScheduler.Reason, startedAt: Date, finishedAt: Date, workspace: String? = nil
     ) -> Bool {
         guard reason != .runNow else { return false }
         let before = splitDay[label]
-        var day = before.flatMap {
-            Calendar.current.isDate($0.day, inSameDayAs: startedAt) ? $0 : nil
-        } ?? SplitDay(day: Calendar.current.startOfDay(for: startedAt), profiles: [:], failed: false)
+        var day = before.flatMap { $0.isOpen(on: startedAt) ? $0 : nil } ?? SplitDay(
+            day: Calendar.current.startOfDay(for: startedAt), profiles: [:], failed: false,
+            opened: startedAt, workspace: workspace)
         if let considered = outcome.considered {
             day.profiles = day.profiles.filter { considered.contains($0.key) }
         }
@@ -360,6 +410,9 @@ struct ScheduleRunOutcome: Sendable {
     let left: [String]
     /// `retryCouldHelp` for failures alone: a stop the tick continues is not a failure.
     let failureRetryCouldHelp: Bool
+    /// The profiles ("" for a single-profile run) whose collect ran to its end, so a report that
+    /// then deferred to another Mac left nothing uncollected.
+    var collected: Set<String> = []
     /// The run did its work to the end: false for a refusal, a skip and a stand-in that ran
     /// nothing, which also exit 0. Only this run's own, never merged from stored outcomes.
     let ranToEnd: Bool
@@ -480,6 +533,8 @@ enum TickScheduler {
         var onlyProfiles: Set<String>?
         /// Whether a failure of this backup may be tried once more today.
         var mayRetryBackup = false
+        /// A fire's instant when this wake was on time for it: the day it pays.
+        var paid: Date?
     }
 
     /// The profiles a multi-profile run covers: `profiles` less `skip`, or all of them when
@@ -555,18 +610,21 @@ enum TickScheduler {
             let daily = schedule.mode.runsAtLoad && isDaily(entries)
             let answeredFrom = fireAnsweredFrom(
                 fire: fire, mode: schedule.mode, entries: entries,
-                lastStarted: state.lastStarted[label],
+                lastStarted: state.lastStarted[label], paidDay: state.paidDay[label],
                 dayFirstStarted: state.dayFirstStarted[label], now: now)
             if let reason = scheduledReason(
                 answeredFrom: answeredFrom,
                 started: startStamp(state.lastStarted[label], now: now),
-                daily: daily, wasOff: wasOff, now: now),
+                opened: openedStamp(state, label: label, now: now),
+                mayCatchUp: daily && wasOff, now: now),
                schedule.mode.runsAtLoad || anchor.timeIntervalSince(fire) <= nonCatchUpWindow {
                 let retried = state.backupRetriedOn[label].map {
                     Calendar.current.isDate($0, inSameDayAs: now) } ?? false
                 return DueRun(
                     schedule: schedule, reason: reason,
-                    mayRetryBackup: schedule.mode == .backup && !retried)
+                    mayRetryBackup: schedule.mode == .backup && !retried,
+                    paid: reason == .fire && anchor.timeIntervalSince(fire) <= nonCatchUpWindow
+                        ? fire : nil)
             }
             // Continue now (a Run now marker) on a split day runs as a continuation.
             if runNow != nil, let split = openSplitDay(schedule, label: label, state: state, now: now) {
@@ -593,14 +651,28 @@ enum TickScheduler {
         for schedule in schedules {
             guard let label = schedule.launchAgentLabel,
                   let split = openSplitDay(schedule, label: label, state: state, now: now),
-                  !split.failed || (state.retryCount[label] ?? 0) >= retryBackoffs.count
+                  !split.failed || retriesOver(schedule, label: label, state: state, now: now)
             else { continue }
             return [DueRun(schedule: schedule, reason: .continuation, continuing: split)]
         }
         return []
     }
 
-    /// `label`'s split day when it is today's, the schedule is enabled and collects.
+    /// The label's failure retries have ended, so a split with a failed source is no longer
+    /// waiting on them: the backoffs are spent, or a daily schedule's day is over (its retries
+    /// never cross local midnight).
+    static func retriesOver(
+        _ schedule: Schedule, label: String, state: TickState, now: Date
+    ) -> Bool {
+        if (state.retryCount[label] ?? 0) >= retryBackoffs.count { return true }
+        guard schedule.mode.runsAtLoad,
+              let entries = try? LaunchAgentWriter.calendarIntervals(for: schedule.schedule),
+              isDaily(entries) else { return false }
+        let day = openedStamp(state, label: label, now: now)
+        return !Calendar.current.isDate(day, inSameDayAs: now)
+    }
+
+    /// `label`'s split while it is open and the schedule is enabled and collects.
     private static func openSplitDay(
         _ schedule: Schedule, label: String, state: TickState, now: Date
     ) -> SplitDay? {
@@ -610,18 +682,20 @@ enum TickScheduler {
     }
 
     /// The moment from which a start or finished run answers for `fire`: the fire itself, or,
-    /// for a daily collect whose fire's local day a start already paid, the earlier of the fire
-    /// and the first start of the paying day (a morning catch-up pays the evening fire; a finish
-    /// from before that start belongs to an earlier run). The one rule behind both the tick's due
-    /// check and the health reader, so the two cannot read the same run differently.
+    /// for a daily collect whose fire's local day is already paid, the earlier of the fire and the
+    /// first start of the paying day (a morning catch-up pays the evening fire; a finish from
+    /// before that start belongs to an earlier run). `paidDay` is the instant whose day is paid;
+    /// nil reads as the last start's. The one rule behind both the tick's due check and the health
+    /// reader, so the two cannot read the same run differently.
     static func fireAnsweredFrom(
         fire: Date, mode: Schedule.RunMode, entries: [[String: Int]],
-        lastStarted: Date?, dayFirstStarted: Date? = nil, now: Date
+        lastStarted: Date?, paidDay: Date?, dayFirstStarted: Date? = nil, now: Date = Date()
     ) -> Date {
         let started = startStamp(lastStarted, now: now)
         guard mode.runsAtLoad, isDaily(entries), started != .distantPast else { return fire }
         let calendar = Calendar.current
-        guard calendar.startOfDay(for: fire) <= calendar.startOfDay(for: started) else {
+        let paid = present(paidDay, now: now) ?? started
+        guard calendar.startOfDay(for: fire) <= calendar.startOfDay(for: paid) else {
             return fire
         }
         var first = started
@@ -634,13 +708,13 @@ enum TickScheduler {
     /// `.fire` when the latest fire is unanswered, `.catchUp` when only the off gap makes a daily
     /// schedule due, nil when neither.
     private static func scheduledReason(
-        answeredFrom: Date, started: Date, daily: Bool, wasOff: Bool, now: Date
+        answeredFrom: Date, started: Date, opened: Date, mayCatchUp: Bool, now: Date
     ) -> Reason? {
         guard started < answeredFrom else {
-            guard daily, started != .distantPast else { return nil }
+            guard mayCatchUp, started != .distantPast else { return nil }
             let calendar = Calendar.current
-            let todayUnpaid = calendar.startOfDay(for: started) < calendar.startOfDay(for: now)
-            return todayUnpaid && wasOff ? .catchUp : nil
+            let todayUnpaid = calendar.startOfDay(for: opened) < calendar.startOfDay(for: now)
+            return todayUnpaid ? .catchUp : nil
         }
         return .fire
     }
@@ -666,6 +740,20 @@ enum TickScheduler {
         return (present(refusals?.first) ?? now).timeIntervalSince(lastTick) > offGap
     }
 
+    /// `refusals` with the last wake's own long run added: it held the lock from one wake
+    /// interval after it began, which reads as a first refusal there. Ignored when it cannot be
+    /// read (ends before it starts, or in the future) or when the Mac was off before the first
+    /// refusal that followed it.
+    static func folding(
+        _ span: BusySpan?, into refusals: TickLock.Refusals?, now: Date
+    ) -> TickLock.Refusals? {
+        guard let span, span.start <= span.end, span.end <= now,
+              (refusals?.first ?? now).timeIntervalSince(span.end) <= offGap
+        else { return refusals }
+        guard let refusals else { return (span.start, span.end, nil) }
+        return (min(span.start, refusals.first), max(span.end, refusals.latest), refusals.afterGap)
+    }
+
     /// Where the non-catch-up window is measured from: the first refusal since the Mac was last
     /// off, so a refusal from the evening before cannot let a morning backup run late. Nil (this
     /// wake) when no wake was refused since the last gap.
@@ -674,12 +762,22 @@ enum TickScheduler {
         return refusals.afterGap ?? refusals.first
     }
 
-    /// `stamp`, or `.distantPast` for none or one beyond clock skew in the future (a clock set
-    /// ahead once): a future stamp would otherwise cover every fire until then.
+    /// `stamp`, or nil for none or one beyond clock skew in the future (a clock set ahead once):
+    /// a future stamp would otherwise cover every fire until then.
+    private static func present(_ stamp: Date?, now: Date) -> Date? {
+        stamp.flatMap {
+            $0.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance ? $0 : nil
+        }
+    }
+
+    /// When the run a day's work belongs to began: its fire or catch-up, which a continuation or
+    /// retry past midnight does not move.
+    private static func openedStamp(_ state: TickState, label: String, now: Date) -> Date {
+        present(state.openedAt[label], now: now) ?? startStamp(state.lastStarted[label], now: now)
+    }
+
     private static func startStamp(_ stamp: Date?, now: Date) -> Date {
-        guard let stamp, stamp.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance
-        else { return .distantPast }
-        return stamp
+        present(stamp, now: now) ?? .distantPast
     }
 
     /// Retry of a scheduled run that did not end its retries: collect modes only, each one its
@@ -699,7 +797,8 @@ enum TickScheduler {
             $0.timeIntervalSince(now) <= SharedWorkspace.clockSkewTolerance ? $0 : nil
         } ?? .distantPast
         let started = startStamp(state.lastStarted[label], now: now)
-        let sameDay = Calendar.current.isDate(started, inSameDayAs: now)
+        let day = openedStamp(state, label: label, now: now)
+        let sameDay = Calendar.current.isDate(day, inSameDayAs: now)
         guard succeeded < started, sameDay || !daily else { return false }
         let retries = state.retryCount[label] ?? 0
         guard retryBackoffs.indices.contains(retries) else {
@@ -984,6 +1083,17 @@ struct TickLock: Sendable {
         guard parts.count == 3, Int32(parts[0]) == holder,
               let sec = Int(parts[1]), let usec = Int32(parts[2]) else { return nil }
         return ProcessStart(sec: sec, usec: usec)
+    }
+
+    /// Whoever the file names and when it was last touched (a claim or a heartbeat). Read before
+    /// `claim` rewrites it: `release` empties the file, so a name left behind is a holder that was
+    /// killed or left by exiting.
+    func lastHolder() -> (pid: Int32, touched: Date)? {
+        guard let pid = holder(),
+              let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+              let touched = attributes[.modificationDate] as? Date
+        else { return nil }
+        return (pid, touched)
     }
 
     /// The pid the file names; nil when there is no file or it holds no pid.

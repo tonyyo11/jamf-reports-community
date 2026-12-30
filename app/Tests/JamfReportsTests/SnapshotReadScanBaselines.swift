@@ -92,8 +92,9 @@ enum SnapshotReadScanBaselines {
         "Services/SnapshotRetentionService.swift": 1,  // open
         "Services/StateFileStore.swift": 1,  // open
         "Services/TickRunner.swift": 1,  // open
-        // fallback, open, redo, next-fire, redo, open, open
-        "Services/TickScheduler.swift": 7,
+        // fallback, redo, fallback, open, redo, next-fire, redo, open, open
+        // The two added are tick state, where an unreadable field must not cost the others.
+        "Services/TickScheduler.swift": 9,
         "Services/TrendStore+StaleRecount.swift": 1,  // cache
         "Services/WorkspaceStore.swift": 1,  // open
         "Views/AutomationView.swift": 2,  // open, open

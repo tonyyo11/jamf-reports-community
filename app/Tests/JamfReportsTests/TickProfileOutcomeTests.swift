@@ -212,7 +212,7 @@ final class TickProfileOutcomeTests: XCTestCase {
         let state = await firstRun([outcome("alpha", exit: 1, helps: true), outcome("beta")])
         XCTAssertEqual(try XCTUnwrap(retryDue(state, runNow: true)).skipProfiles, [])
         var next = state
-        next.noteStarted(label, at: started.addingTimeInterval(86_400), reason: .fire)
+        next.noteStarted(label, at: started.addingTimeInterval(86_400), reason: .fire, paid: nil)
         XCTAssertNil(next.profileOutcomes[label], "a new fire does not inherit yesterday's")
     }
 

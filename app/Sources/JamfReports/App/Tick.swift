@@ -11,6 +11,8 @@ struct TickEnvironment: Sendable {
     var profiles: @Sendable () -> [JamfCLIProfile] = { ProfileService.discoverLocal() }
     var policy: @Sendable () -> AutomationPolicy = { TickEnvironment.storedPolicy() }
     var clock: @Sendable () -> Date = { Date() }
+    /// Seconds this Mac has been awake since it started, which sleep does not add to.
+    var awakeClock: @Sendable () -> TimeInterval = { ProcessInfo.processInfo.systemUptime }
     var summaryIsMissing: @Sendable (Schedule, [JamfCLIProfile], Date) -> Bool = {
         summaryMissing(for: $0, profiles: $1, now: $2)
     }
@@ -84,6 +86,7 @@ func runTick(
     environment: TickEnvironment = TickEnvironment()
 ) async -> Int32 {
     let now = environment.clock()
+    let awakeAtStart = environment.awakeClock()
     let lock = environment.lock
     // A Run now is not the agent waking, with a label or without one (a bare `--now`).
     let isRunNow = arguments.contains("--now")
@@ -98,6 +101,9 @@ func runTick(
             return 1
         }
     }
+    // Read before `claim` rewrites it: the pid and last heartbeat of whoever held the lock. Used
+    // only once the lock is taken, and then only if it names the wake that left `busy`.
+    let lastHolder = lock.lastHolder()
     let hold: TickLockHold
     switch lock.claim() {
     case .acquired(let held):
@@ -150,17 +156,29 @@ func runTick(
 
     let read = TickState.read(url: environment.stateURL)
     var state = read.state
+    // A wake that was killed left `busy`: its run lasted as far as the last heartbeat. (A wake
+    // that gave the lock up emptied the file, so it is not recovered.)
+    if let busy = state.busy, let lastHolder, lastHolder.pid == busy.pid {
+        state.busySpan = BusySpan(
+            start: busy.since.addingTimeInterval(TickLock.wakeInterval), end: lastHolder.touched)
+    }
+    let refusals = TickScheduler.folding(state.busySpan, into: blocked, now: now)
     let due = TickScheduler.due(
         schedules: schedules, state: state, runNowLabels: runNowLabels, now: now,
-        nonCatchUpAnchor: TickScheduler.nonCatchUpAnchor(refusals: blocked, now: now),
-        wasOff: TickScheduler.wasOff(lastTick: state.lastTick, refusals: blocked, now: now),
+        nonCatchUpAnchor: TickScheduler.nonCatchUpAnchor(refusals: refusals, now: now),
+        wasOff: TickScheduler.wasOff(lastTick: state.lastTick, refusals: refusals, now: now),
         summaryMissingToday: { environment.summaryIsMissing($0, profiles, now) })
     // After the decision, which reads the previous wake. Best-effort: without it a daily
     // schedule just waits for its fire. A wake a long run turns away stamps `.tick.blocked`,
     // so the run's own length never reads as the Mac being off.
     state.lastTick = now
+    // Every wake that takes the lock spends the span and the mark, as it does the refusal stamp.
+    state.busySpan = nil
+    state.busy = nil
     if !isRunNow {
         state.lastWake = now
+        // This wake's own runs are marked until it ends.
+        if !due.isEmpty { state.busy = BusyWake(since: now, pid: getpid()) }
     } else if let latest = blocked?.latest, latest <= now {
         // A wake that was turned away is consumed here, and a Run now stamps none of its own.
         state.lastWake = max(state.lastWake ?? .distantPast, latest)
@@ -184,6 +202,33 @@ func runTick(
         reportTickError(message)
         failures.recordInEveryWorkspaceOncePerDay(message, marker: "tick-store-unreadable")
     }
+    func tellSplit(
+        _ split: SplitDay, label: String, schedule: Schedule?, card: Bool
+    ) async -> SplitClose.Result {
+        await hold.keepingAlive(
+            every: environment.heartbeatEvery, limit: environment.heartbeatLimit,
+            onGiveUp: { exitAfterLockGiveUp(profiles: profiles, exit: environment.exit) }
+        ) {
+            await SplitClose(
+                stampRoot: environment.stateURL.deletingLastPathComponent(), failures: failures
+            ).tell(split, label: label, schedule: schedule, card: card)
+        }
+    }
+    // A split nothing will finish is told before it goes: its schedule switched off or removed
+    // (no card, the admin did that), or left past the day's length it is continued for.
+    var told = false
+    for (label, split) in state.splitDay.sorted(by: { $0.key < $1.key }) where split.hasLeft {
+        let schedule = schedules.first { $0.launchAgentLabel == label }
+        // A store that cannot be read is not a removed schedule.
+        if schedule == nil, stored == nil { continue }
+        let runs = schedule.map { $0.enabled && $0.mode.runsAtLoad } ?? false
+        if runs, split.isOpen(on: now) { continue }
+        if await tellSplit(split, label: label, schedule: schedule, card: runs) == .told {
+            state.splitDay[label] = nil
+            told = true
+        }
+    }
+    if told { saveLastTick(state, to: environment.stateURL) }
     // One request for the runs, the gaps between them and the digest after them; a wake with
     // nothing due asks for none.
     if !due.isEmpty { RunActivity.begin("Scheduled run") }
@@ -213,6 +258,9 @@ func runTick(
         },
         recordFailure: failures.record,
         holdsLock: { hold.isHeld },
+        closeSplit: {
+            await tellSplit($1, label: $0.launchAgentLabel ?? "", schedule: $0, card: true)
+        },
         // Inside the heartbeat like the runs: two bounded launchctl calls can take a minute.
         retireLegacyPlist: { schedule, kept in
             // A Run now starts with the background item off too, when the old file may be all
@@ -246,7 +294,8 @@ func runTick(
             ) {
                 await notifyOverdueSchedulesHeadless(
                     profiles: profiles.map(\.name), excluding: Set(policy.excludedWorkspaces),
-                    policy: policy, tickState: TickState.load(url: environment.stateURL))
+                    policy: policy, tickState: TickState.load(url: environment.stateURL),
+                    now: environment.clock(), runsNextWakeFrom: now)
                 // A Run now (the GUI, `schedules run`) is not the background item's own wake.
                 guard !isRunNow else { return }
                 await ScheduledRunSignals.notifyHeartbeats(
@@ -271,7 +320,11 @@ func runTick(
     }
     // launchd skips a firing while this job runs, so a long wake would read as silence until the
     // next one. Not once the lock is lost: another wake may be writing the file.
-    if hold.isHeld, !isRunNow { stampWake(environment.clock(), in: environment.stateURL) }
+    if hold.isHeld, !isRunNow {
+        stampWake(
+            environment.clock(), awake: environment.awakeClock() - awakeAtStart,
+            in: environment.stateURL)
+    }
     // A Run now of a hand-built schedule the unreadable store hides ran nothing: the Schedules
     // screen prints this code as its result, so it is not a 0.
     if let nowLabel, stored == nil, !known.contains(nowLabel), result == 0 {
@@ -377,11 +430,21 @@ private func copyDamagedState(_ bytes: Data, of url: URL) -> URL? {
     }
 }
 
-/// Stamps `lastWake` alone, on what the file holds now: the runs have saved over the state this
-/// wake started from. A file that cannot be read is left alone.
-private func stampWake(_ date: Date, in url: URL) {
+/// Stamps `lastWake`, on what the file holds now: the runs have saved over the state this wake
+/// started from. A file that cannot be read is left alone. A wake whose runs outlasted the next
+/// wake's time leaves their span, unless the Mac slept through more of it than a gap that reads
+/// as off (`awake` is the seconds it was awake); a shorter one leaves none.
+private func stampWake(_ date: Date, awake: TimeInterval, in url: URL) {
     guard var state = TickerWakeCheck.readState(at: url) else { return }
     state.lastWake = date
+    if let busy = state.busy {
+        let lasted = date.timeIntervalSince(busy.since)
+        if lasted >= TickLock.wakeInterval, lasted - awake <= TickScheduler.offGap {
+            state.busySpan = BusySpan(
+                start: busy.since.addingTimeInterval(TickLock.wakeInterval), end: date)
+        }
+        state.busy = nil
+    }
     saveLastTick(state, to: url)
 }
 
@@ -450,6 +513,7 @@ enum TickLoop {
         perform: (TickScheduler.DueRun) async -> ScheduleRunOutcome,
         recordFailure: (Schedule, String) -> Void,
         holdsLock: () -> Bool = { true },
+        closeSplit: (Schedule, SplitDay) async -> SplitClose.Result = { _, _ in .told },
         retireLegacyPlist: (Schedule, String?) async -> Void = { _, _ in },
         sendCard: (RetryCard, _ retrySaved: Bool) async -> Void = { await $0($1) },
         notifyOverdue: () async -> Void
@@ -469,8 +533,18 @@ enum TickLoop {
             // Stamped BEFORE the run so a crash mid-collect still counts as an
             // attempt and cannot re-run on every wake.
             let before = state
+            // A fire or catch-up replaces the split it finds, so what it left is told first. With
+            // no stamp to write nothing can be said, so the run waits and the split is kept.
+            if run.reason == .fire || run.reason == .catchUp, let split = state.splitDay[label],
+               split.hasLeft, await closeSplit(run.schedule, split) == .unstamped {
+                failed = true
+                let message = "skipped \(label): what an earlier collect left could not be recorded"
+                reportTickError(message)
+                recordFailure(run.schedule, message)
+                continue
+            }
             let startedAt = clock()
-            state.noteStarted(label, at: startedAt, reason: run.reason)
+            state.noteStarted(label, at: startedAt, reason: run.reason, paid: run.paid)
             do {
                 try save(state)
             } catch {
@@ -507,20 +581,39 @@ enum TickLoop {
                 ? state.profileOutcomes[label] ?? [] : []
             let outcome = merged.isEmpty
                 ? ran : ScheduleRunOutcome(over: merged, ran: ran.profiles)
+            let had = state.splitDay[label]
             let splitChanged = state.noteSplitDay(
                 label, outcome: ran, failed: outcome.failureRetryCouldHelp, reason: run.reason,
-                startedAt: startedAt, finishedAt: clock())
+                startedAt: startedAt, finishedAt: clock(),
+                workspace: run.schedule.isMulti ? nil : run.schedule.profile)
+            // A part dropped by a run that neither collected nor told it (stood down, refused, its
+            // workspace gone from the schedule) is told now.
+            if scheduled, var dropped = had {
+                let kept = state.splitDay[label]?.profiles ?? [:]
+                let own = ran.considered == nil ? ["": ran.outcome] : Dictionary(
+                    ran.profiles.map { ($0.profile, $0.resolvedOutcome) }) { $1 }
+                dropped.profiles = dropped.profiles.filter {
+                    kept[$0.key] == nil && !ran.collected.contains($0.key)
+                        && (own[$0.key] ?? .skipped) == .skipped
+                }
+                // Nothing was said: keep the parts so a later run of them tells it.
+                if dropped.hasLeft, await closeSplit(run.schedule, dropped) == .unstamped {
+                    var restored = state.splitDay[label] ?? dropped
+                    restored.profiles.merge(dropped.profiles) { current, _ in current }
+                    state.splitDay[label] = restored
+                }
+            }
             // A budget stop with no failure is continued, not retried: no retry is counted.
             let continuing = state.splitDay[label].map {
                 $0.isOpen(on: startedAt) && !$0.failed } ?? false
             if scheduled, continuing {
                 if splitChanged || outcomesChanged {
                     do { try save(state) } catch {
-                        logStateWriteFailure(error)
-                        AppLogger.schedule.warning("""
-                            tick: \(label, privacy: .private) split collect not recorded: \
-                            \(error.englishDescription, privacy: .private)
-                            """)
+                        failed = true
+                        let text = stateWriteFailure(
+                            "\(label) stopped early, but what is left could not be recorded", error)
+                        reportTickError(text.log)
+                        recordFailure(run.schedule, text.record)
                     }
                 }
             } else if scheduled, outcome.endsRetries {
@@ -604,9 +697,102 @@ func tickResultLine(
     return "[info] tick: \(label)\(attempt) exit \(outcome.processExitCode)\(verdict)"
 }
 
+/// Tells a split collect nothing will finish, before it is cleared: a Run History line in each
+/// workspace with sources left and, with `card`, a partial card where a webhook can take one.
+/// Both are stamped once per split under `stampRoot`, so neither a start save that keeps failing
+/// nor a killed wake repeats them.
+struct SplitClose {
+    /// Where the stamps are kept: beside the tick state.
+    let stampRoot: URL
+    let failures: TickFailureLog
+
+    enum Result: Equatable {
+        case told
+        /// The line or the card did not go: the split is kept and the next wake tries again.
+        case cardUnsent
+        /// No stamp can be written, so nothing was said; it would otherwise repeat every wake.
+        case unstamped
+    }
+
+    func tell(
+        _ split: SplitDay, label: String, schedule: Schedule?, card: Bool
+    ) async -> Result {
+        let started = split.opened ?? split.day
+        let key = ISO8601Time.string(started)
+        let day = SummaryJSONParser.dateFormatter.string(from: started)
+        var result = Result.told
+        for (profile, progress) in split.profiles.sorted(by: { $0.key < $1.key })
+        where !progress.left.isEmpty {
+            guard let name = profile.isEmpty ? schedule?.profile ?? split.workspace : profile else {
+                reportTickError("\(label): sources left by a stopped collect name no workspace")
+                continue
+            }
+            let folder = stampRoot.appendingPathComponent("split-cards", isDirectory: true)
+                .appendingPathComponent(
+                    ProfileName.labelComponent("\(label).\(name)"), isDirectory: true)
+            // The claim: nothing is said unless its stamps can be written.
+            do {
+                try AutomationStateFile.write(
+                    Data(key.utf8),
+                    to: AutomationStateFile.url(named: ".split-claim-last", in: folder))
+            } catch {
+                AppLogger.schedule.warning("""
+                    tick: \(label, privacy: .private) split not told: \
+                    \(error.englishDescription, privacy: .private)
+                    """)
+                return .unstamped
+            }
+            let line = DayMarker(name: "split-line")
+            if !line.isStamped(key, in: folder) {
+                if failures.notePartial(
+                    "\(schedule?.name ?? label): sources not collected: \(progress.left.count). "
+                        + "The collect started \(day) stopped early and nothing will continue it",
+                    in: name) {
+                    line.stamp(day: key, in: folder)
+                } else {
+                    result = .cardUnsent
+                }
+            }
+            guard card, let schedule else { continue }
+            if await !Self.send(
+                name, mode: schedule.mode, left: progress.left.count, key: key, folder: folder) {
+                result = .cardUnsent
+            }
+        }
+        return result
+    }
+
+    /// True when the card has gone, now or earlier, or there is no webhook to take it.
+    private static func send(
+        _ workspace: String, mode: Schedule.RunMode, left: Int, key: String, folder: URL
+    ) async -> Bool {
+        let config = ProfileService.workspaceURL(for: workspace).flatMap {
+            ConfigLoader.loadBestEffort(
+                from: $0.appendingPathComponent("config.yaml"),
+                defaultsEffect: "no card is sent for the stopped collect")
+        }
+        guard let notify = SharedConfigPin.effectiveNotify(config?.notify, profile: workspace),
+              notify.isUsable else { return true }
+        let facts = successFacts(
+            detail: notify.resolvedDetail, profile: workspace, mode: mode, artifact: nil,
+            sheetFailures: 0, partial: true, sourcesNotCollected: left)
+        let marker = DayMarker(name: "split-card")
+        let outcome = await marker.sendOnce(day: key, in: [folder]) {
+            await WebhookNotifier.send(
+                config: notify, title: "Scheduled collect stopped early — \(workspace)",
+                facts: facts, tone: .warning,
+                organization: WebhookNotifier.organization(from: config))
+        }
+        return outcome == .sent || marker.isStamped(key, in: folder)
+    }
+}
+
 /// Run History for tick-level failures: one record per workspace per wake, under the
 /// background item's own label, in every workspace the affected schedule runs for.
 final class TickFailureLog {
+    /// Workspaces whose record holds a failure; the others' holds only what was left partial.
+    private var failedIn: Set<String> = []
+
     /// Tick records a workspace keeps. A tick-state file that stays unwritable adds one
     /// every wake; without a cap they would push schedule runs out of the recorder's window.
     static let keptRecords = 5
@@ -634,8 +820,14 @@ final class TickFailureLog {
                 profiles, excluding: Set(schedule.excludedProfiles ?? [])).map(\.name)
             : [schedule.profile]
         for name in names {
+            failedIn.insert(name)
             recorder(for: name)?.record("[error] tick: \(message)")
         }
+    }
+
+    /// Something a schedule did not do, told once: a Partial record unless a failure joins it.
+    func notePartial(_ message: String, in name: String) -> Bool {
+        recorder(for: name)?.recordWritten("[partial] tick: \(message)") ?? false
     }
 
     /// A condition that holds on every wake until someone fixes it (a lock or a store that stays
@@ -656,6 +848,7 @@ final class TickFailureLog {
             guard !marker.isStamped(day, in: stamps),
                   let recorder = recorder(for: workspace),
                   recorder.recordWritten("[error] tick: \(message)") else { continue }
+            failedIn.insert(workspace)
             marker.stamp(day: day, in: stamps)
         }
     }
@@ -663,14 +856,22 @@ final class TickFailureLog {
     /// A failure of the process `caller` names, recorded in the workspaces it was for.
     func record(_ message: String, in names: [String], as caller: LockHolder = .tick) {
         for name in names {
+            failedIn.insert(name)
             recorder(for: name)?.record("[error] \(caller.label): \(message)")
         }
     }
 
-    /// Ends each record as a failed run.
+    /// Ends each record: failed, or partial where nothing in it failed.
     func finish() {
-        for recorder in recorders.values { recorder.finish(outcome: .failed, exitCode: 1) }
+        for (name, recorder) in recorders {
+            if failedIn.contains(name) {
+                recorder.finish(outcome: .failed, exitCode: 1)
+            } else {
+                recorder.finish(outcome: .partial)
+            }
+        }
         recorders = [:]
+        failedIn = []
     }
 
     private func recorder(for profile: String) -> ScheduledRunRecorder? {

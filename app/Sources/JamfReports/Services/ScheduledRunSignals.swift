@@ -26,7 +26,8 @@ func successFacts(
     proBackup: String? = nil,
     unreadSources: [UnreadSource] = [],
     csvFolderMissing: Bool = false,
-    partial: Bool = false
+    partial: Bool = false,
+    sourcesNotCollected: Int = 0
 ) -> [WebhookNotifier.Fact] {
     let statusValue = partial || sheetFailures > 0 || !unreadSources.isEmpty
         ? "Partial" : "Success"
@@ -37,6 +38,10 @@ func successFacts(
     ]
     // A status, not data: a refused folder every day would otherwise read as a success.
     if csvFolderMissing { facts.append(.init(label: "CSV folder", value: "Not written")) }
+    // A status too: what a stopped run did not collect.
+    if sourcesNotCollected > 0 {
+        facts.append(.init(label: "Sources not collected", value: "\(sourcesNotCollected)"))
+    }
     guard detail == .full else { return facts }
     if sheetFailures > 0 {
         facts.append(.init(label: "Sheets failed", value: "\(sheetFailures)"))
@@ -304,6 +309,7 @@ enum ScheduledRunSignals {
         unreadSources: [UnreadSource] = [],
         csvFolderMissing: Bool = false,
         partial: Bool,
+        sourcesNotCollected: Int = 0,
         recorder: ScheduledRunRecorder?,
         now: Date = Date()
     ) async {

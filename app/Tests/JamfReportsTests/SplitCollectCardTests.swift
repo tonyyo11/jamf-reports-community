@@ -19,6 +19,8 @@ final class SplitCollectCardTests: XCTestCase {
         _ label: String, key: String, planned: [String], left: [String], failed: Bool = false
     ) -> TickState {
         var state = TickState()
+        // The run that left the split also stamped its start.
+        state.lastStarted[label] = at(6)
         state.splitDay[label] = SplitDay(
             day: day, profiles: [key: .init(planned: planned, left: left, lastFinished: at(6))],
             failed: failed)

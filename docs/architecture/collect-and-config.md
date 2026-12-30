@@ -893,12 +893,15 @@ puts `SplitCollect.continuableStop` (a budget stop, or `manualRefresh(sameWorksp
 never a Protect-only environment or a non-collect mode), `planned`, `left` and
 `failureRetryCouldHelp` (`retryCouldHelp(countingStop: false)`) on the outcome
 (`ProfileOutcome` keys `stop`, `planned`, `left`, `failure_retry_could_help`). `TickLoop.runDue`
-records a per-Mac `TickState.splitDay[label]` (`SplitDay`: the start's local day, per profile,
-`""` for single-profile, planned and left names, and `failed`); a stop with no failure counts no
-retry and stamps no success. `TickScheduler.due` adds one `.continuation` when nothing else is due
-(an open split day today, and no `failed` or the retry backoffs spent), a Run now marker on an
-open split day runs as `.continuation`, and `retryIsDue` is false for a clean open split day, so
-a continuation is never turned into a retry. A continuation stamps `lastStarted` only, runs with
+records a per-Mac `TickState.splitDay[label]` (`SplitDay`: the start's local day, `opened` when
+its first part began, the workspace of a single-profile run, and per profile, `""` for
+single-profile, planned and left names, and `failed`); a stop with no failure counts no retry and
+stamps no success. A split stays open (`isOpen`) for 24 hours from `opened`, so one that stops
+late continues after midnight; a state written before `opened` keeps the start day only.
+`TickScheduler.due` adds one `.continuation` when nothing else is due (an open split, and no
+`failed` or its retries over, `retriesOver`), a Run now marker on an open split runs as
+`.continuation`, and `retryIsDue` is false for a clean open split, so a continuation is never
+turned into a retry. A continuation stamps `lastStarted` only, runs with
 `isSameDayRetry`, unforced (Jamf School's `jamf-cli-full` included) and only for the split day's
 profiles; a profile the run no longer answers for (`considered`) leaves the split day, and a
 continuation whose profiles are all gone runs nothing (never `profilesToRun`'s run-everything
@@ -906,8 +909,11 @@ fallback). `failed` is the label's verdict over every stored outcome. One run's 
 Protect, Security Cloud, the scan) add their leftovers to `left`. A run that stops at its budget
 (`stoppedAtBudget`) posts no success card (`SplitCollect.postsDaySignals`), so a split day posts one, at the run
 that finishes it, and none when its later part never runs; metric alerts still go out (the ledger sends each rule once a day); a continuation that stops again also skips its report (`continuesLater`), while the
-day's first part keeps its own. A fire or catch-up clears the label's split day; nothing continues
-past midnight. A run with the scan tier collects `school-devices` regardless of its cadence while the School
+day's first part keeps its own. A fire or catch-up replaces the label's split, one that runs past
+its day is dropped, and `SplitClose.tell` says what was left first: one Run History line and, for
+a schedule that is on, one partial card per workspace (stamps under `split-cards/`). The card is
+claimed before it is sent and marked only when the webhook took it, so a refused one is sent
+again; while no stamp can be written nothing is said and the run waits. A run with the scan tier collects `school-devices` regardless of its cadence while the School
 scan is due (`planSchoolCollect`), so a continuation hands the scan its input.
 `ManualRefreshRequest` names its workspace and `full`; an older one-line file reads as a full
 refresh of the run's own workspace. The schedule pill reads In progress while a clean split day

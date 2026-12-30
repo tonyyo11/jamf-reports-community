@@ -163,7 +163,8 @@ private func appendFleetLog(_ message: String) {
 func notifyOverdueSchedulesHeadless(
     profiles: [String], excluding excluded: Set<String> = [],
     policy: AutomationPolicy = TickEnvironment.storedPolicy(),
-    tickState: TickState = TickState.load()
+    tickState: TickState = TickState.load(),
+    now: Date = Date(), runsNextWakeFrom: Date? = nil
 ) async {
     // A list that cannot be read leaves hand-built schedules out of the digest; say so in the
     // log instead of leaving the silence to be read as "nothing is overdue".
@@ -176,11 +177,12 @@ func notifyOverdueSchedulesHeadless(
     let schedules = WorkspaceStore.loadSchedules(
         policy: policy,
         baseProfile: ManagedAutomation.managedBaseProfile(names: profiles, policy: policy))
-    // One instant for the expected fires and the grace test, so they cannot straddle a fire.
-    let now = Date()
-    let inputs = LaunchAgentService.healthInputs(
-        schedules: schedules, statusProfile: nil, now: now, tickState: tickState)
-        .filter { $0.isMulti || !excluded.contains($0.profile) }
+    // One instant (`now`) for the expected fires and the grace test, so they cannot straddle a
+    // fire.
+    let inputs = overdueDigestInputs(
+        LaunchAgentService.healthInputs(
+            schedules: schedules, statusProfile: nil, now: now, tickState: tickState),
+        excluding: excluded, runsNextWakeFrom: runsNextWakeFrom)
     let overdue = AutomationHealth.evaluate(inputs: inputs, now: now)
         .filter { $0.kind == .overdue }
     guard !overdue.isEmpty else { return }
@@ -208,6 +210,19 @@ func notifyOverdueSchedulesHeadless(
 
     for batch in routing.batches {
         await postOverdueDigest(batch, marker: marker, today: today)
+    }
+}
+
+/// The inputs a digest judges. A fire at or after `runsNextWakeFrom` came due while the caller's
+/// own runs held the lock: the next wake runs it, so it is not overdue yet.
+func overdueDigestInputs(
+    _ inputs: [LaunchAgentService.ScheduleHealthInput], excluding excluded: Set<String>,
+    runsNextWakeFrom: Date?
+) -> [LaunchAgentService.ScheduleHealthInput] {
+    inputs.filter { input in
+        guard input.isMulti || !excluded.contains(input.profile) else { return false }
+        guard let since = runsNextWakeFrom, let fire = input.expectedFire else { return true }
+        return fire < since
     }
 }
 
