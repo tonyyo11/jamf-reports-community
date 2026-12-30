@@ -24,7 +24,7 @@ final class JudgingDayScanTests: XCTestCase {
         "JamfReports/Services/TrendStore+MobileBackfill.swift": 1,
         // A stored summary's credential days are counted from its own date.
         "JamfReports/Models/ServerHealthSummaryFigures.swift": 1,
-        // `mergeRecords` takes its clock under this name; only a stored day passes a file date.
+        // `records(computerRows:)` calls its clock this; only a stored day passes a file date.
         "JamfReports/Services/DeviceInventoryService.swift": 2,
         // No stale question is asked there: `staleDays: 0`.
         "JamfReports/Services/FleetDeviceStore.swift": 1
