@@ -465,7 +465,7 @@ final class ConfigSaveTypedTextTests: XCTestCase {
                     return XCTFail("expected heldBlock(\(key)), got \(error)")
                 }
                 XCTAssertTrue(error.localizedDescription.hasSuffix(
-                    "\(key) was left as typed and nothing was written."), "\(error)")
+                    "\(key) was left as typed and nothing was written. Open Config to fix it."), "\(error)")
             }
         }
         XCTAssertEqual(try String(contentsOf: url, encoding: .utf8), typed)

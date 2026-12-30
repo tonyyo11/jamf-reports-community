@@ -1315,6 +1315,31 @@ final class WorkspaceStore {
         return report
     }
 
+    /// The sections other screens write that hold something the app could not read.
+    func heldSections() -> [ConfigHeldBlock] {
+        demoMode ? [] : _loadedDoc.map(ConfigService.heldSections) ?? []
+    }
+
+    /// Cuts one of `heldSections` down to what the app read (`ConfigService.keepReadable`). The
+    /// file is read again, since these sections feed other screens; the edits on the Config
+    /// screen are not written and stay on it.
+    func keepReadable(in block: String) async throws -> ConfigSaveReport {
+        guard !demoMode else { return ConfigSaveReport() }
+        guard _configProfile == profile, let stamp = _loadedStamp else {
+            throw ConfigService.ConfigError.changedOnDisk
+        }
+        let (started, edits) = (profile, configState)
+        let saved = try ConfigService.keepReadable(
+            in: block, profile: started, ifUnchangedSince: stamp)
+        noteConfigWritten()
+        try await loadConfig()
+        guard profile == started, !demoMode else { return ConfigSaveReport() }
+        configState = edits
+        rebuildCustomEAs()
+        overviewReloadCount += 1
+        return noteSavedBlocks(saved.report, replacing: block)
+    }
+
     /// Only the blocks the save wrote read as saved. What the screen holds for the others stays on
     /// it, unsaved, for a Replace to write, and the report says so.
     private func noteSavedBlocks(

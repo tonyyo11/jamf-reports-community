@@ -10,6 +10,13 @@ extension ConfigService {
         "jamf_cli", "branding", "devices"
     ]
 
+    /// The blocks other screens write. The Config screen has no values of its own for them, so
+    /// its way out of a hold there keeps what the app read (`keepReadable`).
+    static let keepBlocks = [
+        "ai", "backup", "charts", "display", "html", "notify", "profiles", "protect",
+        "school_cli", "security_policy"
+    ]
+
     private static let listBlocks: Set<String> = ["security_agents", "custom_eas"]
 
     /// How the screen reads a key, so what it cannot read there.
@@ -162,7 +169,7 @@ extension ConfigService {
             ?? ConfigHeldBlock(block: block, keys: [])
         guard !held.isWhole, let value = document.root.mapping?.value(for: block),
               value != .scalar(.null) else { return held.keys.isEmpty ? nil : held }
-        for path in misreadValues(of: block, value) where !held.keys.contains(path) {
+        for path in misread(of: block, value).paths where !held.keys.contains(path) {
             held.keys.append(path)
             // A deeper part of the path can be a name the file's author chose.
             let key = path.components(separatedBy: CharacterSet(charactersIn: ".[")).prefix(2)
@@ -170,6 +177,72 @@ extension ConfigService {
             if !held.logKeys.contains(key) { held.logKeys.append(key) }
         }
         return held.keys.isEmpty ? nil : held
+    }
+
+    /// The `keepBlocks` that are held, for the Config screen to offer a way out of.
+    static func heldSections(in document: YAMLCodec.YAMLDocument) -> [ConfigHeldBlock] {
+        let sections = YAMLCodec.sections(
+            in: document.originalText.components(separatedBy: .newlines))
+        return keepBlocks.compactMap { block in
+            guard var held = heldForWriting(block, in: document) else { return nil }
+            held.readsNothing = readValue(of: block, in: document) == nil
+            if let lines = section(block, of: sections)?.lines {
+                held.hasComment = YAMLCodec.hasComment(
+                    document, onLines: [(lines.lowerBound + 1)...max(lines.upperBound, 1)])
+            }
+            return held
+        }
+    }
+
+    /// `block` without what `heldForWriting` names; nil when that leaves no setting.
+    static func readValue(
+        of block: String, in document: YAMLCodec.YAMLDocument
+    ) -> YAMLCodec.YAMLValue? {
+        guard var value = document.root.mapping?.value(for: block) else { return nil }
+        if let unread = unread([block], in: document).first?.unread {
+            guard !unread.isWhole else { return nil }
+            value = readable(value, without: unread.cleared)
+        }
+        guard let kept = misread(of: block, value).kept, kept != .scalar(.null),
+              kept.mapping?.entries.isEmpty != true else { return nil }
+        return kept
+    }
+
+    /// Each value of `block` that the app refuses or misreads, and the block without them. The
+    /// two come from one pass, so what a confirmation names is what goes. The loader names one
+    /// value at a time, so the block is read again after each.
+    private static func misread(
+        of block: String, _ value: YAMLCodec.YAMLValue
+    ) -> (paths: [String], kept: YAMLCodec.YAMLValue?) {
+        var paths: [String] = []
+        var kept = value
+        while let path = misreadValues(of: block, kept).first {
+            // An entry of a list goes with its list, and an absent key with what lacks it.
+            var keys = path.components(separatedBy: ".").dropFirst()
+                .map { String($0.prefix { $0 != "[" }) }
+            while !keys.isEmpty {
+                if let smaller = removing(keys[...], from: kept) { kept = smaller; break }
+                keys.removeLast()
+            }
+            paths.append(([block] + keys).joined(separator: "."))
+            if keys.isEmpty { return (paths, nil) }
+        }
+        return (paths, kept)
+    }
+
+    /// `value` without the setting at `keys`; nil when it holds none there.
+    private static func removing(
+        _ keys: ArraySlice<String>, from value: YAMLCodec.YAMLValue
+    ) -> YAMLCodec.YAMLValue? {
+        guard let key = keys.first, var mapping = value.mapping,
+              let inner = mapping.value(for: key) else { return nil }
+        if keys.count == 1 {
+            mapping.entries.removeAll { $0.key == key }
+        } else {
+            guard let smaller = removing(keys.dropFirst(), from: inner) else { return nil }
+            mapping.set(key, value: smaller)
+        }
+        return .mapping(mapping)
     }
 
     /// A `security_policy` word no level reads is not one of them: the Scoring tab shows it beside
@@ -270,9 +343,9 @@ extension ConfigService {
     }
 
     /// `document` with `block`'s lines, and the unread ones among them, cut down to `block: null`
-    /// and its value to what was read, so the screen's values are applied over nothing misread.
+    /// and its value to `kept`, what was read, so nothing misread is written back.
     static func cleared(
-        _ block: String, in document: YAMLCodec.YAMLDocument
+        _ block: String, to kept: YAMLCodec.YAMLValue?, in document: YAMLCodec.YAMLDocument
     ) throws -> YAMLCodec.YAMLDocument {
         var lines = document.originalText.components(separatedBy: .newlines)
         guard let section = section(block, of: YAMLCodec.sections(in: lines)) else {
@@ -282,8 +355,7 @@ extension ConfigService {
         var cleared = try YAMLCodec.decode(lines.joined(separator: "\n"))
         var root = cleared.root.mapping ?? .init(entries: [])
         root.entries.removeAll { $0.key == block }
-        if let kept = readableRoot(of: document).value(for: block), kept != .scalar(.null),
-           kept.mapping?.entries.isEmpty != true {
+        if let kept, kept != .scalar(.null), kept.mapping?.entries.isEmpty != true {
             root.set(block, value: kept)
         }
         cleared.root = .mapping(root)

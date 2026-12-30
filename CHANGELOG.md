@@ -1290,6 +1290,7 @@ versions in this repository map to git tags.
 - The Overview and Trends keep the newest figures when two refreshes overlap, instead of sometimes going back to older ones until the next refresh.
 - The copy the app makes of `config.yaml` now leaves out web addresses, the webhook URL and the timestamp authority address among them. The daily cleanup after a collect takes them out of the copies already there.
 - When a section of `config.yaml` was left as typed, a button on the Config screen replaces that one section with what the screen shows. It asks first, names every setting and line that will go, and copies the file before it writes.
+- For the sections of `config.yaml` that other screens write (`notify`, `profiles`, `protect` and seven more), the Config screen lists what the app could not read as soon as you open it, with a button that keeps what was read and removes the rest. It asks first, names what will go, and copies the file before it writes. A refusal on those screens now ends with "Open Config to fix it."
 - A Config save says "Partly saved" or "Not saved" when some of your changes were not written, and keeps them on the screen until you leave it.
 - A number typed on a custom Extension Attribute in Config that is not a whole number is refused with a message, not dropped.
 - A Config save now compares the text of `config.yaml` with what the screen read, and is refused when they differ.

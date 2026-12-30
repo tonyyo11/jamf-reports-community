@@ -189,6 +189,10 @@ struct ConfigHeldBlock: Equatable, Sendable, Identifiable {
     var logKeys: [String] = []
     /// The screen holds changes to the block that were not written.
     var edited = false
+    /// The app read no setting of the block, so keeping what it read keeps nothing.
+    var readsNothing = false
+    /// The block holds a `#` comment, which a rewrite does not keep.
+    var hasComment = false
 
     var isWhole: Bool { keys == [block] }
 
@@ -207,6 +211,9 @@ struct ConfigHeldBlock: Equatable, Sendable, Identifiable {
                 ? L("\(block) was left as typed. The Config screen can replace it.")
                 : L("\(block) was left as typed and nothing was written."),
         ]
+        if ConfigService.keepBlocks.contains(block) {
+            sentences.append(L("Open Config to fix it."))
+        }
         if edited {
             sentences.append(L("""
                 Your changes to \(block) are not saved. They stay on this screen until you \
@@ -235,6 +242,8 @@ struct ConfigSaveReport: Equatable, Sendable {
     var savedEdits = false
     /// The held block a confirmed Replace wrote.
     var replacedBlock: String?
+    /// The held block a confirmed Keep cut down to what the app read.
+    var keptReadable: String?
     /// A block the save rewrote held a `#` comment, which the rewrite does not keep.
     var droppedComments = false
     /// A block the save rewrote held a line the reader did not read, which it does not keep.
@@ -273,6 +282,12 @@ struct ConfigSaveReport: Equatable, Sendable {
         if let replacedBlock, let copy = backupName {
             lines.append(L("""
                 \(replacedBlock) now holds what this screen showed. A copy of the file as it \
+                was is at \(copy).
+                """))
+        }
+        if let keptReadable, let copy = backupName {
+            lines.append(L("""
+                \(keptReadable) now holds only what the app could read. A copy of the file as it \
                 was is at \(copy).
                 """))
         }
@@ -434,7 +449,8 @@ enum ConfigService {
                 return Self.linkedMergeDescription(link, target, stepsDone: stepsDone)
             case .doesNotLoad(let detail): reason = L("config.yaml does not load: \(detail)")
             case .heldBlock(let held):
-                reason = Localization.isEnglishOnly ? held.logText : held.keysText
+                reason = Localization.isEnglishOnly ? held.logText
+                    : held.keysText + " " + L("Open Config to fix it.")
             case .credentialKey: reason = errorDescription ?? ""
             default: return nil
             }
@@ -543,20 +559,18 @@ enum ConfigService {
         // A retired block with a line nothing read stays as typed too.
         let retiredBlocks = retiredTopLevelKeys.filter { !hasUnreadLine($0, in: document) }
         let keys = replaced.map { [$0] } ?? managedTopLevelKeys.subtracting(report.keptBlocks)
-        if let replaced { document = try cleared(replaced, in: document) }
+        if let replaced {
+            document = try cleared(
+                replaced, to: readableRoot(of: document).value(for: replaced), in: document)
+        }
         if let bad = notAWholeNumber(in: state, file: document.root, blocks: keys) { throw bad }
         apply(state: state, to: &document)
         if case .mapping(var root) = document.root {
             report.removedRetiredKeys = dropRetiredKeys(
                 from: &root, inBlocks: replaced == nil ? keys.union(retiredBlocks) : keys)
-            // Removing the last copy would put an earlier one into effect, or remove that too.
-            let lines = document.originalText.components(separatedBy: .newlines)
-            if let replaced, root.value(for: replaced) == nil,
-               YAMLCodec.topLevelBlockRanges(of: replaced, in: lines).count > 1 {
-                root.set(replaced, value: .scalar(.null))
-            }
             document.root = .mapping(root)
         }
+        if let replaced { holdEarlierCopies(of: replaced, in: &document) }
         // `devices:` is emptied by turning its one key off; the encoder only rewrites a block the
         // root still has, so the old lines are removed here. The copy of the file is judged over
         // the emptied block too, so a comment that leaves with it is reported and kept. A retired
@@ -582,6 +596,49 @@ enum ConfigService {
         return SavedConfig(
             document: written, encoded: encoded, state: Self.state(from: written),
             stamp: writtenStamp, report: report)
+    }
+
+    /// Cuts `block`, one of `keepBlocks`, down to what the app read of it, for the Config screen's
+    /// confirmed "Keep what the app could read": what `heldSections` names goes, no value a screen
+    /// holds is written, and every other block stays as typed. The file is copied first, always.
+    static func keepReadable(
+        in block: String, profile: String, workspaceRoot: URL? = nil,
+        ifUnchangedSince stamp: ConfigFileStamp
+    ) throws -> SavedConfig {
+        let url = try configURL(for: profile, workspaceRoot: workspaceRoot)
+        try rejectLinkedWorkspacesFolder(for: "config save", under: workspaceRoot)
+        try rejectSymlinkDestination(url)
+        try rejectLinkedWorkspaceFolder(url)
+        try requireUnchanged(url, since: stamp)
+        guard let file = try documentToSave(at: url, ifUnchangedSince: stamp) else {
+            throw ConfigError.missingConfig(url)
+        }
+        try rejectCredentialKeys(in: file.root)
+        var document = try cleared(block, to: readValue(of: block, in: file), in: file)
+        holdEarlierCopies(of: block, in: &document)
+        let encoded = try readableBack(YAMLCodec.encode(
+            document, replacingTopLevelKeys: [block],
+            removingTopLevelKeys: document.root.mapping?.value(for: block) == nil ? [block] : []))
+        guard let copy = try backUp(url) else { throw ConfigError.changedOnDisk }
+        var report = ConfigSaveReport(held: heldBlocks(in: file), keptReadable: block)
+        report.noteCopy(copy)
+        let writtenStamp = try replace(url, with: encoded)
+        let written = try YAMLCodec.decode(encoded)
+        return SavedConfig(
+            document: written, encoded: encoded, state: Self.state(from: written),
+            stamp: writtenStamp, report: report)
+    }
+
+    /// Writes `block` as empty and not away when the file holds an earlier copy of it: removing
+    /// the last copy would put an earlier one into effect, or remove that too.
+    private static func holdEarlierCopies(
+        of block: String, in document: inout YAMLCodec.YAMLDocument
+    ) {
+        let lines = document.originalText.components(separatedBy: .newlines)
+        guard case .mapping(var root) = document.root, root.value(for: block) == nil,
+              YAMLCodec.topLevelBlockRanges(of: block, in: lines).count > 1 else { return }
+        root.set(block, value: .scalar(.null))
+        document.root = .mapping(root)
     }
 
     private static func requireUnchanged(_ url: URL, since stamp: ConfigFileStamp) throws {
