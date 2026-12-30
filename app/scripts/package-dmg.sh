@@ -1,7 +1,8 @@
 #!/bin/zsh
 # Package a notarized macOS app bundle into a distributable DMG.
 # Creates a staging directory with .app + Applications symlink, then builds DMG.
-# Idempotent: removes existing DMG first.
+# Safe to re-run: an existing DMG stays until the app checks pass, then
+# `hdiutil create -ov` replaces it.
 # Exits 1 on failure.
 #
 # Usage: ./package-dmg.sh ["2.1.0"]
