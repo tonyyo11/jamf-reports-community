@@ -1112,7 +1112,7 @@ enum ConfigService {
         // Last: the two settings above are looked for as typed. The comment 2.10 to 2.12 wrote
         // names only the host, and stays (`removingWebhookURLs`).
         swept = swept.replacingOccurrences(
-            of: #"https?://(?![^/\s"']+/…)[^\s"]*[^\s"',\]}]"#, with: "<removed>",
+            of: #"https?://(?![^/\s"'@?#]+/…\)(?:\s|$))[^\s"]*[^\s"',\]}]"#, with: "<removed>",
             options: [.regularExpression, .caseInsensitive])
         return swept == text ? data : Data(swept.utf8)
     }
