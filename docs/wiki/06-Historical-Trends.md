@@ -78,7 +78,8 @@ high-risk devices, medium-risk devices). A Protect-only workspace keeps the Tren
 When `compliance.baselines` (see [Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates))
 configures more than one mSCP/STIG baseline, the compliance band chart shows a
 baseline picker — each baseline keeps its own independent band series, and counts are
-never summed across frameworks.
+never summed across frameworks. Compliance figures assume that each Mac has its own computer
+name.
 
 Some `ea-results` snapshot files are recovered from a truncated download rather than
 decoded whole. A day recovered this way is marked on the band chart with a warning
@@ -143,12 +144,12 @@ What follows from such a point:
   clear, although nothing was collected then.
 - A scheduled **Refresh + Generate** run judges its metric alerts on today's point, also when that
   point came from saved data. A Generate-only run judges none.
-- Later that day, a collection of every tier that is not forced is skipped as already collected: a
-  **Refresh + Generate** schedule's, for one, or `junco collect --profile <name>`
-  (`jamf-reports`, its name before 3.0, works until 4.0) with neither
-  `--tiers` nor `--force`. So an early report can make that day's schedule skip its collection. Managed
-  Automation's runs collect by tier and are not stopped by this check, and neither are the
-  background item's 1, 2 and 4 hour retries of a run that failed or came back incomplete.
+- Later that day, a collection of every tier that is not forced is skipped as already collected:
+  `junco collect --profile <name>` (`jamf-reports`, its name before 3.0, works until 4.0) with
+  neither `--tiers` nor `--force`, for one. So an early report can make that day's later `junco
+  collect`, or a **Run now** (`junco schedules run`) of a schedule that collects every tier, skip
+  its collection. The background item's scheduled runs, catch-ups and retries, and
+  `--scheduled-run` from your own scheduler, are not stopped by this check.
 - The background item stops its hourly retries: see
   [Automation Trust](https://github.com/tonyyo11/jamf-reports-community/wiki/05b-Automation-Trust).
 

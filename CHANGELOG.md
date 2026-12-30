@@ -440,6 +440,7 @@ versions in this repository map to git tags.
 - Stale, contact and check-in figures are now judged at the date their data was collected, not today: the Health Audit's contact gap, mobile stale and Management card counts, and the Jamf School stale count on Overview and in Present. The Management card counts check-ins to the newer of the computer inventory and device compliance files. With older data these figures can differ from before.
 - MDM profile expiry in the Devices list and on a Mac's page, and identity certificate expiry in the Devices list, are now judged at today's date, as the Health Audit's Management card already judges them. With older data, a Mac can now read as expired there.
 - The Compliance Posture sheet's note about Macs that did not report a control now says the percentages above still count every Mac. The old wording said they were left out of them. No figure changed.
+- While the Period report sheet writes its workbook, a scheduled or command-line run started from outside the app in those seconds is not run then and exits with code 75, as during any other report run.
 
 ### Removed
 
@@ -463,6 +464,7 @@ versions in this repository map to git tags.
 - A collect that stops late in the day is now continued for up to a day after it started, instead of being dropped at midnight; the next morning's catch-up still runs. This replaces the earlier rule that a stopped collect was continued until midnight at the latest.
 - When a scheduled collect stops early and nothing will continue it (the schedule was switched off, a later run replaced it, or its day ran out), Run History now says how many sources were not collected, and a schedule that is on also sends a webhook card.
 - In a shared workspace, a split collect that leaves its remaining sources to another Mac's recent collect now checks each one. When all were collected the run reads OK; any that were not are named in Run History and counted on a webhook card.
+- The Health Audit note and the "Require snapshot manifest" description now say which snapshots the integrity check covers.
 - French: the message for a report period with no collected data no longer reads as "all clear", the backup notes about a skipped or failed Jamf Pro part no longer use the English word "Diff", and a weekday schedule now says Monday to Friday.
 - Spanish, Italian, German and Brazilian Portuguese: the message for a report period with no collected data no longer reads as "all clear". Spanish and Italian backup notes say that the backup holds only what Jamf Protect exported, a weekday schedule in Brazilian Portuguese says Monday to Friday, an Italian instruction to reread a copy is worded in the app's usual way, and the Spanish and Italian weekday schedule labels are shorter so that the Schedules list shows them whole.
 - A CSV folder kept as `<name>_csv.recovered-<number>` could, in rare cases, be deleted by another run without a word, with files of your own in it. A file kept as `<name>.recovered-<number>` on a network share could be overwritten by another Mac's. Neither happens now, and the number in these names is longer.

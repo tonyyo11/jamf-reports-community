@@ -8,21 +8,25 @@ manual Collect/Generate from the GUI. A `junco collect`, `generate`, `html` or `
 records there as a `cli-collect`, `cli-generate`, `cli-html` or `cli-backup` run; the other CLI
 commands (`check`, `device`) and your own cron/launchd wrapper around them do not appear
 there, so use `log stream` (below) for those. Copy whichever output applies into an
-issue if a failure is not listed here.
+issue if a failure is not listed here: use **Copy log** where there is one, and read the text and
+remove names, hosts and IDs before you post it.
 
 ## Diagnostic bundle
 
-To share diagnostics safely, build a redacted bundle from the app:
+To share diagnostics, build a redacted bundle from the app:
 **Settings → Diagnostics → Generate diagnostic bundle now**.
 
 It collects recent logs, the last few `summary.json` snapshots, `config.yaml` (its text
 values reduced to their length), a
 workspace tree listing, and version metadata into a zip under
 `~/Library/Logs/JamfReports/diagnostics/<profile>/` (on this Mac only, never in the
-workspace, which may be a shared folder), and reveals it in Finder. Credentials are always redacted; PII
-(hostnames, serials, emails, phone numbers, device names) is redacted by default with stable hash
-placeholders. macOS's own sentence about a file error is left out; the error's domain and code stay. Lines
-that 2.12 wrote do not mark that sentence, so a bundle that holds them still holds it.
+workspace, which may be a shared folder), and reveals it in Finder. It removes the credentials and
+device details the app recognizes. By default, the hostnames, serials, emails, phone numbers and
+device names it recognizes are replaced with stable hash placeholders. The zip can still name
+sheets, extension attributes, agents, baselines, schedules, Macs, internal hosts, files, and
+folders, and it holds fleet figures. Read it before you post it. macOS's own sentence about a file
+error is left out; the error's domain and code stay. Lines that 2.12 wrote do not mark that
+sentence, so a bundle that holds them still holds it.
 
 Only IPv4 addresses are removed. An IPv6 address, and the paths in the workspace tree listing,
 stay visible, so review a bundle before you share it outside your organization. The full list of
@@ -460,13 +464,15 @@ In the app, the fingerprint appears in the Reports screen's "report ready" notic
   `<name>.tsr`. `junco verify <manifest>` rechecks every file and the timestamp; see
   [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line).
 
-**Cached snapshots.** Separately, when `jamf_cli.require_manifest: true`, each raw
-jamf-cli JSON snapshot the app collects gets a sibling SHA-256 `manifest.json` in its kind
-folder. Health Audit's snapshot verification reports one of five states per snapshot:
+**Cached snapshots.** Separately, when `jamf_cli.require_manifest: true`, most of the raw Jamf
+Pro JSON snapshots a collect saves are recorded in a SHA-256 `manifest.json` in their kind folder.
+The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or
+Jamf Security Cloud. Health Audit's snapshot verification reports one of five states per snapshot:
 `verified` (hash matches), `mismatch` (hash does not match — the likely-tampered case),
 `omitted` (the manifest exists but does not list this file — a partial collect),
 `corrupt` (the manifest itself is unparseable), or `absent` (no manifest exists — legacy
-snapshots, or the file was collected before `require_manifest` was turned on). A manifest
+snapshots, the file was collected before `require_manifest` was turned on, or the check does
+not cover that kind). A manifest
 write failure does not fail the collect — it appears as a `[warn]` line in Run History
 naming the affected kind, and that snapshot subsequently verifies as unverified rather
 than `verified`.

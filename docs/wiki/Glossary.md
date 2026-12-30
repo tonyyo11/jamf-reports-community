@@ -650,7 +650,7 @@ cover only those sites while the server's totals stay server-wide. The app compa
 and warns that a report covers only what the login sees. *see also: Config Doctor.*
 
 ### Snapshot manifest
-The sibling `manifest.json` SHA-256 file written next to each collected snapshot when
+The sibling `manifest.json` SHA-256 file written next to most collected Jamf Pro snapshots when
 `jamf_cli.require_manifest: true`, used to detect tampering between collect and
 generate. Verification states are `verified`, `mismatch`, `omitted`, `corrupt`, and
 `absent`.
@@ -677,15 +677,16 @@ Dormant: up to the threshold, up to 3 times it, up to 6 times it, and beyond (0â
 ### Stand-down
 A scheduled collect declining to run because another Mac collected the same
 shared workspace inside `shared_workspace.min_collect_interval_hours`, or holds a
-live claim, or because today's collect already ran. It stops every product of the
-environment together. The run log names which machine and when. A stand-down for a
-live claim is recorded as partial; one for a recent collect is not, though the
-tick keeps retrying while the day has no summary. Either way a run that only collects
-does not update Trends, send a success notification, or evaluate metric alerts, because
-nothing new landed. A Jamf Pro Refresh + Generate run that stood down for a recent
-collect still makes its report, which can add today's point, and sends its success
-notification; metric alerts stay held. A collect you start in the app (such as
-Refresh all or Collect now) is not held back. *see also: Claim, Shared workspace.*
+live claim. A `collect` command or **Run now** also declines when today's collect already ran; a
+scheduled run does not. It stops every product of the environment together. The run log names
+which machine and when. A stand-down for a live claim is recorded as partial; one for a recent
+collect is not, though the tick keeps retrying while the day has no summary. Either way a run that
+only collects does not update Trends, send a success notification, or evaluate metric alerts,
+because nothing new landed. A Jamf Pro Refresh + Generate run that stood down for a recent collect
+still makes its report, which can add today's point, and sends its success notification; metric
+alerts stay held. A collect you start in the app (such as Refresh all or Collect now) is not held
+back. A split collect that is being continued does not stand down whole: it checks each source it
+had left. *see also: Claim, Shared workspace.*
 
 ### summary.json
 The per-day summary file, `summary_<date>.json`, under

@@ -79,12 +79,16 @@ name as `%2C` and a percent sign as `%25`.
 | `scaffold` | Write a minimal jamf-cli-only `config.yaml`; with a Jamf Pro CSV export, also add its extra columns as `custom_eas` (read once) | `--csv <path>` (optional), `--out <path>` |
 | `check` | Run every config, data-accuracy and workspace check, with a fix for each finding | `--profile`, `--json` |
 | `capabilities` | Report which `jamf-cli` commands are available | `--json` |
-| `diagnostic-bundle` | Build a redacted diagnostic zip | `--profile` |
+| `diagnostic-bundle` | Build a diagnostic zip; recognized credentials and device details are replaced | `--profile` |
 | `device` | Print one device's detail JSON (Jamf Pro profiles only) | `--profile`, `--id <serial-or-id>` |
 | `school-check` | Validate a Jamf School workspace; refuses a profile that is not one | `--profile` |
 | `schedules` | List, add, remove, or run hand-built schedules (managed ones come from the Automation policy and are not editable here) | `list`, `add …`, `remove <label>`, `run <label>` |
 | `treat-as-shared` | List what this Mac would hold if it treated a workspace as shared, for a folder the app cannot see is shared (File Sharing from this Mac, a sync tool with no marker); saves this Mac's first pin only with `--apply`, and changes nothing in `config.yaml`; with `--undo` it lists what removing that pin releases and, with `--apply`, removes it only when no held value would take effect (review those in Config Doctor), for a folder the app does not see as shared | `--profile`, `--apply`, `--undo` |
 | `verify` | Check a report run's manifest: every file's size and SHA-256, and the RFC 3161 timestamp beside it when there is one; exits `1` when anything differs | `<stem>.manifest.json`, `--signer-sha256 <hex>` |
+
+`diagnostic-bundle` prints the zip's path on standard output, and on standard error: "The zip can
+still name Macs, internal hosts, files and other things in your organization. Read it before you
+post it."
 
 ### Gating a job on config health
 
@@ -408,7 +412,7 @@ exit code says which:
 | 0 | ok, or skipped (a scheduled run that its configuration says not to do: another product's profile, a peer collected recently, a School backup with no Protect part) |
 | 1 | failed (a collect where no source landed included), or a direct command refused for another product or for a `profiles:` block the app will not run, or run as root |
 | 2-6, 8 | `backup` only: jamf-cli's own code (3 = expired or invalid credentials; re-authenticate the profile) |
-| 7 | partial: some sources, sheets, the CSV folder that `--csv-folder` asked for or a backup's Protect part (`backup` or a scheduled backup) did not land, and what did land is written. From a backup, 7 can also be jamf-cli's partial export, which is recorded as failed because it is not a restore point; `schedules run` of a backup names both. |
+| 7 | partial: some sources, sheets, the CSV folder that `--csv-folder` asked for or a backup's Protect part (`backup` or a scheduled backup) did not land, and what did land is written. A scheduled run that stopped with sources left, and that nothing will continue, is partial too. From a backup, 7 can also be jamf-cli's partial export (its own 7, or success beside a list of what it could not export), which is recorded as failed because it is not a restore point; `schedules run` of a backup names both. |
 | 64 | usage |
 | 75 | not run: another collect, report or scheduled run holds the lock (`schedules run`: queued for the next wake) |
 

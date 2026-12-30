@@ -90,11 +90,10 @@ where you wanted one.
 
 **Coordination covers every product of the environment.** The once-a-day guard and
 the claim run before any product, so when a collect stands down for another Mac,
-or skips because today's collect already ran, Jamf Pro, Jamf School and Jamf
-Protect all stand down together and the run log says so. Protect has no claim or
-cadence of its own. The one exception: a Jamf Pro or Jamf School collect that
-fails as a whole (for example rejected credentials) still lets Protect run, since
-it has its own login.
+or a command or **Run now** skips because today's collect already ran, Jamf Pro, Jamf School and
+Jamf Protect all stand down together and the run log says so. Protect has no claim or cadence of
+its own. The one exception: a Jamf Pro or Jamf School collect that fails as a whole (for example
+rejected credentials) still lets Protect run, since it has its own login.
 
 **Every Mac must reach Jamf the same way under the same profile name.** A
 workspace is named for its Jamf Pro or Jamf School profile, and every command runs
@@ -121,7 +120,8 @@ Once one Mac has its workspace in the shared folder, do this on each Mac that jo
    reaching the same instance the same way (above), with this Mac's own credential (see
    [Multi-Tenant and Team Access](#multi-tenant-and-team-access)). Give its API client the
    same privileges as the others. Failure counts live in the workspace, so a privilege one
-   Mac lacks shows up as a failing source on every Mac.
+   Mac lacks shows up as a failing source on every Mac. On a Mac that reads a shared workspaces
+   folder, keep only the jamf-cli logins whose data everyone with access to that folder may see.
 3. Sync the team folder and keep it downloaded (OneDrive's **Always Keep on This Device**,
    or your provider's equivalent). A file that exists only in the cloud is fetched the first
    time the app reads it, which slows Trends and report generation and fails offline.
@@ -240,6 +240,21 @@ any you want to keep out of `backups/`.
 The app never runs
 `jamf-cli protect restore`.
 
+Clean-up does not remove the newest scheduled backup with a complete Jamf Pro export, or the
+newest with a complete Jamf Protect export; either is kept beside the ten when it is older than
+them. A part is complete when it succeeded and its files are all still there; an empty Jamf
+Protect export does not count. Clean-up also keeps a backup it cannot judge (one an earlier
+version made without a Jamf Protect part, or one with fewer files than it counted) while no
+complete Jamf Pro backup is newer. There are never more of those than the Mac had before the
+upgrade, plus any that were damaged or came out with no files since, and once a complete backup
+is made the older ones age out. The
+Jamf Pro rules end once the ten newest all record no Jamf Pro, so after a move to Jamf School the
+old Jamf Pro backups age out ten School backups later. A backup whose files have not all arrived
+yet, as in a folder still syncing, is not removed while it may be the newest complete one. When
+the Jamf Pro export is partial (jamf-cli reports it so, or reports success and leaves a list of
+what it could not export), the backup's failure card and log name the newest complete Jamf Pro
+one, or say that none is known to be complete.
+
 **Config copies.** Before a save or a scaffold drops text from config.yaml,
 the app copies it to `config.yaml.bak-<date-time>` beside it (the newest five
 are kept). The copy holds what the file holds except the webhook and timestamp
@@ -340,7 +355,9 @@ other people reach another way, such as File Sharing from this Mac or a sync too
 marker, looks local, so nothing is pinned there. Before a second Mac or person writes to it, use
 Config Doctor's "Treat as shared…" button, on the row titled "Optional: treat this workspace as shared on this Mac" (or
 `junco treat-as-shared --profile <name>`, which lists what would be held and saves only
-with `--apply`). It saves this Mac's first pin: `config.yaml` is not changed and nothing is
+with `--apply`). If Config Doctor shows that row for a workspace in a synced folder, use the button
+before you collect or back up there. It saves this Mac's first pin: `config.yaml` is not changed
+and nothing is
 confirmed. What it changes on this Mac is listed before you accept it: held values wait for your
 Confirm in the app, scheduled runs and the command line; the Jamf Pro backup is held back and the
 Jamf Protect backup skipped until you allow them in Backups (where a backup schedule had already
@@ -354,13 +371,16 @@ stop: Config Doctor's "Stop treating as shared…" button (or `treat-as-shared -
 what it releases and, with `--apply`, removes the pin only when no held value would take effect) shows the held values that then take
 effect from `config.yaml`, that backups and pruning treat the folder as local again (pruning then
 deletes the oldest scheduled backups beyond the newest 10, and beyond the newest 10 without a Jamf
-Pro part, whoever wrote them) and that the next
-collect can remove account names and purchasing details from snapshots saved before 2.12 again, when
-the folders are local, `jamf_cli.keep_account_names` is absent or `false` and no other workspace
-using the same data folder keeps account names (it cannot be undone), and is offered only for a folder the app does not see as shared, since a pin on one that
-it does see would come back at the next look. It is also refused while this Mac cannot list the workspace's folder or the workspaces folder. Each Mac that reaches the folder does this for itself,
-and the pin holds that Mac's values; it does not make runs coordinate between Macs (a
-`shared_workspace.enabled: true` already in the file does that as well).
+Pro part, whoever wrote them, except the newest complete Jamf Pro and Jamf Protect backups and
+those it cannot judge that no complete one is newer than) and that the next collect can remove
+account names and purchasing details from snapshots saved before 2.12 again, when the folders are
+local, `jamf_cli.keep_account_names` is absent or `false` and no other workspace using the same
+data folder keeps account names (it cannot be undone), and is offered only for a folder the app
+does not see as shared, since a pin on one that it does see would come back at the next look. It
+is also refused while this Mac cannot list the workspace's folder or the workspaces folder. Each
+Mac that reaches the folder does this for itself, and the pin holds that Mac's values; it does not
+make runs coordinate between Macs (a `shared_workspace.enabled: true` already in the file does
+that as well).
 
 The first time a Mac sees a shared workspace it pins what the file holds, but some values
 already in the file count as unconfirmed: an absolute folder or file outside the workspace (an
@@ -469,12 +489,13 @@ failure cards sends its own, and with `notify.detail: full`, the default, the ca
 [Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0) says what a line for another folder does.
 
 **`jamf_cli.require_manifest` hardens against tampered snapshots.** When set to `true`,
-each collected raw snapshot gets a sibling SHA-256 `manifest.json`, and every report-
-generation entry point (xlsx, HTML, PDF, School) refuses to run at all if the newest
+most collected Jamf Pro snapshots get a sibling SHA-256 `manifest.json`, and the workbook, HTML,
+PDF and Jamf School reports refuse to run at all if the newest
 snapshot in any kind folder fails verification (hash mismatch or a corrupt manifest) —
 rather than silently generating a report from tampered data. It does not trigger on
 `absent` or `omitted` results, since legacy snapshots and partial collects cannot be
-retroactively verified. Off by default.
+retroactively verified. The check covers most snapshots of a Jamf Pro collect, and none from
+Jamf School, Jamf Protect or Jamf Security Cloud. Off by default.
 
 **jamf-cli's signature is checked before use.** The app runs jamf-cli, and passes it a
 client secret during setup, only when the binary carries Jamf's Developer ID signature
@@ -501,9 +522,9 @@ for a durable audit trail:
 tail -f ~/Jamf-Reports/<profile>/automation/logs/*.log | nc -q1 siem.example.com 514
 ```
 
-Logs include timestamps, profile name, command, exit status, and error details — but NOT
-credential/secret material. As of this version credentials are masked in the log file itself
-when each line is written, not only when Run History displays it. Logs written before 2.10
+Logs include timestamps, profile name, command, exit status, and error details. The common forms
+of a credential are masked in the log file itself when each line is written, not only when Run
+History displays it, so check a sample before you ship logs elsewhere. Logs written before 2.10
 were not masked; from 3.0 they are masked in place once a day after a collect, keeping each
 file's date, except a log written in the last six hours, one a run is still writing, or one
 an old schedule file still names.
@@ -537,6 +558,11 @@ saved, these are removed:
 - the usernames in the device rows of the app status and profile status reports
 - the administrator and organization contact fields of an Automated Device Enrollment instance
 
+The script text is also left out of the saved lists of scripts and computer extension attributes,
+whatever the account-name setting says. Lists saved by earlier versions keep it until you delete
+them: see [Script text in older saved
+files](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0#script-text-in-older-saved-files).
+
 What stays, and why:
 
 - the assigned user's username and email, because Offline Outreach uses them to contact the
@@ -555,7 +581,8 @@ Config Doctor says which applies and warns when names are kept on shared storage
 **Snapshots saved before 2.12 are reduced the same way, on this Mac's own disk.** After each
 collect, the app removes the same fields, and purchasing details other than the PO date, from
 the computer, mobile device, status report and enrollment snapshots saved earlier, the copies
-retention moved to the workspace's own archive, and the saved copies of a device's server answer, newest first.
+retention moved to the workspace's own archive, and the saved copies of a device's server answer,
+newest first. A snapshot archive set outside the workspace is not included.
 It runs on the time left in the run's scan budget (`jamf_cli.scan_budget_minutes`), and a
 checked list in the data folder's `state` lets the next collect continue where it stopped. Each
 file keeps its date; a link, a second hard link, a file over the read limit and a file that is
@@ -591,7 +618,8 @@ workspace cannot point a report at another folder on this Mac.
 
 ## Diagnostic Bundle Redaction Scope
 
-**`diagnostic-bundle` and run history log export redact credentials, most PII and IPv4 addresses.**
+**`diagnostic-bundle` and run history log export hide the credentials, personal data and IPv4
+addresses the app recognizes.**
 
 The diagnostic bundle includes:
 

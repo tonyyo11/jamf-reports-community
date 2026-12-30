@@ -181,7 +181,7 @@ decisions and the threat model in [`docs/architecture/`](docs/architecture).
   The bug form asks for the app and jamf-cli versions.
 - Ideas and how-to: [Discussions](https://github.com/tonyyo11/jamf-reports-community/discussions).
 - To help with a bug, attach a diagnostic bundle (Settings › Generate diagnostic bundle now). It
-  removes credentials and device details; see
+  removes the credentials and device details the app recognizes. Read it before you post it; see
   [Diagnostics & Troubleshooting](https://github.com/tonyyo11/jamf-reports-community/wiki/09-Diagnostics-and-Troubleshooting)
   for what it holds.
 - Security problems: report them privately, as [`SECURITY.md`](SECURITY.md) describes.

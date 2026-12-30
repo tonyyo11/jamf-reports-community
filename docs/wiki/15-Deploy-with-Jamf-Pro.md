@@ -453,8 +453,8 @@ sudo rm /usr/local/bin/jamf-reports
   for the app and jamf-cli versions.
 - How-to and ideas:
   [Discussions](https://github.com/tonyyo11/jamf-reports-community/discussions).
-- Attach a diagnostic bundle (**Settings › Generate diagnostic bundle now**). It removes
-  credentials and device details; see
+- Attach a diagnostic bundle (**Settings › Generate diagnostic bundle now**). It removes the
+  credentials and device details the app recognizes. Read it before you post it; see
   [Diagnostics & Troubleshooting](https://github.com/tonyyo11/jamf-reports-community/wiki/09-Diagnostics-and-Troubleshooting).
 - Security problems: report them privately, as
   [SECURITY.md](https://github.com/tonyyo11/jamf-reports-community/blob/main/SECURITY.md)

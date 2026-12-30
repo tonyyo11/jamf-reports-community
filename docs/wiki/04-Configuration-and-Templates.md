@@ -81,7 +81,9 @@ file changed on disk after the screen loaded it. See
   name in both `only` and `skip` is not written; `order` can put a custom EA tab ahead of the
   Jamf Pro tabs; a non-empty `only` drops Charts unless you list "Charts"; an `only` that
   names no tab of the workbook is ignored with a warning. An empty `only: []` means no
-  restriction. Period and fleet workbooks do not read these.
+  restriction. Period and fleet workbooks do not read these. The Cover tab names the macOS
+  account and the Mac that made the workbook; skip that sheet for a workbook that leaves your
+  organization.
 - **`thresholds`**, **`output`**, **`charts`** — stale-device window, disk-usage bands,
   output retention, chart toggles. See **Stale Macs and the contact gap** below for the
   stale rule. `thresholds.cert_warning_days` (90 when unset) is also the warning window for an
@@ -554,10 +556,11 @@ panel.
   current. `0` (or any value `<= 0`) keeps cache forever. This only affects the daily
   digest path; report sheets still render an older cache with their own "data as of"
   subtitles rather than an empty section.
-- **`require_manifest`** — when `true`, every collected snapshot is recorded in a
-  per-kind `manifest.json` (SHA-256), and a mismatch or corrupt manifest is surfaced as
+- **`require_manifest`** — when `true`, most collected Jamf Pro snapshots are recorded in a per-kind
+  `manifest.json` (SHA-256), and a mismatch or corrupt manifest is surfaced as
   a real finding on the Health Audit screen instead of a neutral "not yet verified"
-  line.
+  line. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf
+  Protect or Jamf Security Cloud.
 
 ## Custom Extension Attribute sheets
 
