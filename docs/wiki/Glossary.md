@@ -683,18 +683,19 @@ collect can write one whatever its tiers, and so can a report run, so the earlie
 not have collected everything. One limited to some tiers (`--tiers`, or a snapshot-only
 schedule, which collects the Refresh tier unless it names others) or run with `--force` is
 not. The background item's scheduled runs, catch-ups and retries are never stopped by this
-check. A stand-down stops every product of the environment together. The run log names which
-machine and when. A stand-down for a live claim is recorded as partial; one for a recent
-collect is not, though the tick keeps retrying while the day has no summary. Either way a
-run that only collects does not update Trends, send a success notification, or evaluate
-metric alerts, because nothing new landed. A Jamf Pro Refresh + Generate run that stood down
-for a recent collect still makes its report, which can add today's point, and sends its
-success notification; metric alerts stay held. A collect you start in the app (such as
-Refresh all or Collect now) is not held back. A split collect that is being continued stands
-down too. After a stand-down for a recent collect it then checks each source it had left:
-the run reads OK when another Mac collected them all, and Partial, naming the ones missed,
-when not. After a stand-down for a live claim it makes no such check and is recorded as
-partial, like any other. *see also: Claim, Shared workspace.*
+check, nor is a `--scheduled-run` from your own scheduler. A stand-down stops every product
+of the environment together. The run log names which machine and when. A stand-down for a
+live claim is recorded as partial; one for a recent collect is not, though the tick keeps
+retrying while the day has no summary. Either way a run that only collects does not update
+Trends, send a success notification, or evaluate metric alerts, because nothing new landed.
+A Jamf Pro Refresh + Generate run that stood down for a recent collect still makes its
+report, which can add today's point, and sends its success notification; metric alerts stay
+held. A collect you start in the app (such as Refresh all or Collect now) is not held back.
+A split collect that is being continued stands down too. After a stand-down for a recent
+collect it then checks each source it had left: the run reads OK when another Mac collected
+them all, and Partial, naming the ones missed, when not. After a stand-down for a live claim
+it makes no such check and is recorded as partial, like any other. *see also: Claim, Shared
+workspace.*
 
 ### summary.json
 The per-day summary file, `summary_<date>.json`, under
