@@ -561,6 +561,9 @@ uncollected also carries "Sources not collected" with the count.
 - A `config.yaml` that cannot be read stops the command line, scheduled runs and the app's own
   Jamf Pro commands. **New Backup** still runs, but holds back the Jamf Pro part and is marked
   Partial.
+- A collect, a report or setup in the app, and `junco collect`, no longer rewrite a `jamf_cli`
+  section that holds something the app could not read: they warn and go on when no other login
+  is named there, and stop with an error when one is.
 - A relative `branding.logo_path` that leaves the workspace with `..` is no longer read. Use a
   full path.
 - A `schedules.json` or `connections.json` that cannot be read is no longer taken for an empty

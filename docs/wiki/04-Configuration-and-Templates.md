@@ -709,9 +709,10 @@ screens write, **Keep what the app could read in notify** is there as soon as yo
 Config and removes what the app could not read; the same button, for any section, fixes a
 line that starts with a tab before a section's name. Both ask first, say what will go, and
 copy config.yaml before they write. Both are refused, with the file unchanged, when
-config.yaml changed on disk after the screen loaded it, when the app could no longer open
-the result, or when another section would lose settings: "Nothing was saved. This change
-would also take settings away from exceptions. The file has not changed."
+config.yaml changed on disk after the screen loaded it or when the app could no longer
+open the result. Except when Keep fixes a line that starts with a tab, they are also
+refused when another section would lose settings: "Nothing was saved. This change would
+also take settings away from exceptions. The file has not changed."
 
 ## Checking your config
 
