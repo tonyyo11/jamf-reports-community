@@ -186,6 +186,15 @@ extension TrendStore {
             .sorted { $0.date < $1.date }
     }
 
+    /// A compliance snapshot to count a day from, judged at `judgedAt`, with the `computers`
+    /// file the day names.
+    private struct Candidate {
+        let url: URL
+        let date: Date
+        let judgedAt: Date
+        var computers: String?
+    }
+
     /// `snapshotStaleAges`, and whether every day was tried: false when the budget ran out or
     /// `shouldStop` answered first.
     nonisolated static func measureStaleDays(
@@ -261,22 +270,24 @@ extension TrendStore {
                   let end = Calendar.current.date(byAdding: .day, value: 1, to: start)
             else { continue }
             let check = expected[day]
-            var candidates: [(url: URL, date: Date, at: Date, computers: String?)]
+            var candidates: [Candidate]
             if let source = check?.source,
                let named = snapshots.last(where: { $0.url.lastPathComponent == source.snapshot }) {
-                candidates = [(named.url, named.date, source.measuredAt, source.computers)]
+                candidates = [Candidate(
+                    url: named.url, date: named.date, judgedAt: source.measuredAt,
+                    computers: source.computers)]
             } else {
                 let carries = !rule.needsComputers && check?.rule.needsComputers != true
                 candidates = snapshots.reversed().filter { snapshot in
                     snapshot.date < end
                         && (carries ? within(computersMaxAgeHours, from: snapshot.date, to: end)
                             : snapshot.date >= start)
-                }.map { ($0.url, $0.date, $0.date, nil) }
+                }.map { Candidate(url: $0.url, date: $0.date, judgedAt: $0.date) }
             }
             for candidate in candidates {
                 let snapshot = (url: candidate.url, date: candidate.date)
                 guard let found = ages(
-                    snapshot, under: rule, at: candidate.at, named: candidate.computers)
+                    snapshot, under: rule, at: candidate.judgedAt, named: candidate.computers)
                 else {
                     if outOfTime { break }
                     continue
@@ -285,7 +296,7 @@ extension TrendStore {
                     let reproduced = check.rule.basis == rule.basis
                         ? found
                         : ages(
-                            snapshot, under: check.rule, at: candidate.at,
+                            snapshot, under: check.rule, at: candidate.judgedAt,
                             named: candidate.computers)
                     guard reproduced?.count(atDays: check.rule.days) == check.count else {
                         if outOfTime { break }

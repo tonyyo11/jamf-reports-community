@@ -143,6 +143,19 @@ final class FleetDeviceStore {
 
     // MARK: - Load
 
+    /// `previous` while its source and file stamps still hold, nil when they must be read again.
+    /// Expiry runs against today, so a Refresh or a new day moves its clock without a read.
+    private nonisolated static func kept(
+        _ previous: Facts?, source: Source, stamps: [String: Date], refresh: Bool, now: Date
+    ) -> (facts: Facts, expiryMoved: Bool)? {
+        guard var facts = previous, facts.source == source, facts.stamps == stamps else {
+            return nil
+        }
+        let moved = refresh || !Calendar.current.isDate(facts.expiryAt, inSameDayAs: now)
+        if moved { facts.expiryAt = now }
+        return (facts, moved)
+    }
+
     /// Reads the workspace's snapshots off the main actor unless the source and the snapshot
     /// stamps are unchanged, then derives verdicts unless the rules are unchanged too. A change
     /// of the security agent's column re-reads only its lookup. A nil `maxCacheAgeHours` is read
@@ -172,20 +185,10 @@ final class FleetDeviceStore {
                         ? JamfCLIConfig.defaultMaxCacheAgeHours
                         : Self.configuredMaxCacheAgeHours(workspace: workspace)))
             let stamps = demoMode ? [:] : Self.stamps(workspace: workspace)
-            var facts: Facts
-            var reread = false
-            var expiryMoved = false
-            if let previous, previous.source == source, previous.stamps == stamps {
-                facts = previous
-                // Expiry runs against today, so it is judged again without reading a file.
-                if refresh || !Calendar.current.isDate(facts.expiryAt, inSameDayAs: now) {
-                    facts.expiryAt = now
-                    expiryMoved = true
-                }
-            } else {
-                facts = Self.readFacts(source: source, stamps: stamps)
-                reread = true
-            }
+            let kept = Self.kept(
+                previous, source: source, stamps: stamps, refresh: refresh, now: now)
+            var facts = kept?.facts ?? Self.readFacts(source: source, stamps: stamps)
+            let reread = kept == nil
             let lookupRead = !demoMode && agentColumn != nil
                 && (reread || facts.agentColumn != agentColumn)
             if reread || facts.agentColumn != agentColumn {
@@ -196,7 +199,7 @@ final class FleetDeviceStore {
                 facts.agentLookup = lookup ?? [:]
                 facts.agentResultsUnread = lookup == nil
             }
-            let unchanged = !reread && !expiryMoved && previousRules == rules
+            let unchanged = !reread && kept?.expiryMoved != true && previousRules == rules
                 && previous?.agentColumn == agentColumn
             return (facts, reread, lookupRead,
                     unchanged ? nil : Self.derive(facts, rules: rules))
