@@ -63,6 +63,8 @@ final class FleetDeviceStore {
     /// Awaited after a load's read and before it lands: tests hold a load here to finish
     /// another first.
     @ObservationIgnored var beforeLanding: (@MainActor () async -> Void)?
+    /// A Refresh that no load has landed yet.
+    @ObservationIgnored private var refreshAsked = false
 
     @ObservationIgnored private var facts: Facts?
     @ObservationIgnored private var rules: DeviceRules?
@@ -134,6 +136,9 @@ final class FleetDeviceStore {
         var macJudging: JudgingDate?
         /// When the facts were read: the date a source with no snapshot date is judged at.
         var readAt = Date()
+        /// The clock certificates and MDM profiles are judged against: when the facts were read,
+        /// then each later Refresh or new day.
+        var expiryAt = Date()
     }
 
     // MARK: - Load
@@ -145,11 +150,14 @@ final class FleetDeviceStore {
     /// set, and in demo mode without a read); a changed limit reads the facts again.
     func load(
         workspace: String, rules: DeviceRules, demoMode: Bool, products: EnvironmentProducts,
-        maxCacheAgeHours: Int? = nil
+        maxCacheAgeHours: Int? = nil, refresh: Bool = false, now: Date = Date()
     ) async {
         // A later load or a clear() drops this one when it lands, whatever order they finish in.
         generation += 1
         let generation = self.generation
+        // Asked for until a load lands, so a plain reload that overtakes a Refresh keeps it.
+        refreshAsked = refreshAsked || refresh
+        let refresh = refreshAsked
         let previous = facts
         let previousRules = self.rules
         if previous == nil { state = .loading }
@@ -166,8 +174,14 @@ final class FleetDeviceStore {
             let stamps = demoMode ? [:] : Self.stamps(workspace: workspace)
             var facts: Facts
             var reread = false
+            var expiryMoved = false
             if let previous, previous.source == source, previous.stamps == stamps {
                 facts = previous
+                // Expiry runs against today, so it is judged again without reading a file.
+                if refresh || !Calendar.current.isDate(facts.expiryAt, inSameDayAs: now) {
+                    facts.expiryAt = now
+                    expiryMoved = true
+                }
             } else {
                 facts = Self.readFacts(source: source, stamps: stamps)
                 reread = true
@@ -182,13 +196,14 @@ final class FleetDeviceStore {
                 facts.agentLookup = lookup ?? [:]
                 facts.agentResultsUnread = lookup == nil
             }
-            let unchanged = !reread && previousRules == rules
+            let unchanged = !reread && !expiryMoved && previousRules == rules
                 && previous?.agentColumn == agentColumn
             return (facts, reread, lookupRead,
                     unchanged ? nil : Self.derive(facts, rules: rules))
         }.value
         await beforeLanding?()
         guard generation == self.generation else { return }
+        refreshAsked = false
         if outcome.reread { factReads += 1 }
         if outcome.lookupRead { lookupReads += 1 }
         facts = outcome.facts
@@ -765,7 +780,7 @@ final class FleetDeviceStore {
     /// The date certificates and MDM profiles are judged at: they run out on today's date, not
     /// the snapshot's.
     nonisolated static func expiryJudgedAt(_ facts: Facts) -> Date {
-        facts.source.demoMode ? DemoData.referenceDate : facts.readAt
+        facts.source.demoMode ? DemoData.referenceDate : facts.expiryAt
     }
 
     /// One Mac's risk rating: the list's level and score, and the device page's factors.

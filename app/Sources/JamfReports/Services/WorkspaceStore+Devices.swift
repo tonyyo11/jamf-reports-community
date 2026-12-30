@@ -35,10 +35,11 @@ extension WorkspaceStore {
     }
 
     /// Loads the device store for the active workspace. The list calls it on appear and when
-    /// `overviewHealthLoadKey` changes, which a collect, a Refresh and a config save raise.
+    /// `overviewHealthLoadKey` changes, which a collect, a Refresh and a config save raise;
+    /// `refresh` for the Refresh command, which judges certificate and profile expiry again.
     /// `afterStart` runs once the load has taken the profile and demo mode it started under:
     /// a test changes either there, not by racing the load with a scheduler yield.
-    func loadFleetDevices(afterStart: @MainActor () -> Void = {}) async {
+    func loadFleetDevices(refresh: Bool = false, afterStart: @MainActor () -> Void = {}) async {
         dropChangeLogReader()
         // A load that finishes after the sidebar moved to another workspace, or after the demo
         // flip, must not build that list from this one's health and scope; the load key carries
@@ -52,6 +53,7 @@ extension WorkspaceStore {
         guard profile == started, demoMode == startedDemo else { return }
         let rules = deviceRules(overLevel: Set(health.crossed.map(\.figure)), scope: scope)
         await fleetDevices.load(
-            workspace: started, rules: rules, demoMode: startedDemo, products: environmentProducts)
+            workspace: started, rules: rules, demoMode: startedDemo, products: environmentProducts,
+            refresh: refresh)
     }
 }
