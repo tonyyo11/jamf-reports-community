@@ -1134,10 +1134,13 @@ report.
   for up to 24 hours, although nothing is continuing it.
 - **Add environments**, and connecting a new Platform API profile to an existing workspace, check
   the jamf-cli logins on this Mac but not the names other workspaces use.
-- The Devices list and device pages judge MDM profile and certificate expiry at the time the list
-  last read new data. If the app stays open without a new collect, quit and reopen it to judge
-  them at today's date.
+- The Devices list and device pages judge MDM profile and certificate expiry again when you
+  refresh the list, when new data is collected, or when the list next reloads on a later day. A
+  list left open does not change just because the date does.
 - If a backup's record file (`manifest.json`) could not be written, the Backups screen lists it as
   **Not finished** and clean-up does not remove it. A backup that is just ending, or still syncing
   from another Mac, looks the same, and the files in it may be a whole backup: delete it by hand
   only after a newer backup has finished without errors and no backup is running or syncing.
+- If a data file is stamped later than this Mac's clock, a Devices list loaded earlier can sit up
+  to 26 hours behind a screen loaded now, until the next collect. Refresh does not change it;
+  switching workspace or restarting the app does.
