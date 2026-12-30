@@ -2577,6 +2577,11 @@ try await ReportEngine.inventoryCSV(
             exit = 0
         }
 
+        // jamf-cli can exit 0 beside its list of what it could not export: the same partial export.
+        if exit == 0, BackupMaintenance.hasFailuresFile(validatedTemp) {
+            exit = Self.exitCodePartialFailure
+        }
+
         // Exit 7 is jamf-cli's documented partial failure: some config-object types
         // failed (e.g. one type 403s under a reporting-scoped API role) but valid
         // data was returned for the rest. Keeping that staging dir is the whole
@@ -2611,8 +2616,8 @@ try await ReportEngine.inventoryCSV(
 
         if isPartial {
             onLine(.init(timestamp: Date(), level: .warn,
-                text: "[warn] backup is PARTIAL — jamf-cli reported exit 7: some configuration "
-                    + "object types failed and are missing from this backup. The data that was "
+                text: "[warn] backup is PARTIAL — jamf-cli reported that some configuration "
+                    + "object types failed; they are missing from this backup. The data that was "
                     + "returned has been kept. Check the lines above for the failing types before "
                     + "relying on this as a restore point."))
         }
@@ -2724,9 +2729,7 @@ try await ReportEngine.inventoryCSV(
             "pro": proSkip.map {
                 BackupProductResult(state: .skipped, reason: $0.reason).manifestValue
             } ?? BackupProductResult(
-                state: proFailed ? .failed
-                    : isPartial || BackupMaintenance.hasFailuresFile(validatedFinal)
-                        ? .partial : .ok,
+                state: proFailed ? .failed : isPartial ? .partial : .ok,
                 exitCode: exit,
                 // Counted as Protect's are, before manifest.json exists; a failed part's
                 // files are already gone.

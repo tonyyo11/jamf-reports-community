@@ -388,10 +388,11 @@ final class BackupCompleteRetentionTests: XCTestCase {
             defer { JamfCLIInstaller.installedVersionProbe = probe }
             let before = Set(try FileManager.default.contentsOfDirectory(atPath: backupsRoot.path))
 
-            _ = try await ExecutableLocator.$standIn.withValue(stub) {
+            let result = try await ExecutableLocator.$standIn.withValue(stub) {
                 try await Backup.perform(profile: name)
             }
 
+            XCTAssertEqual(result.0, 7, "\(ending): \(result)")
             let made = Set(try FileManager.default.contentsOfDirectory(atPath: backupsRoot.path))
                 .subtracting(before)
             let written = backupsRoot.appendingPathComponent(try XCTUnwrap(made.first))
@@ -401,6 +402,33 @@ final class BackupCompleteRetentionTests: XCTestCase {
         XCTAssertTrue(
             FileManager.default.fileExists(
                 atPath: backupsRoot.appendingPathComponent(self.name(1)).path))
+    }
+
+    /// A schedule tells it too: Failed and one card, where jamf-cli exits 0 beside its list of
+    /// what it could not export.
+    func testAScheduledBackupThatExitsZeroWithAFailuresFileIsFailed() async throws {
+        let workspace = backupsRoot.deletingLastPathComponent()
+        let config = "jamf_cli:\n  profile: \(profile)\nnotify:\n  enabled: true\n"
+            + "  provider: teams\n  url: \"\(WebhookCapture.webhookURL)\"\n"
+        try config.write(
+            to: workspace.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        let (stub, probe) = try standIn(
+            "echo 'computers: boom' > \"$out/_failures.yaml\"", in: workspace)
+        defer { JamfCLIInstaller.installedVersionProbe = probe }
+        WebhookCapture.start()
+        defer { WebhookCapture.stop() }
+        let schedule = Schedule(
+            name: "backup", profile: profile, schedule: "Daily 07:00", cadence: "daily",
+            mode: .backup, next: "—", last: "—", lastStatus: .ok, artifacts: [], enabled: true,
+            launchAgentLabel: "com.github.tonyyo11.jamf-reports-community.\(profile).backup")
+
+        let outcome = await ExecutableLocator.$standIn.withValue(stub) {
+            await runSchedule(schedule, verbose: false)
+        }
+
+        XCTAssertEqual(outcome.outcome, .failed, "\(outcome)")
+        XCTAssertEqual(outcome.processExitCode, 7)
+        XCTAssertEqual(WebhookCapture.posted.count, 1, "\(WebhookCapture.posted)")
     }
 
     /// The included CLI's `backup` posts its own card, which names it too.
