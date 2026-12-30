@@ -79377,7 +79377,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "De lunes a viernes a las %@"
+            "value" : "De lun. a vie. a las %@"
           }
         },
         "fr" : {
@@ -79389,7 +79389,7 @@
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dal lunedì al venerdì alle %@"
+            "value" : "Dal lun. al ven. alle %@"
           }
         },
         "ja" : {
