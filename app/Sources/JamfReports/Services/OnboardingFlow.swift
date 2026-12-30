@@ -127,6 +127,10 @@ final class OnboardingFlow {
         case missingWorkspace
         /// Setting up `product` under `name` could replace the login of another product.
         case loginTaken(name: String, by: JamfCLIProduct, product: JamfCLIProduct)
+        /// Setting up `name` could replace the login `workspace` uses.
+        case loginInUse(name: String, workspace: String)
+        /// Whether another workspace uses the login could not be told.
+        case workspaceLoginsNotRead
         /// Whether `name` is a login of another product could not be told.
         case loginNotChecked(name: String)
         case workspaceHasConfig(String)
@@ -151,6 +155,17 @@ final class OnboardingFlow {
                 L("Could not find jamf-cli on PATH.")
             case .loginTaken(let name, let owner, let product):
                 L("jamf-cli already has a \(owner.displayName) login named \(name), and connecting \(product.displayName) under that name could replace it. Use another name, or remove that login in jamf-cli first.")
+            case .loginInUse(let name, let workspace):
+                L("""
+                    The \(workspace) workspace already uses the jamf-cli login \(name), and \
+                    connecting here could replace it. Use another name.
+                    """)
+            case .workspaceLoginsNotRead:
+                L("""
+                    The logins of the other workspaces could not be read, so nothing was \
+                    sent. Check that the workspaces folder is connected and every \
+                    config.yaml loads, then try again.
+                    """)
             case .loginNotChecked(let name):
                 L("jamf-cli could not say whether \(name) is already a login of another product, so nothing was sent. Check that jamf-cli works, or use another name.")
             case .missingWorkspace:
@@ -687,24 +702,91 @@ final class OnboardingFlow {
             ? "protect" : workspace
     }
 
-    /// The refusal when `name` is, or may be, a login of another product, asked by every setup
-    /// before anything is sent: `config add-profile` writes over the login that has the name, and
-    /// jamf-cli does not say that `protect setup` and `school setup` keep it.
+    /// The other workspace that uses the login `name`, nil when none does or `workspace` uses it
+    /// too. `isNew` is a workspace this setup made; it and one not made yet have used no login.
+    /// Throws when nobody is found and the logins of some workspace could not be read.
+    nonisolated private static func otherWorkspace(
+        using name: String, than workspace: String, isNew: Bool
+    ) throws -> String? {
+        let root = ProfileService.workspacesRoot()
+        if !isNew, ProfileService.hasWorkspace(workspace, under: root) {
+            let own = EnvironmentProfiles.read(workspace: workspace, under: root)
+            if name == workspace || own.connectedProfiles.contains(name) { return nil }
+        }
+        let uses = try workspaceFolders(under: root).map {
+            loginUse(of: name, in: $0, except: workspace)
+        }
+        for case .usedBy(let other) in uses { return other }
+        if uses.contains(.notRead) { throw FlowError.workspaceLoginsNotRead }
+        return nil
+    }
+
+    nonisolated private static func workspaceFolders(under root: URL) throws -> [URL] {
+        do {
+            return try ProfileService.rootEntries(of: root, options: [.skipsHiddenFiles])
+        } catch {
+            // No default folder is a first setup; a chosen one may be on a share not connected.
+            if WorkspaceRootStore.isDefault(root), !ConfigLoader.isPresent(root) { return [] }
+            throw FlowError.workspaceLoginsNotRead
+        }
+    }
+
+    private enum LoginUse: Equatable {
+        case none, notRead
+        case usedBy(String)
+    }
+
+    /// Whether the workspace in `folder` uses the login `name`, or one that differs only by letter
+    /// case. `workspace` itself is not asked.
+    nonisolated private static func loginUse(
+        of name: String, in folder: URL, except workspace: String
+    ) -> LoginUse {
+        guard let other = ProfileName.name(fromPathComponent: folder.lastPathComponent),
+              ProfileName.folderKey(other) != ProfileName.folderKey(workspace) else { return .none }
+        let config = folder.appendingPathComponent("config.yaml")
+        guard ConfigLoader.isPresent(config) else {
+            // A link to a folder that is not there now.
+            return FileManager.default.fileExists(atPath: folder.path) ? .none : .notRead
+        }
+        let environment = EnvironmentProfiles.read(configURL: config, workspace: other)
+        let named = ([other] + environment.connectedProfiles).map(ProfileName.folderKey)
+        if named.contains(ProfileName.folderKey(name)) { return .usedBy(other) }
+        return environment.unreadable == nil ? .none : .notRead
+    }
+
+    /// The refusal when `name` is, or may be, a login of another product or one another workspace
+    /// uses, asked by every setup before anything is sent: `config add-profile` writes over the
+    /// login that has the name, and jamf-cli does not say that `protect setup` and `school setup`
+    /// keep it.
     private func loginTaken(_ name: String, for product: JamfCLIProduct) async -> FlowError? {
         if replaceableLogins.contains(name) { return nil }
         let loginNamed = loginNamed
         let found = await Task.detached(priority: .userInitiated) { loginNamed(name) }.value
         switch found {
-        case .free: return nil
+        // Another workspace may name a login this Mac does not have yet.
+        case .free: break
         case .notRead: return .loginNotChecked(name: name)
         case .taken(let spelled, .unknown) where product != .pro:
             return .loginNotChecked(name: spelled)
         case .taken(let spelled, let owner):
             // An unknown product is handled like Jamf Pro.
             let same = owner == product || (owner == .unknown && product == .pro)
-            return same && spelled == name
-                ? nil : .loginTaken(name: spelled, by: owner, product: product)
+            guard same, spelled == name else {
+                return .loginTaken(name: spelled, by: owner, product: product)
+            }
+            if createdProfiles.contains(name) { return nil }
         }
+        // A Jamf Pro or Jamf School login has its workspace's name.
+        let workspace = product == .protect ? profileName.trimmed : name
+        let isNew = configsWritten.contains(workspace)
+        return await Task.detached(priority: .userInitiated) { () -> FlowError? in
+            do {
+                return try Self.otherWorkspace(using: name, than: workspace, isNew: isNew)
+                    .map { .loginInUse(name: name, workspace: $0) }
+            } catch {
+                return .workspaceLoginsNotRead
+            }
+        }.value
     }
 
     func registerProtectProfile() async {

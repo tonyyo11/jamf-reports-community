@@ -23,6 +23,7 @@ extension ConnectionCredentialsModel {
                     profile: profile, runner: ConnectionCheck.runner(binary: context.binary))
             },
             existingProfiles: { profiles().map(\.name) },
+            allLogins: { await Task.detached { allLogins() }.value },
             workspaceConflict: { ProfileService.caseVariantWorkspace(of: $0) },
             provisionWorkspace: {
                 // Add environments registers Platform API profiles.
@@ -40,6 +41,16 @@ extension ConnectionCredentialsModel {
                     } ?? true)
             },
             storedURL: { name in profiles().first { $0.name == name }?.url })
+    }
+
+    /// Every login jamf-cli has: none without a jamf-cli config file, nil when it has one and the
+    /// logins could not be read.
+    nonisolated static func allLogins(
+        listed: [JamfCLIProfile]? = ProfileService.listJamfCLIProfiles(scheduleCounts: [:]),
+        configFile: URL? = ProfileService.defaultConfigFileURL
+    ) -> [String]? {
+        if let listed { return listed.map(\.name) }
+        return configFile.map(ConfigLoader.isPresent) == true ? nil : []
     }
 
     /// A Platform profile that an earlier Add environments attempt in this app registered and

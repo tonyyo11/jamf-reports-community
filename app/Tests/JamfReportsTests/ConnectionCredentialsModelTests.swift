@@ -59,6 +59,7 @@ final class ConnectionCredentialsModelTests: XCTestCase {
         verdicts: [String: ConnectionCheck.Verdict] = [:],
         failRegistration: Set<String> = [],
         existingProfiles: [String] = ["acme-prod"],
+        allLogins: [String]? = ["acme-prod"],
         reRegistrable: Set<String> = [],
         usesStoredLeftoverRule: Bool = false,
         region: Connection.Region = .eu,
@@ -91,6 +92,7 @@ final class ConnectionCredentialsModelTests: XCTestCase {
                     ?? .accepted(jamfProVersion: "11.25.0")
             },
             existingProfiles: { profiles.names },
+            allLogins: { allLogins },
             workspaceConflict: { _ in nil },
             provisionWorkspace: { provisioned.profiles.append($0); return true },
             store: store,
@@ -108,6 +110,40 @@ final class ConnectionCredentialsModelTests: XCTestCase {
         return Harness(
             model: model, store: store, recorder: recorder, provisioned: provisioned,
             connectionID: connection.id, profiles: profiles, later: later)
+    }
+
+    func testEveryLoginIsListedOrSaidToBeUnread() throws {
+        let file = FileManager.default.temporaryDirectory
+            .appendingPathComponent("logins-\(UUID().uuidString).yaml")
+        defer { try? FileManager.default.removeItem(at: file) }
+        let listed = [JamfCLIProfile(name: "acme", url: "", schedules: 0, status: .ok)]
+        func logins(_ list: [JamfCLIProfile]?) -> [String]? {
+            ConnectionCredentialsModel.allLogins(listed: list, configFile: file)
+        }
+        XCTAssertEqual(logins(listed), ["acme"])
+        XCTAssertEqual(logins(nil), [], "a first setup")
+        try Data("x".utf8).write(to: file)
+        XCTAssertNil(logins(nil))
+    }
+
+    /// Adding asks for every login jamf-cli has, and registers under none of those names.
+    func testAddingAsksForEveryLoginAndRegistersUnderNone() async throws {
+        let taken = try harness(
+            mode: .addEnvironments, allLogins: ["acme-prod", "acme-stage"])
+        fill(taken.model, ids: "env-stage Stage\nenv-dev Dev")
+        await taken.model.run()
+        XCTAssertEqual(
+            taken.model.rows.first?.outcome, .refused(.profileExists("acme-stage")))
+        let registered = await taken.recorder.registrations.map(\.profile)
+        XCTAssertEqual(registered, ["acme-dev"])
+
+        let unknown = try harness(mode: .addEnvironments, allLogins: nil)
+        fill(unknown.model, ids: "env-stage Stage")
+        await unknown.model.run()
+        let none = await unknown.recorder.registrations.count
+        XCTAssertEqual(none, 0)
+        XCTAssertNotNil(unknown.model.runError)
+        XCTAssertTrue(unknown.model.clientSecret.isEmpty)
     }
 
     /// The list became unreadable while the card still shows the connection. Adding registers

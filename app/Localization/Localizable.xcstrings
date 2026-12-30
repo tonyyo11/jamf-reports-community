@@ -167969,6 +167969,46 @@
         }
       }
     },
+    "The %@ workspace already uses the jamf-cli login %@, and connecting here could replace it. Use another name." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich %1$@ verwendet bereits das jamf-cli-Login %2$@, und das Verbinden an dieser Stelle könnte es ersetzen. Verwenden Sie einen anderen Namen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El espacio de trabajo %1$@ ya usa el inicio de sesión %2$@ de jamf-cli, y conectar aquí podría sustituirlo. Use otro nombre."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail %1$@ utilise déjà la connexion %2$@ de jamf-cli, et connecter ici pourrait la remplacer. Utilisez un autre nom."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro %1$@ usa già il login %2$@ di jamf-cli e il collegamento da qui potrebbe sostituirlo. Usare un altro nome."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペース%1$@がすでにjamf-cliのログイン%2$@を使用しており、ここで接続すると置き換えられる可能性があります。別の名前を使ってください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho %1$@ já usa o login %2$@ do jamf-cli, e conectar aqui poderia substituí-lo. Use outro nome."
+          }
+        }
+      }
+    },
     "The %lld Mac judged is not behind a fix for an actively exploited vulnerability." : {
       "localizations" : {
         "de" : {
@@ -172903,6 +172943,46 @@
         }
       }
     },
+    "The list of jamf-cli logins could not be read, so nothing was sent. Check that jamf-cli works, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Liste der jamf-cli-Logins konnte nicht gelesen werden, daher wurde nichts gesendet. Prüfen Sie, ob jamf-cli funktioniert, und versuchen Sie es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudo leer la lista de inicios de sesión de jamf-cli, así que no se envió nada. Compruebe que jamf-cli funciona e inténtelo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La liste des connexions de jamf-cli n’a pas pu être lue, rien n’a donc été envoyé. Vérifiez que jamf-cli fonctionne, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere l’elenco dei login di jamf-cli, quindi non è stato inviato nulla. Verificare che jamf-cli funzioni, poi riprovare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "jamf-cliのログインの一覧を読み込めなかったため、何も送信されませんでした。jamf-cliが動作することを確認してから、もう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler a lista de logins do jamf-cli, portanto nada foi enviado. Verifique se o jamf-cli funciona e tente novamente."
+          }
+        }
+      }
+    },
     "The login keychain is locked" : {
       "localizations" : {
         "de" : {
@@ -172939,6 +173019,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O chaveiro de login está bloqueado"
+          }
+        }
+      }
+    },
+    "The logins of the other workspaces could not be read, so nothing was sent. Check that the workspaces folder is connected and every config.yaml loads, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Logins der anderen Arbeitsbereiche konnten nicht gelesen werden, daher wurde nichts gesendet. Prüfen Sie, ob der Ordner mit den Arbeitsbereichen verbunden ist und jede config.yaml geladen werden kann, und versuchen Sie es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se pudieron leer los inicios de sesión de los demás espacios de trabajo, así que no se envió nada. Compruebe que la carpeta de los espacios de trabajo está conectada y que cada config.yaml se carga, e inténtelo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les connexions des autres espaces de travail n’ont pas pu être lues, rien n’a donc été envoyé. Vérifiez que le dossier des espaces de travail est connecté et que chaque config.yaml se charge, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Impossibile leggere i login degli altri spazi di lavoro, quindi non è stato inviato nulla. Verificare che la cartella degli spazi di lavoro sia connessa e che ogni config.yaml si carichi, poi riprovare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのワークスペースのログインを読み込めなかったため、何も送信されませんでした。ワークスペースのフォルダが接続されていて、すべてのconfig.yamlを読み込めることを確認してから、もう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não foi possível ler os logins dos outros espaços de trabalho, portanto nada foi enviado. Verifique se a pasta dos espaços de trabalho está conectada e se cada config.yaml é carregado, e tente novamente."
           }
         }
       }
