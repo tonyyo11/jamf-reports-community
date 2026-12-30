@@ -41,15 +41,16 @@ final class ScheduleListLineTests: XCTestCase {
     }
 
     func testACadenceWiderThanItsColumnWrapsInsteadOfBeingCut() throws {
-        // "Day 1 of each month at 6:00 AM" is wider than the column; "Daily at 6:00 AM" fits.
-        let monthly = try withList(cadences: ["1st · 06:00"]) { $0.rect(ofRow: 0).height }
+        // "Day 28 of each month at 12:30" is wider than the column in a 12- and a 24-hour
+        // region; "Daily at 06:00" fits in both.
+        let monthly = try withList(cadences: ["28th · 12:30"]) { $0.rect(ofRow: 0).height }
         let daily = try withList(cadences: ["Daily · 06:00"]) { $0.rect(ofRow: 0).height }
 
         XCTAssertGreaterThan(monthly, daily + 8, "the monthly line is cut: \(monthly), \(daily)")
     }
 
     func testTheListShowsItsLastRowWholeWhenEveryLineWraps() throws {
-        let (bottom, visible) = try withList(cadences: Array(repeating: "1st · 06:00", count: 6)) {
+        let (bottom, visible) = try withList(cadences: Array(repeating: "28th · 12:30", count: 6)) {
             ($0.rect(ofRow: $0.numberOfRows - 1).maxY, $0.visibleRect.maxY)
         }
 
