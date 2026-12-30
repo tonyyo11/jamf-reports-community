@@ -1115,13 +1115,19 @@ part ended (`ProtectBackup.proBackupClause`), so `CollectHonestyWatcher.incomple
 Run History reads). Backup mode is not a collect mode (`runsAtLoad` false), so Partial triggers no
 same-day retry. `BackupMaintenance.pruneScheduledBackups` leaves a backup whose Protect part is partial or failed out of its candidates (neither counted toward the newest 10 nor removed) until a newer candidate, under the same host scoping, has a complete Protect part; it is then counted and pruned like any other, and a backup whose Jamf Pro part failed or was skipped is not counted among them, so a run of these cannot push out real Jamf Pro backups. A Jamf School backup (`pro.state: skipped` with `BackupProductResult.noJamfProReason`) is the exception: it is counted like any other, so after a workspace moves to Jamf School its newer School backups push out its older Jamf Pro ones. The others have `keep` places of their own (3.0; before, each went as soon as a newer Protect part was complete, so a workspace that declined Jamf Pro kept one): once released, one is removed when `keep` newer ones like it with files (`isRecoveryPoint`) exist, held ones included, when it has no files itself, or when it is older than the `keep`-th kept recovery point of the ordinary count (Jamf School backups included), and only when the folder holds nothing but `protect/`, `manifest.json` and dotfiles (`BackupMaintenance.holdsOnlyProtectPart`; otherwise it is kept, out of both counts, with a `[warn]`). At most `max(keep, BackupMaintenance.maxHeldBackups)` (10) are held, the newest; older held backups are released the same way, so a Protect part that fails every run cannot keep every backup.
 Retention then removes nothing that is the newest complete Jamf Pro backup
-(`BackupMaintenance.jamfProContent`: `products.pro` ok, no `_failures.yaml` or `.json`, every
-file the manifest counted present, and one outside `protect/`) or the newest whose Protect part
-is ok with as many objects on disk as its manifest recorded (at least one), so partial backups
-cannot push either out. A backup newer than the newest complete one (any, while there is none)
-that cannot be judged (no mark, files missing, a folder that cannot be listed) is kept too: it
-may be the newest that restores. Such backups come from an earlier version or from damage, since
-every backup this version writes is marked and counted, so they do not pile up run after run.
+(`BackupMaintenance.jamfProContent`: `products.pro` ok, no `_failures.yaml` or `.json`, at least as
+many files in the whole backup, `protect/` included, as the manifest's `file_count`, and at least
+one outside `protect/` whose name does not start with `_`; a count, not a check of which files are
+there) or the newest whose Protect part is ok with as many objects on disk as its manifest recorded
+(at least one), so partial backups cannot push either out. A backup newer than the newest complete
+one (any, while there is none) that cannot be judged (no mark, files missing, a folder that cannot
+be listed) is kept too: it may be the newest that restores. Such backups come from an earlier
+version, from damage, or from an export that succeeded with no files; every other backup whose
+`manifest.json` this version wrote is marked and counted, so they do not pile up run after run. A
+backup whose `manifest.json` could not be written (a `[warn]` line in the run's log; the failed
+write does not change how the run ends) has no label, so clean-up neither judges, counts nor removes
+it: delete it by hand, once a newer backup has finished without errors and none is running or
+syncing.
 The folders are read again as they are removed, since one still syncing reads short and then
 whole: a backup newer than the newest complete one that now reads complete is kept, and so is a
 Protect part marked ok and newer than the newest whole one.

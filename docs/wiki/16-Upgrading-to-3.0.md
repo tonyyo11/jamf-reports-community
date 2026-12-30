@@ -476,6 +476,7 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 |---|---|
 | New tabs | Patch Version History, Protect Settings, Server and Admin Health, Deployment Health, Management Settings and Action Logs, where their data has been collected. Action Logs is off until you turn it on. Tabs that come after a new one, the custom attribute and Charts tabs included, sit further right. |
 | Check-in Health | **Checked In** now counts only the Macs in contact within the overdue days. A new "Not counted" row follows "Overdue" when there is one. |
+| Sheet subtitles | **Check-in Health**, **Mobile Inventory**, **Mobile Fleet Summary**, **Management Health** and the Jamf School **Stale Devices** tab name the day their ages are counted to, as `Ages counted to <day>` when the collect date is known; the two mobile sheets print the mobile data's day. When `thresholds.stale_basis` counts inventory or contact, **Active Devices**, **Compliance Posture**, **Patch Summary Dashboard**, **Executive Summary** and **Device Compliance** do too; on the default basis (check-in alone) those five name no day. When the collect date is unknown, the subtitle includes `Ages: collect date unknown, counted to the report's date`; the HTML report says "Collect date unknown, ages counted to the report's date." No row or column moved. |
 | Devices CSV export | Replaces the Computers export. It writes every column that applies to your devices, not only those the table has room for. It has no Email column and ends lines with CRLF. |
 | Jamf School workbook | A new **User Groups** tab after Users. Later tabs move one place right. |
 | Jamf School **Device Health** tab | Also written when a per-device scan is all there is to show. 2.12 reported nothing cached. |
@@ -1040,24 +1041,33 @@ a date in the future or no Jamf binary no longer counts as checked in; past scor
 recounted.
 
 **The date a screen judges from.** The Devices list, the Overview's Recent Activity, Offline
-Outreach, Management health on Health Audit and the Checked in share on Security Posture and
-Scoring judge check-ins at the date the data was collected. MDM profile and identity certificate
-expiry on Macs are judged against today, except on the Devices list and device pages (see Known
-limits).
+Outreach, Management health on Health Audit, and the HTML report's follow-up list, contact-gap
+counts and management findings count days since check-in, inventory or contact to the date of the
+newer of the two files that list the Macs (for mobile devices and Jamf School, their own file's
+date), never later than the time the report or screen is made. The stale and active counts in the
+workbook and the daily summary, and the Checked in share on Security Posture and Scoring, count
+inventory and contact the same way, but take days since check-in from the device compliance
+report, as of that report's date. The HTML report's stale count (At a glance, Needs attention and
+the Devices heading) and its security score come from the newest daily summary, so the stale count
+can differ from the follow-up list below it. When either Mac file has no usable date, ages count
+to the time the report or screen is made. MDM profile and identity certificate expiry on Macs are
+judged against today.
+
+**A report describes the collect day:** days since check-in, inventory or contact are counted to
+the day the data was collected, and the HTML follow-up list and the sheets that count to it print
+that day. A report made later from the same data can show fewer stale Macs, and can show more
+contact gaps, than one counted to today. When two files supplied Macs, the newer file's day is
+used, except for the device compliance report's own check-in day counts, which stay as of that
+report.
+
+Ages are full 24-hour days up to the time the data was collected, so a device can show one day
+less than the difference between the two dates, and can become stale a day later than the dates
+suggest.
 
 ## Known limits
 
 - On Security Posture and Scoring, **macOS current** and **XProtect current** are still judged against
   today, not the date the data was collected.
-- A report made from cached data counts some days since check-in to the day it is made, so the
-  HTML report and the workbook's **Check-in Health** list can show more stale or overdue Macs than
-  the counts beside them. Collect before reporting.
-- If a collect refreshes the device compliance report but not the computer inventory, the Devices
-  list and **Offline Outreach** count check-ins to the older inventory's date, so a Mac can look
-  more recently seen there than it is, and one just past the stale limit may not be marked stale.
-  Other screens and reports can then show a different figure, for example the Overview,
-  **Management health** on Health Audit, and the Checked in share on Security Posture and Scoring.
-  Collecting the computer inventory again corrects it.
 - The Overview's collecting line checks for another process's run once a minute, so **Collecting
   now** can be up to a minute late.
 - The jamf-cli warning dot still pulses; its glow no longer moves.
@@ -1131,6 +1141,39 @@ limits).
   for up to 24 hours, although nothing is continuing it.
 - **Add environments**, and connecting a new Platform API profile to an existing workspace, check
   the jamf-cli logins on this Mac but not the names other workspaces use.
-- The Devices list and device pages judge MDM profile and certificate expiry at the time the list
-  last read new data. If the app stays open without a new collect, quit and reopen it to judge
-  them at today's date.
+- The Devices list and device pages judge MDM profile and certificate expiry again when you
+  refresh the list, when new data is collected, or when the list next reloads on a later day. A
+  list left open does not change just because the date does.
+- If a backup's record file (`manifest.json`) could not be written, the Backups screen lists it as
+  **Not finished** and clean-up does not remove it. A backup that is just ending, or still syncing
+  from another Mac, looks the same, and the files in it may be a whole backup: delete it by hand
+  only after a newer backup has finished without errors and no backup is running or syncing.
+- If a data file is stamped later than this Mac's clock, a Devices list loaded earlier can sit up
+  to 26 hours behind a screen loaded now, until the next collect. Refresh does not change it;
+  switching workspace or restarting the app does.
+- When the two Mac files are from different days, ages counted from a date use the newer file's
+  day and may read high; the workbook's stale counts, the daily summary and the Checked in share
+  take days since check-in from the device compliance report, so when that file is the older one a
+  silent Mac can read low by the gap (at most a day within one collect) and be missed as stale, as
+  today.
+- On **Device Compliance**, **Active Devices**, **Compliance Posture**, **Patch Summary
+  Dashboard** and **Executive Summary**, when `thresholds.stale_basis` lists inventory or contact
+  and the device compliance report is dated an earlier calendar day than the computer inventory,
+  **Ages counted to** names the newer day, but days since check-in are as of the report's date.
+  The **Days Since Check-in** columns on Device Compliance and Compliance Posture can then read
+  low by the gap. If `stale_basis` also lists check-in, a Mac that has stopped checking in while
+  its other listed dates are recent can be missed as stale on all five sheets.
+- A mistyped level in `config.yaml`, under `security_policy.controls` (`filevault`, `sip`,
+  `firewall`, `gatekeeper`) or in `security_policy.filevault_off_hardware_encrypted`, does not
+  stop a report or a scheduled run, and neither mentions it. For example, `firewall: warnign`
+  counts as `fail`, so Macs with the firewall off count as gaps and the score can differ from what
+  you meant. The hardware-encrypted setting uses the FileVault level instead. The Security Policy
+  card on **Config → Scoring** and **Config Doctor** show a warning with the text you typed and
+  the level in use. Pick the level you want on the card, or use the button beside the warning to
+  accept the level in use. Until then, saving another level leaves the mistyped one as it is.
+- Ages are full 24-hour days up to the time the data was collected, so a device can show one day
+  less than the difference between the two dates, and can become stale a day later than the dates
+  suggest.
+- If Macs in different time zones share a workspace, a report made in another time zone than the
+  one that collected the data can show some Jamf Pro ages a day too low or too high (two at most),
+  because the data files' names carry no time zone.

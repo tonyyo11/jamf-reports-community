@@ -242,9 +242,11 @@ The app never runs
 
 Clean-up does not remove the newest scheduled backup with a complete Jamf Pro export, or the
 newest with a complete Jamf Protect export; either is kept beside the ten when it is older than
-them. A part counts as complete when it succeeded and the backup still has at least as many files
-as were recorded; clean-up counts files and does not check which ones are there. An empty Jamf
-Protect export does not count.
+them. A part counts as complete when it succeeded and enough files are still there: for Jamf Pro,
+at least as many in the whole backup, Jamf Protect's included, as were recorded for it, with at
+least one of them outside the Jamf Protect folder; for Jamf Protect, at least as many in its own
+folder as were recorded for that part. Clean-up counts files and does not check which ones are
+there. An empty Jamf Protect export does not count.
 Clean-up also keeps a backup it cannot judge (one an earlier
 version made without a Jamf Protect part, or one with fewer files than it counted) while no
 complete Jamf Pro backup is newer. There are never more of those than the Mac had before the
@@ -256,6 +258,11 @@ yet, as in a folder still syncing, is not removed while it may be the newest com
 the Jamf Pro export is partial (jamf-cli reports it so, or reports success and leaves a list of
 what it could not export), the backup's failure card and log name the newest complete Jamf Pro
 one, or say that none is known to be complete.
+
+If a backup's record file (`manifest.json`) could not be written, the Backups screen lists it as
+**Not finished** and clean-up does not remove it. A backup that is just ending, or still syncing
+from another Mac, looks the same, and the files in it may be a whole backup: delete it by hand
+only after a newer backup has finished without errors and no backup is running or syncing.
 
 **Config copies.** Before a save or a scaffold drops text from config.yaml,
 the app copies it to `config.yaml.bak-<date-time>` beside it (the newest five
@@ -271,6 +278,10 @@ are. Config Doctor warns when it sees a peer reporting a different version.
 **Clocks matter.** Freshness compares timestamps written by different machines,
 so leave "Set date and time automatically" on everywhere. Config Doctor warns when a
 peer's timestamps are more than five minutes ahead.
+
+If Macs in different time zones share a workspace, a report made in another time zone than the one
+that collected the data can show some Jamf Pro ages a day too low or too high (two at most),
+because the data files' names carry no time zone.
 
 **Conflict copies.** When two machines do write the same file at once, providers
 keep both as `summary_2026-08-20 2.json` or `computers_… (1).json`. The app
