@@ -337,7 +337,8 @@ private func scheduledRunSingle(
     retiredCSVAssisted: Bool,
     progress: ReportEngine.RunProgress = ReportEngine.RunProgress(),
     continuing: SplitDay.ProfileProgress? = nil,
-    triesBackupAgain: Bool = false
+    triesBackupAgain: Bool = false,
+    continuedByTick: Bool = false
 ) async -> Int32 {
     // Its attention items go into the run's status file once the recorder opens it, after
     // the failure card; a run refused before that writes none.
@@ -346,7 +347,8 @@ private func scheduledRunSingle(
             await scheduledRunSingleBody(
                 profile: profile, mode: mode, tiers: tiers, verbose: verbose,
                 label: label, honesty: honesty, retiredCSVAssisted: retiredCSVAssisted,
-                progress: progress, continuing: continuing, triesBackupAgain: triesBackupAgain)
+                progress: progress, continuing: continuing, triesBackupAgain: triesBackupAgain,
+                continuedByTick: continuedByTick)
         }
     }
 }
@@ -362,7 +364,8 @@ private func scheduledRunSingleBody(
     retiredCSVAssisted: Bool,
     progress: ReportEngine.RunProgress = ReportEngine.RunProgress(),
     continuing: SplitDay.ProfileProgress? = nil,
-    triesBackupAgain: Bool = false
+    triesBackupAgain: Bool = false,
+    continuedByTick: Bool = false
 ) async -> Int32 {
     // The run's day for its summary and its metric alerts, however long the collect takes.
     let runStart = Date()
@@ -498,10 +501,26 @@ private func scheduledRunSingleBody(
     // the process exit agree, a run with no record included.
     // A failed run says why when its error names a cause (`RunFailureCause`), so the schedule's row
     // can tell a rotated secret from a missing jamf-cli instead of reading the exit code alone.
+    // Set where a continuation leaves its collect to a peer's recent one: what that did not
+    // cover, and that the run is judged by it and no longer reads as skipped.
+    var uncovered: [String] = []
+    var judgedByPeer = false
+    func deferred() -> Bool { honesty.stoodDown && !judgedByPeer }
+    func judged(_ outcome: RunOutcome) -> RunOutcome {
+        judgedByPeer && outcome == .skipped ? .ok : outcome
+    }
+    // Sources a stop left that nothing will continue (none while the background item will), and
+    // those a peer's collect did not cover.
+    func sourcesLeftBehind() -> Int {
+        uncovered.count + (SplitCollect.postsDaySignals(
+            stop: progress.stop, mode: mode, protectOnly: progress.protectOnly,
+            continuedByTick: continuedByTick) ? progress.left.count : 0)
+    }
     func finish(
         _ outcome: RunOutcome, exitCode: Int32 = 0, sheetFailures: Int = 0, artifacts: [URL] = [],
         failureCause: RunFailureCause? = nil
     ) {
+        let outcome = outcome == .ok && sourcesLeftBehind() > 0 ? .partial : outcome
         progress.outcome = outcome
         if outcome == .failed { noteHeldCard() }
         recorder?.finish(
@@ -750,8 +769,8 @@ private func scheduledRunSingleBody(
             // the generate modes → all tiers.
             let resolvedTiers = tiers ?? mode.defaultTiers
             // Route to the correct collect function(s) based on profile product type.
-            // Scheduled collects never bypass the Jamf Pro once-per-day guard; a School
-            // collect-then-generate forces past School's 12 h cadence (`forcesCollect`).
+            // The caller decides whether the once-a-day guard applies (`isSameDayRetry`); `force`
+            // is a School collect-then-generate's, past School's 12 h cadence (`forcesCollect`).
             // A scheduled run gives the lock up between sources once its budget is used or
             // someone asks for a refresh in the app; what is left stays due.
             // A continuation of today's split collect is never forced (Jamf School's
@@ -761,7 +780,7 @@ private func scheduledRunSingleBody(
                 .isConfirmedProtectOnly(workspace: profile)
             if let continuing {
                 let done = continuing.planned.filter { !continuing.left.contains($0) }.count
-                onLine(.init(timestamp: Date(), level: .info, text: "[info] continuing today's "
+                onLine(.init(timestamp: Date(), level: .info, text: "[info] continuing the "
                     + "collect: \(done) of \(continuing.planned.count) sources collected so far"))
             }
             let force = continuing == nil && mode.forcesCollect(
@@ -784,15 +803,47 @@ private func scheduledRunSingleBody(
             // collect, before generate, so a crash or early exit still
             // leaves collected files at 0600. Mirrors the GUI's tightenOnSuccess.
             await WorkspacePermissionHardener.tightenOffMain(profile: profile)
+            // A peer's stamp says it ran, not what it fetched. A live claim also marks the
+            // run incomplete, and is told as before.
+            if let continuing, honesty.stoodDown, !honesty.incomplete {
+                uncovered = ReportEngine.notCovered(
+                    continuing.left, since: continuing.lastFinished, now: Date(),
+                    collectSkip: SharedConfigPin.collectSkip(
+                        configured: earlyConfig?.jamfCli?.collectSkip, profile: profile),
+                    profile: profile)
+                judgedByPeer = true
+                if uncovered.isEmpty {
+                    let peer = SharedWorkspace.newestOtherCollect(profile: profile)?.host.display
+                    let line = "[info] the sources left (\(continuing.left.count)) were "
+                        + "collected by \(peer ?? "another Mac")"
+                    print(line)
+                    recorder?.record(line)
+                }
+            }
+            progress.collected = progress.stop == nil && uncovered.isEmpty && !deferred()
         }
-        // A run that stopped at its budget is not the end of today's collect: the success card
-        // waits for the run that finishes the day, so a split day posts one. Metric alerts do not
-        // wait (the ledger sends each rule once a day).
+        // A run that the background item will continue is not the end of the collect: its cards
+        // wait for the run that finishes it, so a split day posts one. Metric alerts do not wait
+        // (the ledger sends each rule once a day).
         // A continuation that stops again also skips its report; the day's first part keeps its.
         let postsCard = SplitCollect.postsDaySignals(
-            stop: progress.stop, mode: mode, protectOnly: progress.protectOnly)
-        let stoppedAtBudget = !postsCard
-        let continuesLater = continuing != nil && stoppedAtBudget
+            stop: progress.stop, mode: mode, protectOnly: progress.protectOnly,
+            continuedByTick: continuedByTick)
+        let continuesLater = continuing != nil && !postsCard
+        let left = sourcesLeftBehind()
+        if left > 0 {
+            let names = uncovered.isEmpty ? "" : ": " + uncovered.joined(separator: ", ")
+            let line = "[partial] Sources not collected: \(left)\(names)"
+            print(line)
+            recorder?.record(line)
+        }
+        // The card for what is left where the run makes no report of its own.
+        func tellSourcesLeft(_ config: ReportConfig?) async {
+            guard left > 0 else { return }
+            await ScheduledRunSignals.notifyScheduledRun(
+                config: config, profile: profile, mode: mode, artifact: nil, partial: true,
+                sourcesNotCollected: left, recorder: recorder, now: runStart)
+        }
         // snapshot-only stops after collect; summary.json is already written.
         // Only Jamf Pro collect (via ReportEngine.collect) writes summary.json;
         // School collect does not — avoid a false "Trends updated" claim for School.
@@ -807,8 +858,8 @@ private func scheduledRunSingleBody(
             let trendsSuffix = detected.type == .jamfPro && !protectOnly
                 && honesty.advancedTrends
                 ? " — Trends updated" : ""
-            let outcome = honesty.reportOutcome()
-            let message = honesty.stoodDown
+            let outcome = judged(honesty.reportOutcome())
+            let message = deferred()
                 ? "[ok] scheduled snapshot for '\(profile)' stood down — another machine "
                     + "in this shared workspace collected recently"
                 : outcome == .failed
@@ -825,11 +876,12 @@ private func scheduledRunSingleBody(
             // standing down is the coordination working, and the `[partial]`
             // line already downgrades the run in Run History. The failure-card
             // path is unchanged: a run that threw never gets here.
-            if honesty.producedFreshSnapshot, postsCard {
+            // A run that left sources nothing will collect is told even without a new summary.
+            if outcome != .failed, postsCard, honesty.producedFreshSnapshot || left > 0 {
                 await ScheduledRunSignals.notifyScheduledRun(
                     config: routingConfig, profile: profile, mode: mode,
-                    artifact: nil, partial: outcome == .partial, recorder: recorder,
-                    now: runStart
+                    artifact: nil, partial: outcome == .partial || left > 0,
+                    sourcesNotCollected: left, recorder: recorder, now: runStart
                 )
             }
             // The alert rules ask the full run's question, not the card's: a write that failed
@@ -846,8 +898,8 @@ private func scheduledRunSingleBody(
             finish(outcome)
             if outcome == .failed { await notifyNothingLanded(routingConfig) }
             // A stand-down collected nothing: skipped on purpose, like a refusal.
-            progress.ranToEnd = !honesty.stoodDown
-            progress.refused = honesty.stoodDown
+            progress.ranToEnd = !deferred()
+            progress.refused = deferred()
             return 0
         }
 
@@ -878,7 +930,10 @@ private func scheduledRunSingleBody(
                         + ReportEngine.noSourceLandedReason
                 if outcome == .failed { fputs(message + "\n", stderr) } else { print(message) }
                 recorder?.record(message)
-                finish(outcome)
+                // A peer's collect that did not cover what this run left is still told.
+                let told = outcome != .failed && left > 0
+                if told { await tellSourcesLeft(config) }
+                finish(told ? .partial : outcome)
                 if outcome == .failed { await notifyNothingLanded(config) }
                 progress.ranToEnd = !honesty.stoodDown
                 progress.refused = honesty.stoodDown
@@ -891,6 +946,7 @@ private func scheduledRunSingleBody(
                     + "saved"
                 print(line)
                 recorder?.record(line)
+                await tellSourcesLeft(config)
                 finish(.ok)
                 return 0
             }
@@ -915,7 +971,9 @@ private func scheduledRunSingleBody(
             let line = ReportEngine.standDownLine(reason: reason)
             print(line)
             recorder?.record(line)
-            finish(.skipped)
+            // A peer writing the report fetches nothing this run left, so it is still told.
+            await tellSourcesLeft(config)
+            finish(left > 0 ? .partial : .skipped)
             // Nothing rendered: skipped on purpose, like a refusal.
             progress.refused = true
             return 0
@@ -975,8 +1033,8 @@ private func scheduledRunSingleBody(
         // Decided before the cards: a collect that landed nothing posts the failure card, not
         // the success card for a report rendered from the cache. A stand-down keeps today's row
         // unless a sheet failed to write.
-        let outcome = honesty.reportOutcome(
-            sheetFailures: failures.count, reportIncomplete: !html.unreadSources.isEmpty)
+        let outcome = judged(honesty.reportOutcome(
+            sheetFailures: failures.count, reportIncomplete: !html.unreadSources.isEmpty))
         if postsCard, outcome != .failed {
             await ScheduledRunSignals.notifyScheduledRun(
                 config: config, profile: profile, mode: mode,
@@ -984,7 +1042,8 @@ private func scheduledRunSingleBody(
                 sheetFailures: failures.count, unreadSources: html.unreadSources,
                 csvFolderMissing: config.output?.writesCSVFolder == true
                     && generated.csvFolder == nil,
-                partial: outcome == .partial, recorder: recorder, now: runStart
+                partial: outcome == .partial || left > 0, sourcesNotCollected: left,
+                recorder: recorder, now: runStart
             )
         }
         // jamf-cli-only generates from cache without a fresh collect, so its
@@ -1118,12 +1177,13 @@ private func scheduledRun(profile: String) async -> Int32 {
 /// and succeeds only when every profile did with none incomplete. The retry
 /// flag leaves out sources whose failure a same-day retry would only repeat. `skipping` names
 /// profiles of a multi schedule a same-day retry leaves alone (`TickScheduler.DueRun`); the
-/// outcome lists each profile that ran.
+/// outcome lists each profile that ran. `continuedByTick` is true when the background item will
+/// pick up what a stop leaves: only then does a stopped run hold its card.
 @Sendable
 func runSchedule(
     _ schedule: Schedule, verbose: Bool, skipping: Set<String> = [],
     continuing: SplitDay? = nil, only: Set<String>? = nil, triesBackupAgain: Bool = false,
-    startedAt: Date = Date()
+    startedAt: Date = Date(), continuedByTick: Bool = false
 ) async -> ScheduleRunOutcome {
     let label = schedule.launchAgentLabel
     let missing = schedule.mode == .jamfCLIOnly
@@ -1142,7 +1202,8 @@ func runSchedule(
             profile: schedule.profile, mode: schedule.mode, tiers: schedule.tiers,
             verbose: verbose, label: label, honesty: honesty,
             retiredCSVAssisted: schedule.retiredCSVAssisted, progress: progress,
-            continuing: continuing?.profiles[""], triesBackupAgain: triesBackupAgain)
+            continuing: continuing?.profiles[""], triesBackupAgain: triesBackupAgain,
+            continuedByTick: continuedByTick)
         let verdict = ScheduleRunOutcome.retireVerdict([(schedule.profile, progress.runEnd)])
         var outcome = ScheduleRunOutcome(
             exitCode: code, incomplete: honesty.incomplete,
@@ -1155,6 +1216,7 @@ func runSchedule(
                 profile: schedule.profile, exitCode: code, since: start, countingStop: false),
             ranToEnd: verdict.ranToEnd, notRetiredReason: verdict.reason,
             outcome: progress.outcome)
+        outcome.collected = progress.collected ? [""] : []
         outcome.backupRetry = progress.backupRetryAt.map {
             BackupRetry(at: $0, profiles: [schedule.profile])
         }
@@ -1192,6 +1254,7 @@ func runSchedule(
     }
     let skip = only.map { Set(names).subtracting($0) } ?? skipping
     var ends: [(profile: String, end: ScheduleRunOutcome.RunEnd)] = []
+    var collected: Set<String> = []
     var retries: [String: Date] = [:]
     let result = await TickScheduler.runProfiles(
         names: profiles.map(\.name), skipping: skip,
@@ -1210,8 +1273,10 @@ func runSchedule(
             profile: name, mode: schedule.mode, tiers: schedule.tiers,
             verbose: verbose, label: label, honesty: honesty,
             retiredCSVAssisted: schedule.retiredCSVAssisted, progress: progress,
-            continuing: continuing?.profiles[name], triesBackupAgain: triesBackupAgain)
+            continuing: continuing?.profiles[name], triesBackupAgain: triesBackupAgain,
+            continuedByTick: continuedByTick)
         ends.append((name, progress.runEnd))
+        collected.formUnion(progress.collected ? [name] : [])
         retries[name] = progress.backupRetryAt
         // Sent now, promising nothing: the try is saved once every workspace has run, hours later
         // maybe, and a run that ends before that would take the card with it.
@@ -1233,6 +1298,7 @@ func runSchedule(
     var outcome = ScheduleRunOutcome(
         over: result.ran, ran: result.ran, considered: result.considered,
         ranToEnd: verdict.ranToEnd, notRetiredReason: verdict.reason)
+    outcome.collected = collected
     // One later run for all of them, once an hour has passed for the last to fail.
     outcome.backupRetry = retries.values.max().map {
         BackupRetry(at: $0, profiles: Set(retries.keys))

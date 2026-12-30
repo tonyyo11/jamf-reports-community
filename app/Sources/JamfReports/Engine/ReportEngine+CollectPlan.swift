@@ -260,6 +260,7 @@ extension ReportEngine {
             var protectOnly = false
             var ranToEnd = false
             var refused = false
+            var collected = false
             var outcome: RunOutcome?
             var backupRetryAt: Date?
             var retryCard: RetryCard?
@@ -279,6 +280,11 @@ extension ReportEngine {
         var protectOnly: Bool {
             get { state.withLock { $0.protectOnly } }
             set { state.withLock { $0.protectOnly = newValue } }
+        }
+        /// Set by the scheduled run once its collect ran to the end: no stop, no stand-down.
+        var collected: Bool {
+            get { state.withLock { $0.collected } }
+            set { state.withLock { $0.collected = newValue } }
         }
         /// Set by the scheduled run where it did its work to the end; a refusal or skip never
         /// sets it.
@@ -433,12 +439,72 @@ extension ReportEngine {
         // The daily summary takes these figures from the run that landed them, so each day's
         // first run collects them (`planAddOn`'s rule); the title configurations with them, so
         // a policy's target package is judged against the same day.
-        if deploymentKinds.contains(kind) || kind == patchTitleConfigurationsKind, let last,
-           !Calendar.current.isDate(last, inSameDayAs: inputs.now) {
-            return nil
+        let sameDay = deploymentKinds.contains(kind) || kind == patchTitleConfigurationsKind
+        return isFresh(last, cadence: cadence, sameDay: sameDay, now: inputs.now)
+            ? .notDue(lastRun: last, cadence: cadence) : nil
+    }
+
+    /// A source's last success still answers for it: within its cadence and, for a `sameDay`
+    /// source, landed today.
+    private static func isFresh(
+        _ last: Date?, cadence: Cadence, sameDay: Bool, now: Date
+    ) -> Bool {
+        if sameDay, let last, !Calendar.current.isDate(last, inSameDayAs: now) { return false }
+        return !CadenceResolver.isDue(lastRun: last, cadence: cadence, now: now)
+    }
+
+    /// The sources of `left` that no Mac has collected, for a continuation that leaves its
+    /// collect to a peer's: a peer's stamp says only that it ran, so each source is judged by
+    /// its own records in the workspace. `since` is when this Mac left them. A source with no
+    /// record is not covered.
+    static func notCovered(
+        _ left: [String], since: Date, now: Date, collectSkip: Set<String>, profile: String
+    ) -> [String] {
+        let store = (try? WorkspacePaths.stateDir(for: profile))
+            .map(StateFileStore.init(directory:))
+        // A stamp ahead of now (a peer's clock) counts for nothing.
+        func isSince(_ date: Date?) -> Bool { date.map { $0 > since && $0 <= now } ?? false }
+        return left.filter { kind in
+            if kind == "device scan" {
+                return !scanCovered(
+                    collectSkip: collectSkip, profile: profile, store: store, now: now,
+                    isSince: isSince)
+            }
+            guard let last = store?.lastRun(report: kind) else { return true }
+            // Fetched after the matrix, with no cadence: only a success since this Mac left it.
+            if kind == sofaKind || kind == patchReleaseDatesKind { return !isSince(last) }
+            // Add-on and School sources have no tier: their plans use the refresh cadence.
+            let cadence = CollectionTier.tier(forReport: kind) == nil
+                ? .seconds(CollectionTier.refresh.intervalSeconds)
+                : CadenceResolver.cadence(forReport: kind)
+            let sameDay = addOnKinds.contains(kind) || deploymentKinds.contains(kind)
+                || kind == patchTitleConfigurationsKind
+            return !isFresh(last, cadence: cadence, sameDay: sameDay, now: now)
         }
-        return CadenceResolver.isDue(lastRun: last, cadence: cadence, now: inputs.now)
-            ? nil : .notDue(lastRun: last, cadence: cadence)
+    }
+
+    /// Every scan kind that is on has succeeded since this Mac left the scan, or an open round
+    /// has had a pass since; a failed attempt covers nothing. Jamf School stamps its scan before
+    /// it starts, so that one also needs the snapshot.
+    private static func scanCovered(
+        collectSkip: Set<String>, profile: String, store: StateFileStore?, now: Date,
+        isSince: (Date?) -> Bool
+    ) -> Bool {
+        guard let store else { return false }
+        let pro = [ddmDeviceStatusKind, mdmCommandHealthKind].filter { !collectSkip.contains($0) }
+        let school = collectSkip.contains(schoolDeviceDetailKind) ? nil : schoolDeviceDetailKind
+        let kinds = pro + [school].compactMap { $0 }
+        if kinds.contains(where: { isSince(store.failures(report: $0)?.last) }) { return false }
+        // A round a Mac started with other scan kinds off did not cover this Mac's.
+        let round = continuedRound(
+            DeviceScanPasses.round(in: store, now: now), collectSkip: collectSkip)
+        if isSince(round?.lastPass) { return true }
+        if !pro.isEmpty, pro.allSatisfy({ isSince(store.lastRun(report: $0)) }) { return true }
+        guard let school, isSince(store.lastRun(report: school)),
+              let dir = try? WorkspacePaths.dataDir(for: profile)
+                  .appendingPathComponent(school, isDirectory: true)
+        else { return false }
+        return isSince(SnapshotFreshness.newestSnapshotMTime(in: dir, now: now))
     }
 
     // MARK: - Sources collected after the matrix
@@ -633,8 +699,7 @@ extension ReportEngine {
             } else if let until = stateStore?.timeoutHoldUntil(report: kind, now: now),
                       now < until {
                 skip = .repeatedTimeouts(retryAfter: until)
-            } else if let last, Calendar.current.isDate(last, inSameDayAs: now),
-                      !CadenceResolver.isDue(lastRun: last, cadence: cadence, now: now) {
+            } else if let last, isFresh(last, cadence: cadence, sameDay: true, now: now) {
                 // Only within a local day: the daily summary takes these figures from the run
                 // that landed them, so each day's first run must collect them.
                 skip = .notDue(lastRun: last, cadence: cadence)

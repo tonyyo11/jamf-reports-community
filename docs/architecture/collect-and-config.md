@@ -906,14 +906,22 @@ turned into a retry. A continuation stamps `lastStarted` only, runs with
 profiles; a profile the run no longer answers for (`considered`) leaves the split day, and a
 continuation whose profiles are all gone runs nothing (never `profilesToRun`'s run-everything
 fallback). `failed` is the label's verdict over every stored outcome. One run's phases (Jamf Pro,
-Protect, Security Cloud, the scan) add their leftovers to `left`. A run that stops at its budget
-(`stoppedAtBudget`) posts no success card (`SplitCollect.postsDaySignals`), so a split day posts one, at the run
-that finishes it, and none when its later part never runs; metric alerts still go out (the ledger sends each rule once a day); a continuation that stops again also skips its report (`continuesLater`), while the
+Protect, Security Cloud, the scan) add their leftovers to `left`. A run the background item
+will continue (`SplitCollect.postsDaySignals(continuedByTick:)`) holds its success card, so a
+split posts one, at the run that finishes it; a run nothing will continue (a Run now, a
+`--scheduled-run`) that stops with sources left reads Partial, exits 7 and posts its card with a
+"Sources not collected" count. Metric alerts still go out (the ledger sends each rule once a day); a continuation that stops again also skips its report (`continuesLater`), while the
 day's first part keeps its own. A fire or catch-up replaces the label's split, one that runs past
 its day is dropped, and `SplitClose.tell` says what was left first: one Run History line and, for
 a schedule that is on, one partial card per workspace (stamps under `split-cards/`). The card is
 claimed before it is sent and marked only when the webhook took it, so a refused one is sent
-again; while no stamp can be written nothing is said and the run waits. A run with the scan tier collects `school-devices` regardless of its cadence while the School
+again; while no stamp can be written nothing is said and the run waits. A continuation that
+stands down for a peer's recent collect judges each source it had left by that source's own
+last success (`ReportEngine.notCovered`; the peer's stamp says only that it ran). The SOFA
+and patch-release-date feeds need a success since this Mac left them; the device scan a
+success or an open round's pass since (Jamf School also the snapshot), and a failed attempt
+covers nothing. All covered reads OK, else Partial, with the rest named in Run History and
+counted on the run's one card. A run with the scan tier collects `school-devices` regardless of its cadence while the School
 scan is due (`planSchoolCollect`), so a continuation hands the scan its input.
 `ManualRefreshRequest` names its workspace and `full`; an older one-line file reads as a full
 refresh of the run's own workspace. The schedule pill reads In progress while a clean split day

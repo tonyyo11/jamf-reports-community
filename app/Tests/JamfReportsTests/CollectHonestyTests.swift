@@ -920,7 +920,8 @@ final class CollectHonestyTests: XCTestCase {
         // A sibling, not a block inside the card's: same indentation as the card's `if`.
         XCTAssertEqual(
             try RunActivityCallerScanTests.calls(
-                #"(?m)^( +)if honesty\.producedFreshSnapshot, postsCard \{\n(?:\1 .*\n)+?\1\}\n"#
+                #"(?m)^( +)if outcome != \.failed, postsCard, honesty\.producedFreshSnapshot "#
+                    + #"\|\| left > 0 \{\n(?:\1 .*\n)+?\1\}\n"#
                     + #"\1if ScheduledRunSignals\.evaluatesAlertsAfterRun\("#, in: headless), 1,
             "the snapshot-only run's alert gate is a sibling of the card's")
         XCTAssertEqual(

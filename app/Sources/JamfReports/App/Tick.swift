@@ -23,7 +23,8 @@ struct TickEnvironment: Sendable {
             await runSchedule(
                 run.schedule, verbose: false, skipping: run.skipProfiles,
                 continuing: run.continuing, only: run.onlyProfiles,
-                triesBackupAgain: run.mayRetryBackup)
+                triesBackupAgain: run.mayRetryBackup,
+                continuedByTick: run.reason != .runNow)
         }
     }
     /// This Mac's own cleanup after the due runs (`perMacCleanup(now:)`), under the tick's lock.

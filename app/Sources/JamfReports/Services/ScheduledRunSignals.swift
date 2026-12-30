@@ -332,7 +332,8 @@ enum ScheduledRunSignals {
             scope: SiteScope.persisted(profile: profile).summary,
             changes: changes,
             proBackup: notify.resolvedDetail == .full ? ProBackup.cardValue(profile: profile) : nil,
-            unreadSources: unreadSources, csvFolderMissing: csvFolderMissing, partial: partial
+            unreadSources: unreadSources, csvFolderMissing: csvFolderMissing, partial: partial,
+            sourcesNotCollected: sourcesNotCollected
         )
         let failure = WebhookNotifier.DeliveryFailure()
         let sent = await WebhookNotifier.send(

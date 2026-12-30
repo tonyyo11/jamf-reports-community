@@ -1074,7 +1074,8 @@ final class FailedTabRunTests: AuditRunTestCase {
             launchAgentLabel: "com.github.tonyyo11.jamf-reports-community.nightly.jamf-cli-full",
             tiers: [.refresh])
         return await ExecutableLocator.$standIn.withValue(standIn) {
-            await runSchedule(schedule, verbose: false)
+            // The background item's fire, which continues what a stop leaves.
+            await runSchedule(schedule, verbose: false, continuedByTick: true)
         }
     }
 
