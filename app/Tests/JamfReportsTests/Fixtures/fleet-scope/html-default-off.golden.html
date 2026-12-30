@@ -86,7 +86,9 @@ details.group > summary::-webkit-details-marker { display: none; }
 details.group > summary::before { content: "▸"; display: inline-block;
                                   margin-right: 0.6rem; color: var(--subtext); }
 details.group[open] > summary::before { content: "▾"; }
-.grp-title { font-weight: 600; overflow-wrap: anywhere; }
+/* A group title is a heading that reads as part of its summary line. */
+.grp-title { display: inline; font-size: inherit; font-weight: 600; margin: 0;
+             border: 0; padding: 0; overflow-wrap: anywhere; }
 .grp-sum { color: var(--subtext); font-size: 0.9rem; }
 .group-body { padding: 0 1rem 1rem; }
 .block { margin-top: 1rem; overflow-x: auto; }
@@ -201,8 +203,8 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
 .svg-bar-chart { display: block; width: 100%; max-width: 640px; height: auto; }
 .cohort-bar-section { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; }
 .cohort-bar-row { display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; }
-.cohort-bar-key { min-width: 6rem; max-width: 40%; flex: 0 1 auto; overflow: hidden;
-                  text-overflow: ellipsis; white-space: nowrap; color: var(--subtext); }
+.cohort-bar-key { min-width: 6rem; max-width: 40%; flex: 0 1 auto;
+                  overflow-wrap: anywhere; color: var(--subtext); }
 .cohort-bar-bg  { flex: 1; min-width: 0; height: 16px; background: var(--border);
                   border-radius: 3px; overflow: hidden; }
 .cohort-bar-fill { height: 100%; background: var(--bar, var(--accent)); border-radius: 3px; }
@@ -218,13 +220,21 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
                 border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
 .cleanup-tab { background: none; border: 1px solid var(--border); border-radius: 6px 6px 0 0;
                padding: 0.35rem 0.75rem; font-size: 0.85rem; cursor: pointer; color: var(--text); }
-.cleanup-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+/* No text sits on the accent: a light branding colour would not hold 4.5:1. */
+.cleanup-tab.active { border-color: var(--accent-text); font-weight: 600;
+                      box-shadow: inset 0 -3px 0 var(--accent-text); }
 .cleanup-badge { display: inline-block; background: var(--bg); color: var(--subtext);
                  font-size: 0.72rem; border-radius: 10px; padding: 0 0.4em;
                  margin-left: 0.3em; }
-.cleanup-tab.active .cleanup-badge { background: rgba(255,255,255,0.25); color: #fff; }
 .cleanup-pane { display: none; }
 .cleanup-pane.active { display: block; }
+/* Paper has no tab to click: every list prints, under its name. */
+@media print {
+  .cleanup-tabs { display: none; }
+  .cleanup-pane { display: block; }
+  .cleanup-pane::before { content: attr(data-label); display: block; font-weight: 600;
+                          margin: 0.6rem 0 0.3rem; }
+}
 .cleanup-note { font-size: 0.8rem; color: var(--subtext); margin-bottom: 0.5rem; }
 .cleanup-ok { color: var(--green); font-size: 0.9rem; padding: 0.4rem 0; }
 /* Timeline section */
@@ -373,7 +383,7 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
 </section>
 <section class="group-section">
 <details class="group" id="grp-security">
-  <summary><span class="grp-title">Security and compliance</span><span class="grp-sum"> — 26 P0 gaps</span></summary>
+  <summary><h2 class="grp-title">Security and compliance</h2><span class="grp-sum"> — 26 P0 gaps</span></summary>
   <div class="group-body">
 <div class="block" id="security-controls">
   <h3>Security controls</h3>
@@ -445,7 +455,7 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
 </section>
 <section class="group-section">
 <details class="group" id="grp-patching">
-  <summary><span class="grp-title">Patching</span><span class="grp-sum"></span></summary>
+  <summary><h2 class="grp-title">Patching</h2><span class="grp-sum"></span></summary>
   <div class="group-body">
 <div class="block" id="os-chart">
   <h3>OS version distribution</h3>
@@ -479,7 +489,7 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
 </section>
 <section class="group-section">
 <details class="group" id="grp-devices">
-  <summary><span class="grp-title">Computers needing intervention</span><span class="grp-sum"> — 4 Macs idle over 30 days (includes 2 without the Jamf binary, listed apart)</span></summary>
+  <summary><h2 class="grp-title">Computers needing intervention</h2><span class="grp-sum"> — 4 Macs idle over 30 days (includes 2 without the Jamf binary, listed apart)</span></summary>
   <div class="group-body">
 <div class="block" id="intervention-list">
   <h3>Macs to follow up (5)</h3>
@@ -498,7 +508,7 @@ p.empty { color: var(--subtext); font-size: 0.85rem; padding: 0.5rem 0; font-sty
 </section>
 <section class="group-section">
 <details class="group" id="grp-trends">
-  <summary><span class="grp-title">Trends</span><span class="grp-sum"> — 1 day of history, latest 2026-12-17</span></summary>
+  <summary><h2 class="grp-title">Trends</h2><span class="grp-sum"> — 1 day of history, latest 2026-12-17</span></summary>
   <div class="group-body">
 <div class="block" id="timeline">
   <h3>Historical trends</h3>
@@ -518,7 +528,7 @@ trends.</p>
 </section>
 <section class="group-section">
 <details class="group" id="grp-mobile">
-  <summary><span class="grp-title">Mobile devices</span><span class="grp-sum"> — 10 devices · 5 iPad · 5 iPhone</span></summary>
+  <summary><h2 class="grp-title">Mobile devices</h2><span class="grp-sum"> — 10 devices · 5 iPad · 5 iPhone</span></summary>
   <div class="group-body">
 <div class="block" id="mobile-fleet">
   <h3>Mobile devices (10)</h3>
@@ -598,7 +608,7 @@ trends.</p>
 </section>
 <section class="group-section">
 <details class="group" id="audit-appendix">
-  <summary><span class="grp-title">Audit appendix</span><span class="grp-sum"> — 6 data sources · 24 not included</span></summary>
+  <summary><h2 class="grp-title">Audit appendix</h2><span class="grp-sum"> — 6 data sources · 24 not included</span></summary>
   <div class="group-body">
 <div class="block" id="appendix-sources">
   <h3>Data sources</h3>
@@ -745,12 +755,10 @@ document.addEventListener('click', function(e) {
   container.querySelectorAll('.cleanup-tab').forEach(function(t) {
     t.classList.remove('active');
     t.setAttribute('aria-selected', 'false');
-    t.setAttribute('tabindex', '-1');
   });
   // Activate the clicked tab.
   btn.classList.add('active');
   btn.setAttribute('aria-selected', 'true');
-  btn.setAttribute('tabindex', '0');
   // Deactivate all panes in the same block, then activate the target.
   var block = btn.closest('.block');
   if (block) {

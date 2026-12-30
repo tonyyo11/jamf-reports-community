@@ -106,7 +106,9 @@ func mobileDevicesFindings(
             before: SummaryJSONParser.dateFormatter.string(from: $0), basis: basis)
     }
     return (mobileDevicesFindings(
-        snapshot, context: snapshot.findingContext(staleDays: staleDays, now: now),
+        // Ages at the devices' file date, as the Devices list judges them.
+        snapshot, context: snapshot.findingContext(
+            staleDays: staleDays, now: loaded.inventoryDate ?? now),
         previous: previous, scope: scope, whole: loaded), note, false)
 }
 

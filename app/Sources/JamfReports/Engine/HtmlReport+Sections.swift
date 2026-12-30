@@ -1007,7 +1007,6 @@ extension HtmlReport {
               role="tab"
               aria-controls="cpane-\(f.escapeHTML(tabID))"
               aria-selected="\(idx == 0 ? "true" : "false")"
-              tabindex="\(idx == 0 ? "0" : "-1")"
               data-target="cpane-\(f.escapeHTML(tabID))">
               \(f.escapeHTML(label))
               <span class="cleanup-badge">\(f.escapeHTML(badge))</span>
@@ -1016,8 +1015,9 @@ extension HtmlReport {
         }.joined(separator: "\n")
 
         let panes = categories.enumerated().map { idx, tuple -> String in
-            let (_, tabID, items, hasData) = tuple
+            let (label, tabID, items, hasData) = tuple
             let activeAttr = idx == 0 ? " active" : ""
+            let printed = "\(label) (\(hasData ? "\(items.count)" : "?"))"
             let body: String
             if !hasData {
                 body = f.emptyState(
@@ -1035,6 +1035,7 @@ extension HtmlReport {
               id="cpane-\(f.escapeHTML(tabID))"
               role="tabpanel"
               aria-labelledby="ctab-\(f.escapeHTML(tabID))"
+              data-label="\(f.escapeHTML(printed))"
               tabindex="0">
               \(body)
             </div>

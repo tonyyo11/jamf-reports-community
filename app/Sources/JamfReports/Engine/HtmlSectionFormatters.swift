@@ -459,8 +459,8 @@ enum HtmlSectionFormatters {
     .svg-bar-chart { display: block; width: 100%; max-width: 640px; height: auto; }
     .cohort-bar-section { display: flex; flex-direction: column; gap: 0.5rem; margin-top: 0.5rem; }
     .cohort-bar-row { display: flex; align-items: center; gap: 0.75rem; font-size: 0.85rem; }
-    .cohort-bar-key { min-width: 6rem; max-width: 40%; flex: 0 1 auto; overflow: hidden;
-                      text-overflow: ellipsis; white-space: nowrap; color: var(--subtext); }
+    .cohort-bar-key { min-width: 6rem; max-width: 40%; flex: 0 1 auto;
+                      overflow-wrap: anywhere; color: var(--subtext); }
     .cohort-bar-bg  { flex: 1; min-width: 0; height: 16px; background: var(--border);
                       border-radius: 3px; overflow: hidden; }
     .cohort-bar-fill { height: 100%; background: var(--bar, var(--accent)); border-radius: 3px; }
@@ -476,13 +476,21 @@ enum HtmlSectionFormatters {
                     border-bottom: 1px solid var(--border); padding-bottom: 0.4rem; }
     .cleanup-tab { background: none; border: 1px solid var(--border); border-radius: 6px 6px 0 0;
                    padding: 0.35rem 0.75rem; font-size: 0.85rem; cursor: pointer; color: var(--text); }
-    .cleanup-tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    /* No text sits on the accent: a light branding colour would not hold 4.5:1. */
+    .cleanup-tab.active { border-color: var(--accent-text); font-weight: 600;
+                          box-shadow: inset 0 -3px 0 var(--accent-text); }
     .cleanup-badge { display: inline-block; background: var(--bg); color: var(--subtext);
                      font-size: 0.72rem; border-radius: 10px; padding: 0 0.4em;
                      margin-left: 0.3em; }
-    .cleanup-tab.active .cleanup-badge { background: rgba(255,255,255,0.25); color: #fff; }
     .cleanup-pane { display: none; }
     .cleanup-pane.active { display: block; }
+    /* Paper has no tab to click: every list prints, under its name. */
+    @media print {
+      .cleanup-tabs { display: none; }
+      .cleanup-pane { display: block; }
+      .cleanup-pane::before { content: attr(data-label); display: block; font-weight: 600;
+                              margin: 0.6rem 0 0.3rem; }
+    }
     .cleanup-note { font-size: 0.8rem; color: var(--subtext); margin-bottom: 0.5rem; }
     .cleanup-ok { color: var(--green); font-size: 0.9rem; padding: 0.4rem 0; }
     /* Timeline section */

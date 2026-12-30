@@ -188,10 +188,14 @@ struct ManagementHealth: Sendable {
     /// The population is the managed Macs with a Jamf binary. `ManagementSummary.definition` pins
     /// this filter, `addProfile`, `addFlags` and `addAttestation`: a change to what any of them
     /// counts bumps it, so Trends and alerts never compare two definitions.
+    ///
+    /// Expiry is judged at `now`, today on a screen; check-in ages at `checkInsAsOf`, the date the
+    /// data was collected. Nil is `now`, for a report or summary made at the collect.
     init(
         records: [DeviceInventoryRecord], rule: StaleRule,
         warningDays: Int = ManagementHealth.defaultWarningDays, now: Date,
-        serverVersion: BinaryVersion? = nil, sections: MacSectionFacts, diskLevels: DiskLevels
+        checkInsAsOf: Date? = nil, serverVersion: BinaryVersion? = nil,
+        sections: MacSectionFacts, diskLevels: DiskLevels
     ) {
         let managed = records.filter {
             !$0.isBinaryMissing && !BinaryMissing.isUnmanaged($0.managedState)
@@ -199,7 +203,7 @@ struct ManagementHealth: Sendable {
         managedCount = managed.count
         var figures: [Finding: Figure] = [:]
         var breakdowns: [Breakdown: [String: [DeviceInventoryRecord]]] = [:]
-        Self.addProfile(managed, rule, warningDays, now, &figures)
+        Self.addProfile(managed, rule, warningDays, (now, checkInsAsOf ?? now), &figures)
         binaryBaseline = Self.addBinary(managed, serverVersion, &figures)
         Self.addFlags(managed, &figures)
         Self.addAttestation(managed, &figures, &breakdowns)
@@ -228,24 +232,25 @@ struct ManagementHealth: Sendable {
     /// Feeds `ManagementSummary`; a change to what counts here bumps its `definition`.
     private static func addProfile(
         _ managed: [DeviceInventoryRecord], _ rule: StaleRule, _ warningDays: Int,
-        _ now: Date, _ figures: inout [Finding: Figure]
+        _ asOf: (expiry: Date, checkIns: Date), _ figures: inout [Finding: Figure]
     ) {
         let known = managed.compactMap { record in
             record.management?.mdmProfileExpiration.map { (record, $0) }
         }
         guard !known.isEmpty else { return }
-        let horizon = now.addingTimeInterval(Double(warningDays) * 86_400)
-        let expired = known.filter { $0.1 < now }.map(\.0)
-        let expiring = known.filter { $0.1 >= now && $0.1 <= horizon }.map(\.0)
+        let horizon = asOf.expiry.addingTimeInterval(Double(warningDays) * 86_400)
+        let expired = known.filter { $0.1 < asOf.expiry }.map(\.0)
+        let expiring = known.filter { $0.1 >= asOf.expiry && $0.1 <= horizon }.map(\.0)
         func figure(_ list: [DeviceInventoryRecord]) -> Figure {
             Figure(records: list, evaluated: known.count)
         }
         figures[.profileExpired] = figure(expired)
         // A Mac with no known date is its own bucket, before the stale test: with no date,
         // the rule would fall back to a source flag that says nothing about its check-in.
-        let unknown = expiring.filter { rule.age(of: $0.staleInputs, now: now) == nil }
+        let unknown = expiring.filter { rule.age(of: $0.staleInputs, now: asOf.checkIns) == nil }
         let stale = expiring.filter {
-            rule.age(of: $0.staleInputs, now: now) != nil && $0.isStale(rule, now: now)
+            rule.age(of: $0.staleInputs, now: asOf.checkIns) != nil
+                && $0.isStale(rule, now: asOf.checkIns)
         }
         let unknownIDs = Set(unknown.map(\.id)), staleIDs = Set(stale.map(\.id))
         figures[.profileExpiringCheckInUnknown] = figure(unknown)

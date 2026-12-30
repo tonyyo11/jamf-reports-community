@@ -353,8 +353,8 @@ final class CoreDashboardSecurityTests: XCTestCase {
             XCTAssertEqual(cells[2]?.format, format, label)
         }
         XCTAssertTrue(hasRow(dash, "Compliance Posture", "Not reported: SIP 100. Macs whose "
-            + "value Jamf did not report are not counted as failing and are left out of the "
-            + "shares above."))
+            + "value Jamf did not report are not counted as failing. The percentages above "
+            + "still count every Mac."))
     }
 
     /// Fixture `computers-list.json`: Lab-Mac-01 has every control on, Lab-Mac-02 has them off,
@@ -755,8 +755,8 @@ final class CoreDashboardSecurityTests: XCTestCase {
         let gatekeeper = try row(strict, "Compliance Posture", "Gatekeeper Enabled")
         XCTAssertEqual(gatekeeper[2]?.text, "Not counted", "no Mac reported it")
         XCTAssertTrue(hasRow(strict, "Compliance Posture", "Not reported: SIP 2, Gatekeeper 4. "
-            + "Macs whose value Jamf did not report are not counted as failing and are left out "
-            + "of the shares above."))
+            + "Macs whose value Jamf did not report are not counted as failing. The "
+            + "percentages above still count every Mac."))
 
         let warning = try dashboard(
             "security_policy:\n  controls:\n    sip: warning\n", dataDir: dir)

@@ -425,6 +425,13 @@ versions in this repository map to git tags.
 - Leaving demo mode no longer deletes anything. Versions before 2.8.1 could create a workspace named meridian-prod while in demo mode. If you have one that holds nothing you use, turn demo mode off, select it, delete any schedule for it in Automation, choose Reveal Workspace in Settings, and move that folder to the Trash.
 - `jamf-reports check` and `jamf-reports check --json` hide more passwords, tokens and keys in their text, by the same rules as a shared log. A word that only looks like one can read as hidden. The levels and the exit code do not change.
 - A device page labels the app's own risk score "Junco risk", and hovering a risk level on Devices reads the same, so it is not taken for Jamf Security Cloud's risk category. The column on Devices and in the CSV export is still headed "Risk".
+- HTML report: each group title is now a heading, so a screen reader can list the report's sections and jump between them.
+- HTML report: every Cleanup analysis tab can now be reached with the keyboard, and a printed or PDF copy shows every category's list under its name instead of the first one only.
+- HTML report: the selected Cleanup analysis tab is now marked by an underline in the accent colour instead of being filled with it, so its text stays readable with a light branding colour.
+- HTML report: long names in the bar charts now wrap instead of being cut off.
+- Stale, contact and check-in figures are now judged at the date their data was collected, not today: the Health Audit's contact gap, mobile stale and Management card counts, and the Jamf School stale count on Overview and in Present. The Management card counts check-ins to the newer of the computer inventory and device compliance files. With older data these figures can differ from before.
+- MDM profile expiry in the Devices list and on a Mac's page, and identity certificate expiry in the Devices list, are now judged at today's date, as the Health Audit's Management card already judges them. With older data, a Mac can now read as expired there.
+- The Compliance Posture sheet's note about Macs that did not report a control now says the percentages above still count every Mac. The old wording said they were left out of them. No figure changed.
 
 ### Removed
 
@@ -1246,6 +1253,8 @@ versions in this repository map to git tags.
 - While the app catches up several workspaces, each one's "Collecting now" and sync time update when its own collect ends instead of when the last one does, and a collect in which every source failed no longer reads "Synced just now".
 - The app no longer uses processor time while idle when the jamf-cli status chip in the toolbar shows a warning.
 - The Schedules list shows when a schedule runs on two lines when one is not enough, instead of cutting it in the middle.
+- With data collected some time ago, the Overview's Recent devices list now marks a Mac stale, counts its days and orders the Macs at the collect date, not at today. When the computer inventory and device compliance files are from different days, it counts to the newer one.
+- Under a `stale_basis` that reads inventory or contact dates, the Checked in share on Security Posture and Scoring is now judged at the collect date, so with older data it can differ from before. When the computer inventory and device compliance files are from different days, it counts to the newer one.
 
 ## [2.12.0] - 2026-11-23
 

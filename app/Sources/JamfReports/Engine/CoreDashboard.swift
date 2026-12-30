@@ -4177,8 +4177,8 @@ struct CoreDashboard: Sendable {
         }
         guard !parts.isEmpty else { return nil }
         return "Not reported: " + parts.joined(separator: ", ")
-            + ". Macs whose value Jamf did not report are not counted as failing and are left "
-            + "out of the shares above."
+            + ". Macs whose value Jamf did not report are not counted as failing. The "
+            + "percentages above still count every Mac."
     }
 
     /// A security row's status under the workspace's policy: not counted at `ignore`, with no

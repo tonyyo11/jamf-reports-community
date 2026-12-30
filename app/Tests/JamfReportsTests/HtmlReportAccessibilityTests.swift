@@ -160,4 +160,71 @@ final class HtmlReportAccessibilityTests: XCTestCase {
         XCTAssertTrue(svg.contains("<td>2026-11-01</td><td>50</td>"), svg)
         XCTAssertTrue(svg.contains("<td>2026-11-02</td><td>52</td>"), svg)
     }
+
+    // MARK: - WCAG AA: cleanup tabs and bar labels
+
+    private func cleanupHTML() throws -> String {
+        try report().buildCleanupAnalysis(
+            classicPolicies: [["general": ["name": "Disabled Policy", "enabled": false],
+                               "scope": [String: Any]()]],
+            classicProfiles: [], packages: [], scripts: []
+        ).html
+    }
+
+    /// The sheet with its indentation dropped, so a rule is matched at the start of a line.
+    private func sheet() throws -> String {
+        try report().buildCSS(accentColor: "#C9970A").components(separatedBy: "\n")
+            .map { $0.trimmingCharacters(in: .whitespaces) }.joined(separator: "\n")
+    }
+
+    /// The declarations of every rule whose selector is exactly `selector`.
+    private func declarations(_ selector: String, in css: String) -> String {
+        css.components(separatedBy: "\n\(selector) {").dropFirst()
+            .map { String($0.prefix { $0 != "}" }) }.joined()
+    }
+
+    /// The text of every `@media print` block.
+    private func printRules(_ css: String) -> String {
+        css.components(separatedBy: "@media print {").dropFirst().map { tail in
+            var depth = 1
+            return String(tail.prefix { char in
+                depth += char == "{" ? 1 : char == "}" ? -1 : 0
+                return depth > 0
+            })
+        }.joined()
+    }
+
+    /// 2.1.1: the script has no arrow keys, so a tab taken out of the tab order is unreachable.
+    func testEveryCleanupTabStaysInTheTabOrder() throws {
+        let html = try cleanupHTML()
+        XCTAssertEqual(matches("role=\"tab\"", in: html).count, 5, "the fixture draws the tabs")
+        XCTAssertEqual(matches("tabindex=\"-1\"", in: html), [])
+        XCTAssertFalse(try report().buildScript().contains("setAttribute('tabindex'"))
+    }
+
+    func testPrintShowsEveryCleanupPaneUnderItsName() throws {
+        let rules = printRules(try sheet())
+        XCTAssertTrue(rules.contains(".cleanup-pane { display: block; }"),
+                      "paper and PDF show only the first list")
+        XCTAssertTrue(rules.contains("content: attr(data-label)"), rules)
+        XCTAssertTrue(try cleanupHTML().contains("data-label=\"Unused Scripts (?)\""))
+    }
+
+    /// 1.4.3: white on the accent, and on a tint over it, fails with the default and light accents.
+    func testTheActiveTabPutsNoTextOnTheAccent() throws {
+        let css = try sheet()
+        let active = declarations(".cleanup-tab.active", in: css)
+        XCTAssertTrue(active.contains("var(--accent-text)"), "the tab still shows it is active")
+        XCTAssertFalse(active.contains("background:"), active)
+        XCTAssertFalse(active.contains("#fff"), active)
+        XCTAssertEqual(declarations(".cleanup-tab.active .cleanup-badge", in: css), "")
+    }
+
+    /// 1.4.10: a label cut to one line with an ellipsis is lost at 320 px.
+    func testABarLabelWrapsInsteadOfBeingCut() throws {
+        let label = declarations(".cohort-bar-key", in: try sheet())
+        XCTAssertFalse(label.isEmpty)
+        XCTAssertFalse(label.contains("nowrap"), label)
+        XCTAssertFalse(label.contains("ellipsis"), label)
+    }
 }

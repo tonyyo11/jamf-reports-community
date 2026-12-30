@@ -37,7 +37,7 @@ extension HtmlReport {
         return """
         <section class="group-section">
         <details class="group" id="audit-appendix"\(expandAll ? " open" : "")>
-          <summary><span class="grp-title">Audit appendix</span>\
+          <summary><h2 class="grp-title">Audit appendix</h2>\
         <span class="grp-sum"> — \(f.escapeHTML(headline))</span></summary>
           <div class="group-body">
         \(body)

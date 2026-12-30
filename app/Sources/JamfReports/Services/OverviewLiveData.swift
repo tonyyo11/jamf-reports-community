@@ -325,12 +325,33 @@ enum OverviewLiveDataLoader {
         // The table lists the Macs its "of N Macs" label counts, the ones the summary keeps; a Mac
         // the keys cannot place stays.
         let kept = scope.partition(inventory.devices, keys: inventory.keys).kept
-        data.recentDevices = recentDevices(kept, limit: recentLimit).map { record in
+        // A row's check-in is the later of the two Mac files', so count to the newer file's day,
+        // never past now: a stamp carries no zone and can read ahead. With neither dated, now.
+        let now = Date()
+        let dated = ["computers", "device-compliance"].compactMap { inventory.fileDates[$0] }
+        let asOf = min(dated.max() ?? now, now)
+        let rule = StaleRule(days: inventory.staleDays, basis: inventory.staleBasis)
+        // Judged before the sort, so a dated Mac and a count-only one compare on the same day.
+        let shown = kept.map { judged($0, rule: rule, asOf: asOf) }
+        data.recentDevices = recentDevices(shown, limit: recentLimit).map { record in
             RecentDeviceRow(
                 record: record,
                 failedRules: failedRules(for: record, eaCounts: counts),
                 policy: inventory.securityPolicy)
         }
+    }
+
+    /// The record with its stale mark and check-in age as of `asOf`, counted from its dates.
+    /// The loader counted both at today's clock.
+    private static func judged(
+        _ record: DeviceInventoryRecord, rule: StaleRule, asOf: Date
+    ) -> DeviceInventoryRecord {
+        var shown = record
+        shown.stale = FleetDeviceStore.judged(record).isStale(rule, now: asOf)
+        if let checkIn = record.checkInDate {
+            shown.daysSinceContact = max(StaleRule.wholeDays(from: checkIn, to: asOf), 0)
+        }
+        return shown
     }
 
     // MARK: Pure builders (tested)

@@ -10,9 +10,12 @@ final class FleetDeviceStoreTests: XCTestCase {
         products.products = [.jamfPro]
         return products
     }
-    private func rules(days: Int = 30, agent: String? = nil) -> DeviceRules {
+    private func rules(
+        days: Int = 30, agent: String? = nil, basis: [StaleBasis] = StaleBasis.default
+    ) -> DeviceRules {
         DeviceRules(
-            staleRule: StaleRule(days: days), contactGapDays: 7, securityPolicy: .default,
+            staleRule: StaleRule(days: days, basis: basis), contactGapDays: 7,
+            securityPolicy: .default,
             certWarningDays: 30, diskLevels: .defaults,
             securityAgent: agent.map { .init(column: $0, connectedValue: "Yes") })
     }
@@ -663,6 +666,333 @@ final class FleetDeviceStoreTests: XCTestCase {
         XCTAssertEqual(store.devices.first?.staleAge, .days(7))
     }
 
+    /// The Audit card's contact-gap count and the list it opens use one date, the snapshot's:
+    /// a snapshot older than the stale limit still shows its gap.
+    func testTheContactGapCardCountsWhatItsListShows() async throws {
+        let profile = "fleetcontactgapdate"
+        let write = try makeWorkspace(profile, computers: nil)
+        // MDM reached the Mac the day before the collect; its binary had been silent for weeks.
+        try write("""
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastContact":"2026-02-28T12:00:00Z","lastCheckIn":"2026-01-10T12:00:00Z",\
+            "reportDate":"2026-02-28T12:00:00Z"}}]
+            """, "computers", "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+
+        let findings = auditContactGapFindings(
+            DeviceInventoryService.load(profile: profile, demoMode: false))
+
+        let query = try XCTUnwrap(
+            auditActionQuery(for: try XCTUnwrap(findings.first), isSchool: false))
+        let listed = query.apply(to: store.devices, resolved: await store.resolve(query)).total
+        XCTAssertEqual(listed, 1)
+        XCTAssertEqual(findings.reduce(0) { $0 + $1.affected }, listed, "the card against its list")
+    }
+
+    /// The School Overview's stale tile and the list it opens use one date, the device file's.
+    func testTheSchoolStaleTileCountsWhatItsListShows() async throws {
+        let profile = "fleetschooltiledate"
+        let write = try makeWorkspace(profile, computers: nil)
+        try write(SchoolRows.json([
+            SchoolRows.device(1, ["lastCheckin": "2026-02-28 12:00:00"]),
+            SchoolRows.device(2, ["lastCheckin": "2025-12-01 12:00:00"]),
+        ]), SchoolFleetService.devicesKind, "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: school)
+
+        let values = try XCTUnwrap(schoolOverviewTileValues(
+            SchoolFleetService.load(profile: profile), staleDays: 30, demoMode: false,
+            scope: .whole))
+
+        let query = values.query(.stale)
+        let listed = query.apply(to: store.devices, resolved: await store.resolve(query)).total
+        XCTAssertEqual(listed, 1)
+        XCTAssertEqual(values.stale, listed, "the tile against its list")
+    }
+
+    /// The Audit screen's mobile stale finding and the list it opens use one date, that of the
+    /// file the devices came from. The screen passes the time of its own read.
+    func testTheMobileStaleFindingCountsWhatItsListShows() async throws {
+        let profile = "fleetmobilefindingdate"
+        let write = try makeWorkspace(profile, computers: nil)
+        let rows = ["2026-02-28T12:00:00Z", "2025-12-01T12:00:00Z"].enumerated().map {
+            index, seen in
+            """
+            {"mobileDeviceId":"\(index + 1)","deviceType":"iOS",\
+            "general":{"udid":"U\(index + 1)","displayName":"Pad \(index + 1)",\
+            "lastInventoryUpdateDate":"\(seen)"}}
+            """
+        }
+        try write("[\(rows.joined(separator: ","))]",
+                  MobileFleetService.legacyInventoryKind, "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+
+        let card = mobileDevicesFindings(profile: profile, staleDays: 30, now: Date())
+
+        let finding = try XCTUnwrap(card.findings.first {
+            $0.mobileFilter == MobileFinding.stale.rawValue
+        })
+        let query = try XCTUnwrap(auditActionQuery(for: finding, isSchool: false))
+        let listed = query.apply(to: store.devices, resolved: await store.resolve(query)).total
+        XCTAssertEqual(listed, 1)
+        XCTAssertEqual(finding.affected, listed, "the card against its list")
+    }
+
+    /// The Audit screen's Management card and the list a row opens judge at the same dates:
+    /// expiry today, check-ins at the snapshot's date.
+    func testTheManagementCardCountsWhatItsListShows() async throws {
+        let profile = "fleetmanagementdate"
+        let write = try makeWorkspace(profile, computers: nil)
+        let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(10 * 86_400))
+        // Both Macs checked in the day before the collect. One profile ran out after it; the
+        // other runs out within the warning days of today.
+        try write("""
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastCheckIn":"2026-02-28T12:00:00Z","reportDate":"2026-02-28T12:00:00Z",\
+            "mdmProfileExpiration":"2026-03-20T12:00:00Z"}},\
+            {"id":"2","general":{"name":"Desk","serialNumber":"C2",\
+            "lastCheckIn":"2026-02-28T12:00:00Z","reportDate":"2026-02-28T12:00:00Z",\
+            "mdmProfileExpiration":"\(soon)"}}]
+            """, "computers", "20260301T060000")
+        // The first Mac's identity certificate ran out after the collect too.
+        try write("""
+            [{"id":"1","certificates":[{"identity":true,\
+            "expirationDate":"2026-03-20T12:00:00Z"}]}]
+            """, "computer-certificates", "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+
+        let card = try XCTUnwrap(ManagementCard.load(
+            profile: profile,
+            inventory: DeviceInventoryService.load(profile: profile, demoMode: false),
+            warningDays: 30, diskLevels: .defaults))
+
+        for finding in [
+            ManagementHealth.Finding.profileExpired, .profileExpiringCheckingIn,
+            .identityCertExpired,
+        ] {
+            let id = "finding.\(finding.rawValue)"
+            let row = try XCTUnwrap((card.gaps + card.warnings).first { $0.id == id }, id)
+            let query = try XCTUnwrap(row.opens, "\(id) opens its Macs")
+            let listed = query.apply(to: store.devices, resolved: await store.resolve(query)).total
+            XCTAssertEqual(listed, 1, id)
+            XCTAssertEqual(query.shown?.count, listed, "\(id): the card against its list")
+        }
+    }
+
+    /// The page of a Mac the list calls expired says so too: it judges expiry today.
+    func testAMacListedAsExpiredOpensAPageThatSaysExpired() async throws {
+        let profile = "fleetexpiredpage"
+        let write = try makeWorkspace(profile, computers: nil)
+        try write("""
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastCheckIn":"2026-02-28T12:00:00Z","reportDate":"2026-02-28T12:00:00Z",\
+            "mdmProfileExpiration":"2026-03-20T12:00:00Z"}}]
+            """, "computers", "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+
+        XCTAssertEqual(store.devices.first?.managementFindings, [.profileExpired])
+        let guidance = try XCTUnwrap(store.macGuidance(sourceID: "1"))
+        let steps = ManagementDetail.remediation(
+            try XCTUnwrap(guidance.record.management),
+            warningDays: guidance.certWarningDays, now: guidance.now)
+        XCTAssertEqual(steps, [L("The MDM profile has expired. Re-enroll the Mac.")])
+    }
+
+    /// Two Macs of a collect taken months ago: one current then, one already stale.
+    private let oldCollectMacs = """
+        [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+        "lastCheckIn":"2026-02-19T12:00:00Z","reportDate":"2026-02-19T12:00:00Z"}},\
+        {"id":"2","general":{"name":"Desk","serialNumber":"C2",\
+        "lastCheckIn":"2025-12-01T12:00:00Z","reportDate":"2025-12-01T12:00:00Z"}}]
+        """
+
+    /// With one collect, the Overview's recent Macs are marked, aged and ordered as Devices does.
+    func testTheOverviewMarksStaleAsDevicesDoes() async throws {
+        let profile = "fleetoverviewstale"
+        let write = try makeWorkspace(profile, computers: nil)
+        // Rack has no check-in date, only jamf-cli's day count.
+        try write(String(oldCollectMacs.dropLast()) + """
+            ,{"id":"3","general":{"name":"Rack","serialNumber":"C3",\
+            "reportDate":"2026-02-19T12:00:00Z"}}]
+            """, "computers", "20260301T060000")
+        try write(#"[{"name":"Rack","serial":"C3","managed":true,"days_since_contact":"40"}]"#,
+                  "device-compliance", "20260301T060000")
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(), demoMode: false, products: proOnly)
+        let live = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.recentActivity])
+
+        XCTAssertEqual(live.recentDevices.map(\.name), ["Lab", "Rack", "Desk"])
+        for row in live.recentDevices {
+            let device = try XCTUnwrap(store.devices.first { $0.sourceID == row.jamfID })
+            XCTAssertEqual(row.isStale, device.reasons.contains(.stale), row.name)
+            guard case .days(let days)? = device.staleAge else { return XCTFail("no age") }
+            XCTAssertEqual(row.lastSeen, L("\(days) days"), row.name)
+        }
+    }
+
+    /// The snapshot file stamp for `date`: local time, as a collect names its files.
+    private func fileStamp(_ date: Date) -> String {
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.dateFormat = "yyyyMMdd'T'HHmmss"
+        return stamp.string(from: date)
+    }
+
+    /// Posture's "Checked in" under an inventory basis, for one Mac inventoried at `inventoried`.
+    private func checkedInShare(
+        _ profile: String, computers: Date, compliance: Date, inventoried: Date
+    ) throws -> (passing: Int, evaluated: Int) {
+        let write = try makeWorkspace(profile, computers: nil)
+        let seen = ISO8601DateFormatter().string(from: inventoried)
+        try write("""
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastCheckIn":"\(seen)","reportDate":"\(seen)"}}]
+            """, "computers", fileStamp(computers))
+        try write("""
+            [{"name":"Lab","serial":"C1","managed":true,"days_since_contact":"10"}]
+            """, "device-compliance", fileStamp(compliance))
+        try write(#"[{"section":"summary","data":{"total_devices":1}}]"#,
+                  "security", fileStamp(compliance))
+        let root = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try Data("thresholds:\n  stale_basis: [inventory]\n".utf8)
+            .write(to: root.appendingPathComponent("config.yaml"))
+        let measure = try XCTUnwrap(SecurityPostureService.load(profile: profile)
+            .scoreMeasures[SecurityScoreFactor.Kind.checkedIn.rawValue])
+        return (measure.passing, measure.evaluated)
+    }
+
+    func testANewerComplianceFileDatesTheCheckedInShare() throws {
+        let compliance = Date().addingTimeInterval(-3_600)
+        let computers = compliance.addingTimeInterval(-6 * 86_400)
+        let share = try checkedInShare(
+            "fleetnewershare", computers: computers, compliance: compliance,
+            inventoried: computers.addingTimeInterval(-29.25 * 86_400))
+        XCTAssertEqual(share.evaluated, 1)
+        XCTAssertEqual(share.passing, 0, "inventoried 35 days before the newer file")
+    }
+
+    func testAStampAheadOfNowDoesNotAgeTheCheckedInShare() throws {
+        let now = Date()
+        let share = try checkedInShare(
+            "fleetaheadshare", computers: now.addingTimeInterval(-6 * 86_400),
+            compliance: now.addingTimeInterval(20 * 3_600),
+            inventoried: now.addingTimeInterval(-30.5 * 86_400))
+        XCTAssertEqual(share.passing, 1, "30 days at now, 31 at the stamp")
+    }
+
+    /// The Overview row and the card's "also stale" split for one Mac that both Mac files last
+    /// saw at `seen`, its MDM profile expiring within the warning days.
+    private func overviewAndCard(
+        _ profile: String, computers: Date, compliance: Date, seen: Date
+    ) async throws -> (lastSeen: String, stale: Bool, alsoStale: String, checkingIn: String) {
+        let write = try makeWorkspace(profile, computers: nil)
+        let iso = ISO8601DateFormatter()
+        let soon = iso.string(from: Date().addingTimeInterval(10 * 86_400))
+        try write("""
+            [{"id":"1","general":{"name":"Lab","serialNumber":"C1",\
+            "lastCheckIn":"\(iso.string(from: seen))","reportDate":"\(iso.string(from: seen))",\
+            "mdmProfileExpiration":"\(soon)"}}]
+            """, "computers", fileStamp(computers))
+        try write("""
+            [{"id":"1","name":"Lab","serial":"C1","managed":true,\
+            "last_contact":"\(iso.string(from: seen))"}]
+            """, "device-compliance", fileStamp(compliance))
+        let live = try await OverviewLiveDataLoader.load(
+            profile: profile, sections: [.recentActivity])
+        let row = try XCTUnwrap(live.recentDevices.first)
+        let card = try XCTUnwrap(ManagementCard.load(
+            profile: profile,
+            inventory: DeviceInventoryService.load(profile: profile, demoMode: false),
+            warningDays: 30, diskLevels: .defaults))
+        let rows = card.gaps + card.warnings + card.counts
+        func value(_ finding: ManagementHealth.Finding) throws -> String {
+            try XCTUnwrap(rows.first { $0.id == "finding.\(finding.rawValue)" }).value
+        }
+        return (row.lastSeen, row.isStale, try value(.profileExpiringStale),
+                try value(.profileExpiringCheckingIn))
+    }
+
+    /// A collect that refreshed the compliance report and not the computer inventory: check-ins
+    /// are counted to the newer file's day.
+    func testANewerComplianceFileDatesTheOverviewAndTheCard() async throws {
+        let compliance = Date().addingTimeInterval(-3_600)
+        let shown = try await overviewAndCard(
+            "fleetnewercompliance",
+            computers: compliance.addingTimeInterval(-6 * 86_400), compliance: compliance,
+            seen: compliance.addingTimeInterval(-31.25 * 86_400))
+        XCTAssertEqual(shown.lastSeen, L("\(31) days"), "Overview days")
+        XCTAssertTrue(shown.stale, "Overview stale mark")
+        XCTAssertEqual(shown.alsoStale, L("\(1) of \(1) Macs"), "card: also stale")
+        XCTAssertEqual(shown.checkingIn, L("\(0) of \(1) Macs"), "card: still checking in")
+    }
+
+    /// A stamp from a Mac in a zone ahead reads later than now: the count stops at now.
+    func testAStampAheadOfNowCountsNoFurtherThanNow() async throws {
+        let now = Date()
+        let shown = try await overviewAndCard(
+            "fleetstampahead",
+            computers: now.addingTimeInterval(-6 * 86_400),
+            compliance: now.addingTimeInterval(20 * 3_600),
+            seen: now.addingTimeInterval(-30.5 * 86_400))
+        XCTAssertEqual(shown.lastSeen, L("\(30) days"))
+        XCTAssertFalse(shown.stale)
+        XCTAssertEqual(shown.alsoStale, L("\(0) of \(1) Macs"))
+    }
+
+    /// A `computers` stamp too far ahead to date the file leaves the card at today, not at an
+    /// older compliance date.
+    func testAnUndatedInventoryKeepsTheCardAtNow() async throws {
+        let now = Date()
+        let shown = try await overviewAndCard(
+            "fleetundated",
+            computers: now.addingTimeInterval(2 * 86_400),
+            compliance: now.addingTimeInterval(-6 * 86_400),
+            seen: now.addingTimeInterval(-31.25 * 86_400))
+        XCTAssertEqual(shown.alsoStale, L("\(1) of \(1) Macs"))
+    }
+
+    /// Both files from one collect, read days later: counted to the collect, as before.
+    func testOneCollectReadLaterStillCountsToTheCollect() async throws {
+        let collect = Date().addingTimeInterval(-5 * 86_400)
+        let shown = try await overviewAndCard(
+            "fleetonecollect", computers: collect, compliance: collect,
+            seen: collect.addingTimeInterval(-31.25 * 86_400))
+        XCTAssertEqual(shown.lastSeen, L("\(31) days"))
+        XCTAssertEqual(shown.alsoStale, L("\(1) of \(1) Macs"))
+    }
+
+    /// Under a basis that reads inventory dates, "Checked in" is judged at the collect date, so
+    /// it counts the Macs the Devices list calls current.
+    func testTheCheckedInFactorCountsTheMacsDevicesCallsCurrent() async throws {
+        let profile = "fleetcheckedin"
+        let write = try makeWorkspace(profile, computers: nil)
+        try write(oldCollectMacs, "computers", "20260301T060000")
+        try write("""
+            [{"name":"Lab","serial":"C1","managed":true,"days_since_contact":"10"},\
+            {"name":"Desk","serial":"C2","managed":true,"days_since_contact":"90"}]
+            """, "device-compliance", "20260301T060000")
+        try write(#"[{"section":"summary","data":{"total_devices":2}}]"#,
+                  "security", "20260301T060000")
+        let root = try XCTUnwrap(ProfileService.workspaceURL(for: profile))
+        try Data("thresholds:\n  stale_basis: [inventory]\n".utf8)
+            .write(to: root.appendingPathComponent("config.yaml"))
+        let store = FleetDeviceStore()
+        await store.load(workspace: profile, rules: rules(basis: [.inventory]), demoMode: false,
+                         products: proOnly)
+        let current = store.devices.filter { !$0.reasons.contains(.stale) }.count
+        XCTAssertEqual(current, 1)
+
+        let posture = SecurityPostureService.load(profile: profile)
+        let measure = posture.scoreMeasures[SecurityScoreFactor.Kind.checkedIn.rawValue]
+        XCTAssertEqual(measure?.evaluated, 2)
+        XCTAssertEqual(measure?.passing, current, "the factor against the list")
+    }
+
     /// A Mac known only by jamf-cli's day count keeps that count: it was counted at its own
     /// collect, so it needs no date to be judged at.
     func testADayCountWithNoDateIsKept() async throws {
@@ -1128,10 +1458,12 @@ final class FleetDeviceStoreTests: XCTestCase {
     /// new read.
     func testAChangedCertWarningWindowReachesTheManagementFindings() async throws {
         let profile = "fleetcertwindow"
+        // Expiry is judged today, so the profile's date is set from today.
+        let soon = ISO8601DateFormatter().string(from: Date().addingTimeInterval(10 * 86_400))
         _ = try makeWorkspace(profile, computers: """
             [{"id":"1","general":{"name":"Lab","serialNumber":"C1","managed":true,\
             "lastCheckIn":"2026-10-31T06:00:00Z","reportDate":"2026-10-31T06:00:00Z",\
-            "mdmProfileExpiration":"2026-11-11T06:00:00Z","remoteManagement":{"managed":true}}}]
+            "mdmProfileExpiration":"\(soon)","remoteManagement":{"managed":true}}}]
             """)
         let store = FleetDeviceStore()
         var wide = rules()

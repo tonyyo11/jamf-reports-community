@@ -1877,7 +1877,7 @@ struct AuditView: View {
             DeviceInventoryService.load(profile: profile, demoMode: false)
         }.value
         guard !superseded() else { return }
-        contactGapList = contactGapFindings(inventory)
+        contactGapList = auditContactGapFindings(inventory)
         let warningDays = max(Int(workspace.configState.certWarningDays)
                               ?? ManagementHealth.defaultWarningDays, 1)
         let hasJamfPro = workspace.environmentProducts.has(.jamfPro)
@@ -2518,6 +2518,12 @@ private extension AuditFinding {
         let trimmed = category.trimmingCharacters(in: .whitespacesAndNewlines)
         return trimmed.isEmpty ? "uncategorized" : trimmed
     }
+}
+
+/// The Audit screen's Contact gap findings for the live inventory, judged at the Macs' collect
+/// date as the Devices list they open is.
+func auditContactGapFindings(_ inventory: DeviceInventorySnapshot) -> [AuditFinding] {
+    contactGapFindings(inventory, now: inventory.computersDate ?? Date())
 }
 
 /// The devices behind a finding the app computes: a mobile finding's devices, or the Macs with a

@@ -753,6 +753,12 @@ final class FleetDeviceStore {
         return facts.judgedAt[source] ?? facts.readAt
     }
 
+    /// The date certificates and MDM profiles are judged at: they run out on today's date, not
+    /// the snapshot's.
+    nonisolated static func expiryJudgedAt(_ facts: Facts) -> Date {
+        facts.source.demoMode ? DemoData.referenceDate : facts.readAt
+    }
+
     /// One Mac's risk rating: the list's level and score, and the device page's factors.
     nonisolated static func macRisk(
         _ record: DeviceInventoryRecord, readings: [SecurityControl: Bool?], facts: Facts,
@@ -768,7 +774,8 @@ final class FleetDeviceStore {
     }
 
     /// What the device page shows for a listed Jamf Pro Mac: its record as the list judged it,
-    /// its risk, and the rules' certificate window and judging date; nil before a load.
+    /// its risk, and the certificate window and date its profile expiry is judged at; nil before
+    /// a load.
     func macGuidance(sourceID: String) -> MacGuidance? {
         guard let facts, let rules, let raw = macRecord(sourceID: sourceID) else { return nil }
         let record = Self.judged(raw)
@@ -777,7 +784,7 @@ final class FleetDeviceStore {
             record, readings: rules.securityPolicy.readings(of: record), facts: facts,
             rules: rules, now: now)
         return MacGuidance(record: record, risk: risk, certWarningDays: rules.certWarningDays,
-                           now: now)
+                           now: Self.expiryJudgedAt(facts))
     }
 
     /// A listed Mac's record by its Jamf Pro ID, the first when IDs repeat.
@@ -854,7 +861,8 @@ final class FleetDeviceStore {
         FleetDeviceConverters.attachLayers(
             &macs, correlations: correlations, inputs: layers, recordOffset: 0)
         let health = ManagementHealth(
-            records: records, rule: rule, warningDays: rules.certWarningDays, now: now,
+            records: records, rule: rule, warningDays: rules.certWarningDays,
+            now: Self.expiryJudgedAt(facts), checkInsAsOf: now,
             sections: facts.macSections, diskLevels: rules.diskLevels)
         var findings: [String: Set<ManagementHealth.Finding>] = [:]
         for (finding, figure) in health.figures {
