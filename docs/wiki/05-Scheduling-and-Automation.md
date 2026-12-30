@@ -344,22 +344,23 @@ A scheduled run gives the lock up between sources once it has held it for
 `jamf_cli.run_budget_minutes` (45 by default) and logs `stopped early` with what is left. From
 3.0 the background item **continues** that collect: at the next wake where the lock is free and
 nothing else is due (within about five minutes), it runs again, collecting only the sources still
-due, and keeps doing so until everything has landed or local midnight. A continuation is not a
-retry: it does not use the 1, 2 and 4 hour retries kept for failures, and it is never turned into
-one, whatever the budget. If a source also failed, those retries run first; once they are spent,
-the continuations pick up the rest of the day.
+due, and keeps doing so until everything has landed, or for up to 24 hours after the collect
+started. A continuation is not a retry: it does not use the 1, 2 and 4 hour retries kept for
+failures, and it is never turned into one, whatever the budget. If a source also failed, those
+retries run first; once they are spent, or a daily schedule's day is over, the continuations pick
+up the rest.
 
 The Automation screen (and the schedule builder) shows a **Continuing today's collect** card with
 "N of M sources done today" and **Continue now**, and the schedule's status reads **In
-progress** until the day's collect is done. A fleet whose collect fits in the budget never sees
-any of this. To spread a collect over smaller runs on purpose, lower `run_budget_minutes`; there
-is no separate switch.
+progress** until the collect is done. A fleet whose collect fits in the budget never sees any of
+this. To spread a collect over smaller runs on purpose, lower `run_budget_minutes`; there is no
+separate switch.
 
 - **Jamf School** collects are continued too, without forcing past School's 12-hour cadence, so
   only what is still due is fetched (a run that includes the scan re-collects the devices list while
   the weekly device scan is due, so the scan has its input).
-- A schedule that collects and writes a report (`jamf-cli-full`) writes it on the day's first run
-  and on the run that finishes the day, not on every piece in between.
+- A schedule that collects and writes a report (`jamf-cli-full`) writes it on the collect's first
+  run and on the run that finishes it, not on every piece in between.
 - **Jamf Protect on its own** (a Protect-only environment) is not continued: its collect has no
   cadence to skip what already landed, so a stopped run keeps the 1, 2, 4 hour retries.
 - **A collect you start in the app** still stops whatever scheduled run holds the lock, between sources. A
@@ -370,18 +371,26 @@ is no separate switch.
   it stopped is still not continued. To have Refresh all collect them, turn the setting off first (a
   configuration profile can hold it on), or run `junco collect --profile <name> --force`,
   which does not apply the setting.
-  Known limit: a run that stops for a refresh of every tier of its workspace still reads OK and
-  sends its success card, although it did not collect everything. A report run that stops before
-  anything is saved, in a workspace that holds nothing yet, sends no card. The background item
-  tries the
-  schedule again, usually an hour after the run started, whether or not that refresh ran or
-  succeeded; the retry does not apply **Skip expensive collections** and collects what is still due
-  (on a workspace several Macs share, it stands down if another Mac collected recently or is
-  collecting). A schedule that runs every day is retried only on the same local day, so after a run that started
-  late in the evening, what was missed can wait for the next scheduled time. A run started with
-  **Run now** adds no retry of its own unless the schedule was already due, and a run your own
-  scheduler starts with `--scheduled-run` gets none.
-- On a workspace several Macs share, only the Mac that started the day's collect continues it.
+  That run reads Partial, exits 7 and, where a webhook is set up, says on its card how many
+  sources were not collected. The background item tries the schedule again, usually an hour after
+  the run started, whether or not that refresh ran or succeeded; the retry does not apply **Skip
+  expensive collections** and collects what is still due (on a workspace several Macs share, it
+  stands down if another Mac collected recently or is collecting). A schedule that runs every day
+  is retried only on the same local day, so after a run that started late in the evening, what was
+  missed can wait for the next scheduled time. A run started with **Run now** adds no retry of its
+  own unless the schedule was already due, and a run your own scheduler starts with
+  `--scheduled-run` gets none.
+- A scheduled run that stops with sources still to collect, and that nothing will continue (a
+  **Run now**, `junco schedules run`, a `--scheduled-run` from your own scheduler), reads Partial
+  in Run History and exits 7.
+- If a collect that stopped early can no longer be finished (the schedule was switched off, a
+  later run replaced it, or its 24 hours ran out), Run History says how many sources were not
+  collected. A schedule that is still on also posts a "Scheduled collect stopped early" card,
+  where a webhook is set up.
+- On a workspace several Macs share, only the Mac that started the collect continues it. When it
+  finds that another Mac collected recently, it checks each source it had left. If all were
+  collected, the run reads OK (Skipped while another Mac is writing the report). If not, it reads
+  Partial, Run History names the ones missed and a webhook card counts them.
 - The app's own automatic collects (background refresh, the hourly repair, catch-up on wake) also
   stop at the budget but are not continued; the scheduled collect is.
 
@@ -433,6 +442,12 @@ waiting a whole extra cycle. To force fresh data on demand:
 While the app is open it also re-collects a source that has fallen behind on its own, at
 most once an hour and only the sources actually behind.
 
+A scheduled run or catch-up from the background item, and `--scheduled-run` from your own
+scheduler, run even when a full collection already ran earlier that day, a manual one included.
+Each source is fetched again only when it is due, except on a Protect-only workspace and a Jamf
+School **Refresh + Generate** schedule, which fetch everything. **Run now** and `junco schedules
+run` are unchanged.
+
 The app does not throttle `jamf-cli` — it inherits whatever limits your tenant enforces.
 Persistent HTTP 429s in the logs mean you should stagger profiles or lean on the weekly
 scan cadence rather than forcing scans more often.
@@ -455,11 +470,13 @@ A collect you start in the app, such as **Refresh all** in the toolbar or **Coll
 is not held back by the freshness window, and beside another Mac's live claim it goes ahead with a
 warning. The **Refresh** buttons that reload a screen, such as the ones on Overview and Fleet,
 collect nothing. Coordination covers every product of the
-environment: the once-a-day guard and the shared-workspace claim run before any product, so a
-stand-down stops Jamf Pro, Jamf School and Jamf Protect together. Each Mac keeps its own background item and its own `schedules.json` — see
-[Security & Operational Considerations](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations)
-for the layout choices and what a shared folder costs you, and
-[Configuration & Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates)
+environment: the shared-workspace claim runs before any product, and so does the once-a-day check
+that a `collect` command or **Run now** gets, so a stand-down stops Jamf Pro, Jamf School and Jamf
+Protect together. Each Mac keeps its own background item and its own `schedules.json` — see
+[Security & Operational
+Considerations](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations)
+for the layout choices and what a shared folder costs you, and [Configuration &
+Templates](https://github.com/tonyyo11/jamf-reports-community/wiki/04-Configuration-and-Templates)
 for the `shared_workspace` keys.
 
 **Run schedules on one Mac.** Turn automation on for one Mac per shared workspace and leave

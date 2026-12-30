@@ -391,6 +391,8 @@ junco schedules --help` is refused.
 | `generate` with `html.with_workbook`: the HTML beside the workbook left out a source that counts (see **"Could not be read"**) | 0 | 7 |
 | `generate --csv-folder`: the CSV folder could not be written (the workbook is there) | 0 | 7 |
 | `backup`: the Jamf Protect part fell short, or Jamf Pro was held back with no choice made | 0 | 7 |
+| `backup`: jamf-cli reports success but lists what it could not export | 0 | 7 |
+| A scheduled run stopped with sources left and nothing will continue it | 0 | 7 |
 | Unknown `--tiers` word | ignored | 64 |
 | A mistyped `--` option first, or `--scheduled-run` without `--profile` | opened the app window | 64 |
 | `--version` | 64 | 0 |
@@ -460,6 +462,11 @@ In a Jamf policy, a 7 from `collect` or `generate` shows as a failed policy with
 line in its log. To count partial as success for those two, turn 7 into 0 in your script. Do not
 do that for `backup`: its 7 can be jamf-cli's partial export, which the app records as Failed.
 
+A wrapper that runs `--scheduled-run` or `junco schedules run` and treats any exit but 0 as a
+failure now reports one when the run stops with sources left, for instance when a large fleet's
+collect does not fit in `jamf_cli.run_budget_minutes` (45 by default). Let 7 through and still
+report it. The next run collects what is still due.
+
 ## What changed in reports and workbooks
 
 If a script or dashboard reads tabs or columns by position, check it against this table.
@@ -504,13 +511,15 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | HTML report | New sections for deployments and patch policies, patch version history and Protect agents. Existing section links still work. It says when no Protect alerts were collected, instead of that there are none. |
 
 With `notify.detail: full`, the webhook success card can carry three more facts: "Sources not
-read", "Jamf Pro backup" and "Changes".
+read", "Jamf Pro backup" and "Changes". At either level, the card of a run that left sources
+uncollected also carries "Sources not collected" with the count.
 
 ## Command line, files and new settings
 
 - New command: `junco treat-as-shared`.
 - `junco check --json` findings have a sixth key, `reason`. It is `null` except on the background
   item's finding, where it names why. A script that expects exactly five keys needs the sixth.
+- Every backup's `manifest.json` now records the Jamf Pro result under `products.pro`.
 - `junco schedules list` gains a status column: the fifth tab-separated field, in capitals, with
   `-` where no run has finished, ahead of `(disabled)`. A script that splits the line gets one more
   field.
@@ -722,44 +731,48 @@ display may sleep, and closing a laptop's lid still sleeps it. A Mac that was as
 types run only if the Mac wakes within 15 minutes of their time. To start on a sleeping Mac,
 set a wake time with `pmset`.
 
-**Backups.** A backup that fails posts the failure card and exits with jamf-cli's code, or 1
-when the app stopped it itself. When jamf-cli reports its own export as partial (exit 7), the
-backup is Failed: the files it returned are kept, but it is no restore point. A backup whose Jamf
-Protect part falls short beside a stored Jamf Pro backup, or whose Jamf Pro part waits for your
-answer, is Partial. A backup that keeps
-nothing by your own choice is recorded as skipped. A scheduled backup that keeps nothing because
-Jamf Pro still waits for your choice is Partial and posts the failure card. A backup that was kept
-without its Jamf Protect or Jamf Pro part posts a "Backup is missing a part" card with the reason,
-from a schedule or from `junco backup`. When a setting or an open choice holds the part back,
-the card comes once, and again when the reason changes or comes back; for a Protect part that failed,
-once a day. The choice is under **Backups**, or in Config Doctor for a setting this Mac has not
-confirmed. A backup whose Protect part was skipped still exits 0. With Jamf Pro
-backups turned off on that Mac and the Protect part held back or Jamf Protect not connected, every
-backup keeps nothing: one card, "Scheduled run failed", says so and why. The app keeps the
-newest 10 scheduled Jamf Pro backups that hold files and are not dated in the future; an empty or
-unfinished folder takes none of those places. Of the scheduled backups without a Jamf Pro part, where
-you declined it or it failed, it keeps the newest 10 beside them; once there are 10 Jamf Pro backups,
-one that is older than all of these goes too, unless it still waits for a later backup with a
-complete Protect part. After you turn Protect off, a backup without a Jamf Pro part is removed once
-10 newer Jamf Pro backups are kept, unless it still waits for a later backup with a complete
-Protect part. Those still waiting, at most 10, stay until you delete them. If no Jamf Pro backups
-run either, nothing more is removed and up to 10 stay. The ones left can hold credentials.
-That removal is for a backup folder that holds only `protect/`,
+**Backups.** A backup from a schedule or `junco backup` that fails posts the failure card, where a
+webhook is set up, and exits with jamf-cli's code, or 1 when the app stopped it itself. **New
+Backup** in the app shows the failure on screen and posts no card. When jamf-cli reports its own
+export as partial (exit 7), or reports success but leaves a list of what it could not export, the
+backup is Failed and exits 7: the files it returned are kept, but it is no restore point. A backup
+whose Jamf Protect part falls short beside a stored Jamf Pro backup, or whose Jamf Pro part waits
+for your answer, is Partial. A backup that keeps nothing by your own choice is recorded as
+skipped. A scheduled backup that keeps nothing because Jamf Pro still waits for your choice is
+Partial and posts the failure card. A backup that was kept without its Jamf Protect or Jamf Pro
+part posts a "Backup is missing a part" card with the reason, from a schedule or from `junco
+backup`. When a setting or an open choice holds the part back, the card comes once, and again when
+the reason changes or comes back; for a Protect part that failed, once a day. The choice is under
+**Backups**, or in Config Doctor for a setting this Mac has not confirmed. A backup whose Protect
+part was skipped still exits 0. With Jamf Pro backups turned off on that Mac and the Protect part
+held back or Jamf Protect not connected, every backup keeps nothing: one card, "Scheduled run
+failed", says so and why. 3.0 does not remove the newest complete Jamf Pro or Jamf Protect backup,
+however many partial ones follow, and keeps backups it cannot judge while no complete Jamf Pro one
+is newer (see
+[Security](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations)).
+The app keeps the newest 10 scheduled Jamf Pro backups that hold files and are not dated in the
+future; an empty or unfinished folder takes none of those places. Of the scheduled backups without
+a Jamf Pro part, where you declined it or it failed, it keeps the newest 10 beside them; once
+there are 10 Jamf Pro backups, one that is older than all of these goes too, unless it still waits
+for a later backup with a complete Protect part. After you turn Protect off, a backup without a
+Jamf Pro part is removed once 10 newer Jamf Pro backups are kept, unless it still waits for a
+later backup with a complete Protect part. Those still waiting, at most 10, stay until you delete
+them. If no Jamf Pro backups run either, nothing more is removed and up to 10 stay. The ones left
+can hold credentials. That removal is for a backup folder that holds only `protect/`,
 `manifest.json` and files whose names start with a dot. One without a Jamf Pro part that holds
 anything else takes none of those places and is not removed. Once it no longer waits (a later
-backup's Protect part completed, or more than 10 are waiting), each clean-up logs
-`[warn] backup <folder>: manifest says the Jamf Pro part failed or was skipped but the folder holds Jamf Pro files — kept`,
-whatever the extra item is. Take the item out, and the folder is treated like the others, or delete
-the folder.
-A Jamf School
-backup has no Jamf Pro part either, but it is not counted with those: it takes one of the 10
-places a Jamf Pro backup takes. So after a workspace moves from Jamf Pro to Jamf School, each School
-backup can push out the oldest of the 10, and after 10 with a complete Protect part no older
-scheduled Jamf Pro backup is left, nor an older one whose Jamf Pro part failed or was skipped. Move
-any you want to keep out of `backups/`.
-On shared storage it deletes only the ones this Mac made. Backups
-can contain secrets, so protect the folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also
-holds the action log, with names. A workspace with only Jamf Protect has no backup in this version.
+backup's Protect part completed, or more than 10 are waiting), each clean-up logs `[warn] backup
+<folder>: manifest says the Jamf Pro part failed or was skipped but the folder holds Jamf Pro
+files — kept`, whatever the extra item is. Take the item out, and the folder is treated like the
+others, or delete the folder. A Jamf School backup has no Jamf Pro part either, but it is not
+counted with those: it takes one of the 10 places a Jamf Pro backup takes. So after a workspace
+moves from Jamf Pro to Jamf School, each School backup can push out the oldest of the 10, and
+after 10 with a complete Protect part no older scheduled Jamf Pro backup is left, nor an older one
+whose Jamf Pro part failed or was skipped. Move any you want to keep out of `backups/`. The newest
+complete Jamf Pro backup is kept until the ten newest are all School backups. On shared storage
+the clean-up deletes only the ones this Mac made. Backups can contain secrets, so protect the
+folder. With jamf-cli 1.40.0 or later, a Jamf Pro backup also holds the action log, with names. A
+workspace with only Jamf Protect has no backup in this version.
 
 **Backup labels and rows.** **New Backup** now refuses a label that begins with `scheduled-`
 (in lower case): the clean-up of old scheduled backups goes by that start. A backup already
@@ -819,7 +832,9 @@ schedule that has not run yet shows no status.
 
 **Command line only.** `collect` creates a workspace that does not exist yet. `schedules add`
 registers the background item, so your schedules get the missed-run checks. A `cron` job or
-launchd job you write yourself does not. Handle exit 7, and never run as root.
+launchd job you write yourself does not. Handle exit 7, and never run as root. A `--scheduled-run`
+after a manual collect the same day now collects what is due, where a schedule that collects every
+tier was skipped.
 
 **A fixed file name for dashboards.** Set `output.latest_copy: true`. Each run copies its
 reports into a `Latest` folder inside the reports folder, without the date in the name, such as
@@ -856,6 +871,13 @@ show together on Compliance, Audit, Devices and Schedules are read as one.
 
 **Dismiss in Needs attention.** It now hides only the items the strip names, three at most. The
 others are named next. 2.12 hid them all.
+
+**Scheduled runs after a manual collect.** A collect you ran earlier no longer makes that day's
+scheduled run or catch-up skip, so expect them to reach Jamf again for what is due.
+
+**Runs that stop early.** The background item continues a stopped collect for up to 24 hours. A
+stopped run that nothing will continue reads Partial, and its card says how many sources were not
+collected.
 
 **Partial runs.** A run ends as OK, Partial, Failed or Skipped. Partial means something did
 not arrive, and what did arrive is written. A collect where nothing arrives is Failed.
@@ -999,8 +1021,10 @@ not mark the sentence, so a copy or a bundle that holds them still holds it. Rea
 you share it.
 
 **Stand-downs.** A scheduled collect that stands down for another Mac is recorded as skipped and
-exits 0. It is not a failure, but its Run History row reads Partial, because nothing was
-collected on this Mac.
+exits 0. It is not a failure, but its Run History row reads Partial, because nothing was collected
+on this Mac. A split collect that is being continued checks each source it had left. If another
+Mac collected them all, the run reads OK (Skipped while another Mac is writing the report); if
+not, it reads Partial, names them in Run History and counts them on its card.
 
 **Stale devices.** "Active" now means in contact within the stale days, so a Mac without a
 usable date or without a Jamf binary no longer counts as active. Your first 3.0 figures can
@@ -1094,3 +1118,10 @@ expiry on Macs are judged against today.
 - While another workspace's `config.yaml` does not load, connecting Jamf Pro, Jamf School or Jamf
   Protect is refused until you repair that file, unless the workspace you are connecting already
   uses that login.
+- After midnight, the **Continuing today's collect** card can still say "today" for a collect that
+  started the day before.
+- While a workspace's `config.yaml` is not valid YAML, no webhook card is posted for it, whether a
+  scheduled run failed or is overdue: the app cannot read the address. Check **Run History** and
+  the **Automation** screen.
+- With the background item off, a schedule whose collect stopped early can read **In progress**
+  for up to 24 hours, although nothing is continuing it.
