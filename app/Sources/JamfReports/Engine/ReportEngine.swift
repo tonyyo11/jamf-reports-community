@@ -4779,6 +4779,19 @@ struct ReportEngine: Sendable {
                 return KindCollectResult(outcome: outcome, saved: false)
             }
             saved = reduced
+        } else if Self.scriptBodyKinds.contains(kind) {
+            // Whatever `keep_account_names` says: a script is not an account name.
+            guard let stripped = Self.droppingAccountNames(
+                payload, table: ["*": ["scriptContents"]]) else {
+                onLine(.init(timestamp: Date(), level: .warn,
+                    text: "[warn] \(kind): script text could not be removed from the "
+                        + "payload — snapshot not saved"))
+                stateStore?.record(
+                    .failed(exitCode: outcome.exitCode), report: kind, at: collectStart,
+                    cause: .unexpectedOutput)
+                return KindCollectResult(outcome: outcome, saved: false)
+            }
+            saved = stripped
         } else if kind == "computers" {
             guard let stripped = Self.reducingComputers(
                 payload, keepAccountNames: keepAccountNames) else {
@@ -6415,6 +6428,9 @@ struct ReportEngine: Sendable {
         "device_failures": ["username"], "device_pending": ["username"],
     ]
     static let statusReportKinds: Set<String> = ["app-status", "profile-status"]
+
+    /// Kinds whose rows carry a whole script, which no reader opens.
+    static let scriptBodyKinds: Set<String> = ["scripts", "computer-extension-attributes"]
 
     /// The payload with the `table` keys removed at any depth. `null` and an empty list are
     /// valid empty answers. Nil when it does not parse or cannot be written back.
