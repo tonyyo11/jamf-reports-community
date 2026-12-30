@@ -18,6 +18,8 @@ final class ChecklistClassScanTests: XCTestCase {
     private static let wholeFolderRemoval = #"\.removeItem\(|AtomicInstall\.discard\("#
     private static let literalFont = #"\.font\(\.system\(size:"#
     private static let literalColorOrRadius = #"Color\(hex:|cornerRadius: *[0-9]"#
+    private static let redrawsEveryFrame =
+        #"repeatForever|\.repeatCount\(|TimelineView\(\.animation"#
 
     /// The matches of `pattern` in `source`, comment lines dropped as `PercentFormatTests` does.
     /// The scan and its fixtures call this one function.
@@ -121,6 +123,15 @@ final class ChecklistClassScanTests: XCTestCase {
             "use Theme.Colors and the radii in Theme.Metrics (class 20)")
     }
 
+    /// SwiftUI advances the whole window's view graph on every frame of these, idle or not. It
+    /// came back once after `LayerPulse` was written for it, so there is no baseline.
+    func testNoSwiftUIAnimationRepeatsWhileTheAppIsIdle() throws {
+        XCTAssertEqual(
+            try counts(Self.redrawsEveryFrame), [:],
+            "a SwiftUI repeating animation redraws the whole window on every frame: use the "
+                + "layer pulse in Theme/LayerPulse.swift")
+    }
+
     // MARK: - Fixtures: assertNoGrowth only fails above a baseline, so a pattern that matched
     // nothing would pass every test above.
 
@@ -138,6 +149,9 @@ final class ChecklistClassScanTests: XCTestCase {
             (Self.literalFont, "Text(x).font(.system(size: 12, weight: .medium))"),
             (Self.literalColorOrRadius, "Rectangle().fill(Color(hex: 0x111827))"),
             (Self.literalColorOrRadius, "RoundedRectangle(cornerRadius: 8)"),
+            (Self.redrawsEveryFrame, ".easeInOut(duration: 1).repeatForever(autoreverses: true)"),
+            (Self.redrawsEveryFrame, "Animation.linear.repeatCount(100, autoreverses: false)"),
+            (Self.redrawsEveryFrame, "TimelineView(.animation) { context in"),
         ]
         for (pattern, line) in bad {
             XCTAssertEqual(try Self.hits(pattern, in: line), 1, line)
@@ -154,6 +168,8 @@ final class ChecklistClassScanTests: XCTestCase {
             (Self.literalFont, "Text(x).font(.callout)"),
             (Self.literalColorOrRadius, "Rectangle().fill(Theme.Colors.fg)"),
             (Self.literalColorOrRadius, "RoundedRectangle(cornerRadius: Theme.Metrics.cardRadius)"),
+            (Self.redrawsEveryFrame, "group.repeatCount = .infinity"),
+            (Self.redrawsEveryFrame, "TimelineView(.everyMinute) { context in"),
         ]
         for (pattern, line) in good {
             XCTAssertEqual(try Self.hits(pattern, in: line), 0, line)

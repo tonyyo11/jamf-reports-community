@@ -1243,6 +1243,7 @@ versions in this repository map to git tags.
 - The Overview's prompt about old inventory or scan data is checked again after scheduled and catch-up collects and when you switch workspaces, so it no longer keeps what was true earlier.
 - After a collect, the Overview works its cards out against the new fleet total instead of the one from before it.
 - While the app catches up several workspaces, each one's "Collecting now" and sync time update when its own collect ends instead of when the last one does, and a collect in which every source failed no longer reads "Synced just now".
+- The app no longer uses processor time while idle when the jamf-cli status chip in the toolbar shows a warning.
 
 ## [2.12.0] - 2026-11-23
 
