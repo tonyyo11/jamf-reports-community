@@ -118,11 +118,12 @@ final class HeavyTierStalenessTests: XCTestCase {
     }
 
     /// "Couldn't be collected" is said of a tier only when what makes it stale is kinds
-    /// that never landed; a kind that merely aged out reads as old data.
-    func testNoDataOnlyWhenEveryStaleKindNeverLanded() throws {
+    /// a collect tried and did not land; a kind that merely aged out reads as old data.
+    func testNoDataOnlyWhenEveryStaleKindFailedToLand() throws {
         let dataDir = try makeWorkspace()
         try snapshot("computers", in: dataDir)
         try snapshot("patch-device-failures", in: dataDir, age: 8 * 86_400)
+        try recordFailure("update-status", exitCode: 1)
         let expected = [
             "computers", "update-status", "patch-device-failures", "update-device-failures",
         ]
@@ -132,6 +133,187 @@ final class HeavyTierStalenessTests: XCTestCase {
             olderThan: week, now: now)
 
         XCTAssertEqual(noData, [.inventory])
+    }
+
+    /// A source added since the last collect has no snapshot and no record of a try. Beside
+    /// sources that did land it says nothing about the tier: the next collect takes it.
+    func testASourceNeverTriedBesideCollectedOnesDoesNotRaiseThePrompt() throws {
+        let dataDir = try makeWorkspace()
+        try snapshot("computers", in: dataDir)
+        let expected = ["computers", "restricted-software"]
+
+        XCTAssertEqual(
+            WorkspaceStore.staleTiers(
+                profile: profile, olderThan: week, expectedKinds: expected, now: now),
+            [])
+        XCTAssertEqual(
+            WorkspaceStore.tiersWithNoData(
+                profile: profile, among: [.inventory], expectedKinds: expected,
+                olderThan: week, now: now),
+            [])
+    }
+
+    /// A tier no collect has ever taken is still offered (#181), as missing data: nothing
+    /// tried it, so nothing "couldn't be collected".
+    func testATierNeverCollectedIsStaleButNotSaidToHaveFailed() throws {
+        let dataDir = try makeWorkspace()
+        try snapshot("computers", in: dataDir)
+        let expected = ["computers"] + scanKinds
+
+        XCTAssertEqual(
+            WorkspaceStore.staleTiers(
+                profile: profile, olderThan: week, expectedKinds: expected, now: now),
+            [.scan])
+        XCTAssertEqual(
+            WorkspaceStore.tiersWithNoData(
+                profile: profile, among: [.scan], expectedKinds: expected,
+                olderThan: week, now: now),
+            [])
+    }
+
+    /// Seen on a made-up large fleet: summaries and a fresh refresh source, but the inventory
+    /// and scan sources neither saved nor recorded. They are missing, not failed.
+    func testAWorkspaceWithOnlySummariesDoesNotSayItsSourcesFailed() throws {
+        let dataDir = try makeWorkspace()
+        pinSkipExpensiveCollectionsOff(self)
+        try snapshot("security", in: dataDir)
+        let summaries = dataDir.deletingLastPathComponent()
+            .appendingPathComponent("snapshots/summaries")
+        try FileManager.default.createDirectory(at: summaries, withIntermediateDirectories: true)
+        try Data("{}".utf8).write(to: summaries.appendingPathComponent("summary_today.json"))
+        let expected = WorkspaceStore.expectedKinds(
+            profile: profile, jamfCLIVersion: nil,
+            auth: .init(authMethod: "oauth2", isTenantLevel: false))
+
+        let stale = WorkspaceStore.staleTiers(
+            profile: profile, olderThan: week, expectedKinds: expected, now: now)
+
+        XCTAssertEqual(stale, [.inventory, .scan], "the first collect of each is still due")
+        XCTAssertEqual(
+            WorkspaceStore.tiersWithNoData(
+                profile: profile, among: stale, expectedKinds: expected,
+                olderThan: week, now: now),
+            [])
+    }
+
+    /// A source never tried does not hide one that failed beside it.
+    func testAFailedSourceBesideAnUntriedOneStillSaysItCouldNotBeCollected() throws {
+        let dataDir = try makeWorkspace()
+        try snapshot("computers", in: dataDir)
+        try recordFailure("update-status", exitCode: 1)
+        let expected = ["computers", "update-status", "restricted-software"]
+
+        XCTAssertEqual(
+            WorkspaceStore.staleTiers(
+                profile: profile, olderThan: week, expectedKinds: expected, now: now),
+            [.inventory])
+        XCTAssertEqual(
+            WorkspaceStore.tiersWithNoData(
+                profile: profile, among: [.inventory], expectedKinds: expected,
+                olderThan: week, now: now),
+            [.inventory])
+    }
+
+    /// The permanent failure is the health strip's to name, and the untried source waits.
+    func testAPermanentFailureBesideAnUntriedSourceRaisesNoPrompt() throws {
+        _ = try makeWorkspace()
+        try recordFailure("update-status", exitCode: 0, cause: FailureCause(
+            kind: .softwareUpdatePlansOff, names: [], hint: nil, exitCode: 0))
+
+        XCTAssertEqual(
+            WorkspaceStore.staleTiers(
+                profile: profile, olderThan: week,
+                expectedKinds: ["update-status", "restricted-software"], now: now),
+            [])
+    }
+
+    func testAFailureRecordThatDoesNotParseStillRaisesThePrompt() throws {
+        let dataDir = try makeWorkspace()
+        try snapshot("computers", in: dataDir)
+        let state = try WorkspacePaths.stateDir(for: profile)
+        try FileManager.default.createDirectory(at: state, withIntermediateDirectories: true)
+        try Data("garbage".utf8).write(to: state.appendingPathComponent("update-status.fail"))
+
+        XCTAssertEqual(
+            WorkspaceStore.staleTiers(
+                profile: profile, olderThan: week,
+                expectedKinds: ["computers", "update-status"], now: now),
+            [.inventory])
+    }
+
+    /// Landed once and the snapshot is gone: missing, not "couldn't be collected".
+    func testASourceThatLandedButHasNoSnapshotReadsAsMissing() throws {
+        let dataDir = try makeWorkspace()
+        try snapshot("computers", in: dataDir)
+        let state = StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+        state.record(.landed, report: "update-status", at: Date())
+        state.record(.landed, report: "policy-status", at: Date())
+        try recordFailure("policy-status", exitCode: 1)
+        let expected = ["computers", "update-status", "policy-status"]
+
+        XCTAssertEqual(
+            WorkspaceStore.staleTiers(
+                profile: profile, olderThan: week, expectedKinds: expected, now: now),
+            [.inventory])
+        XCTAssertEqual(
+            WorkspaceStore.tiersWithNoData(
+                profile: profile, among: [.inventory], expectedKinds: expected,
+                olderThan: week, now: now),
+            [])
+    }
+
+    /// A request that timed out is a real try, so its source reads as failed even when the
+    /// rest of its work waits for a later part. `patch-status` is a refresh-tier source, which
+    /// this prompt never judges.
+    func testASourceWhoseRequestTimedOutSaysItCouldNotBeCollected() throws {
+        let dataDir = try makeWorkspace()
+        try snapshot("computers", in: dataDir)
+        let code = CLIBridge.exitCodeTimedOut
+        try recordFailure("patch-device-failures", exitCode: code, cause: FailureCause(
+            kind: .other, names: [], hint: nil, exitCode: code))
+        try recordFailure("patch-status", exitCode: code)
+
+        XCTAssertEqual(
+            WorkspaceStore.tiersWithNoData(
+                profile: profile, among: [.scan],
+                expectedKinds: ["computers", "patch-device-failures", "patch-status"],
+                olderThan: week, now: now),
+            [.scan])
+        XCTAssertEqual(
+            WorkspaceStore.staleTiers(
+                profile: profile, olderThan: week, expectedKinds: ["patch-status"], now: now),
+            [])
+    }
+
+    /// School collects no heavy-tier kind, and a `collect_skip` source is not expected.
+    func testASchoolWorkspaceAndASkippedSourceRaiseNoPrompt() throws {
+        _ = try makeWorkspace(config: """
+            profiles:
+              jamf_school: \(profile)
+            """)
+        pinSkipExpensiveCollectionsOff(self)
+        XCTAssertEqual(
+            WorkspaceStore.staleTiers(
+                profile: profile,
+                expectedKinds: WorkspaceStore.expectedKinds(
+                    profile: profile, jamfCLIVersion: nil, auth: nil),
+                now: now),
+            [])
+
+        let dataDir = try makeWorkspace(config: """
+            jamf_cli:
+              collect_skip:
+                - update_status
+            """)
+        try snapshot("computers", in: dataDir)
+        try recordFailure("update-status", exitCode: 1)
+        let expected = WorkspaceStore.expectedKinds(
+            profile: profile, jamfCLIVersion: nil,
+            auth: .init(authMethod: "oauth2", isTenantLevel: false))
+
+        XCTAssertFalse(
+            WorkspaceStore.staleTiers(profile: profile, expectedKinds: expected, now: now)
+                .contains(.inventory))
     }
 
     /// A failure recorded for `kind` the way collect records one.

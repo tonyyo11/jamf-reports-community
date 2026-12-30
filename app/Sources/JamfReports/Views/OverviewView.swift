@@ -128,6 +128,12 @@ struct OverviewView: View {
         .task(id: liveTaskID) {
             await loadLiveSectionsOffMain()
         }
+        // The heavy-tier prompt is judged again whenever what it reads can have changed. The
+        // jamf-cli version gates which sources are expected.
+        .task(id: "\(workspace.demoMode)|\(workspace.profile)|\(workspace.overviewReloadCount)|"
+              + "\(workspace.jamfCLIVersion ?? "")") {
+            await workspace.checkHeavyTierStaleness()
+        }
         .onAppear {
             // Customize Reports' "Customize Overview" lands here.
             if workspace.overviewCustomizeRequested {
@@ -148,11 +154,15 @@ struct OverviewView: View {
             savedScope = nil
             Task { await loadTrendsOffMain() }
         }
+        // A run that ended wrote new totals: the cards divide by the trend store's.
+        .onChange(of: workspace.overviewReloadCount) { _, _ in
+            Task { await loadTrendsOffMain() }
+        }
         .onChange(of: defaultTrendRangeRaw) { _, _ in
             // Range change only re-filters cached data — no disk read.
             if !workspace.demoMode { trendStore.setRange(defaultTrendRange) }
         }
-        .task(id: "\(workspace.demoMode)|\(workspace.profile)") {
+        .task(id: "\(workspace.demoMode)|\(workspace.profile)|\(workspace.overviewReloadCount)") {
             guard !workspace.demoMode else { return }
             await reloadChecklist()
         }

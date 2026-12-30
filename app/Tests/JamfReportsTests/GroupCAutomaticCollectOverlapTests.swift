@@ -34,6 +34,13 @@ final class GroupCAutomaticCollectOverlapTests: XCTestCase {
         return (store, workspace)
     }
 
+    private func addWorkspace(_ name: String, beside workspace: URL) throws {
+        let other = workspace.deletingLastPathComponent().appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: other, withIntermediateDirectories: true)
+        try "".write(to: other.appendingPathComponent("config.yaml"),
+                     atomically: true, encoding: .utf8)
+    }
+
     private var remediationMarker: DayMarker { DayMarker(name: "freshness-remediation") }
 
     private func staleIssue() -> DataFreshnessIssue {
@@ -203,6 +210,8 @@ final class GroupCAutomaticCollectOverlapTests: XCTestCase {
             collect: { name, _ in
                 seen.record(name, SharedConfigPin.load(
                     profile: name, appSupport: AppSupport.directory()))
+                // Switched mid-pass: what was open when the pass began still counts.
+                await MainActor.run { store.profile = "beta" }
             })
 
         XCTAssertTrue(attempted)
@@ -246,6 +255,114 @@ final class GroupCAutomaticCollectOverlapTests: XCTestCase {
         XCTAssertTrue(spy.profiles.contains(profile))
     }
 
+    /// The sidebar's sync time and the Overview's "Collecting now" follow the open workspace's
+    /// mark, which kept waiting for every other workspace's catch-up.
+    func testEachCatchUpWorkspaceDropsItsMarkWhenItsOwnCollectEnds() async throws {
+        let (store, workspace) = try makeStore()
+        try addWorkspace("beta", beside: workspace)
+        let marked = MarksSeen()
+        let keys = Keys()
+        let names = [profile, "beta"]
+
+        let attempted = await store.catchUpCollectIfNeeded(
+            policy: managedFreshness, now: day(20),
+            collect: { name, _ in
+                let (now, key) = await MainActor.run {
+                    (Set(names.filter { store.isCollectInFlight(for: $0) }), store.sidebarLoadKey)
+                }
+                marked.record(name, now)
+                keys.add(key)
+            })
+
+        XCTAssertTrue(attempted)
+        XCTAssertNotEqual(keys.all.last, store.sidebarLoadKey,
+                          "the later workspace ending restarts the sidebar's read too")
+        let order = marked.names
+        XCTAssertEqual(order.count, 2)
+        XCTAssertEqual(marked.marks(order.first ?? ""), [profile, "beta"],
+                       "both are queued while the first runs")
+        XCTAssertEqual(marked.marks(order.last ?? ""), Set([order.last ?? ""]),
+                       "the finished one is no longer marked")
+        XCTAssertFalse(store.isCollectInFlight(for: profile))
+        XCTAssertFalse(store.isAnyCollectInFlight)
+    }
+
+    func testAFailedCatchUpTargetDropsItsMarkAndTheNextStillRuns() async throws {
+        let (store, workspace) = try makeStore()
+        try addWorkspace("beta", beside: workspace)
+        let marked = MarksSeen()
+        let waiting = Flags()
+        let names = [profile, "beta"]
+
+        let attempted = await store.catchUpCollectIfNeeded(
+            policy: managedFreshness, now: day(21),
+            collect: { name, _ in
+                let (now, mustWait) = await MainActor.run {
+                    (Set(names.filter { store.isCollectInFlight(for: $0) }),
+                     store.automaticCollectMustWait(for: names))
+                }
+                waiting.add(mustWait)
+                marked.record(name, now)
+                if marked.names.count == 1 { throw CocoaError(.fileNoSuchFile) }
+            })
+
+        XCTAssertTrue(attempted)
+        XCTAssertEqual(marked.names.count, 2, "one workspace failing does not stop the pass")
+        let second = marked.names.last ?? ""
+        XCTAssertEqual(marked.marks(second), [second], "the failed one is no longer marked")
+        XCTAssertEqual(waiting.all, [true, true], "nothing else gets in between two targets")
+        XCTAssertFalse(store.isAnyCollectInFlight)
+    }
+
+    /// A mark is counted, so ending one twice would cancel another collect's.
+    func testARefusalPartWayEndsEachCatchUpMarkOnce() async throws {
+        let (store, workspace) = try makeStore()
+        try addWorkspace("beta", beside: workspace)
+        let marked = MarksSeen()
+
+        let attempted = await store.catchUpCollectIfNeeded(
+            policy: managedFreshness, now: day(22),
+            collect: { name, _ in
+                marked.record(name, [])
+                if marked.names.count == 1 {
+                    await MainActor.run { store.beginCollect(for: name) }
+                } else {
+                    throw CLIBridgeError.tickLockHeld
+                }
+            })
+
+        XCTAssertFalse(attempted)
+        let first = marked.names.first ?? ""
+        XCTAssertTrue(store.isCollectInFlight(for: first), "the other collect's mark is left")
+        store.endCollect(for: first)
+        XCTAssertFalse(store.isAnyCollectInFlight)
+    }
+
+    func testACancelledCatchUpStopsAndKeepsTheDay() async throws {
+        let (store, workspace) = try makeStore()
+        try addWorkspace("beta", beside: workspace)
+        let spy = CollectSpy()
+        let policy = managedFreshness
+        let now = day(23)
+
+        let pass = Task {
+            await store.catchUpCollectIfNeeded(
+                policy: policy, now: now,
+                collect: { name, config in
+                    try await spy.catchUp(name, config)
+                    withUnsafeCurrentTask { $0?.cancel() }
+                })
+        }
+        let attempted = await pass.value
+
+        XCTAssertFalse(attempted)
+        XCTAssertEqual(spy.profiles.count, 1, "the next workspace is not started")
+        XCTAssertFalse(store.isAnyCollectInFlight)
+        let retried = await store.catchUpCollectIfNeeded(
+            policy: policy, now: now, collect: spy.catchUp)
+        XCTAssertTrue(retried, "a cancelled pass must not claim the day")
+    }
+
     // MARK: - In-flight bookkeeping
 
     /// Manual actions overlap (Collect now during Initialize); the mark must
@@ -264,6 +381,32 @@ final class GroupCAutomaticCollectOverlapTests: XCTestCase {
         XCTAssertTrue(store.isCollectInFlight(for: profile), "an extra end must not offset a begin")
         store.endCollect(for: profile)
     }
+}
+
+private final class Keys: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [String] = []
+    var all: [String] { lock.withLock { values } }
+    func add(_ value: String) { lock.withLock { values.append(value) } }
+}
+
+private final class Flags: @unchecked Sendable {
+    private let lock = NSLock()
+    private var values: [Bool] = []
+    var all: [Bool] { lock.withLock { values } }
+    func add(_ value: Bool) { lock.withLock { values.append(value) } }
+}
+
+/// Which workspaces were still marked as collecting when each catch-up collect ran.
+private final class MarksSeen: @unchecked Sendable {
+    private let lock = NSLock()
+    private var ran: [String] = []
+    private var marked: [String: Set<String>] = [:]
+    var names: [String] { lock.withLock { ran } }
+    func record(_ name: String, _ marks: Set<String>) {
+        lock.withLock { ran.append(name); marked[name] = marks }
+    }
+    func marks(_ name: String) -> Set<String> { lock.withLock { marked[name] ?? [] } }
 }
 
 /// Records which profiles an automatic collect was asked for. Adapts to both

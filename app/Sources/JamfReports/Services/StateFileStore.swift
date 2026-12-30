@@ -57,6 +57,13 @@ struct StateFileStore: Sendable {
         return ISO8601Time.parse(trimmed)
     }
 
+    /// True when a success, failure or duration file for `report` is there, whether or not
+    /// it parses: a collect has tried it.
+    func wasAttempted(report: String) -> Bool {
+        [fileURL(for: report), failureURL(for: report), tookURL(for: report)]
+            .contains { FileManager.default.fileExists(atPath: $0.path) }
+    }
+
     // MARK: - Write
 
     /// Atomically record that `report` was successfully fetched at `date`.

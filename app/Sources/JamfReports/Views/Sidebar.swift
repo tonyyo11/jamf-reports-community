@@ -76,10 +76,7 @@ struct Sidebar: View {
         .overlay(alignment: .trailing) {
             Rectangle().fill(Theme.Colors.hairline).frame(width: 0.5)
         }
-        // A collect or generate flips the in-flight flag when it starts and ends.
-        .task(id: "\(workspace.profile)|\(workspace.demoMode)|"
-              + "\(workspace.isCollectInFlight(for: workspace.profile))|"
-              + workspace.profiles.map(\.name).joined(separator: ",")) {
+        .task(id: workspace.sidebarLoadKey) {
             await loadBadgeCounts()
         }
         .onReceive(NotificationCenter.default.publisher(for: .refreshActiveTab)) { _ in
@@ -494,6 +491,18 @@ struct Sidebar: View {
         // Spread adjacent letters in the alphabet using multiplication factor, avoid gold band (~0.10–0.18)
         let base = Double((first.value &* 47) % 360) / 360.0
         return ((base + 0.30).truncatingRemainder(dividingBy: 1.0))
+    }
+}
+
+extension WorkspaceStore {
+    /// What restarts the sidebar's reads: the badge counts and the "Synced" line. A collect or
+    /// generate run flips the in-flight flag when it starts and ends. The completed count takes
+    /// in every workspace's collects and the background runs seen ending, since the menu shows
+    /// each one's device count.
+    var sidebarLoadKey: String {
+        "\(profile)|\(demoMode)|\(isCollectInFlight(for: profile))|"
+            + "\(completedCollects.values.reduce(0, +))|"
+            + profiles.map(\.name).joined(separator: ",")
     }
 }
 

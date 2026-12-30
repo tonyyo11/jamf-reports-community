@@ -143,11 +143,13 @@ final class LaunchFreshnessTests: XCTestCase {
             olderThan: 7 * 86_400).isEmpty)
 
         // A fresh computers snapshot → recent collect; the scan kind
-        // (update-device-failures) is absent → scan produced no data.
+        // (update-device-failures) was tried and failed → scan produced no data.
         try "[]".write(
             to: computersDir.appendingPathComponent("computers_now.json"),
             atomically: true, encoding: .utf8
         )
+        StateFileStore(directory: try WorkspacePaths.stateDir(for: profile))
+            .record(.failed(exitCode: 1), report: "update-device-failures", at: Date())
         let noData = WorkspaceStore.tiersWithNoData(
             profile: profile, among: [.inventory, .scan], expectedKinds: expected,
             olderThan: 7 * 86_400)
