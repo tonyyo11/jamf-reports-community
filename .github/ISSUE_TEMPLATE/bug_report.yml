@@ -15,7 +15,7 @@ body:
         If a report shows a number you believe is wrong, the **Report Accuracy** form asks for the details that help most.
 
         > [!IMPORTANT]
-        > **Redact before you paste.** Remove Jamf Pro hostnames, tenant and environment IDs, serial numbers, device names, usernames, email addresses, and webhook URLs. The app's **diagnostic bundle** and Run History's **Copy log** already redact most of these, so prefer them over raw files.
+        > **Redact before you paste.** Remove Jamf Pro hostnames, tenant and environment IDs, serial numbers, device names, usernames, email addresses, and webhook URLs. The app's **diagnostic bundle** and Run History's **Copy log** already redact most of these, so prefer them over raw files. Read what you attach before you post it.
         >
         > **Security vulnerabilities** do not belong in a public issue. See [SECURITY.md](https://github.com/tonyyo11/jamf-reports-community/blob/main/SECURITY.md).
 
@@ -199,8 +199,8 @@ body:
       placeholder: |
         Attach any of the following when available:
         - Diagnostic bundle: Settings → Diagnostics → Generate diagnostic bundle now
-          (or `junco diagnostic-bundle --profile <profile>`)
-        - For a scheduled run: ~/Jamf-Reports/<profile>/automation/<label>_status.json
+          (or `junco diagnostic-bundle --profile <profile>`). It holds the recent run logs.
+          Read it before you post it.
         - Screenshots or screen recordings
         - Relevant config.yaml excerpts (with column names you consider sensitive removed)
 

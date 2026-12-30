@@ -12,16 +12,17 @@ issue if a failure is not listed here.
 
 ## Diagnostic bundle
 
-To share diagnostics safely, build a redacted bundle from the app:
+To share diagnostics, build a redacted bundle from the app:
 **Settings → Diagnostics → Generate diagnostic bundle now**.
 
 It collects recent logs, the last few `summary.json` snapshots, `config.yaml` (its text
 values reduced to their length), a
 workspace tree listing, and version metadata into a zip under
 `~/Library/Logs/JamfReports/diagnostics/<profile>/` (on this Mac only, never in the
-workspace, which may be a shared folder), and reveals it in Finder. Credentials are always redacted; PII
-(hostnames, serials, emails, phone numbers, device names) is redacted by default with stable hash
-placeholders. macOS's own sentence about a file error is left out; the error's domain and code stay. Lines
+workspace, which may be a shared folder), and reveals it in Finder. It removes the credentials and
+device details the app recognizes. Read it before you post it. By default, the hostnames, serials,
+emails, phone numbers and device names it recognizes are replaced with stable hash placeholders. macOS's own
+sentence about a file error is left out; the error's domain and code stay. Lines
 that 2.12 wrote do not mark that sentence, so a bundle that holds them still holds it.
 
 Only IPv4 addresses are removed. An IPv6 address, and the paths in the workspace tree listing,

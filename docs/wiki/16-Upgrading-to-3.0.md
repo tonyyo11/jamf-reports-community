@@ -465,9 +465,12 @@ If a script or dashboard reads tabs or columns by position, check it against thi
 | Mobile sheets with a damaged mobile device list | No rows with empty names and serial numbers. The list counts as not read, so **Mobile Inventory** and **Mobile Supervision Status** are left out when no other file gives device rows. |
 | Jamf School **Overview** screen | Shows what was collected when only users, groups or classes were. It said there was no data. |
 | A Jamf Protect computers file that cannot be read | A Jamf Pro or Jamf School workbook run that uses Protect is now Partial and names it. |
-| Management Health | Up to six new finding rows, where their data has been collected. |
+| Management Health | Up to six new finding rows, where their data has been collected. After the existing rows, **Enrollment safety net** rows: the Macs the check flags, then counts. The rows above do not move. |
 | Device counts | "Active (non-stale)" is now "Active (in contact)". A new "Not counted" row holds Macs that are neither active nor stale, such as a Mac with no usable date. |
-| Compliance Posture | A security row reads "Not counted" when most Macs did not report the control. |
+| Compliance Posture | A security row reads "Not counted" when most Macs did not report the control. Under the default security policy a new line under "Compliance bands" then says what that means, and the rows below it, the table included, move down one. |
+| Update Status | A new **Total Plans** row under Total Devices: the plan count, or a dash. The rows below it move down one. |
+| Patch Summary Dashboard | **Total Patch Titles** adds "N with devices" beside the count. Active and Inactive Computers, and the ratio that scales each title's totals, count the Macs in contact, so a Mac with no usable date, a date in the future or no Jamf binary is now inactive. With no Mac in contact, a line under the ratio says so, the adjusted totals read 0 and **Top 10 Critical Patches** is empty. |
+| OS Currency (workbook and HTML) | New visionOS rows. Apple TV devices now count against the tvOS rows and Apple Vision Pro against the visionOS rows, not iOS / iPadOS. Both count in the share of mobile devices on a current OS, so its Trends line and a `mobile_os_current_pct` alert can move with no device changed. |
 | Offline Outreach CSV | The Stale Tier can be "Not counted". |
 | Fleet Drift | Up to three new sections: FileVault changes, patch policy failures and benchmark rules newly failing. |
 | Backup diff | The Summary and both copies hide passwords, keys and tokens in more forms. This is best effort: read a copy before you share it. |
@@ -487,6 +490,19 @@ read", "Jamf Pro backup" and "Changes".
 ## Command line, files and new settings
 
 - New command: `junco treat-as-shared`.
+- `junco check --json` findings have a sixth key, `reason`. It is `null` except on the background
+  item's finding, where it names why. A script that expects exactly five keys needs the sixth.
+- `junco schedules list` gains a status column: the fifth tab-separated field, in capitals, with
+  `-` where no run has finished, ahead of `(disabled)`. A script that splits the line gets one more
+  field.
+- A backup whose Jamf Protect part was skipped now logs `[warn] backup written without a Jamf
+  Protect part:` where 2.12 logged `[ok] backup written:`. Change a script that matches the old
+  line.
+- The CSV folder has new text a script or filter may meet. The run log can say `[info] moved the
+  earlier <name> to the Trash. Files only it holds:` or `[warn] what is left of the earlier <name>
+  was kept as` (for a copy in the archive, `in the archive folder` comes before `was kept as`). A webhook card can carry `CSV folder: Not written`. The reports folder or the
+  archive can hold folders named `<name>_csv.recovered-<number>`, and files named
+  `<name>.recovered-<number>`, which the app kept rather than lose what was in them.
 - `junco check` now tells apart two security agents, or two mSCP baselines, whose long
   names read alike once cut: the later one ends with ` (2)`, as on the screens. A script that
   matches a check line by name sees the new ending.
@@ -1022,3 +1038,9 @@ recounted.
   names.
 - **Move to Trash** for another copy of the app has no time limit on the move itself. A move that
   does not end keeps scheduled runs turned away, and they show as overdue an hour after their time.
+- In rare cases an install finishes without the link at the old app name; open Junco in each account
+  with scheduled runs, then restart the Mac.
+- On a network share that cannot replace a file in one step, the clean-up of old run logs,
+  `config.yaml` backup copies and saved snapshots can overwrite a change another Mac makes to the
+  same file at the same instant.
+- After moving or dragging the app to another place yourself, open Junco and then restart the Mac.
