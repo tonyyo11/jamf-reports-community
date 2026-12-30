@@ -1012,10 +1012,10 @@ force at that collect. The Security Score can step once, because a Mac with no u
 a date in the future or no Jamf binary no longer counts as checked in; past scores are not
 recounted.
 
-**The date a screen judges from.** The Devices list, the Overview's Recent devices, Outreach, the
-Health Audit's Management card and the Checked in share on Security Posture and Scoring judge
-check-ins at the date the data was collected. MDM profile and identity certificate expiry on Macs
-are judged against today.
+**The date a screen judges from.** The Devices list, the Overview's Recent Activity, Offline
+Outreach, Management health on Health Audit and the Checked in share on Security Posture and
+Scoring judge check-ins at the date the data was collected. MDM profile and identity certificate
+expiry on Macs are judged against today.
 
 ## Known limits
 
@@ -1024,6 +1024,12 @@ are judged against today.
 - A report made from cached data counts some days since check-in to the day it is made, so the
   HTML report and the workbook's **Check-in Health** list can show more stale or overdue Macs than
   the counts beside them. Collect before reporting.
+- If a collect refreshes the device compliance report but not the computer inventory, the Devices
+  list and **Offline Outreach** count check-ins to the older inventory's date, so a Mac can look
+  more recently seen there than it is, and one just past the stale limit may not be marked stale.
+  Other screens and reports can then show a different figure, for example the Overview,
+  **Management health** on Health Audit, and the Checked in share on Security Posture and Scoring.
+  Collecting the computer inventory again corrects it.
 - The Overview's collecting line checks for another process's run once a minute, so **Collecting
   now** can be up to a minute late.
 - The jamf-cli warning dot still pulses; its glow no longer moves.
