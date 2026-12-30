@@ -259,6 +259,11 @@ the Jamf Pro export is partial (jamf-cli reports it so, or reports success and l
 what it could not export), the backup's failure card and log name the newest complete Jamf Pro
 one, or say that none is known to be complete.
 
+If a backup's record file (`manifest.json`) could not be written, the Backups screen lists it as
+**Not finished** and clean-up does not remove it. A backup that is just ending, or still syncing
+from another Mac, looks the same, and the files in it may be a whole backup: delete it by hand
+only after a newer backup has finished without errors and no backup is running or syncing.
+
 **Config copies.** Before a save or a scaffold drops text from config.yaml,
 the app copies it to `config.yaml.bak-<date-time>` beside it (the newest five
 are kept). The copy holds what the file holds except the webhook and timestamp

@@ -1134,3 +1134,7 @@ limits).
 - The Devices list and device pages judge MDM profile and certificate expiry at the time the list
   last read new data. If the app stays open without a new collect, quit and reopen it to judge
   them at today's date.
+- If a backup's record file (`manifest.json`) could not be written, the Backups screen lists it as
+  **Not finished** and clean-up does not remove it. A backup that is just ending, or still syncing
+  from another Mac, looks the same, and the files in it may be a whole backup: delete it by hand
+  only after a newer backup has finished without errors and no backup is running or syncing.
