@@ -1593,6 +1593,50 @@ final class DiagnosticBundleServiceTests: XCTestCase {
         }
     }
 
+    /// Numbers and dates too, which stay as written in other settings.
+    func testStagedConfigReplacesTheFieldsOfAnExceptionInEachCopyOfTheSection() throws {
+        let entry = """
+              - id: 7101
+                description: 2026-04-02
+                linked_finding: 7103
+                signed_off_by: 7104
+                control_id: AC-2
+
+            """
+        let after = "thresholds:\n  stale_device_days: 30\n"
+        let other = entry.replacingOccurrences(of: "71", with: "82")
+            .replacingOccurrences(of: "2026-04-02", with: "2026-05-03")
+        let values = ["7101", "2026-04-02", "7103", "7104", "8201", "2026-05-03", "8203", "8204"]
+        let led = entry.replacingOccurrences(of: "  - id", with: "\t- id")
+        var files = ["exceptions:\n\(led)\(after)"]
+        for lead in ["\u{A0}", "\u{3000}", "\t", "\t\t"] {
+            let file = "\(lead)exceptions:\n\(entry)\(after)"
+            files += [file, "\(file)exceptions:\n\(other)"]
+        }
+        for typed in files {
+            let config = try stagedConfig(typed)
+            for value in values {
+                XCTAssertFalse(config.contains(value), "\(value) of\n\(typed)in\n\(config)")
+            }
+            XCTAssertTrue(config.contains("stale_device_days: 30"), config)
+        }
+    }
+
+    func testStagedConfigEndsTheExceptionsWhereTheReaderDoes() throws {
+        let config = try stagedConfig("""
+        exceptions:
+          - id: 7101
+            description: One
+        \u{A0}thresholds:
+          stale_device_days: 30
+        output:
+          keep_latest_runs: 7
+        """)
+        XCTAssertFalse(config.contains("7101"), config)
+        XCTAssertTrue(config.contains("stale_device_days: 30"), config)
+        XCTAssertTrue(config.contains("keep_latest_runs: 7"), config)
+    }
+
     func testTheSamePersonGetsTheSamePlaceholderAcrossEntries() throws {
         let config = try stagedConfig("""
         exceptions:

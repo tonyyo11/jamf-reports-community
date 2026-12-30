@@ -1695,6 +1695,11 @@ enum DiagnosticBundleService {
             }))
         case .sequence(let items):
             return .sequence(items.map { reducing($0, key: key, parent: parent) })
+        case .scalar(let scalar) where parent == "exceptions"
+            && exceptionTextFields.contains(where: { $0.0 == key }):
+            // Hidden here as well as in `redactingExceptionText`.
+            guard let text = scalarText(scalar), !text.isEmpty else { return value }
+            return .scalar(.string("<string \(text.count) chars>"))
         case .scalar(.string(let text)):
             let vocabulary = vocabularyKeys.contains(key) || parent == "controls"
             return .scalar(.string(keepsText(text, vocabulary: vocabulary)
