@@ -333,8 +333,11 @@ file); the remaining `try?` reads are display reads (a number, a name, a toggle,
 CLI entry points make before the tick lock and the run record. The shared-config pin's
 `protect.profile` value is `profiles.protect` once the block exists, read as the decoder reads
 it (`ConfigLoader.textValue`: an unquoted number is its digits) (`SharedConfigPin.current`), so a
-peer cannot add it unseen. The School write refuses under a block
-(`ConfigService.saveBlock(profilesSlot:)`, `ConfigError.profilesBlock`, "edit profiles.<slot>");
+peer cannot add it unseen. Under a block the School write changes nothing
+(`ConfigService.saveBlock(profilesSlot:)`): it returns when `profiles.jamf_school` already names
+that profile, and otherwise throws `ConfigError.profilesBlock`, which for this slot says "Jamf
+School uses its own workspace: add one with Settings › Add connection." (for another slot: nothing
+was written here, set the login on the Environment card in Data Sources);
 the scaffold and the binding's `jamf_cli.profile` still write old keys. Since P2 the only
 read of `jamf_cli.profile` is `EnvironmentProfiles.namedOwner` (see **Workspace identity** above).
 
