@@ -439,6 +439,22 @@ final class DeviceAgeDateTests: XCTestCase {
             "\(grid.prefix(3))")
     }
 
+    /// A day is 24 hours, not a date on the calendar: 10-01 09:00 to 12-17 08:00 is an hour short
+    /// of 77 days, and New York's clocks going back in between gives that hour.
+    func testAnAgeIsWholeDaysOfElapsedTimeInAnyZone() throws {
+        for (zone, expected) in [("UTC", 76), ("America/New_York", 77)] {
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = try XCTUnwrap(TimeZone(identifier: zone))
+            func at(_ month: Int, _ day: Int, _ hour: Int) throws -> Date {
+                try XCTUnwrap(calendar.date(
+                    from: DateComponents(year: 2026, month: month, day: day, hour: hour)))
+            }
+            let checkIn = try at(10, 1, 9), file = try at(12, 17, 8), run = try at(12, 17, 12)
+            XCTAssertEqual(
+                JudgingDate.file(file, run: run).wholeDays(since: checkIn), expected, zone)
+        }
+    }
+
     // MARK: - A date that cannot be used
 
     func testAnUndatedInventoryCountsToTheRunNotToTheOtherFile() async throws {
