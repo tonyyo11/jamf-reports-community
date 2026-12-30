@@ -539,9 +539,9 @@ Config, Customize, Data Sources, Backups and Settings.
   source's profile becomes the target's Platform API profile, and the source folder moves to
   `_merged/<name>-<date>/workspace`, with nothing deleted. If the app quits or a step fails, a
   Resume button on the card continues from where it stopped. Known limit: if the target's
-  `config.yaml` stops loading before a merge finishes, the merge stops part way and the sheet says
-  which step failed and why. Nothing is lost: the source workspace stays in place, and the merge
-  does not write to the target's `config.yaml`. Fix the file, then choose **Resume**. The
+  `config.yaml` does not load when the merge comes to add the Platform API profile to it, the merge
+  stops there and the sheet says which step failed and why. Nothing is lost: the source workspace
+  stays in place, and the merge leaves that file as it is. Fix the file, then choose **Resume**. The
   Environment card, with **Resume** and **Start over**, is hidden while Data Sources finds that the
   file does not load, and comes back once it loads.
   Data source: no tier (local workspace cache status).
