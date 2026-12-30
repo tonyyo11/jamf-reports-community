@@ -67,8 +67,13 @@ After a successful release:
 ```
 app/build/
 ├── Junco.app           # Signed, notarized app bundle
+├── Junco.dSYM          # Symbols of the shipped program: keep, never ship
 └── Junco-X.Y.Z.dmg     # Distribution DMG (signed, notarized, stapled)
 ```
+
+Copy `Junco.dSYM` beside that build's `.dmg` and `.pkg` before the next build removes it: it is
+the only way to get line numbers from a crash report of that build. Never attach it to a release,
+since it holds paths from the Mac that built it.
 
 The installer package is a separate step, run from `app/` after the app is built and
 signed (see `build-pkg.sh` below). It writes `app/build/Junco-X.Y.Z.pkg`.
@@ -165,7 +170,9 @@ It is not part of `release.sh`.
 
 **Arguments:** `$1` = `debug` (default) or `release`. Only `release` verifies the app
 signature, notarizes and staples the package, and names it as a release
-(`Junco-X.Y.Z.pkg`); a `debug` package is named as a beta and is not notarized.
+(`Junco-X.Y.Z.pkg`); a `debug` package is named as a beta and is not notarized. Both refuse an
+app that carries a path from the Mac that built it, so both need the app from
+`build-app.sh release`. `package-dmg.sh` refuses it too.
 
 **Environment variables:** `TEAM_ID` (required, picks the Developer ID Installer
 identity), `INSTALLER_IDENTITY` (optional override), `NOTARY_PROFILE` (default
@@ -250,8 +257,8 @@ ls -la app/build/Junco.app
 All scripts are:
 - POSIX-compliant zsh (`#!/bin/zsh`, `set -euo pipefail`)
 - Self-contained, except for one shared library: `lib/versioning.zsh` holds the
-  release-channel, build-number and artifact-naming rules that `build-app.sh`,
-  `build-pkg.sh` and `package-dmg.sh` all source. `test-versioning.zsh` tests it
+  release-channel, build-number and artifact-naming rules, and the release build's dSYM and
+  build-path checks, that `build-app.sh`, `build-pkg.sh` and `package-dmg.sh` all source. `test-versioning.zsh` tests it
   (`zsh scripts/test-versioning.zsh`), and CI runs that test on every push.
 - `check-test-only-symbols.zsh` fails when a type or func in `Sources` is referenced
   only from `Tests` (deliberate seams go in `test-only-symbols.allow`, each with a

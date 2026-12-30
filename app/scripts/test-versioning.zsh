@@ -328,6 +328,111 @@ expect "build-app.sh names Junco as CFBundleExecutable" yes "$(
   grep -A1 -F '<key>CFBundleExecutable</key>' "${APP_DIR}/build-app.sh" \
     | grep -qF '<string>Junco</string>' && echo yes || echo no)"
 
+# --- No path from the build Mac in what ships ----------------------------------
+# No build runs in CI, so the two release checks are run here on plain files, with xcrun replaced.
+leaks="${tmp_root}/leaks"
+checkout="${leaks}/checkout"
+mkdir -p "$checkout"
+
+# bundle <text>: makes a bundle whose program holds the text, and prints its folder.
+bundle() {
+  local dir
+  dir="$(mktemp -d "${leaks}/XXXXXX")/Junco.app"
+  mkdir -p "$dir/Contents/MacOS"
+  printf 'x\0%s\0y\n' "$1" > "$dir/Contents/MacOS/Junco"
+  printf '%s\n' "$dir"
+}
+
+# path_row <label> <verdict> <text in the program> [checkout folder]
+path_row() {
+  expect "jr_verify_no_build_paths: $1" "$2" \
+    "$(verdict jr_verify_no_build_paths "$(bundle "$3")" "${4-$checkout}")"
+}
+path_row "a clean program" accept "nothing from this Mac"
+path_row "a home folder path" reject "/Users/someone/work/app/Sources/Main.swift"
+path_row "the checkout, outside /Users" reject "$checkout/app/.build/release/Main.swift.o"
+path_row "a home folder with nothing under it" accept "/Users/demo and /Users/Shared"
+path_row "the redaction expression" accept '(/Users/)([A-Za-z0-9._-]+)'
+ln -s "$checkout" "${leaks}/link"
+path_row "the checkout behind a link" reject "$(cd -- "$checkout" && pwd -P)/app/x.o" "${leaks}/link"
+path_row "no checkout folder" reject "nothing from this Mac" ""
+path_row "/ as the checkout folder" reject "nothing from this Mac" "/"
+expect "jr_verify_no_build_paths: a HOME outside /Users" reject "$(
+  HOME=/var/build-home
+  verdict jr_verify_no_build_paths "$(bundle "/var/build-home/cache/x.o")" "$checkout")"
+expect "jr_verify_no_build_paths: a missing bundle" reject \
+  "$(verdict jr_verify_no_build_paths "${leaks}/none.app" "$checkout")"
+expect "jr_verify_no_build_paths: a read error is not 'nothing found'" reject "$(
+  clean="$(bundle "nothing from this Mac")"
+  grep() { return 2; }
+  verdict jr_verify_no_build_paths "$clean" "$checkout")"
+linked="$(bundle "nothing from this Mac")"
+printf '/Users/someone/x/y\n' > "${leaks}/outside"
+ln -s "${leaks}/outside" "$linked/Contents/MacOS/JamfReports"
+expect "jr_verify_no_build_paths: a link is not followed" accept \
+  "$(verdict jr_verify_no_build_paths "$linked" "$checkout")"
+said="$(jr_verify_no_build_paths "$(bundle "/Users/someone/work/x.swift")" "$checkout" 2>&1)"
+for part in "Contents/MacOS/Junco" "/Users/someone/work/x.swift" "build-app.sh release" "#fileID"; do
+  expect "jr_verify_no_build_paths: the message has '$part'" yes \
+    "$([[ "$said" == *"$part"* ]] && echo yes || echo no)"
+done
+
+# dsym_row <label> <verdict> <dsymutil output> <program UUID> <dSYM UUID> <compile units>
+dsym_row() {
+  expect "jr_verify_dsym: $1" "$2" "$(
+    # Named apart from the function's own locals, which would otherwise shadow these.
+    stub_program="$4" stub_dsym="$5" stub_units="$6"
+    xcrun() {
+      local i
+      if [[ "$2" == --uuid ]]; then
+        # Like dwarfdump, no "UUID:" line at all for a file without one.
+        if [[ "$3" == *.dSYM ]]; then
+          [[ -n "$stub_dsym" ]] && echo "UUID: $stub_dsym (arm64) $3"
+        elif [[ -n "$stub_program" ]]; then echo "UUID: $stub_program (arm64) $3"; fi
+      else
+        for ((i = 0; i < stub_units; i++)); do echo "0x0000000b: DW_TAG_compile_unit"; done
+      fi
+    }
+    verdict jr_verify_dsym build/Junco build/Junco.dSYM "$3")"
+}
+dsym_row "compile units and the program's UUID" accept "" A A 2
+dsym_row "an object file that could not be opened" reject \
+  "warning: /x.o unable to open object file: No such file or directory" A A 2
+dsym_row "another program's dSYM" reject "" A B 2
+dsym_row "no compile units" reject "" A A 0
+dsym_row "no UUID read" reject "" "" "" 2
+
+# runs_check <script> <function>: the call stops the script when it fails.
+runs_check() {
+  expect "$1 runs $2" yes "$(
+    grep -qE "^[[:space:]]*$2 .*\|\| exit 1" "${APP_DIR}/$1" && echo yes || echo no)"
+}
+runs_check build-app.sh jr_verify_dsym
+runs_check build-app.sh jr_verify_no_build_paths
+runs_check build-pkg.sh jr_verify_no_build_paths
+runs_check scripts/package-dmg.sh jr_verify_no_build_paths
+
+# Symbols are saved before they are stripped, and the check sees what gets signed.
+line_of() { grep -nE "$1" "${APP_DIR}/build-app.sh" | head -n 1 | cut -d: -f1; }
+dsymutil_at="$(line_of '^[^#]*xcrun dsymutil')"
+dsym_check_at="$(line_of '^[[:space:]]*jr_verify_dsym ')"
+strip_at="$(line_of '^[^#]*xcrun strip -S')"
+path_check_at="$(line_of '^[[:space:]]*jr_verify_no_build_paths ')"
+sign_at="$(line_of '^[^#]*codesign --force')"
+expect "build-app.sh: dSYM, its check, strip, path check and signing, in that order" yes "$(
+  (( ${dsymutil_at:-0} > 0 && ${dsymutil_at:-0} < ${dsym_check_at:-0}
+    && ${dsym_check_at:-0} < ${strip_at:-0} && ${strip_at:-0} < ${path_check_at:-0}
+    && ${path_check_at:-0} < ${sign_at:-0} )) && echo yes || echo no)"
+# Keyed on the configuration, so that beta builds are stripped too.
+stripping="$(awk '/^if /{ block = $0; open = 1; next }
+  open { block = block "\n" $0 }
+  open && /^fi$/ { if (block ~ /xcrun dsymutil/) print block; open = 0 }' "${APP_DIR}/build-app.sh")"
+expect "build-app.sh strips on the release configuration, not the release channel" \
+  'if [[ "$CONFIG" == "release" ]]; then' "${stripping%%$'\n'*}"
+expect "build-app.sh: the strip and the path check are in that block" yes "$(
+  [[ "$stripping" == *"xcrun strip -S"* && "$stripping" == *jr_verify_no_build_paths* ]] &&
+    echo yes || echo no)"
+
 # With --known-bad this check must fail: a run that passes with it has stopped checking.
 [[ "${1:-}" == --known-bad ]] && expect "known bad case (--known-bad)" 0 1
 

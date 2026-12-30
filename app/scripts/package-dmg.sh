@@ -98,6 +98,7 @@ echo "→ Copying app to staging..."
 cp -a "$APP_PATH" "$STAGING_DIR/"
 jr_verify_layout "$STAGING_DIR/Junco.app" || exit 1
 jr_verify_seal "$STAGING_DIR/Junco.app" || exit 1
+jr_verify_no_build_paths "$STAGING_DIR/Junco.app" "${WORK_DIR%/*}" || exit 1
 
 # Create Applications symlink
 echo "→ Creating Applications symlink..."

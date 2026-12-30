@@ -77,6 +77,9 @@ Demo mode shows a fictional organization, Meridian Health, from `DemoData` in
 - With an identity but no notary credentials, notarization fails and so does the build.
   Set `SKIP_NOTARIZE=1` to sign without notarizing, for example while iterating locally.
 - `RELEASE=1` marks a public release build; without it the build is a beta.
+- A `release` build saves the program's symbols to `build/Junco.dSYM`, then strips them from
+  the app, so what ships carries no path from the Mac that built it; the build fails if one is
+  left. Keep the dSYM with that build: crash reports need it for line numbers.
 - `scripts/release.sh` runs the whole sequence for a DMG (build, sign, notarize,
   package), and `build-pkg.sh` builds the installer package. See
   [`scripts/README.md`](scripts/README.md).
