@@ -1726,13 +1726,25 @@ extension WorkspaceStore {
         Self.lastCatchUpDay = today  // claim the day (no await before this) to prevent re-entry
 
         let status = "catching up daily data · \(targets.joined(separator: ", "))"
+        // Every target is marked up front, so nothing else gets in between two of them, and
+        // each mark ends as its own collect does: the open workspace's screens do not wait
+        // for the rest.
         targets.forEach { beginCollect(for: $0, status: status) }
-        defer { targets.forEach { endCollect(for: $0) } }
-        if await Self.runCatchUp(profiles: targets, openProfile: profile, collect: collect) {
-            // A collect or tick got in after the check above: leave the day unclaimed so the
-            // next pass retries; profiles already collected no-op on their cadence filter.
-            Self.lastCatchUpDay = nil
-            return false
+        var waiting = targets[...]
+        defer { waiting.forEach { endCollect(for: $0) } }
+        // Read once: a switch mid-pass does not change which workspace was open for it.
+        let openProfile = profile
+        for target in targets {
+            let refused = await Self.catchUpOne(
+                target, openProfile: openProfile, collect: collect)
+            // A refusal (another collect or the tick got in after the check above) or a
+            // cancel leaves the day unclaimed, so the next pass retries; profiles already
+            // collected no-op on their cadence filter.
+            if refused || Task.isCancelled {
+                Self.lastCatchUpDay = nil
+                return false
+            }
+            endCollect(for: waiting.removeFirst())
         }
         return true
     }
@@ -1764,17 +1776,6 @@ extension WorkspaceStore {
         guard policy.isManaged, policy.freshnessEnabled else { return [] }
         let excluded = Set(policy.excludedWorkspaces)
         return discovered.filter { ProfileService.isValid($0) && !excluded.contains($0) }
-    }
-
-    /// Sequential per-profile catch-up collect, off the main actor. True when a profile's
-    /// collect was refused (another collect or the tick holds the lock); the rest are skipped.
-    nonisolated private static func runCatchUp(
-        profiles: [String], openProfile: String, collect: CatchUpCollector
-    ) async -> Bool {
-        for profile in profiles {
-            if await catchUpOne(profile, openProfile: openProfile, collect: collect) { return true }
-        }
-        return false
     }
 
     nonisolated private static let catchUpHeldMarker = DayMarker(name: "catch-up-first-pin")

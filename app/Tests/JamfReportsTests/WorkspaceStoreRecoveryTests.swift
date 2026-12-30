@@ -106,9 +106,12 @@ final class WorkspaceStoreRecoveryTests: XCTestCase {
         await store.checkHeavyTierStaleness()
         XCTAssertEqual(store.staleHeavyTiers, [.inventory, .scan], "precondition: prompt is up")
 
-        // Exit 0, and every heavy-tier kind landed but `update-device-failures`.
+        // Exit 0, and every heavy-tier kind landed but `update-device-failures`, which the
+        // collect records as failed.
         await store.runHeavyTierRefresh { _, _, _ in
             try landHeavyTierSnapshots(in: dataDir, skipping: ["update-device-failures"])
+            StateFileStore(directory: try WorkspacePaths.stateDir(for: slug))
+                .record(.failed(exitCode: 1), report: "update-device-failures", at: Date())
             return 0
         }
 

@@ -743,6 +743,7 @@ final class WorkspaceStore {
         changeFilterCache = [:]
         fleetDevices.clear()
         dropChangeLogReader()
+        dropAnotherWorkspacesHeavyTiers()
     }
 
     private func clearPlatformLens() {
@@ -1593,7 +1594,8 @@ final class WorkspaceStore {
                 at: dir, includingPropertiesForKeys: [.contentModificationDateKey],
                 options: [.skipsHiddenFiles]
               ) else { return nil }
-        return files.compactMap { url -> Date? in
+        // `state` is written by every attempt, a failed one included: it is not data.
+        return files.filter { $0.lastPathComponent != "state" }.compactMap { url -> Date? in
             (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
         }.max()
     }
@@ -1890,7 +1892,8 @@ final class WorkspaceStore {
         // ending would restart the Overview's live read beside the one the next part starts.
         if collectsInFlight[profile] == 0 {
             completedCollects[profile, default: 0] += 1
-            overviewReloadCount += 1
+            // Screens keyed on this show the open workspace only; a switch moves their keys.
+            if profile == self.profile { overviewReloadCount += 1 }
         }
     }
 }

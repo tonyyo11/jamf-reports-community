@@ -259,11 +259,9 @@ struct ContentView: View {
                 // registered. Both no-op in demo mode.
                 workspace.registerForegroundRefresh()
                 workspace.triggerRefresh(for: workspace.profile)
-                // v2.2.0 launch freshness sweep: surface a prompt for heavy-tier
-                // data older than a week (never auto-collected — on-prem safety)
-                // and silently refresh week-old audit data (config analysis,
-                // cheap). Both no-op in demo mode.
-                await workspace.checkHeavyTierStaleness()
+                // v2.2.0 launch freshness sweep: silently refresh week-old audit data
+                // (config analysis, cheap). No-op in demo mode. The heavy-tier prompt is
+                // judged by the Overview, again after every collect.
                 await workspace.autoRefreshAuditIfStale()
                 // MFS-2: one-shot Spotlight + permissions backfill on existing workspaces, once per
                 // app version (`OnboardingFlow.createWorkspace` covers new ones), then this

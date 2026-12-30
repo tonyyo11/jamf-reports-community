@@ -9,7 +9,6 @@ struct CLIStatusChip: View {
     @Environment(WorkspaceStore.self) private var workspace
     @Environment(\.colorSchemeContrast) private var contrast
 
-    @State private var breathing = false
     @State private var showingPath = false
 
     var body: some View {
@@ -38,24 +37,7 @@ struct CLIStatusChip: View {
     @ViewBuilder
     private func chipContent(isWarn: Bool, dotColor: Color) -> some View {
         let content = HStack(spacing: 6) {
-            Circle()
-                .fill(dotColor)
-                .frame(width: 6, height: 6)
-                .shadow(color: dotColor.opacity(0.6), radius: 3)
-                .scaleEffect(isWarn && breathing ? 1.0 : (isWarn ? 0.85 : 1.0))
-                .opacity(isWarn && breathing ? 1.0 : (isWarn ? 0.7 : 1.0))
-                .motionSafeAnimation(
-                    isWarn
-                        ? .easeInOut(duration: 1.0).repeatForever(autoreverses: true)
-                        : .default,
-                    value: breathing
-                )
-                .onAppear {
-                    if isWarn { breathing = true }
-                }
-                .onChange(of: isWarn) { _, newValue in
-                    breathing = newValue
-                }
+            dot(isWarn: isWarn, color: dotColor)
             Text(cliStatusText)
                 .font(Theme.Fonts.mono(11))
                 .foregroundStyle(Theme.Text.tertiary(contrast))
@@ -76,6 +58,25 @@ struct CLIStatusChip: View {
                             .strokeBorder(Theme.Colors.hairline, lineWidth: 0.5)
                     )
             )
+        }
+    }
+
+    /// Breathing in the warn state, on a layer: a SwiftUI repeating animation redraws the
+    /// whole window on every frame. The layer draws no shadow, so its glow stays still.
+    @ViewBuilder
+    private func dot(isWarn: Bool, color: Color) -> some View {
+        if isWarn {
+            LayerPulse(spec: .init(
+                circle: true, color: color, fromOpacity: 1, toOpacity: 0.7, toScale: 0.85,
+                duration: 1.0, autoreverses: true))
+                .frame(width: 6, height: 6)
+                .background(Circle().fill(color.opacity(0.6)).blur(radius: 3))
+                .accessibilityHidden(true)
+        } else {
+            Circle()
+                .fill(color)
+                .frame(width: 6, height: 6)
+                .shadow(color: color.opacity(0.6), radius: 3)
         }
     }
 
@@ -112,3 +113,22 @@ struct CLIStatusChip: View {
         return L("jamf-cli \(version ?? "unknown") · live")
     }
 }
+
+#if DEBUG
+#Preview("jamf-cli chip: missing and found") {
+    VStack(alignment: .leading, spacing: 12) {
+        chipPreview(path: nil)
+        chipPreview(path: "/usr/local/bin/jamf-cli")
+    }
+    .padding(20)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+@MainActor
+private func chipPreview(path: String?) -> some View {
+    let workspace = WorkspaceStore(demoMode: false)
+    workspace.jamfCLIPath = path
+    return CLIStatusChip().environment(workspace)
+}
+#endif

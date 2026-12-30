@@ -150,26 +150,51 @@ extension WorkspaceStore {
     /// Heavy tiers are never auto-collected — per-device queries can stall
     /// on-prem Jamf Pro for minutes. The Overview prompt's button is the only
     /// trigger (`runHeavyTierRefresh`).
-    func checkHeavyTierStaleness() async {
+    func checkHeavyTierStaleness(
+        probe: HeavyTierProbe = WorkspaceStore.probeHeavyTiers
+    ) async {
+        // Counted before the guard: a probe that began earlier must not land after this answer.
+        Self.heavyTierRequests += 1
+        let request = Self.heavyTierRequests
         guard canRefresh(profileSlug: profile) else {
             staleHeavyTiers = []
+            heavyTiersWithNoData = []
             return
         }
         let activeProfile = profile
-        let jamfCLIVersion = self.jamfCLIVersion
-        let resolveAuth = resolveAuthMethod
-        let (stale, noData) = await Task.detached(priority: .utility) {
-            let expected = Self.expectedKinds(
-                profile: activeProfile, jamfCLIVersion: jamfCLIVersion,
-                auth: resolveAuth(activeProfile))
-            let stale = Self.staleTiers(profile: activeProfile, expectedKinds: expected)
-            return (stale, Self.tiersWithNoData(profile: activeProfile, among: stale,
-                                                expectedKinds: expected))
-        }.value
-        // Profile may have switched while the probe ran off-actor.
-        guard profile == activeProfile else { return }
+        let (stale, noData) = await probe(activeProfile, jamfCLIVersion, resolveAuthMethod)
+        // A newer check, another workspace or demo mode may have taken over while it ran.
+        guard request == Self.heavyTierRequests, profile == activeProfile, !demoMode else { return }
+        Self.heavyTierProfile = activeProfile
         staleHeavyTiers = stale
         heavyTiersWithNoData = noData
+    }
+
+    private static var heavyTierRequests = 0
+    /// The workspace the prompt's answer is for.
+    private static var heavyTierProfile: String?
+
+    /// Another workspace's prompt goes at once: its button collects the tiers it names for
+    /// whichever workspace is open. Choosing the open one again keeps it.
+    func dropAnotherWorkspacesHeavyTiers() {
+        guard Self.heavyTierProfile != profile else { return }
+        staleHeavyTiers = []
+        heavyTiersWithNoData = []
+    }
+
+    /// Reads the prompt's answer from disk. Tests inject one to order two answers.
+    typealias HeavyTierProbe = @Sendable (
+        _ profile: String, _ jamfCLIVersion: String?,
+        _ resolveAuth: @escaping @Sendable (String) -> ProfileAuthMethod.Resolved?
+    ) async -> (stale: [CollectionTier], noData: Set<CollectionTier>)
+
+    nonisolated static let probeHeavyTiers: HeavyTierProbe = { profile, version, resolveAuth in
+        await Task.detached(priority: .utility) {
+            let expected = expectedKinds(
+                profile: profile, jamfCLIVersion: version, auth: resolveAuth(profile))
+            let stale = staleTiers(profile: profile, expectedKinds: expected)
+            return (stale, tiersWithNoData(profile: profile, among: stale, expectedKinds: expected))
+        }.value
     }
 
     /// Collect the currently-stale heavy tiers, then re-probe the prompt from
@@ -715,11 +740,10 @@ extension WorkspaceStore {
         }
     }
 
-    /// Among `tiers`, those stale only through kinds with no snapshot at all
-    /// even though the workspace collected recently — i.e. the last collect
-    /// attempted them and produced no data, as opposed to never-attempted or
-    /// aged-out data. Lets the prompt say "couldn't be collected" instead of
-    /// the contradictory "missing" right after a successful first collect.
+    /// Among `tiers`, those stale only through kinds that failed and never landed, in a
+    /// workspace that collected recently, as opposed to never-attempted or aged-out data.
+    /// Lets the prompt say "couldn't be collected" instead of the contradictory "missing"
+    /// right after a successful first collect.
     nonisolated static func tiersWithNoData(
         profile: String, among tiers: [CollectionTier],
         expectedKinds: [String], olderThan threshold: TimeInterval? = nil, now: Date = Date()
@@ -729,28 +753,47 @@ extension WorkspaceStore {
             let stale = staleKinds(profile: profile, tier: tier, expectedKinds: expectedKinds,
                                    olderThan: threshold, now: now)
             return !stale.neverLanded.isEmpty && stale.aged.isEmpty
+                && stale.failed.isSuperset(of: stale.neverLanded)
         })
     }
 
-    /// `tier`'s expected kinds that are stale, split by why. A kind whose last
-    /// failure cannot succeed on retry is left out: the health banner names it
-    /// with its cause, and this prompt's button would only force the tier again.
+    /// A tier's stale kinds by why; `failed` is the never-landed ones with a recorded failure.
+    private struct StaleKinds {
+        var neverLanded: [String] = []
+        var aged: [String] = []
+        var failed: Set<String> = []
+    }
+
+    /// `tier`'s expected kinds that are stale. A kind whose last failure cannot succeed on
+    /// retry is left out: the health banner names it with its cause, and this prompt's button
+    /// would only force the tier again. A kind no collect has tried counts only when none of
+    /// its tier's has been: a source added since the last collect is not a failed one.
     private nonisolated static func staleKinds(
         profile: String, tier: CollectionTier, expectedKinds: [String],
         olderThan threshold: TimeInterval?, now: Date
-    ) -> (neverLanded: [String], aged: [String]) {
+    ) -> StaleKinds {
         let state = (try? WorkspacePaths.stateDir(for: profile)).map(StateFileStore.init)
-        var neverLanded: [String] = []
-        var aged: [String] = []
+        var found = StaleKinds()
+        var untried: [String] = []
+        var anyTried = false
         for kind in expectedKinds where CollectionTier.tier(forReport: kind) == tier {
-            if let state, lastFailureRepeatsOnRetry(kind, in: state) { continue }
-            if let age = newestSnapshotAge(profile: profile, kind: kind, now: now) {
-                if age >= threshold ?? tier.staleAfter { aged.append(kind) }
+            if let state, lastFailureRepeatsOnRetry(kind, in: state) {
+                anyTried = true
+            } else if let age = newestSnapshotAge(profile: profile, kind: kind, now: now) {
+                anyTried = true
+                if age >= threshold ?? tier.staleAfter { found.aged.append(kind) }
+            } else if let state, state.wasAttempted(report: kind) {
+                anyTried = true
+                found.neverLanded.append(kind)
+                if state.lastRun(report: kind) == nil, state.failures(report: kind) != nil {
+                    found.failed.insert(kind)
+                }
             } else {
-                neverLanded.append(kind)
+                untried.append(kind)
             }
         }
-        return (neverLanded, aged)
+        if !anyTried { found.neverLanded = untried }
+        return found
     }
 
     /// The kinds `profile` is expected to collect, from the inputs the health
