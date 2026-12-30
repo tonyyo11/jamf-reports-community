@@ -49,8 +49,25 @@ struct DDMDeviceStatusService: Sendable {
         let entries: [IdentifierSummary]
         var isBlueprint: Bool { entries.count > 1 }
         var invalid: Int { entries.reduce(0) { $0 + $1.invalid } }
-        /// Devices carrying any of the group's declarations.
-        var deviceCount: Int { Set(entries.flatMap(\.devices)).count }
+        /// Devices carrying any of the group's declarations, counted once when the group is made.
+        let deviceCount: Int
+
+        init(id: String, entries: [IdentifierSummary]) {
+            self.id = id
+            self.entries = entries
+            deviceCount = Set(entries.flatMap(\.devices)).count
+        }
+    }
+
+    /// What the Blueprints screen draws from the rows. Built once per load, off the main thread:
+    /// a view body that worked these out would do it again on every redraw.
+    struct Aggregates: Sendable {
+        var overview = IdentifierOverview(notable: [], quietSingles: [])
+        /// `overview.notable`, grouped.
+        var groups: [IdentifierGroup] = []
+        var failingDeclarationCount = 0
+        var pendingVersions: [(version: String, devices: [DeviceRef])] = []
+        var failureReasons: [(reason: String, devices: [DeviceRef])] = []
     }
 
     /// `entries` in order, with every blueprint that has two or more declarations collapsed
@@ -94,22 +111,22 @@ struct DDMDeviceStatusService: Sendable {
         /// Most affected devices first, then most devices, then identifier.
         var byIdentifier: [IdentifierSummary] {
             var order: [String] = []
-            var perId: [String: (
-                active: Int, inactive: Int, invalid: Int, mixed: Int, devices: [DeviceRef]
-            )] = [:]
+            var perId: [String: Tally] = [:]
             for r in records where r.ddmReported {
+                let device = DeviceRef(id: r.deviceId, name: r.name)
                 let grouped = Dictionary(grouping: r.declarations, by: \.identifier)
                 for (identifier, decls) in grouped {
                     if perId[identifier] == nil { order.append(identifier) }
-                    var entry = perId[identifier] ?? (0, 0, 0, 0, [])
                     let anyInvalid = decls.contains { $0.valid == false }
                     let states = Set(decls.compactMap(\.active))
-                    if anyInvalid { entry.invalid += 1 }
-                    else if states.count == 2 { entry.mixed += 1 }
-                    else if states == [false] { entry.inactive += 1 }
-                    else { entry.active += 1 }
-                    entry.devices.append(DeviceRef(id: r.deviceId, name: r.name))
-                    perId[identifier] = entry
+                    // Changed where it is stored: a tally taken out, appended to and put back
+                    // copies the whole device list every time, which grows with the square of
+                    // the fleet.
+                    if anyInvalid { perId[identifier, default: Tally()].invalid += 1 }
+                    else if states.count == 2 { perId[identifier, default: Tally()].mixed += 1 }
+                    else if states == [false] { perId[identifier, default: Tally()].inactive += 1 }
+                    else { perId[identifier, default: Tally()].active += 1 }
+                    perId[identifier, default: Tally()].devices.append(device)
                 }
             }
             return order.compactMap { id -> IdentifierSummary? in
@@ -128,14 +145,30 @@ struct DDMDeviceStatusService: Sendable {
             return a.identifier < b.identifier
         }
 
-        var identifierOverview: IdentifierOverview {
+        var identifierOverview: IdentifierOverview { Self.overview(of: byIdentifier) }
+
+        var failingDeclarationCount: Int { Self.failures(in: byIdentifier) }
+
+        /// Everything the screen derives, from one pass over the rows.
+        var aggregates: Aggregates {
             let all = byIdentifier
+            let overview = Self.overview(of: all)
+            return Aggregates(
+                overview: overview,
+                groups: DDMDeviceStatusService.grouped(overview.notable),
+                failingDeclarationCount: Self.failures(in: all),
+                pendingVersions: pendingVersions, failureReasons: failureReasons)
+        }
+
+        private static func failures(in all: [IdentifierSummary]) -> Int {
+            all.reduce(0) { $0 + $1.failures }
+        }
+
+        private static func overview(of all: [IdentifierSummary]) -> IdentifierOverview {
             let isQuiet: (IdentifierSummary) -> Bool = { $0.deviceCount == 1 && $0.issues == 0 }
             return IdentifierOverview(notable: all.filter { !isQuiet($0) },
                                       quietSingles: all.filter(isQuiet))
         }
-
-        var failingDeclarationCount: Int { byIdentifier.reduce(0) { $0 + $1.failures } }
 
         var pendingVersions: [(version: String, devices: [DeviceRef])] {
             bucket(records, key: { $0.softwareUpdate.pendingOSVersion })
@@ -231,4 +264,10 @@ struct DDMDeviceStatusService: Sendable {
         else { return FileManager.default.fileExists(atPath: computersURL.path) ? nil : (0, 0) }
         return (rows.filter(\.ddmEnabled).count, rows.count)
     }
+}
+
+/// One identifier's devices while `Snapshot.byIdentifier` counts them.
+private struct Tally {
+    var active = 0, inactive = 0, invalid = 0, mixed = 0
+    var devices: [DeviceRef] = []
 }

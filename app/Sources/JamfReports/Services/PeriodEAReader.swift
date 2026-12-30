@@ -1,7 +1,44 @@
 import Foundation
 
+/// Decoded results files, so an open sheet decodes each one once. A value: a reading takes a
+/// copy and hands back what it used.
+struct PeriodEACache: Sendable {
+    /// A file as it was when decoded: the same path with other bytes is another file.
+    private struct File: Hashable {
+        let path: String
+        let size: Int
+        let modified: Date
+    }
+    private var held: [File: PeriodEASnapshot] = [:]
+    private var used: Set<File> = []
+
+    /// The held decode of `url`, or `decode`'s. A file that gave no reading is never held.
+    mutating func snapshot(of url: URL, decode: () -> PeriodEASnapshot?) -> PeriodEASnapshot? {
+        guard let values = try? url.resourceValues(
+                  forKeys: [.fileSizeKey, .contentModificationDateKey]),
+              let size = values.fileSize, let modified = values.contentModificationDate
+        else { return decode() }
+        let file = File(path: url.path, size: size, modified: modified)
+        used.insert(file)
+        if let hit = held[file] { return hit }
+        let made = decode()
+        held[file] = made
+        return made
+    }
+
+    /// Drops what nothing has asked for since the last call.
+    mutating func dropUnused() {
+        held = held.filter { used.contains($0.key) }
+        used = []
+    }
+}
+
 /// Turns dated `ea-results` snapshots into per-boundary extension-attribute values.
 enum PeriodEAReader {
+
+    /// Told of each results file just before it is decoded, so a test can count the decodes
+    /// and see the thread they ran on.
+    @TaskLocal static var onDecode: (@Sendable (URL) -> Void)?
 
     /// Groups one snapshot's rows by EA name, then by device identifier. The
     /// identifier prefers computer_id and falls back through serial and device
@@ -27,6 +64,14 @@ enum PeriodEAReader {
     static func load(
         dataDir: URL, on date: Date, unread: (Date) -> Void = { _ in }
     ) -> PeriodEASnapshot? {
+        var cache = PeriodEACache()
+        return load(dataDir: dataDir, on: date, cache: &cache, unread: unread)
+    }
+
+    /// `load(dataDir:on:unread:)`, taking a file already decoded from `cache`.
+    static func load(
+        dataDir: URL, on date: Date, cache: inout PeriodEACache, unread: (Date) -> Void = { _ in }
+    ) -> PeriodEASnapshot? {
         let dir = dataDir.appendingPathComponent("ea-results", isDirectory: true)
         let files = FileManager.snapshotFolderEntries(
             in: dir, includingPropertiesForKeys: nil, options: []) ?? []
@@ -46,14 +91,15 @@ enum PeriodEAReader {
         // A period that ends before the newest file reads an older day: a file too large is
         // logged by name, and is the kind's refusal only when it is the newest.
         guard let candidate else { return nil }
-        guard let data = BoundedFile.readLogged(
-            candidate.1, inside: dataDir, record: candidate.0 == dated.map(\.0).max()),
-              let snapshot = snapshot(from: data, at: candidate.0)
-        else {
-            unread(candidate.0)
-            return nil
+        let newest = dated.map(\.0).max()
+        let decoded = cache.snapshot(of: candidate.1) {
+            onDecode?(candidate.1)
+            return BoundedFile.readLogged(
+                candidate.1, inside: dataDir, record: candidate.0 == newest
+            ).flatMap { snapshot(from: $0, at: candidate.0) }
         }
-        return snapshot
+        if decoded == nil { unread(candidate.0) }
+        return decoded
     }
 }
 

@@ -494,6 +494,40 @@ final class ExtensionAttributeServiceTests: XCTestCase {
         XCTAssertTrue(snapshot.sourceDates.isEmpty)
     }
 
+    /// Every output figure on one fixture: a Mac that reports twice counts once, ids match
+    /// whatever their case, a blank value lists the attribute without counting the Mac, and a
+    /// row with no id adds its value and no Mac.
+    func testCoverageAndValuesAcrossRepeatsCasesBlanksAndRowsWithoutAnId() throws {
+        let results = writeTempFile(content: """
+            [
+              {"computer_id":"A1","ea_name":"Agent","value":"On"},
+              {"computer_id":"a1","ea_name":"Agent","value":"on"},
+              {"computer_id":"B2","ea_name":"Agent","value":""},
+              {"computer_id":"C3","ea_name":"Agent","value":"null"},
+              {"computer_id":"D4","ea_name":"Agent","value":"Off"},
+              {"computer_id":"E5","ea_name":"Notes","value":"nil"},
+              {"ea_name":"Notes","value":"kept"},
+              {"computer_id":"A1","ea_name":"Blank","value":""}
+            ]
+            """, suffix: ".json")
+        let snapshot = try XCTUnwrap(
+            ExtensionAttributeService.load(resultsURL: results, definitionsURL: nil))
+
+        XCTAssertEqual(snapshot.totalDevices, 5)
+        XCTAssertEqual(snapshot.totalRowCount, 8)
+        XCTAssertEqual(
+            snapshot.coverage.map { "\($0.eaName) \($0.populatedDevices)/\($0.totalDevices)" }
+                .sorted(),
+            ["Agent 2/5", "Blank 0/5", "Notes 0/5"])
+        XCTAssertEqual(
+            snapshot.valueDistributions.map { distribution in
+                distribution.eaName + " "
+                    + distribution.top.map { "\($0.value)=\($0.count)" }.joined(separator: ",")
+                    + " other \(distribution.otherCount) of \(distribution.distinctValueCount)"
+            },
+            ["Agent on=2,off=1 other 0 of 2", "Notes kept=1 other 0 of 1"])
+    }
+
     // MARK: - Test utilities
 
     private func writeTempFile(content: String, suffix: String) -> URL {

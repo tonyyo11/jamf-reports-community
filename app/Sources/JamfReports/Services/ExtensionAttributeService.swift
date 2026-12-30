@@ -325,12 +325,13 @@ struct ExtensionAttributeService: Sendable {
             let eaName = row.eaName ?? "Unknown"
             let normalized = normalizedPopulatedValue(row.value)
 
-            var acc = accumulators[eaName] ?? Accumulator()
+            // Made for a blank value too, so the attribute is still listed. Changed where it is
+            // stored: taken out and put back, it copies the set of device ids on every row.
+            if accumulators[eaName] == nil { accumulators[eaName] = Accumulator() }
             if let normalized {
-                if let cid { acc.populatedDeviceIds.insert(cid) }
-                acc.valueCounts[normalized, default: 0] += 1
+                if let cid { accumulators[eaName]?.populatedDeviceIds.insert(cid) }
+                accumulators[eaName]?.valueCounts[normalized, default: 0] += 1
             }
-            accumulators[eaName] = acc
         }
 
         let totalDevices = allDeviceIds.count
