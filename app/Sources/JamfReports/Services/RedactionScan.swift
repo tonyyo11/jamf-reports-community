@@ -53,6 +53,13 @@ enum RedactionScan {
             """)
     }
 
+    /// `text` with `secret`, an address or an ID the app holds as text, replaced by `mark`. The
+    /// two searches do not find the same places, so both are needed.
+    static func replacing(_ secret: String, in text: String, with mark: String) -> String {
+        text.replacingOccurrences(of: secret, with: mark, options: .literal)
+            .replacingOccurrences(of: secret, with: mark)
+    }
+
     /// `text` with each find replaced, and `unreadMark` for what was not read.
     static func replacing(
         _ regex: NSRegularExpression?, in text: String, rule: String = #function,

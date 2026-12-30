@@ -1283,6 +1283,7 @@ versions in this repository map to git tags.
 - The CSV files, the HTML report, the workbook, webhook cards, saved settings and the commands the app shows to copy now handle more characters.
 - When a workspace's `config.yaml` does not load, the app shows the default settings with the error, not the settings of the workspace you had open before. A Config save does not write over a `config.yaml` the app has not been able to read; the save is refused, and the file stays as it is.
 - Merging two workspaces leaves the compliance benchmarks in the target's `config.yaml` as you typed them, whatever their shape. A list that could not be read in full is named in the log, and when none was copied for that reason the finished sheet says so too.
+- The copy of config.yaml kept before a save leaves out the webhook URL and the timestamp authority address in more cases.
 
 ## [2.12.0] - 2026-11-23
 

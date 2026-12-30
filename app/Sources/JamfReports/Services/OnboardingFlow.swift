@@ -1634,7 +1634,7 @@ final class OnboardingFlow {
         var redacted = Self.redacting(protectClientSecret, in: text)
         let id = protectClientID.trimmed
         if id.count >= 8 {
-            redacted = redacted.replacingOccurrences(of: id, with: "[redacted]", options: .literal)
+            redacted = RedactionScan.replacing(id, in: redacted, with: "[redacted]")
         }
         return redacted
     }
@@ -1645,7 +1645,7 @@ final class OnboardingFlow {
         let ids = [(schoolNetworkID.trimmed, 4), (schoolPlatformTenantID.trimmed, 4),
                    (schoolPlatformClientID.trimmed, 8)]
         for (id, minimum) in ids where id.count >= minimum {
-            redacted = redacted.replacingOccurrences(of: id, with: "[redacted]", options: .literal)
+            redacted = RedactionScan.replacing(id, in: redacted, with: "[redacted]")
         }
         return redacted
     }
@@ -1654,8 +1654,7 @@ final class OnboardingFlow {
         var redacted = Self.redacting(clientSecret, in: text)
         let trimmedClientID = clientID.trimmed
         if trimmedClientID.count >= 8 {
-            redacted = redacted.replacingOccurrences(
-                of: trimmedClientID, with: "[redacted]", options: .literal)
+            redacted = RedactionScan.replacing(trimmedClientID, in: redacted, with: "[redacted]")
         }
         return redacted
     }
