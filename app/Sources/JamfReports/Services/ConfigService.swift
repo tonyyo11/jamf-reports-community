@@ -804,8 +804,9 @@ enum ConfigService {
 
     /// `data` with the webhook URL taken out: the `url` line of the top-level `notify` block
     /// reads `url: ""` followed by a comment that names the host only, and any other place the
-    /// same URL text appears (a comment, a second key) becomes `<removed>`. Everything else is
-    /// byte for byte as it was; a file with no URL, or that is not UTF-8, comes back unchanged.
+    /// same URL text appears (a comment, a second key) becomes `<removed>`. Other web
+    /// addresses become `<removed>`; the rest is byte for byte as it was. A file with no URL, or
+    /// that is not UTF-8, comes back unchanged.
     /// A restored copy therefore has no usable webhook until the URL is entered again.
     static func scrubbedForBackup(_ data: Data) -> Data {
         guard let text = String(data: data, encoding: .utf8) else { return data }
@@ -819,6 +820,11 @@ enum ConfigService {
                 swept = removingURL(url, at: section, key, from: swept)
             }
         }
+        // Last: the two settings above are looked for as typed. The comment 2.10 to 2.12 wrote
+        // names only the host, and stays (`removingWebhookURLs`).
+        swept = swept.replacingOccurrences(
+            of: #"https?://(?![^/\s"']+/…)[^\s"]*[^\s"',\]}]"#, with: "<removed>",
+            options: [.regularExpression, .caseInsensitive])
         return swept == text ? data : Data(swept.utf8)
     }
 

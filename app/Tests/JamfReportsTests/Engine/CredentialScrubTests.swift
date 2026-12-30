@@ -352,6 +352,18 @@ final class CredentialScrubTests: XCTestCase {
         XCTAssertEqual(stat(bak).st_ino, inode)
     }
 
+    /// A copy already there loses its web addresses in the daily pass, once.
+    func testAnExistingCopyLosesItsWebAddresses() throws {
+        let bak = try write(
+            "# see https://docs.example.com/abc123\nthresholds:\n  stale_device_days: 45\n",
+            backup())
+        scrub(Self.day1)
+        XCTAssertEqual(try text(bak), "# see <removed>\nthresholds:\n  stale_device_days: 45\n")
+        let inode = stat(bak).st_ino
+        scrub(Self.day2)
+        XCTAssertEqual(stat(bak).st_ino, inode)
+    }
+
     /// A copy 2.10 to 2.12 already scrubbed names the host with a scheme and `/…`: unchanged.
     func testAnAlreadyScrubbedCopyComesBackByteIdentical() {
         for host in ["contoso.webhook.office.com", "prod-1.westus.logic.azure.com",

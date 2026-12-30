@@ -1287,6 +1287,7 @@ versions in this repository map to git tags.
 - Merging two workspaces leaves the compliance benchmarks in the target's `config.yaml` as you typed them, whatever their shape. A list that could not be read in full is named in the log, and when none was copied for that reason the finished sheet says so too.
 - The copy of config.yaml kept before a save leaves out the webhook URL and the timestamp authority address in more cases.
 - The Overview and Trends keep the newest figures when two refreshes overlap, instead of sometimes going back to older ones until the next refresh.
+- The copy the app makes of `config.yaml` now leaves out web addresses, the webhook URL and the timestamp authority address among them. The daily cleanup after a collect takes them out of the copies already there.
 
 ## [2.12.0] - 2026-11-23
 

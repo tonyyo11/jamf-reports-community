@@ -269,6 +269,60 @@ final class ConfigSaveTypedTextTests: XCTestCase {
         XCTAssertFalse(swept.contains("oldsecret"), swept)
     }
 
+    /// Web addresses are left out of the copy, and the lines that hold none stay as typed.
+    func testACopyHoldsNoWebAddress() {
+        let plain = "https://tsa.example.com/abc123?t=1"
+        for (section, key) in [("notify", "url"), ("output", "timestamp_authority")] {
+            for address in [
+                plain, "https://tsa.example.com/a,abc123", "https://tsa.example.com/a}abc123",
+                "https://tsa.example.com/a]abc123", "HTTPS://[2001:db8::1]:8443/abc123",
+            ] {
+                for typed in [
+                    "\(section):\n  \(key): \(address)\n",
+                    "\(section):\n  \(key) \(address)\n",
+                    "\(section)\n  \(key): \(address)\n",
+                    "\(section):\n  \(key): \(address)\n\(section):\n  other: true\n",
+                    "\(section):\n\(key): \(address)\n",
+                    "\(section):\n  other: true  # was \(address)\n",
+                    "\(section):\n  \(key):\n\(address)\n",
+                    "\(section):\n  \(key):\n    \"\(address)\"\n",
+                    "\(section): {\(key): \(address),\n  other: true}\n",
+                ] {
+                    for text in [typed, typed.replacingOccurrences(of: "\n", with: "\r\n")] {
+                        let kept = "thresholds: # none here\n"
+                        let copy = String(
+                            decoding: ConfigService.scrubbedForBackup(Data((text + kept).utf8)),
+                            as: UTF8.self)
+                        XCTAssertFalse(copy.contains("abc123"), "\(typed)became\n\(copy)")
+                        XCTAssertTrue(copy.hasSuffix(kept), copy)
+                        XCTAssertEqual(
+                            ConfigService.scrubbedForBackup(Data(copy.utf8)), Data(copy.utf8),
+                            "a copy of a copy is the same: \(typed)")
+                    }
+                }
+            }
+        }
+    }
+
+    /// A comment's copy of a setting's address is left out whole, as the setting's own is.
+    func testACopyLeavesOutTheWholeAddressOfASetting() {
+        for (section, key) in [("notify", "url"), ("output", "timestamp_authority")] {
+            for mark in [" ", "\t", "\""] {
+                let address = "https://tsa.example.com/a\(mark)abc123"
+                for text in [
+                    "\(section):\n  \(key): '\(address)'\n# was \(address)\n",
+                    "# was \(address)\n\(section):\n  \(key): '\(address)'\n",
+                    "\(section):\n  \(key): '\(address)'\n  # was \(address) here\n",
+                ] {
+                    let copy = String(
+                        decoding: ConfigService.scrubbedForBackup(Data(text.utf8)), as: UTF8.self)
+                    XCTAssertFalse(copy.contains("abc123"), "\(text)became\n\(copy)")
+                    XCTAssertTrue(copy.contains("# was <removed>"), copy)
+                }
+            }
+        }
+    }
+
     func testAFileWithNoWebhookOrWithCRLFComesBackByteForByte() throws {
         let plain = Data("columns:\r\n  computer_name: A\r\n".utf8)
         XCTAssertEqual(ConfigService.scrubbedForBackup(plain), plain)
