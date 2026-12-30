@@ -1041,10 +1041,21 @@ a date in the future or no Jamf binary no longer counts as checked in; past scor
 recounted.
 
 **The date a screen judges from.** The Devices list, the Overview's Recent Activity, Offline
-Outreach, Management health on Health Audit and the Checked in share on Security Posture and
-Scoring judge check-ins at the date the data was collected. MDM profile and identity certificate
-expiry on Macs are judged against today, except on the Devices list and device pages (see Known
-limits).
+Outreach, Management health on Health Audit and the HTML report count days since check-in,
+inventory or contact to the date of the newer of the two files that list the Macs (for mobile
+devices and Jamf School, their own file's date), never later than the time the report or screen is
+made. The stale and active counts in the workbook and the daily summary, and the Checked in share
+on Security Posture and Scoring, count inventory and contact the same way, but take days since
+check-in from the device compliance report, as of that report's date. When either Mac file has no
+usable date, ages count to the time the report or screen is made. MDM profile and identity
+certificate expiry on Macs are judged against today.
+
+**A report describes the collect day:** days since check-in, inventory or contact are counted to
+the day the data was collected, and the HTML follow-up list and the sheets that count to it print
+that day. A report made later from the same data can show fewer stale Macs, and can show more
+contact gaps, than one counted to today. When two files supplied Macs, the newer file's day is
+used, except for the device compliance report's own check-in day counts, which stay as of that
+report.
 
 ## Known limits
 
