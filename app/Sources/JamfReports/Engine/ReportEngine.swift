@@ -132,8 +132,7 @@ struct ReportEngine: Sendable {
         }
 
         // PR-10 / threat-model T-11: strict-mode pre-flight. Abort before any
-        // sheet writes if the workspace has tampered or corrupt-manifest
-        // snapshots. Catching per-sheet inside writeSelected wouldn't abort
+        // sheet writes. Catching per-sheet inside writeSelected wouldn't abort
         // the run — SheetSkippable would just skip the offending sheet.
         try Self.preflightStrictManifestCheck(config: config, dataDir: dataDir)
 
@@ -336,14 +335,13 @@ struct ReportEngine: Sendable {
         provenance prov: Provenance, day: Date, run: Date,
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)?
     ) {
-        // Write a SHA-256 manifest alongside the artifact for federal compliance.
-        // One pass over the file feeds the manifest, the sidecar and the log line.
+        // One pass over the file feeds `.manifest.txt`, the sidecar and the log line.
         let hash = BoundedFile.sha256Hex(outputURL)
         writeManifest(for: outputURL, profile: profile, template: templateID, hash: hash)
 
         // T-13 integrity envelope: write `<basename>.xlsx.sha256` sidecar in
         // `shasum -a 256` output format. The hash is also surfaced to the UI
-        // via the log stream so GenerateSheet can show it in the toast.
+        // via the log stream so the Generate sheet can show it.
         if let hash = Self.writeSHA256Sidecar(for: outputURL, hash: hash) {
             onLine?(Self.sha256LogLine(hash: hash, artifact: outputURL))
         }
@@ -3326,8 +3324,8 @@ struct ReportEngine: Sendable {
             loadedConfig = nil
         }
 
-        // 2.6 accuracy track: when jamf_cli.require_manifest is set, stamp each
-        // saved snapshot's sibling manifest.json so the strict-mode gate
+        // When jamf_cli.require_manifest is set, the passes below that take `recordManifest`
+        // stamp their snapshots' sibling manifest.json, so the strict-mode gate
         // (preflightStrictManifestCheck) has something to verify against.
         let recordManifest = loadedConfig?.jamfCli?.isManifestRequired == true
         // Resolved once, through the pin, so one run never mixes both behaviours.
@@ -5414,7 +5412,7 @@ struct ReportEngine: Sendable {
         // Write SHA-256 manifest alongside the HTML artifact.
         writeManifestStatic(for: outputURL, profile: configProfile, template: template.identifier)
         // T-13 integrity envelope: surface the embedded fingerprint via the log
-        // stream so the GUI can show it in the "Report ready" toast.
+        // stream so the GUI can show it when the run ends.
         onLine?(sha256LogLine(hash: written.digest, artifact: outputURL))
         return written
     }
@@ -5498,8 +5496,7 @@ struct ReportEngine: Sendable {
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) async throws -> [UnreadSource] {
         // PR-10 / threat-model T-11: strict-mode pre-flight applies to PDF
-        // generation too. PDF is built on top of HTML; the underlying snapshot
-        // data must be verified before either artifact is produced.
+        // generation too, before the HTML the PDF is made from.
         try preflightStrictManifestCheck(config: config, dataDir: dataDir)
         // The HTML appendix lists the refusals of this run, not an earlier one's.
         BoundedFile.resetSizeRefusals()
@@ -6079,10 +6076,8 @@ struct ReportEngine: Sendable {
         onLine: (@Sendable (CLIBridge.LogLine) -> Void)? = nil
     ) async throws -> GeneratedReport {
         let run = clock()
-        // PR-10 / threat-model T-11: strict-mode pre-flight applies to School
-        // generation too. School snapshots live under the same workspace data
-        // dir and share the manifest discipline; integrity violations here
-        // should abort the run, not silently render against tampered data.
+        // PR-10 / threat-model T-11: the strict-mode pre-flight scans the workspace's data
+        // folder, so it runs here too. Jamf School snapshots have no entry of their own.
         try preflightStrictManifestCheck(config: config, dataDir: dataDir)
         BoundedFile.resetSizeRefusals()
         let accent = (config.branding ?? BrandingConfig()).sanitizedAccentColor
@@ -6782,19 +6777,16 @@ struct ReportEngine: Sendable {
         // below still runs on the final path regardless, so this does not
         // change the permission it ends up with.
         try AtomicInstall.write(data, to: file, mode: 0o600)
-        // 2.6 accuracy track: stamp the sibling manifest.json so strict-mode
-        // verification (SnapshotManifest.verify) becomes reachable for
-        // app-collected snapshots. Gated on jamf_cli.require_manifest by the
-        // caller. Best-effort — a manifest-write failure must NOT fail the
-        // collect (worst case: verify() reads .absent/.omitted, never .verified).
+        // Stamp the sibling manifest.json when the caller asks (jamf_cli.require_manifest).
+        // Best-effort: a manifest-write failure must NOT fail the collect. The snapshot
+        // then has no entry, so it never reads .verified.
         if recordManifest {
             do {
                 try SnapshotManifest.record(snapshotFile: file, data: data)
             } catch {
-                // .error, not .warning — under require_manifest this snapshot will
-                // now verify as .omitted instead of .verified, quietly degrading
-                // the "no unverified data" promise. Also surfaced on the collect
-                // stream (onLine) so it lands in Run History, not just Console.app.
+                // .error, not .warning — under require_manifest this snapshot now has no
+                // checksum on record. Also surfaced on the collect stream (onLine) so it
+                // lands in Run History, not just Console.app.
                 AppLogger.collect.error(
                     "saveSnapshot: manifest write failed for \(file.lastPathComponent, privacy: .private): \(error.englishDescription, privacy: .private)"
                 )
@@ -7096,19 +7088,13 @@ struct ReportEngine: Sendable {
     /// When `jamf_cli.require_manifest: true`, scan the workspace's snapshot
     /// directories and abort the whole report run if any newest snapshot
     /// fails SHA-256 verification (`.mismatch` or `.corrupt`). `.absent` and
-    /// `.omitted` results don't trigger — legacy snapshots without a
-    /// manifest and partial collects cannot be retroactively verified.
+    /// `.omitted` results don't trigger: a file saved without an entry cannot
+    /// be verified afterwards.
     ///
-    /// **Static helper** so every report-generation entry point (the
-    /// instance `generate()`, plus static `generateHTML`, `generatePDF`,
-    /// `schoolGenerate`) can enforce the gate without duplicating logic.
-    /// Each entry point must call this before reading any snapshot data —
+    /// **Static helper** so the workbook, HTML, PDF and Jamf School reports share
+    /// one gate. Each calls it before reading any snapshot data —
     /// per-sheet checks would land in `SheetSkippable` handling and just
     /// skip the offending sheet, not abort the run.
-    ///
-    /// Closes the gap (security-reviewer 2nd review) where only XLSX
-    /// generation enforced strict mode — HTML, PDF, and School paths were
-    /// silently exempt, defeating the "GUI false-promise" fix.
     static func preflightStrictManifestCheck(
         config: ReportConfig,
         dataDir: URL
@@ -7172,10 +7158,8 @@ enum ReportEngineError: Error, LocalizedError {
     /// PR-10 / threat-model T-11: raised at run start when
     /// `jamf_cli.require_manifest: true` and at least one snapshot directory's
     /// newest JSON fails SHA-256 verification (mismatch or corrupt manifest).
-    /// Aborts the whole generate run before any sheet writes start — matches
-    /// the Python `--strict-manifest` `RuntimeError` semantics. `.absent` and
-    /// `.omitted` results don't trigger this (legacy snapshots and partial
-    /// collects can't be retroactively verified).
+    /// Aborts the whole generate run before any sheet writes start. `.absent` and
+    /// `.omitted` results don't trigger this.
     case snapshotIntegrityViolation(
         summary: SnapshotManifest.WorkspaceVerificationSummary,
         dataDir: URL

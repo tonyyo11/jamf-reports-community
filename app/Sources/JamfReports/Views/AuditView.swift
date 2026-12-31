@@ -1320,18 +1320,9 @@ struct AuditView: View {
         }
     }
 
-    /// PR-10 / threat-model T-11: surface snapshot directories whose newest
-    /// JSON could not be verified against its sibling `manifest.json`. Renders
-    /// nothing when the workspace is clean — additive, no layout cost.
-    ///
-    /// Snapshots collected before `require_manifest` was enabled (or by
-    /// pre-2.6 builds, before the manifest writer existed) verify `.absent`
-    /// and would otherwise show a permanent warning card. A warning that can
-    /// never clear trains the operator to ignore it, which would mask a real
-    /// `.mismatch`/`.corrupt` finding. So an absent-only (or absent+omitted)
-    /// result renders as a single neutral status line, not a warning card. `.mismatch`/`.corrupt`
-    /// (possible tampering or bit-rot) still render the full warning/danger
-    /// card with the shield icon and count pill.
+    /// Threat-model T-11: a card for a mismatch or a manifest that does not parse, one plain line
+    /// when files only lack an entry, nothing when all verify. A card for a missing entry could
+    /// never clear, and a warning that never clears hides a real one.
     @ViewBuilder
     private var integrityCard: some View {
         if let summary = integritySummary, summary.unverified > 0 {
@@ -1902,12 +1893,8 @@ struct AuditView: View {
 
     /// PR-10 / threat-model T-11: scan the workspace's jamf-cli-data/<type>
     /// dirs and aggregate per-snapshot verification results so the
-    /// integrity card can warn when any are unverified.
-    ///
-    /// PR-11 / threat-model T-12 / security-reviewer 2nd-pass S-01:
-    /// ALSO scan `snapshots/computers/summaries/` so tampered per-log
-    /// summaries appear in the integrity card alongside data-snapshot
-    /// integrity issues.
+    /// integrity card can say what did not verify. Daily summaries are scanned too; the app
+    /// writes no manifest for them, so they count as missing one.
     private func loadIntegritySummary(stillCurrent: () -> Bool) async {
         let profile = workspace.profile
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
@@ -1915,10 +1902,8 @@ struct AuditView: View {
             return
         }
         let summariesDir = try? WorkspacePaths.summariesDir(for: profile)
-        // PR-22 T-14: also scan <state-dir>/*.last files. The state manifest
-        // is rewritten by StateFileStore on every recordRun, so a tampered
-        // .last surfaces here as .mismatch the same way a tampered snapshot
-        // JSON does.
+        // Also scan <state-dir>/*.last files. StateFileStore rewrites their manifest on every
+        // recordRun, so a .last changed on its own reads as .mismatch.
         let stateDir = try? WorkspacePaths.stateDir(for: profile)
         let summary = await Task.detached(priority: .userInitiated) {
             var s = SnapshotManifest.scanWorkspace(dataDir: dataDir)

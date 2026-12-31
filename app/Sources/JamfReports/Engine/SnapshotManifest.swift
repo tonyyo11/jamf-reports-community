@@ -1,24 +1,13 @@
 import Foundation
 import CryptoKit
 
-/// Reads and verifies SHA-256 manifests that stamp cached jamf-cli JSON
-/// snapshots, so the engine can detect tampering between collect and
-/// generate (threat-model T-2, Google Gemini security-review 2026-05-12).
+/// The SHA-256 `manifest.json` beside cached jamf-cli snapshots: a Jamf Pro collect records most
+/// of the files it saves while `jamf_cli.require_manifest` is on, and `verify` compares a file
+/// with its entry (threat-model T-2). The manifest is unkeyed, so it shows damage and a file
+/// changed on its own, not a change by someone who rewrites both.
 ///
-/// A Swift snapshot-manifest WRITER (``record(snapshotFile:data:)``, 2.6
-/// accuracy track) stamps each snapshot's sibling `manifest.json` as the
-/// engine saves it, gated on `jamf_cli.require_manifest`. Before this,
-/// `verify` returned `.absent` for every app-collected snapshot (the only
-/// writer was the now-removed Python collector) and `.mismatch` was
-/// unreachable, so the strict-mode gate had nothing to satisfy. The writer
-/// mirrors ``verify``'s filename/location contract exactly so a
-/// write→verify round-trip yields `.verified`.
-///
-/// `verify` returns the `VerificationResult` so callers can surface UI
-/// state like "Unverified snapshot" (PR-10, threat-model T-11). Callers
-/// may ignore the return value via `@discardableResult`. A tampered file
-/// and a missing manifest look identical at this layer, so strict aborting
-/// lives behind the `jamf_cli.require_manifest` config gate, not here.
+/// `verify` only returns its result. Stopping a report is `require_manifest`'s job
+/// (`ReportEngine.preflightStrictManifestCheck`).
 enum SnapshotManifest {
 
     /// On-disk filename of a snapshot manifest.
@@ -33,17 +22,14 @@ enum SnapshotManifest {
     enum VerificationResult: Equatable, Sendable {
         /// `manifest.json` exists, lists the snapshot, hashes match.
         case verified
-        /// `manifest.json` does not exist — legacy snapshots from
-        /// pre-PR-7 collectors, or an attacker who deleted the manifest.
+        /// No `manifest.json` that could be read.
         case absent
-        /// `manifest.json` exists but is unparseable — bit-rot, partial
-        /// write, or attacker corruption of the manifest itself.
+        /// `manifest.json` was read but does not parse.
         case corrupt
-        /// Manifest parses, but does not list this snapshot's filename —
-        /// partial collect (Python crashed before completing the rewrite).
+        /// The manifest parses but has no entry for this file.
         case omitted
-        /// Manifest lists the file, but the SHA-256 does not match —
-        /// the most-likely-tampered case.
+        /// The file's SHA-256 is not the recorded one, which can mean tampering, damage or a
+        /// sync collision.
         case mismatch
     }
 
@@ -99,25 +85,18 @@ enum SnapshotManifest {
     /// Stamp ``snapshotFile``'s sibling `manifest.json` with the SHA-256 of
     /// ``data``, read-modify-writing any existing manifest so sibling
     /// snapshots keep their entries. Called from `ReportEngine.saveSnapshot`
-    /// only when `jamf_cli.require_manifest` is set — otherwise the strict-mode
-    /// gate (``verify`` ⇒ `.mismatch`/`.corrupt`) can never fire on
-    /// app-collected data.
+    /// only when `jamf_cli.require_manifest` is set.
     ///
     /// Mirrors ``verify``'s contract exactly: the manifest is a sibling of the
     /// snapshot, keyed by ``snapshotFile``'s `lastPathComponent`, valued with
-    /// the lowercase hex digest. A pre-existing but UNPARSEABLE manifest is
-    /// tolerated — it is logged and replaced with a fresh one rather than
-    /// aborting the collect (a corrupt manifest must not block data capture).
-    /// The write is atomic (`AtomicInstall`) with `0o600` perms.
+    /// the lowercase hex digest. A manifest that cannot be read or parsed is
+    /// replaced with a fresh one rather than aborting the collect (it must not
+    /// block data capture). The write is atomic (`AtomicInstall`) with `0o600` perms.
     ///
-    /// **Concurrency note:** this read-modify-write has no cross-process lock.
-    /// If the GUI and a LaunchAgent collect the SAME kind at the same moment,
-    /// one writer's entry can be lost to the other's read-before-write. This
-    /// fails SAFE: the lost entry makes that snapshot's next `verify` return
-    /// `.omitted` (unverifiable), never a false `.verified` for tampered data.
-    /// Same-kind concurrent collects are already rare — the once-per-day
-    /// collect guard means this race needs two independent trigger paths
-    /// (GUI + schedule) landing in the same narrow window.
+    /// **Concurrency note:** this read-modify-write has no cross-process lock, so
+    /// two collects saving one kind at once can lose an entry (that file then reads
+    /// `.omitted`), and two that save the same file name can leave a hash that is
+    /// not the file's (`.mismatch`). Neither gives a false `.verified`.
     static func record(snapshotFile: URL, data: Data) throws {
         let dir = snapshotFile.deletingLastPathComponent()
         let manifestURL = dir.appendingPathComponent(fileName)
@@ -165,8 +144,7 @@ enum SnapshotManifest {
         var omitted: Int = 0
         var mismatch: Int = 0
 
-        /// Snapshots that did not cleanly verify. AuditView surfaces an
-        /// "Unverified snapshot" card when this is > 0.
+        /// Files that did not verify, a missing entry included.
         var unverified: Int { absent + corrupt + omitted + mismatch }
 
         /// Combine two summary regions (e.g. `jamf-cli-data/` + `summaries/`).
@@ -215,13 +193,9 @@ enum SnapshotManifest {
     }
 
     /// Verify EVERY `.json` file directly inside `dir` (no recursion, no
-    /// "newest-only" filtering). Used for `snapshots/computers/summaries/`
-    /// where each per-LaunchAgent summary is independently meaningful.
+    /// "newest-only" filtering). Used for the daily summaries, which have no
+    /// manifest, so each reads `.absent`.
     /// Returns a zeroed summary when `dir` does not exist.
-    ///
-    /// PR-11 / threat-model T-12 / security-reviewer 2nd pass S-01: closes
-    /// the AuditView coverage gap where `scanWorkspace(dataDir:)` only
-    /// walked `jamf-cli-data/` and missed tampered per-log summaries.
     static func scanFlatDir(_ dir: URL) -> WorkspaceVerificationSummary {
         var summary = WorkspaceVerificationSummary()
         let fm = FileManager.default
@@ -249,9 +223,8 @@ enum SnapshotManifest {
     }
 
     /// PR-22 T-14: verify EVERY `.last` file directly inside `dir` against
-    /// its sibling `manifest.json`. Used by AuditView to detect tampering
-    /// of cadence state files — an attacker who rewrites `<report>.last`
-    /// with a future timestamp would otherwise quietly defer fetches.
+    /// its sibling `manifest.json`. Used by AuditView to show a `.last` file
+    /// that changed on its own (T-21).
     ///
     /// Returns a zeroed summary when `dir` does not exist (a pre-PR-22
     /// workspace with no state files is not a failure). Mirrors
