@@ -1138,7 +1138,10 @@ try await ReportEngine.schoolGenerateReport(
             // The code alone does not say whether the app or jamf-cli ended the wait.
             detail = L("timed out: no answer came within the time limit. The server may be overloaded or unreachable; check that this Mac can reach it, then try again.")
         case exitCodeSnapshotCheck:
-            detail = L("the snapshot check stopped it. The log of a run in the Generate Reports sheet, or of a scheduled run, says what failed and what to do.")
+            detail = L("""
+                the snapshot check stopped it. The log of a run in the Generate Reports sheet, \
+                or of a scheduled run, says what failed and what to do.
+                """)
         case exitCodeUsage:
             detail = L("internal argument error (exit 2) — please report this along with this run's log output. On a Platform API profile, exit 2 is also the retired `apigw.jamf.com` host or an environment/tenant scope conflict — run `jamf-cli config validate`.")
         case exitCodeRefusedByPolicy:

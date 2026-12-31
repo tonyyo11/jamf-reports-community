@@ -1348,7 +1348,10 @@ final class OnboardingFlow {
             lastError = L("The report was written without some of its data. The log above says what is missing.")
         } else {
             lastError = exit == CLIBridge.exitCodeSnapshotCheck
-                ? L("The snapshot check stopped the report. The log above says what failed and what to do.")
+                ? L("""
+                    The snapshot check stopped the report. The log above says what failed and \
+                    what to do.
+                    """)
                 : L("Generate exited \(exit) — check the log above.")
         }
     }
