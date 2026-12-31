@@ -960,7 +960,7 @@ struct AuditView: View {
 
     private var auditContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            integrityCard
+            Self.integrityCard(integritySummary, contrast: contrast)
             if platformChecksNotRead {
                 InlineBanner(icon: "info.circle", tone: .info) {
                     Text(L("The Platform API checks are not in these findings: their snapshot is missing or could not be read."))
@@ -1320,29 +1320,22 @@ struct AuditView: View {
         }
     }
 
-    /// PR-10 / threat-model T-11: surface snapshot directories whose newest
-    /// JSON could not be verified against its sibling `manifest.json`. Renders
-    /// nothing when the workspace is clean — additive, no layout cost.
-    ///
-    /// Snapshots collected before `require_manifest` was enabled (or by
-    /// pre-2.6 builds, before the manifest writer existed) verify `.absent`
-    /// and would otherwise show a permanent warning card. A warning that can
-    /// never clear trains the operator to ignore it, which would mask a real
-    /// `.mismatch`/`.corrupt` finding. So an absent-only (or absent+omitted)
-    /// result renders as a single neutral status line, not a warning card. `.mismatch`/`.corrupt`
-    /// (possible tampering or bit-rot) still render the full warning/danger
-    /// card with the shield icon and count pill.
+    /// Threat-model T-11: a card for a mismatch or a manifest that does not parse, one plain line
+    /// when files only lack an entry, nothing when all verify. A card for a missing entry could
+    /// never clear, and a warning that never clears hides a real one.
     @ViewBuilder
-    private var integrityCard: some View {
-        if let summary = integritySummary, summary.unverified > 0 {
+    fileprivate static func integrityCard(
+        _ summary: SnapshotManifest.WorkspaceVerificationSummary?, contrast: ColorSchemeContrast
+    ) -> some View {
+        if let summary, summary.unverified > 0 {
             if hasSecuritySensitiveFailure(summary) {
                 Card(padding: 14) {
                     HStack(spacing: 12) {
-                        Image(systemName: integrityIcon(summary))
+                        Image(systemName: "exclamationmark.shield.fill")
                             .font(.title3)
-                            .foregroundStyle(integrityTint(summary))
+                            .foregroundStyle(Theme.Colors.danger)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(integrityTitle(summary))
+                            Text("Saved files failed the integrity check")
                                 .font(.callout.weight(.semibold))
                                 .foregroundStyle(Theme.Colors.fg)
                             Text(integrityDetail(summary))
@@ -1350,91 +1343,38 @@ struct AuditView: View {
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                         }
                         Spacer()
-                        Pill(text: "\(summary.unverified)", tone: integrityTone(summary),
+                        Pill(text: "\(summary.mismatch + summary.corrupt)", tone: .danger,
                              icon: "shield.lefthalf.filled")
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(integrityTitle(summary)): \(summary.unverified) snapshot directories")
-                .accessibilityHint(integrityHint(summary))
             } else {
-                // 2.6 shipped the writer (ReportEngine.saveSnapshot ->
-                // SnapshotManifest.record). This branch means no manifests were
-                // found, which is the DEFAULT state, not an unreleased feature —
-                // the old copy said "a future release" and talked operators out
-                // of a setting they already have.
-                Text("Some snapshots have no checksum on record. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud. To use it, turn on Config › Output › jamf-cli Cache › “Require snapshot manifest”, then collect. The workbook, HTML, PDF and Jamf School reports then stop when the check fails.")
+                // The normal state, with the setting on or off: some files never get an entry.
+                Text("Some saved files have no checksum on record. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud. While Config › Output › jamf-cli Cache › “Require snapshot manifest” is on, a Jamf Pro collect records checksums, and the workbook, HTML, PDF and Jamf School reports stop when the check fails.")
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
         }
     }
 
-    /// True when at least one snapshot failed in a way that suggests
-    /// tampering rather than pre-PR-7 legacy state.
-    private func hasSecuritySensitiveFailure(
+    /// A file that does not match its entry, or a manifest that does not parse. A file with no
+    /// entry is not counted as one (threat-model T-11).
+    private static func hasSecuritySensitiveFailure(
         _ summary: SnapshotManifest.WorkspaceVerificationSummary
     ) -> Bool {
         summary.mismatch > 0 || summary.corrupt > 0
     }
 
-    private func integrityIcon(
-        _ summary: SnapshotManifest.WorkspaceVerificationSummary
-    ) -> String {
-        hasSecuritySensitiveFailure(summary)
-            ? "exclamationmark.shield.fill"
-            : "clock.arrow.circlepath"
-    }
-
-    private func integrityTint(
-        _ summary: SnapshotManifest.WorkspaceVerificationSummary
-    ) -> Color {
-        hasSecuritySensitiveFailure(summary) ? Theme.Colors.danger : Theme.Colors.warn
-    }
-
-    private func integrityTone(
-        _ summary: SnapshotManifest.WorkspaceVerificationSummary
-    ) -> Pill.Tone {
-        hasSecuritySensitiveFailure(summary) ? .danger : .warn
-    }
-
-    private func integrityTitle(
-        _ summary: SnapshotManifest.WorkspaceVerificationSummary
-    ) -> String {
-        hasSecuritySensitiveFailure(summary)
-            ? L("Snapshot integrity violation")
-            : L("Snapshots from before SHA-256 manifests")
-    }
-
-    private func integrityDetail(
+    private static func integrityDetail(
         _ summary: SnapshotManifest.WorkspaceVerificationSummary
     ) -> String {
         var parts: [String] = []
         if summary.absent > 0 { parts.append(L("\(summary.absent) missing manifest")) }
         if summary.corrupt > 0 { parts.append(L("\(summary.corrupt) corrupt manifest")) }
-        if summary.omitted > 0 { parts.append(L("\(summary.omitted) partial collect")) }
+        if summary.omitted > 0 { parts.append(L("\(summary.omitted) not in the manifest")) }
         if summary.mismatch > 0 { parts.append(L("\(summary.mismatch) hash mismatch")) }
         let breakdown = parts.joined(separator: " · ")
-        if hasSecuritySensitiveFailure(summary) {
-            return L("\(breakdown). Possible tampering or bit-rot — investigate before trusting this data. Turn on “Require snapshot manifest” (Config › Output › jamf-cli Cache) to stop report generation when this happens again.")
-        }
-        // Only-`.absent`/`.omitted` case. When strict mode is OFF this is
-        // almost always pre-PR-7 legacy snapshots (re-run Collect fixes it).
-        // When strict mode is ON, `.absent` is also the documented T-11
-        // attack signal (attacker deleted manifest.json after tampering) so
-        // we can't claim it's "not a security concern." (security-reviewer S-01)
-        if workspace.configState.jamfCLIRequireManifest {
-            return L("\(breakdown). May mean snapshots collected without a manifest, or a deleted manifest — re-run Collect to confirm. If the warning persists after a fresh Collect, investigate as possible tampering.")
-        }
-        return L("\(breakdown). Snapshots collected without a manifest (before 2.6, or while “Require snapshot manifest” was off). Re-run Collect with it on to attach SHA-256 manifests; not a security concern while it is off.")
-    }
-
-    private func integrityHint(
-        _ summary: SnapshotManifest.WorkspaceVerificationSummary
-    ) -> String {
-        hasSecuritySensitiveFailure(summary)
-            ? L("Investigate before trusting this data.")
-            : L("Re-run Collect to attach manifests.")
+        return L("\(breakdown). A mismatch or a corrupt manifest can mean tampering, damage or a sync collision. Investigate before trusting this data. While “Require snapshot manifest” (Config › Output › jamf-cli Cache) is on, a failed snapshot check stops the workbook, HTML, PDF and Jamf School reports.")
     }
 
     @ViewBuilder
@@ -1955,12 +1895,8 @@ struct AuditView: View {
 
     /// PR-10 / threat-model T-11: scan the workspace's jamf-cli-data/<type>
     /// dirs and aggregate per-snapshot verification results so the
-    /// integrity card can warn when any are unverified.
-    ///
-    /// PR-11 / threat-model T-12 / security-reviewer 2nd-pass S-01:
-    /// ALSO scan `snapshots/computers/summaries/` so tampered per-log
-    /// summaries appear in the integrity card alongside data-snapshot
-    /// integrity issues.
+    /// integrity card can say what did not verify. Daily summaries are scanned too; the app
+    /// writes no manifest for them, so they count as missing one.
     private func loadIntegritySummary(stillCurrent: () -> Bool) async {
         let profile = workspace.profile
         guard let dataDir = try? WorkspacePaths.dataDir(for: profile) else {
@@ -1968,10 +1904,8 @@ struct AuditView: View {
             return
         }
         let summariesDir = try? WorkspacePaths.summariesDir(for: profile)
-        // PR-22 T-14: also scan <state-dir>/*.last files. The state manifest
-        // is rewritten by StateFileStore on every recordRun, so a tampered
-        // .last surfaces here as .mismatch the same way a tampered snapshot
-        // JSON does.
+        // Also scan <state-dir>/*.last files. StateFileStore rewrites their manifest on every
+        // recordRun, so a .last changed on its own reads as .mismatch.
         let stateDir = try? WorkspacePaths.stateDir(for: profile)
         let summary = await Task.detached(priority: .userInitiated) {
             var s = SnapshotManifest.scanWorkspace(dataDir: dataDir)
@@ -2762,6 +2696,21 @@ struct AccountNameReduceProgress: View {
 
 #if DEBUG
 #Preview("Instance Health Audit") { sortedPagePreview(AuditView(), sorts: [:]) }
+
+/// The integrity card, then the plain line, from made-up counts: nothing is read.
+#Preview("Snapshot integrity, card and plain line") {
+    VStack(alignment: .leading, spacing: 16) {
+        AuditView.integrityCard(
+            SnapshotManifest.WorkspaceVerificationSummary(corrupt: 1, omitted: 3, mismatch: 2),
+            contrast: .standard)
+        AuditView.integrityCard(
+            SnapshotManifest.WorkspaceVerificationSummary(omitted: 3), contrast: .standard)
+    }
+    .padding(24)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
 
 /// Both tabs' header with a saved file that could not be read.
 #Preview("Header, last run not read") {

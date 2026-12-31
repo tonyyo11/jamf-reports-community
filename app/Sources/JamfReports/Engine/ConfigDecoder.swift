@@ -173,11 +173,8 @@ struct JamfCLIConfig: Decodable, Sendable {
     var resolvedProfile: String { profile?.trimmingCharacters(in: .whitespaces) ?? "" }
     var isCachedDataEnabled: Bool { useCachedData ?? true }
 
-    /// PR-10 / threat-model T-11: when true, the Swift engine aborts on
-    /// snapshot integrity violations (`.mismatch` / `.corrupt`) rather than
-    /// warn-and-continue. Default false preserves PR-7's behavior for
-    /// users who upgrade without re-scaffolding their config.yaml; new
-    /// workspaces seeded by `workspace-init` get `true`.
+    /// Threat-model T-11: when true, the workbook, HTML, PDF and Jamf School reports stop when
+    /// the newest snapshot of a kind is `.mismatch` or `.corrupt`. Default false.
     var isManifestRequired: Bool { requireManifest ?? false }
 
     /// Resolved cache age limit in hours. Absent key → 168h (7 days) so

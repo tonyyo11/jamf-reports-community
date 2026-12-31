@@ -14946,6 +14946,46 @@
         }
       }
     },
+    "%@. A mismatch or a corrupt manifest can mean tampering, damage or a sync collision. Investigate before trusting this data. While “Require snapshot manifest” (Config › Output › jamf-cli Cache) is on, a failed snapshot check stops the workbook, HTML, PDF and Jamf School reports." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Eine Abweichung oder ein beschädigtes Manifest kann auf Manipulation, Beschädigung oder eine Synchronisierungskollision hindeuten. Prüfen Sie dies, bevor Sie diesen Daten vertrauen. Solange „Snapshot-Manifest verlangen“ (Konfiguration › Ausgabe › jamf-cli Cache) eingeschaltet ist, stoppt eine fehlgeschlagene Snapshot-Prüfung die Arbeitsmappe sowie die HTML-, PDF- und Jamf-School-Berichte."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Una discrepancia o un manifiesto dañado puede indicar manipulación, daño o una colisión de sincronización. Investigue antes de confiar en estos datos. Mientras “Exigir manifiesto de instantáneas” (Configuración › Salida › Caché de jamf-cli) esté activado, una comprobación de instantánea fallida detiene el libro y los informes HTML, PDF y de Jamf School."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Une non-concordance ou un manifeste corrompu peut indiquer une altération, un dommage ou une collision de synchronisation. Examinez ces données avant de leur faire confiance. Tant que « Exiger le manifeste des instantanés » (Config › Sortie › Cache jamf-cli) est activé, une vérification d’instantané qui échoue arrête le classeur et les rapports HTML, PDF et Jamf School."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Una mancata corrispondenza o un manifest danneggiato può indicare manomissione, danneggiamento o una collisione di sincronizzazione. Verificare prima di fare affidamento su questi dati. Finché “Richiedi manifest dello snapshot” (Config › Output › Cache di jamf-cli) è attivo, un controllo degli snapshot non riuscito interrompe la cartella di lavoro e i report HTML, PDF e di Jamf School."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@。不一致や破損したマニフェストは、改ざん、データの損傷、または同期の競合を示している可能性があります。このデータを信頼する前に調査してください。「スナップショットのマニフェストを必須にする」（構成 › 出力 › jamf-cliキャッシュ）がオンの間は、スナップショットのチェックに失敗すると、ワークブック、HTML、PDF、Jamf School の各レポートは中止されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Uma divergência ou um manifesto corrompido pode indicar adulteração, dano ou uma colisão de sincronização. Investigue antes de confiar nestes dados. Enquanto “Exigir manifesto do snapshot” (Config › Saída › Cache do jamf-cli) estiver ativado, uma verificação de snapshot com falha interrompe a pasta de trabalho e os relatórios HTML, PDF e do Jamf School."
+          }
+        }
+      }
+    },
     "%@. A report made while data is collected would mix old and new figures." : {
       "localizations" : {
         "de" : {
@@ -14982,126 +15022,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@. Um relatório gerado durante a coleta de dados misturaria valores antigos e novos."
-          }
-        }
-      }
-    },
-    "%@. May mean snapshots collected without a manifest, or a deleted manifest — re-run Collect to confirm. If the warning persists after a fresh Collect, investigate as possible tampering." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Kann auf Snapshots ohne Manifest oder ein gelöschtes Manifest hindeuten – führen Sie Erfassen erneut aus, um es zu bestätigen. Bleibt die Warnung nach einer neuen Erfassung bestehen, untersuchen Sie sie als mögliche Manipulation."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Puede indicar instantáneas recopiladas sin manifiesto o un manifiesto eliminado: vuelva a ejecutar Recopilar para confirmarlo. Si la advertencia persiste tras una nueva recopilación, investíguela como posible manipulación."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Peut indiquer des instantanés collectés sans manifeste ou un manifeste supprimé — relancez Collecter pour le confirmer. Si l’avertissement persiste après une nouvelle collecte, examinez-le comme une altération possible."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Può indicare snapshot raccolti senza manifest o un manifest eliminato: eseguire di nuovo la Raccolta per confermarlo. Se l’avviso persiste dopo una nuova raccolta, indagare come possibile manomissione."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@。マニフェストなしで収集されたスナップショット、または削除されたマニフェストの可能性があります。収集をもう一度実行して確認してください。新しい収集の後も警告が続く場合は、改ざんの可能性として調査してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Pode indicar snapshots coletados sem manifesto ou um manifesto excluído — execute Coletar novamente para confirmar. Se o aviso persistir após uma nova coleta, investigue como possível adulteração."
-          }
-        }
-      }
-    },
-    "%@. Possible tampering or bit-rot — investigate before trusting this data. Turn on “Require snapshot manifest” (Config › Output › jamf-cli Cache) to stop report generation when this happens again." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Mögliche Manipulation oder Bitfäule – untersuchen Sie dies, bevor Sie diesen Daten vertrauen. Schalten Sie „Snapshot-Manifest verlangen“ ein (Konfiguration › Ausgabe › jamf-cli Cache), damit die Berichterstellung stoppt, wenn dies erneut auftritt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Posible manipulación o degradación de datos: investigue antes de confiar en estos datos. Active “Exigir manifiesto de instantáneas” (Configuración › Salida › Caché de jamf-cli) para detener la generación de informes si vuelve a ocurrir."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Altération ou corruption possible — vérifiez avant de vous fier à ces données. Activez « Exiger le manifeste des instantanés » (Config › Sortie › Cache jamf-cli) pour arrêter la génération des rapports si cela se reproduit."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Possibile manomissione o degrado dei dati: indagare prima di fidarsi di questi dati. Attivare “Richiedi manifest dello snapshot” (Config › Output › Cache di jamf-cli) per fermare la generazione dei report se si ripete."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@。改ざんまたはビット腐敗の可能性があります — このデータを信頼する前に調査してください。「スナップショットのマニフェストを必須にする」をオンにすると（構成 › 出力 › jamf-cliキャッシュ）、再び起きたときにレポート作成を停止します。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Possível adulteração ou degradação de dados — investigue antes de confiar nestes dados. Ative “Exigir manifesto do snapshot” (Config › Saída › Cache do jamf-cli) para interromper a geração de relatórios se isso acontecer de novo."
-          }
-        }
-      }
-    },
-    "%@. Snapshots collected without a manifest (before 2.6, or while “Require snapshot manifest” was off). Re-run Collect with it on to attach SHA-256 manifests; not a security concern while it is off." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Snapshots ohne Manifest erfasst (vor 2.6 oder während „Snapshot-Manifest verlangen“ aus war). Führen Sie Erfassen mit eingeschalteter Option erneut aus, um SHA-256-Manifeste anzuhängen; kein Sicherheitsproblem, solange sie aus ist."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Instantáneas recopiladas sin manifiesto (antes de 2.6 o con “Exigir manifiesto de instantáneas” desactivado). Vuelva a ejecutar Recopilar con la opción activada para adjuntar manifiestos SHA-256; no es un problema de seguridad mientras esté desactivada."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Instantanés collectés sans manifeste (avant 2.6, ou pendant que « Exiger le manifeste des instantanés » était désactivé). Relancez Collecter avec l’option activée pour joindre des manifestes SHA-256 ; ce n’est pas un problème de sécurité tant qu’elle est désactivée."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Snapshot raccolti senza manifest (prima della 2.6 o con “Richiedi manifest dello snapshot” disattivato). Esegui di nuovo la Raccolta con l’opzione attiva per allegare manifest SHA-256; non è un problema di sicurezza finché è disattivata."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@。マニフェストなしで収集されたスナップショットです（2.6より前、または「スナップショットのマニフェストを必須にする」がオフのとき）。オンにして収集をもう一度実行すると SHA-256 マニフェストが付きます。オフの間はセキュリティ上の問題ではありません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@. Snapshots coletados sem manifesto (antes da 2.6 ou com “Exigir manifesto do snapshot” desativado). Execute Coletar novamente com a opção ativada para anexar manifestos SHA-256; não é um problema de segurança enquanto estiver desativada."
           }
         }
       }
@@ -15725,52 +15645,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%@: %lld de %lld, %@ por cento"
-          }
-        }
-      }
-    },
-    "%@: %lld snapshot directories" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld Snapshot-Verzeichnisse"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@: %2$lld snapshot directories"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld directorios de instantáneas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ : %lld dossiers d’instantanés"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld directory di snapshot"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: スナップショットフォルダ%lld件"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@: %lld diretórios de snapshot"
           }
         }
       }
@@ -23648,6 +23522,46 @@
         }
       }
     },
+    "%lld not in the manifest" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld nicht im Manifest"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fuera del manifiesto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld hors manifeste"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fuori dal manifest"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マニフェスト未登録%lld件"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld fora do manifesto"
+          }
+        }
+      }
+    },
     "%lld not installed" : {
       "localizations" : {
         "de" : {
@@ -27034,46 +26948,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld linhas de outras plataformas não contadas"
-          }
-        }
-      }
-    },
-    "%lld partial collect" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld Teilerfassung"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld recopilación parcial"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld collecte partielle"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld raccolta parziale"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "部分的な収集%lld 件"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld coleta parcial"
           }
         }
       }
@@ -95985,46 +95859,6 @@
         }
       }
     },
-    "Investigate before trusting this data." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Prüfen Sie dies, bevor Sie diesen Daten vertrauen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Investigue antes de confiar en estos datos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Examinez ces données avant de leur faire confiance."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verificare prima di fare affidamento su questi dati."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このデータを信頼する前に調査してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Investigue antes de confiar nestes dados."
-          }
-        }
-      }
-    },
     "Investigate failing High-severity mSCP rules." : {
       "localizations" : {
         "de" : {
@@ -141624,46 +141458,6 @@
         }
       }
     },
-    "Re-run Collect to attach manifests." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Führen Sie die Erfassung erneut aus, um Manifeste anzuhängen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Vuelva a ejecutar la recopilación para adjuntar manifiestos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Relancez la collecte pour joindre les manifestes."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Eseguire di nuovo Raccogli per associare i manifest."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Collectを再実行してマニフェストを添付してください。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Execute a coleta novamente para anexar os manifestos."
-          }
-        }
-      }
-    },
     "Re-run setup with the us, eu or apac api.jamfcloud.com host (jamf-cli platform setup --profile-name <profile>), or set url: in the profile." : {
       "localizations" : {
         "de" : {
@@ -152976,6 +152770,46 @@
         }
       }
     },
+    "Saved files failed the integrity check" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gespeicherte Dateien haben die Integritätsprüfung nicht bestanden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Archivos guardados no superaron la comprobación de integridad"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Des fichiers enregistrés ont échoué à la vérification d’intégrité"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "File salvati non hanno superato il controllo di integrità"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存されたファイルが整合性チェックに失敗しました"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Arquivos salvos não passaram na verificação de integridade"
+          }
+        }
+      }
+    },
     "Saved in the workspace's %@ folder. %@" : {
       "localizations" : {
         "de" : {
@@ -163350,46 +163184,6 @@
         }
       }
     },
-    "Snapshot integrity violation" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verletzung der Snapshot-Integrität"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Infracción de integridad de la instantánea"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Violation d’intégrité de l’instantané"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Violazione di integrità dello snapshot"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "スナップショットの整合性違反"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Violação de integridade do snapshot"
-          }
-        }
-      }
-    },
     "Snapshot no longer on disk" : {
       "localizations" : {
         "de" : {
@@ -163586,46 +163380,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Snapshots arquivados"
-          }
-        }
-      }
-    },
-    "Snapshots from before SHA-256 manifests" : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Snapshots aus der Zeit vor SHA-256-Manifesten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instantáneas anteriores a los manifiestos SHA-256"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Instantanés antérieurs aux manifestes SHA-256"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Snapshot precedenti ai manifest SHA-256"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SHA-256マニフェスト導入前のスナップショット"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Snapshots anteriores aos manifestos SHA-256"
           }
         }
       }
@@ -163956,6 +163710,46 @@
         }
       }
     },
+    "Some saved files have no checksum on record. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud. While Config › Output › jamf-cli Cache › “Require snapshot manifest” is on, a Jamf Pro collect records checksums, and the workbook, HTML, PDF and Jamf School reports stop when the check fails." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Für einige gespeicherte Dateien ist keine Prüfsumme hinterlegt. Die Prüfung deckt die meisten Snapshots einer Jamf-Pro-Erfassung ab und keine aus Jamf School, Jamf Protect oder Jamf Security Cloud. Solange Konfiguration › Ausgabe › jamf-cli Cache › „Snapshot-Manifest verlangen“ eingeschaltet ist, hält eine Jamf-Pro-Erfassung Prüfsummen fest, und die Arbeitsmappe sowie die HTML-, PDF- und Jamf-School-Berichte brechen ab, wenn die Prüfung fehlschlägt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos archivos guardados no tienen ninguna suma de comprobación registrada. La comprobación abarca la mayoría de las instantáneas de una recopilación de Jamf Pro, y ninguna de Jamf School, Jamf Protect o Jamf Security Cloud. Mientras Configuración › Salida › Caché de jamf-cli › “Exigir manifiesto de instantáneas” esté activado, una recopilación de Jamf Pro registra sumas de comprobación, y el libro y los informes HTML, PDF y de Jamf School se detienen si la comprobación falla."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains fichiers enregistrés n’ont pas de somme de contrôle consignée. La vérification couvre la plupart des instantanés d’une collecte Jamf Pro, et aucun de ceux de Jamf School, Jamf Protect ou Jamf Security Cloud. Tant que Config › Sortie › Cache jamf-cli › « Exiger le manifeste des instantanés » est activé, une collecte Jamf Pro enregistre les sommes de contrôle, et le classeur et les rapports HTML, PDF et Jamf School s’arrêtent lorsque la vérification échoue."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Per alcuni file salvati non è registrato alcun checksum. Il controllo copre la maggior parte degli snapshot di una raccolta Jamf Pro, e nessuno di quelli di Jamf School, Jamf Protect o Jamf Security Cloud. Finché Config › Output › Cache di jamf-cli › “Richiedi manifest dello snapshot” è attivo, una raccolta Jamf Pro registra i checksum, e la cartella di lavoro e i report HTML, PDF e di Jamf School si interrompono quando il controllo non riesce."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部の保存ファイルには、チェックサムが記録されていません。このチェックの対象は、Jamf Pro の収集で保存されるスナップショットの大部分です。Jamf School、Jamf Protect、Jamf Security Cloud のスナップショットは対象外です。構成 › 出力 › jamf-cliキャッシュ › 「スナップショットのマニフェストを必須にする」がオンの間は、Jamf Pro の収集でチェックサムが記録され、チェックに失敗すると、ワークブック、HTML、PDF、Jamf School の各レポートは中止されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns arquivos salvos não têm soma de verificação registrada. A verificação abrange a maioria dos snapshots de uma coleta do Jamf Pro, e nenhum do Jamf School, Jamf Protect ou Jamf Security Cloud. Enquanto Config › Saída › Cache do jamf-cli › “Exigir manifesto do snapshot” estiver ativado, uma coleta do Jamf Pro registra somas de verificação, e a pasta de trabalho e os relatórios HTML, PDF e do Jamf School param quando a verificação falha."
+          }
+        }
+      }
+    },
     "Some sections of config.yaml were not read in full" : {
       "localizations" : {
         "de" : {
@@ -164072,46 +163866,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Algumas planilhas não puderam ser criadas. Veja no log da execução quais falharam."
-          }
-        }
-      }
-    },
-    "Some snapshots have no checksum on record. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud. To use it, turn on Config › Output › jamf-cli Cache › “Require snapshot manifest”, then collect. The workbook, HTML, PDF and Jamf School reports then stop when the check fails." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Für einige Snapshots ist keine Prüfsumme gespeichert. Die Prüfung deckt die meisten Snapshots einer Jamf-Pro-Erfassung ab und keine aus Jamf School, Jamf Protect oder Jamf Security Cloud. Um sie zu nutzen, schalten Sie Konfiguration › Ausgabe › jamf-cli Cache › „Snapshot-Manifest verlangen“ ein und führen Sie dann die Erfassung aus. Die Arbeitsmappe und der HTML-, PDF- und Jamf-School-Bericht brechen dann ab, wenn die Prüfung fehlschlägt."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Algunas instantáneas no tienen ninguna suma de comprobación registrada. La comprobación abarca la mayoría de las instantáneas de una recopilación de Jamf Pro, y ninguna de Jamf School, Jamf Protect o Jamf Security Cloud. Para usarla, active Configuración › Salida › Caché de jamf-cli › “Exigir manifiesto de instantáneas” y, a continuación, recopile. El libro y los informes HTML, PDF y de Jamf School se detienen entonces si la comprobación falla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Certains instantanés n’ont pas de somme de contrôle enregistrée. La vérification couvre la plupart des instantanés d’une collecte Jamf Pro, et aucun de ceux de Jamf School, Jamf Protect ou Jamf Security Cloud. Pour l’utiliser, activez Config › Sortie › Cache jamf-cli › « Exiger le manifeste des instantanés », puis lancez une collecte. Le classeur et les rapports HTML, PDF et Jamf School s’arrêtent alors lorsque la vérification échoue."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Per alcuni snapshot non è registrato alcun checksum. Il controllo copre la maggior parte degli snapshot di una raccolta Jamf Pro, e nessuno di quelli di Jamf School, Jamf Protect o Jamf Security Cloud. Per usarlo, attiva Config › Output › Cache di jamf-cli › “Richiedi manifest dello snapshot”, poi esegui una raccolta. La cartella di lavoro e i report HTML, PDF e di Jamf School si interrompono quindi quando il controllo non riesce."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "一部のスナップショットには、チェックサムが記録されていません。このチェックの対象は、Jamf Pro の収集で保存されるスナップショットの大部分です。Jamf School、Jamf Protect、Jamf Security Cloud のスナップショットは対象外です。利用するには、構成 › 出力 › jamf-cliキャッシュ › 「スナップショットのマニフェストを必須にする」をオンにしてから、収集を実行してください。その後、チェックに失敗すると、ワークブック、HTML、PDF、Jamf School の各レポートは中止されます。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Alguns snapshots não têm soma de verificação registrada. A verificação abrange a maioria dos snapshots de uma coleta do Jamf Pro, e nenhum do Jamf School, Jamf Protect ou Jamf Security Cloud. Para usá-la, ative Config › Saída › Cache do jamf-cli › “Exigir manifesto do snapshot” e depois faça uma coleta. A pasta de trabalho e os relatórios HTML, PDF e do Jamf School então param quando a verificação falha."
           }
         }
       }
@@ -204121,42 +203875,42 @@
         }
       }
     },
-    "jamf_cli.require_manifest — records most Jamf Pro snapshots and hard-fails on tampered (mismatched or corrupt) ones; missing/legacy manifests are tolerated" : {
+    "jamf_cli.require_manifest — records checksums for most Jamf Pro snapshots; a failed check stops the workbook, HTML, PDF and Jamf School reports; a missing entry does not" : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest — hält die meisten Jamf-Pro-Snapshots im Manifest fest und schlägt bei manipulierten (nicht übereinstimmenden oder beschädigten) hart fehl; fehlende oder ältere Manifeste werden toleriert"
+            "value" : "jamf_cli.require_manifest — hält Prüfsummen für die meisten Jamf-Pro-Snapshots fest; eine fehlgeschlagene Prüfung stoppt die Arbeitsmappe sowie die HTML-, PDF- und Jamf-School-Berichte; ein fehlender Eintrag nicht"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest — registra la mayoría de las instantáneas de Jamf Pro y falla de forma definitiva ante las manipuladas (con discrepancias o corruptas); se toleran los manifiestos ausentes o heredados"
+            "value" : "jamf_cli.require_manifest — registra sumas de comprobación de la mayoría de las instantáneas de Jamf Pro; una comprobación fallida detiene el libro y los informes HTML, PDF y de Jamf School; una entrada ausente no los detiene"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest — enregistre la plupart des instantanés Jamf Pro et échoue strictement sur ceux qui sont altérés (non concordants ou corrompus) ; les manifestes absents ou hérités sont tolérés"
+            "value" : "jamf_cli.require_manifest — enregistre les sommes de contrôle de la plupart des instantanés Jamf Pro ; une vérification qui échoue arrête le classeur et les rapports HTML, PDF et Jamf School ; une entrée absente ne les arrête pas"
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest: registra la maggior parte degli snapshot Jamf Pro e si blocca con errore su quelli manomessi (non corrispondenti o danneggiati); i manifest mancanti o legacy sono tollerati"
+            "value" : "jamf_cli.require_manifest: registra i checksum della maggior parte degli snapshot Jamf Pro; un controllo non riuscito interrompe la cartella di lavoro e i report HTML, PDF e di Jamf School; una voce mancante no"
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest: Jamf Pro のスナップショットの大部分を記録し、改ざんされた（不一致または破損した）ものは失敗として扱います。マニフェストがない場合や旧形式の場合は許容されます"
+            "value" : "jamf_cli.require_manifest: Jamf Pro のスナップショットの大部分についてチェックサムを記録します。チェックに失敗すると、ワークブック、HTML、PDF、Jamf School の各レポートは中止されます。エントリがないだけでは中止されません"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "jamf_cli.require_manifest — registra a maioria dos snapshots do Jamf Pro e falha totalmente nos adulterados (incompatíveis ou corrompidos); manifestos ausentes ou legados são tolerados"
+            "value" : "jamf_cli.require_manifest — registra somas de verificação da maioria dos snapshots do Jamf Pro; uma verificação com falha interrompe a pasta de trabalho e os relatórios HTML, PDF e do Jamf School; uma entrada ausente não os interrompe"
           }
         }
       }

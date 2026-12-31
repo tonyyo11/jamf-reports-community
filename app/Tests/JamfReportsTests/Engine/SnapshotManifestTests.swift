@@ -269,6 +269,24 @@ final class SnapshotManifestTests: XCTestCase {
         XCTAssertEqual(SnapshotManifest.scanWorkspace(dataDir: tempRoot).mismatch, 1)
     }
 
+    /// The state folder sits among the kind folders and holds no snapshot, so a damaged state
+    /// manifest must not stop a report. The audit's own scan of that folder still reports it.
+    func testScanWorkspaceSkipsTheStateFolder() throws {
+        try ReportEngine.saveSnapshot(
+            data: Data(#"{"ok":true}"#.utf8), kind: "audit", dataDir: tempRoot,
+            recordManifest: true)
+        let state = tempRoot.appendingPathComponent("state", isDirectory: true)
+        try StateFileStore(directory: state).recordRun(report: "audit", at: Date())
+        try Data("{}".utf8).write(to: state.appendingPathComponent("audit.cause.json"))
+        try Data("{ not json".utf8)
+            .write(to: state.appendingPathComponent(SnapshotManifest.fileName))
+
+        let workspace = SnapshotManifest.scanWorkspace(dataDir: tempRoot)
+        XCTAssertEqual(workspace.verified, 1)
+        XCTAssertEqual(workspace.unverified, 0)
+        XCTAssertEqual(SnapshotManifest.scanStateDir(state).corrupt, 1)
+    }
+
     // MARK: - Helpers
 
     private func writeManifest(files: [String: String]) throws {

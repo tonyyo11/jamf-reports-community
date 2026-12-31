@@ -301,8 +301,7 @@ final class GenerateSheetState {
 
     func appendLine(_ line: CLIBridge.LogLine) {
         logLines.append(line)
-        // Match `[ok] sha256: <64hex> <basename>` exactly — Engine emits this
-        // for every artifact wrapped in a T-13 integrity envelope.
+        // Match `[ok] sha256: <64hex> <basename>` exactly. The Jamf School workbook logs none.
         if let parsed = GenerateSheetState.parseSHA256LogLine(line.text) {
             generatedHashes[parsed.filename] = parsed.hash
         }
