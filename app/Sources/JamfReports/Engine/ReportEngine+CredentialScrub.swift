@@ -178,8 +178,14 @@ extension ReportEngine {
     ) -> [ScrubPlace] {
         var places: [ScrubPlace] = []
         // `dataDirOf` only decides whose names are kept, which does not matter here.
-        for one in SavedCopyFolders.find(
-            root: root, appSupport: appSupport, dataDirOf: { _ in nil }).ready {
+        let found = SavedCopyFolders.find(
+            root: root, appSupport: appSupport, dataDirOf: { _ in nil })
+        // One entry whatever the number, since an unlisted `_merged` counts as one.
+        if found.waiting > 0 {
+            tally.unchecked.append("merged folders (a link, not listable, or waiting for a "
+                + "merge or another Mac)")
+        }
+        for one in found.ready {
             let folders = one.configFolders.map { ($0, false) } + one.logFolders.map { ($0, true) }
             for (components, isLog) in folders {
                 guard let folder = try? WorkspacePaths.confinedFolder(components, under: root)

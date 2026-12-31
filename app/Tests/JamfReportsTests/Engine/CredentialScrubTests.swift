@@ -192,6 +192,69 @@ final class CredentialScrubTests: XCTestCase {
         XCTAssertFalse(try text(recovered).contains("hooks.slack.com/services/T0000"))
     }
 
+    /// A merged folder that waits, or cannot be looked into, is said in the run log with no
+    /// folder name, and the day is still recorded.
+    func testMergedFoldersThatWereNotCheckedAreSaid() throws {
+        let root = workspace.deletingLastPathComponent()
+        let name = "old-20260101-120000"
+        let at = { root.appendingPathComponent($0) }
+        func plant(_ text: String, _ path: String) throws {
+            try FileManager.default.createDirectory(
+                at: at(path).deletingLastPathComponent(), withIntermediateDirectories: true)
+            try write(text, at(path))
+        }
+        func link(_ path: String, to destination: String) throws {
+            try FileManager.default.createSymbolicLink(
+                atPath: at(path).path, withDestinationPath: destination)
+        }
+        let config = "_merged/\(name)/workspace/config.yaml"
+        // A claim is read below the app's workspaces root.
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        let stamp = ISO8601DateFormatter()
+        let cases: [(String, () throws -> Void)] = [
+            ("_merged is a link", {
+                try plant(Self.configText, "elsewhere/\(name)/workspace/config.yaml")
+                try link("_merged", to: "elsewhere")
+            }),
+            ("_merged cannot be listed", {
+                try plant(Self.configText, config)
+                chmod(at("_merged").path, 0)
+            }),
+            ("one merged folder cannot be listed", {
+                try plant(Self.configText, config)
+                chmod(at("_merged/\(name)").path, 0)
+            }),
+            ("one merged folder is a link", {
+                try plant(Self.configText, "elsewhere/workspace/config.yaml")
+                try FileManager.default.createDirectory(
+                    at: at("_merged"), withIntermediateDirectories: true)
+                try link("_merged/\(name)", to: "../elsewhere")
+            }),
+            ("another Mac's claim", {
+                try plant(Self.configText, config)
+                try plant(#"{"host":{"id":"other-mac","name":"Other"},"operation":"collect","#
+                    + #""startedAt":"\#(stamp.string(from: Date()))","#
+                    + #""expiresAt":"\#(stamp.string(from: Date().addingTimeInterval(3600)))","#
+                    + #""pid":1,"appVersion":"3.0"}"#, "peer/automation/.workspace-claim.json")
+            }),
+        ]
+        for (what, arrange) in cases {
+            try arrange()
+            let lines = scrub()
+            XCTAssertEqual(lines, ["[warn] credential scrub: not checked: merged folders (a link, "
+                + "not listable, or waiting for a merge or another Mac); checked again tomorrow"],
+                           what)
+            XCTAssertFalse(lines.joined().contains(name), what)
+            XCTAssertEqual(try text(marker), day(Self.day1), what)
+            chmod(at("_merged").path, 0o700)
+            chmod(at("_merged/\(name)").path, 0o700)
+            for path in ["_merged", "elsewhere", "peer", "ws/jamf-cli-data/state"] {
+                try? FileManager.default.removeItem(at: at(path))
+            }
+        }
+    }
+
     // MARK: - C1 and R9
 
     func testC1EveryFileIsCheckedAndTheMarkerWritten() throws {
