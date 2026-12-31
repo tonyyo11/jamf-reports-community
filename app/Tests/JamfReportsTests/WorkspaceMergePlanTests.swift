@@ -97,6 +97,20 @@ final class WorkspaceMergePlanTests: XCTestCase {
         XCTAssertEqual(copied, ["other.marker"])
     }
 
+    func testAMergeLeavesTheOtherCleanUpMarkersWithTheSource() throws {
+        let names = [
+            "lost-mode-rewrite.done", "lost-mode-rewrite.checked",
+            "credential-scrub.Other-Mac.done",
+        ]
+        for name in names + ["other.marker"] {
+            try write("x", src, "jamf-cli-data/state/\(name)")
+        }
+        let copied = steps(try plan(), .state).map {
+            URL(fileURLWithPath: $0.source).lastPathComponent
+        }
+        XCTAssertEqual(copied, ["other.marker"])
+    }
+
     /// A backup folder is read by no step: it stays in the source folder the merge moves.
     func testNoBackupIsPlannedForCopying() throws {
         for day in 10..<14 {

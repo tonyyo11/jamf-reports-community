@@ -2,13 +2,13 @@ import Foundation
 
 extension ReportEngine {
 
-    /// In the `state` folder; present once a workspace's mobile snapshots have been rewritten.
+    /// In the `state` folder: the day of the newest complete pass at the start of a collect.
     static let lostModeRewriteMarker = "lost-mode-rewrite.done"
 
     /// Both kinds can hold the text: `mobile-device-inventory-details` is the legacy inventory
     /// snapshot, whose SECURITY section is the same Jamf Pro record. No reader in the app names
     /// the four keys, so their spelling is the one `lostModeTextKeys` already removes.
-    private static let lostModeKinds = [MobileFleetService.deviceKind,
+    static let lostModeKinds = [MobileFleetService.deviceKind,
                                         MobileFleetService.legacyInventoryKind]
 
     private struct LostModeTally {
@@ -83,8 +83,9 @@ extension ReportEngine {
 
     /// Snapshots written before 2.11, or by a peer Mac on an older build, still hold the lost-mode text `saveCollectedPayload` now
     /// drops, and the folder can sit in a shared workspace. Rewrites each such snapshot in place,
-    /// with the reducer collect uses: every file until the marker is written, then only files
-    /// whose filename stamp is on or after the marker's day, which each complete pass moves to today. Not a source: it records no failure and
+    /// with the reducer collect uses, but only files whose filename stamp is on or after the
+    /// marker's day (today with no marker that reads), which each complete pass moves to today;
+    /// `catchUpLostModeText` reads the rest. Not a source: it records no failure and
     /// logs no `[partial]`. The marker is written only when no file was unreadable or failed to
     /// write and no folder was refused or unlistable; those retry on the next collect. A file
     /// that cannot be used (not JSON, over the size limit, not a regular file, or a link) is
@@ -102,12 +103,13 @@ extension ReportEngine {
         guard let stateDir = WorkspacePaths.confinedFolderOrWarn(
             ["state"], under: dataDir, onLine: onLine) else { return }
         let marker = stateDir.appendingPathComponent(lostModeRewriteMarker)
-        // After the marker, only files stamped on or after its day are checked: an older build
-        // on a peer Mac keeps writing the text. A future marker counts as today and an unreadable one skips nothing.
+        // Files stamped on or after the marker's day are checked here: an older build on a peer
+        // Mac keeps writing the text. A future marker, or none that reads, counts as today.
+        let today = Calendar.current.startOfDay(for: now)
         let cutoff = BoundedFile.stateText(marker).flatMap {
             SummaryJSONParser.dateFormatter.date(
                 from: $0.trimmingCharacters(in: .whitespacesAndNewlines))
-        }.map { min($0, Calendar.current.startOfDay(for: now)) }
+        }.map { min($0, today) } ?? today
 
         // An archive that is not known now is looked at by a later pass: no marker.
         var tally = LostModeTally(folderFailed: isArchiveUnknown)
@@ -164,8 +166,7 @@ extension ReportEngine {
                     + "\(what): \(shown)\(more)"))
         }
         warn(tally.unparsable, "cannot be read or parsed and may still contain lost-mode "
-            + "text; delete or replace them (they are rechecked only while another failure "
-            + "keeps this pass from finishing)")
+            + "text; delete or replace them (a later collect checks them again)")
         warn(tally.unreadable, "could not be read; will retry on the next collect")
         warn(tally.writeFailed, "could not be rewritten; will retry on the next collect")
         if tally.rewritten > 0 {
@@ -176,7 +177,7 @@ extension ReportEngine {
     }
 
     /// Each key as JSON writes it, quoted, so `lostModeEnabled` does not match.
-    private static let lostModeTextKeyBytes = lostModeTextKeys.map { Data("\"\($0)\"".utf8) }
+    static let lostModeTextKeyBytes = lostModeTextKeys.map { Data("\"\($0)\"".utf8) }
 
     /// This pass has always read an evicted cloud placeholder (downloading it) and rewritten it;
     /// it keeps doing so rather than holding its marker on one.
@@ -187,7 +188,7 @@ extension ReportEngine {
     }()
 
     private static func rewriteLostModeFolder(
-        _ dir: URL, root: URL, label: String, limit: Int, since: Date?,
+        _ dir: URL, root: URL, label: String, limit: Int, since: Date,
         tally: inout LostModeTally
     ) {
         let listing: SnapshotRewriteWalk.Folder
@@ -199,10 +200,8 @@ extension ReportEngine {
             return
         }
         for file in listing.files {
-            if let since {
-                guard let stamp = CloudStorage.snapshotTimestamp(of: file), stamp >= since else {
-                    continue
-                }
+            guard let stamp = CloudStorage.snapshotTimestamp(of: file), stamp >= since else {
+                continue
             }
             let name = "\(label)/\(file.lastPathComponent)"
             let outcome = SnapshotRewriteWalk.rewrite(

@@ -127,6 +127,12 @@ enum SnapshotRewriteWalk {
         guard prefilter(data) else { return .unchanged }
         guard let reduced = reduce(data) else { return .skippedPermanent("not JSON") }
         if reduced == data { return .unchanged }
+        // The stamp below reads the manifest, which would download an evicted one. Not
+        // `placeholder`: the file itself is here.
+        if !deps.downloadsPlaceholders,
+           deps.isPlaceholder(folder.url.appendingPathComponent(SnapshotManifest.fileName)) {
+            return .writeFailed
+        }
         let restamp = SnapshotManifest.entries(in: folder.url)[name]?
             .lowercased() == SnapshotManifest.sha256Hex(data)
         // The stamp goes by path, so the folder is checked right before it.

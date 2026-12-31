@@ -6,12 +6,26 @@ extension ReportEngine {
     /// every file it could. One per Mac, so a peer that collects first each day does not keep
     /// this Mac's pass off. Only a gate: the pass has no date cutoff.
     static var credentialScrubMarker: String {
-        "credential-scrub.\(SharedWorkspace.fileStem(for: SharedWorkspace.currentHost)).done"
+        let host = SharedWorkspace.fileStem(for: SharedWorkspace.currentHost)
+        return "\(credentialScrubMarkerPrefix)\(host).done"
     }
+
+    static let credentialScrubMarkerPrefix = "credential-scrub."
 
     /// A log written to more recently than this may be a run, on this Mac or a peer, still
     /// writing it; the next day's pass checks it.
     static let recentLogAge = TimeInterval(TickLock.heartbeatLimit.components.seconds)
+
+    /// One folder the pass reads: run logs, or the config.yaml copies.
+    private struct ScrubPlace {
+        let folder: URL
+        /// No link is followed below it.
+        let root: URL
+        let isLog: Bool
+        /// In a folder a workspace merge keeps: its config.yaml is a copy too, and its name,
+        /// which holds a profile's, stays out of the run log.
+        var isMerged = false
+    }
 
     private struct ScrubTally {
         var backups = 0
@@ -41,14 +55,18 @@ extension ReportEngine {
     /// URL) go through `ConfigService.scrubbedForBackup`, and run logs in `automation/logs`
     /// (before 2.10 nothing redacted them) through `LogRedactor.redact`, line by line as the
     /// recorder writes. A file is rewritten only when that changes its bytes, keeping its mode
-    /// and modification date (`pruneRunLogs` keeps logs by that date). `config.yaml` is never
-    /// touched, no link is followed, and a log a recorder holds open or a remaining plist in
+    /// and modification date (`pruneRunLogs` keeps logs by that date). The folders a workspace
+    /// merge keeps (`SavedCopyFolders`) get the same, their `config.yaml` copies included. The
+    /// workspace's own `config.yaml` is never touched, no link is followed, and a log a recorder
+    /// holds open or a remaining plist in
     /// `agentsDir` names as its output is left alone. Once a local day: the marker gates the
     /// pass, which then checks every file, so a copy a peer's sync delivers late is still
     /// scrubbed. Not a source: no failure record, no `[partial]`; one line with the counts.
     static func scrubCredentials(
         workspace: URL, dataDir: URL, now: Date = Date(),
         agentsDir: URL = credentialScrubAgentsDir,
+        workspacesRoot: URL = ProfileService.workspacesRoot(),
+        appSupport: URL = AppSupport.directory(),
         stillHolds: @escaping @Sendable () -> Bool = { TickLock.bodyHoldsLock },
         isSharedStorage: (URL) -> Bool = { CloudStorage.isSharedStorage($0) },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
@@ -75,30 +93,22 @@ extension ReportEngine {
 
         var tally = ScrubTally()
         let deps = scrubDependencies(stillHolds: stillHolds)
-        // A backup is a copy of config.yaml, so it gets config.yaml's own read limit.
-        scrub(in: workspace, root: workspace, log: false, limit: ConfigLoader.maxConfigBytes,
-              tally: &tally, now: now,
-              including: { ConfigService.isBackupName(unrecoveredName($0.lastPathComponent)) },
-              transform: ConfigService.scrubbedForBackup, deps: deps)
+        var places = [ScrubPlace(folder: workspace, root: workspace, isLog: false)]
         if let logs = WorkspacePaths.confinedFolderOrWarn(
             ["automation", "logs"], under: workspace, onLine: onLine) {
-            if let named = LegacyResidueCleanup.remainingOutputPaths(in: agentsDir) {
-                let namedForms = Set(named.joined())
-                scrub(in: logs, root: workspace, log: true, limit: BoundedFile.documentLimit,
-                      tally: &tally, now: now,
-                      including: { url in
-                          unrecoveredName(url.lastPathComponent).lowercased().hasSuffix(".log")
-                              && !ScheduledRunRecorder.isRunInProgress(logURL: url)
-                              && namedForms.isDisjoint(with: LegacyResidueCleanup.forms(of: url))
-                              && !isRecent(url, now: now)
-                      },
-                      transform: redactedLog, deps: deps)
-            } else {
-                // A plist we cannot read may still send launchd's output to one of these logs,
-                // and replacing that file would orphan the one launchd appends to.
-                tally.unchecked.append("run logs (a file in ~/Library/LaunchAgents could not "
-                    + "be read)")
-            }
+            places.append(ScrubPlace(folder: logs, root: workspace, isLog: true))
+        }
+        places += mergedPlaces(under: workspacesRoot, appSupport: appSupport, tally: &tally)
+        // A plist we cannot read may still send launchd's output to one of these logs, and
+        // replacing that file would orphan the one launchd appends to.
+        let named = LegacyResidueCleanup.remainingOutputPaths(in: agentsDir).map {
+            Set($0.joined())
+        }
+        if named == nil, places.contains(where: \.isLog) {
+            tally.unchecked.append("run logs (a file in ~/Library/LaunchAgents could not be read)")
+        }
+        for place in places {
+            scrub(place, named: named, tally: &tally, now: now, deps: deps)
         }
         report(tally, onLine)
         guard tally.retry == 0 else { return }
@@ -161,28 +171,68 @@ extension ReportEngine {
         return deps
     }
 
+    /// The config and log folders of the merged folders that may be changed, whether or not
+    /// their names are kept. One that still waits is left: Resume would refuse a changed file.
+    private static func mergedPlaces(
+        under root: URL, appSupport: URL, tally: inout ScrubTally
+    ) -> [ScrubPlace] {
+        var places: [ScrubPlace] = []
+        // `dataDirOf` only decides whose names are kept, which does not matter here.
+        for one in SavedCopyFolders.find(
+            root: root, appSupport: appSupport, dataDirOf: { _ in nil }).ready {
+            let folders = one.configFolders.map { ($0, false) } + one.logFolders.map { ($0, true) }
+            for (components, isLog) in folders {
+                guard let folder = try? WorkspacePaths.confinedFolder(components, under: root)
+                else {
+                    tally.unchecked.append("a merged folder (a link or outside the workspaces "
+                        + "folder)")
+                    continue
+                }
+                places.append(ScrubPlace(folder: folder, root: root, isLog: isLog, isMerged: true))
+            }
+        }
+        return places
+    }
+
+    /// `named` holds the logs a remaining launch agent writes to, nil when that is not known.
     private static func scrub(
-        in dir: URL, root: URL, log: Bool, limit: Int, tally: inout ScrubTally, now: Date,
-        including: (URL) -> Bool, transform: (Data) -> Data,
+        _ place: ScrubPlace, named: Set<String>?, tally: inout ScrubTally, now: Date,
         deps: SnapshotRewriteWalk.Dependencies
     ) {
+        if place.isLog, named == nil { return }
+        let dir = place.folder
+        let label = place.isMerged ? "a merged folder" : dir.lastPathComponent
+        // A backup is a copy of config.yaml, so it gets config.yaml's own read limit.
+        let limit = place.isLog ? BoundedFile.documentLimit : ConfigLoader.maxConfigBytes
+        func isLogToRedact(_ url: URL) -> Bool {
+            unrecoveredName(url.lastPathComponent).lowercased().hasSuffix(".log")
+                && !ScheduledRunRecorder.isRunInProgress(logURL: url)
+                && named?.isDisjoint(with: LegacyResidueCleanup.forms(of: url)) == true
+                && !isRecent(url, now: now)
+        }
+        func isConfigCopy(_ url: URL) -> Bool {
+            ConfigService.isBackupName(unrecoveredName(url.lastPathComponent))
+                || place.isMerged && url.lastPathComponent == "config.yaml"
+        }
         // An interrupted pass leaves the unscrubbed original at a staging name; the sweep
         // removes it once it is a day old (its own date, so usually at once), never a link.
         AtomicInstall.removeStaleStaging(in: dir, now: now, scope: .workspace)
         switch SnapshotRewriteWalk.list(
-            dir: dir, limit: LegacyResidueCleanup.maxEntries, including: including) {
+            dir: dir, limit: LegacyResidueCleanup.maxEntries,
+            including: place.isLog ? isLogToRedact : isConfigCopy) {
         case .missing:
             return
         case .tooManyEntries(let limit):
-            tally.unchecked.append("\(dir.lastPathComponent) (over \(limit) entries)")
+            tally.unchecked.append("\(label) (over \(limit) entries)")
         case .folderFailed(let why):
-            tally.unchecked.append("\(dir.lastPathComponent) (\(why))")
+            tally.unchecked.append("\(label) (\(why))")
         case .files(let folder):
             for file in folder.files {
                 tally.count(SnapshotRewriteWalk.rewrite(
-                    file: file, in: folder, root: root, limit: limit,
-                    prefilter: { _ in true }, reduce: transform,
-                    keepModificationDate: true, dependencies: deps), log: log)
+                    file: file, in: folder, root: place.root, limit: limit,
+                    prefilter: { _ in true },
+                    reduce: place.isLog ? redactedLog : ConfigService.scrubbedForBackup,
+                    keepModificationDate: true, dependencies: deps), log: place.isLog)
             }
         }
     }

@@ -35,6 +35,15 @@ enum SavedCopyFolders {
         let name: String
         var kept: Kept?
         var keepsNames: Bool { kept != nil }
+        /// Folders that can hold its config.yaml or a backup copy of it, below the workspaces root.
+        var configFolders: [[String]] {
+            [["_merged", name, "workspace"], ["_merged", name, "archive", "config"]]
+        }
+        /// Folders holding its run logs, below the workspaces root.
+        var logFolders: [[String]] {
+            [["_merged", name, "workspace", "automation", "logs"],
+             ["_merged", name, "archive", "runHistory", "logs"]]
+        }
         /// Folders holding kind folders, as components below the workspaces root.
         var snapshotRoots: [[String]] = []
         /// Folders the merged workspace's settings name that were not found below it.
@@ -48,7 +57,11 @@ enum SavedCopyFolders {
         var waits: [Wait] = []
     }
 
-    static func find(root: URL, appSupport: URL, dataDirOf: (URL) -> URL?) -> Found {
+    /// With `isEvicted`, for a pass that downloads nothing, merged folders wait while a record or
+    /// settings file they depend on is stored only in the cloud, and `kept` is not worked out.
+    static func find(
+        root: URL, appSupport: URL, dataDirOf: (URL) -> URL?, isEvicted: ((URL) -> Bool)? = nil
+    ) -> Found {
         guard let merged = try? WorkspacePaths.confinedFolder(["_merged"], under: root),
               let names = names(in: merged) else {
             let isLink = FileManager.isLink(root.appendingPathComponent("_merged"))
@@ -60,7 +73,16 @@ enum SavedCopyFolders {
             return Found(
                 waiting: names.count, waits: [.folder(root.lastPathComponent, isLink: false)])
         }
-        let holds = holds(live, names: Set(names), appSupport: appSupport)
+        func evicted(_ files: [String], in folder: URL) -> Bool {
+            guard let isEvicted else { return false }
+            return files.contains { isEvicted(folder.appendingPathComponent($0)) }
+        }
+        let records = [SharedWorkspace.claimFilename, ".merge-journal.json", ".merge-plan.json"]
+        let unknown = live.contains {
+            evicted(records.map { "automation/" + $0 }, in: $0.folder)
+        }
+        let holds = unknown ? (all: [.folder(root.lastPathComponent, isLink: false)], named: [:])
+            : holds(live, names: Set(names), appSupport: appSupport)
         var found = Found()
         for name in names {
             let folder = merged.appendingPathComponent(name, isDirectory: true)
@@ -69,16 +91,20 @@ enum SavedCopyFolders {
             guard !unlisted.isEmpty || ["workspace", "archive"].contains(where: {
                 ConfigLoader.isPresent(folder.appendingPathComponent($0))
             }) else { continue }
-            let why = holds.all + (holds.named[name] ?? []) + unlisted
+            let settings = evicted(["workspace/config.yaml"], in: folder)
+                ? [Wait.folder(name, isLink: false)] : []
+            let why = holds.all + (holds.named[name] ?? []) + unlisted + settings
             guard why.isEmpty else {
                 found.waiting += 1
                 found.waits += why.filter { !found.waits.contains($0) }
                 continue
             }
             var one = Merged(name: name)
-            one.kept = kept(name, among: names, root: root)
-                ?? (isKeptByAWorkspace(folder, live: live, dataDirOf: dataDirOf)
-                    ? .workspace : nil)
+            if isEvicted == nil {
+                one.kept = kept(name, among: names, root: root)
+                    ?? (isKeptByAWorkspace(folder, live: live, dataDirOf: dataDirOf)
+                        ? .workspace : nil)
+            }
             (one.snapshotRoots, one.notPlaced) = snapshotRoots(name, root: root)
             found.ready.append(one)
         }
@@ -252,9 +278,7 @@ extension SavedCopyFolders {
     /// it. Any that keeps them, or none found, keeps them.
     private static func kept(_ name: String, among names: [String], root: URL) -> Kept? {
         func own(_ folder: String) -> [Setting] {
-            [["workspace"], ["archive", "config"]].compactMap {
-                setting(["_merged", folder] + $0, root: root)
-            }
+            Merged(name: folder).configFolders.compactMap { setting($0, root: root) }
         }
         var settings = own(name)
         if !settings.isEmpty {

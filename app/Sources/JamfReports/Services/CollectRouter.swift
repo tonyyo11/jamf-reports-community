@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 // MARK: - ProfileProductType
 
@@ -200,6 +201,40 @@ enum CollectRouter {
         }
     }
 
+    /// How long the Lost Mode catch-up may take: half the scan budget, and at most
+    /// `catchUpSharedLimit` while this run coordinates, since other Macs' scheduled runs are
+    /// skipped while it holds the claim.
+    static func catchUpLimit(scanBudget: TimeInterval, coordinating: Bool) -> TimeInterval {
+        coordinating ? min(scanBudget / 2, catchUpSharedLimit) : scanBudget / 2
+    }
+
+    private static let catchUpSharedLimit: TimeInterval = 5 * 60
+
+    /// Set once the claim this run holds is found to be gone or another Mac's.
+    private final class ClaimLost: Sendable {
+        let value = Mutex(false)
+    }
+
+    /// The Lost Mode catch-up, only while this run holds the tick lock and, where it
+    /// coordinates, the shared-workspace claim: nothing is written once either is gone.
+    private static func catchUpLostMode(
+        workspace: WorkspaceID, claimed: @escaping @Sendable () -> Bool, limit: TimeInterval,
+        now: Date, onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
+        guard TickLock.bodyHoldsLock else { return }
+        guard claimed(), livePeerClaim(profile: workspace.name) == nil else {
+            onLine(.init(timestamp: Date(), level: .info, text:
+                "[info] lost-mode check: skipped: this run does not hold the shared-workspace "
+                + "claim"))
+            return
+        }
+        let time = ReportEngine.ChangeLogBudget(
+            passStart: Date(), budget: limit, runStop: ReportEngine.runStop)
+        ReportEngine.catchUpLostModeText(
+            workspace: workspace, now: now, shouldStop: { time.shouldStop },
+            stillHolds: { TickLock.bodyHoldsLock && claimed() }, onLine: onLine)
+    }
+
     private static func routed(
         workspace: WorkspaceID,
         tiers: Set<CollectionTier>,
@@ -284,6 +319,11 @@ enum CollectRouter {
                 workspacePaths: workspacePaths, securityCollect: securityCollect,
                 resolved: resolved, onLine: onLine))
         }
+        let scanBudget = schoolScanLimits.budget ?? TimeInterval(
+            60 * (config?.jamfCli?.resolvedScanBudgetMinutes
+                ?? JamfCLIConfig.defaultScanBudgetMinutes))
+        // When the Lost Mode catch-up began: the later passes' clock starts there.
+        var passStart: Date?
         // Before any product: a stop covers Jamf Pro, Jamf School and Protect alike.
         switch gate(workspace, workspacePaths, tiers, force, now, onLine) {
         case .stop(let disposition):
@@ -292,10 +332,11 @@ enum CollectRouter {
             return
         case .proceed(let holdsClaim, let coordinating):
             // Renewed while the run lasts: one source can run longer than the claim's TTL.
+            let claimLost = ClaimLost()
             let hold = SharedWorkspace.ClaimHold(
                 profile: profile, operation: "collect", holds: holdsClaim,
                 ttl: config?.sharedWorkspace?.claimTTL ?? SharedWorkspaceConfig().claimTTL,
-                every: claimRenewal)
+                every: claimRenewal, onLost: { claimLost.value.withLock { $0 = true } })
             defer { hold.end() }
             // Snapshot retention (v2.2.0): config-driven, OFF by default, once per calendar day
             // by its own marker. Here, past the gate, so every product's run sweeps once;
@@ -314,6 +355,17 @@ enum CollectRouter {
                     thresholds: config?.thresholds ?? ThresholdsConfig(),
                     scopeKeys: landed.scopeKeys, onLine: onLine)
             }
+            // Under this run's claim, so it comes before `hold.end()`.
+            func catchUp() {
+                passStart = Date()
+                catchUpLostMode(
+                    workspace: workspace,
+                    claimed: {
+                        !coordinating || (holdsClaim && !claimLost.value.withLock { $0 })
+                    },
+                    limit: catchUpLimit(scanBudget: scanBudget, coordinating: coordinating),
+                    now: now, onLine: onLine)
+            }
             let watched: @Sendable (CLIBridge.LogLine) -> Void = { line in
                 if line.text.hasPrefix(ReportEngine.summaryNotWrittenMarker) {
                     landed.mdmSummaryUnwritten = true
@@ -327,6 +379,7 @@ enum CollectRouter {
                     locateJamfCLI: locateJamfCLI, now: now, onLine: onLine))
                 finalize()
                 if coordinating { SharedWorkspace.recordActivity(profile: profile) }
+                catchUp()
                 break
             }
             guard let mdm = environment.mdm else {
@@ -361,21 +414,18 @@ enum CollectRouter {
             // Stamp this machine's activity so other Macs sharing the folder see the collect
             // without parsing summaries. One file per host, so runs never write the same path.
             if coordinating { SharedWorkspace.recordActivity(profile: profile) }
+            catchUp()
         }
         // Last: the summary, the add-ons, the claim release and this Mac's activity are done, so
         // a pass or scan that fails, stalls or is killed costs nothing but itself. Reached only
         // when the gate let the run in and nothing threw. The workspace passes rewrite files in
         // place, so they run only while this process holds the tick lock.
-        // On the run's remaining budget, capped at the scan budget from here (a GUI collect
+        // On the run's remaining budget, capped at the scan budget from the catch-up (a GUI collect
         // has no run budget); never `stopsRun`, so a stop opens no split day. The School
         // history build runs after the scan and reads the same clock; the scan limits' budget
         // (tests only) shrinks both.
         let passBudget = ReportEngine.ChangeLogBudget(
-            passStart: Date(),
-            budget: schoolScanLimits.budget ?? TimeInterval(
-                60 * (config?.jamfCli?.resolvedScanBudgetMinutes
-                    ?? JamfCLIConfig.defaultScanBudgetMinutes)),
-            runStop: ReportEngine.runStop)
+            passStart: passStart ?? Date(), budget: scanBudget, runStop: ReportEngine.runStop)
         if TickLock.bodyHoldsLock, let dataDir = try? workspacePaths.dataDir(for: profile) {
             // Both passes rewrite files a peer's merge or account-name pass may be planning
             // over; neither writes its day marker or record, so a later run retries.

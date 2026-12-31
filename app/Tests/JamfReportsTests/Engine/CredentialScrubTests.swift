@@ -85,6 +85,8 @@ final class CredentialScrubTests: XCTestCase {
         let lines = Lines()
         ReportEngine.scrubCredentials(
             workspace: workspace, dataDir: dataDir, now: now, agentsDir: agents,
+            workspacesRoot: workspace.deletingLastPathComponent(),
+            appSupport: workspace.deletingLastPathComponent(),
             stillHolds: stillHolds, onLine: lines.add)
         return lines.all
     }
@@ -94,6 +96,51 @@ final class CredentialScrubTests: XCTestCase {
     }
 
     private func day(_ date: Date) -> String { SummaryJSONParser.dateFormatter.string(from: date) }
+
+    // MARK: - Merged folders
+
+    func testCredentialsAreRemovedFromAMergedFoldersCopiesAndLogs() throws {
+        let root = workspace.deletingLastPathComponent()
+        let merged = root.appendingPathComponent("_merged/oldsite-20260101-120000")
+        func plant(_ text: String, _ path: String) throws -> URL {
+            let url = merged.appendingPathComponent(path)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            return try write(text, url)
+        }
+        let settings = "jamf_cli:\n  profile: oldsite\n  keep_account_names: true\n"
+            + "  data_dir: kept-folder\nnotify:\n  url: \"\(Self.webhook)\"\n"
+        let configs = try [
+            "workspace/config.yaml", "workspace/config.yaml.bak-20250101-120000",
+            "archive/config/config.yaml",
+        ].map { try plant(settings, $0) }
+        let runLogs = try [
+            "workspace/automation/logs/a.20250101-120000.log",
+            "archive/runHistory/logs/b.20250101-120000.log",
+        ].map { try plant(Self.dirtyLog, $0) }
+        let live = try write(Self.configText, workspace.appendingPathComponent("config.yaml"))
+        let locked = root.appendingPathComponent(
+            "_merged/othersite-20260101-120000/archive/runHistory/logs")
+        try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: true)
+        chmod(locked.path, 0)
+        addTeardownBlock { chmod(locked.path, 0o700) }
+
+        let lines = scrub()
+
+        for file in configs {
+            let now = try text(file)
+            XCTAssertFalse(now.contains("hooks.slack.com/services/T0000"), file.path)
+            XCTAssertEqual(ConfigLoader.keepAccountNamesSetting(text: now), .keep, file.path)
+            XCTAssertTrue(now.contains("data_dir: kept-folder"), now)
+        }
+        for file in runLogs { XCTAssertFalse(try text(file).contains("hunter22"), file.path) }
+        XCTAssertEqual(try text(live), Self.configText)
+        XCTAssertEqual(lines, [
+            "[warn] credential scrub: removed credentials from 3 config.yaml backup copies and "
+                + "2 run logs; not checked: a merged folder (could not be listed); checked again "
+                + "tomorrow"
+        ])
+    }
 
     // MARK: - C1 and R9
 

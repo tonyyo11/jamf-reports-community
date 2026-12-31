@@ -2,6 +2,46 @@ import Foundation
 
 /// The account-name rows' text about merged workspace folders (`SavedCopyFolders`).
 extension ConfigDoctorService {
+
+    /// One `.suggest` row while the newest Lost Mode check left mobile snapshots unchecked.
+    static func lostModeUncheckedRows(dataDir: URL?) -> [DoctorRow] {
+        guard let left = dataDir.flatMap({ ReportEngine.lostModeUnchecked(dataDir: $0) })
+        else { return [] }
+        return lostModeUncheckedRows(cloud: left.cloud, other: left.other)
+    }
+
+    static func lostModeUncheckedRows(cloud: Int, other: Int) -> [DoctorRow] {
+        var sentences: [String] = []
+        if cloud > 0 {
+            sentences.append(cloud == 1
+                ? L("""
+                    As of the last collect, 1 snapshot stored only in the cloud is not checked \
+                    yet. It is checked once it is on the Mac that collects.
+                    """)
+                : L("""
+                    As of the last collect, \(cloud) snapshots stored only in the cloud are not \
+                    checked yet. They are checked once they are on the Mac that collects.
+                    """))
+        }
+        if other > 0 {
+            sentences.append(other == 1
+                ? L("""
+                    As of the last collect, 1 snapshot was not reached or could not be used. The \
+                    app tries it again after the next collect, and it stays counted until it can \
+                    be checked.
+                    """)
+                : L("""
+                    As of the last collect, \(other) snapshots were not reached or could not be \
+                    used. The app tries them again after the next collect, and each stays counted \
+                    until it can be checked.
+                    """))
+        }
+        guard !sentences.isEmpty else { return [] }
+        return [DoctorRow(
+            id: "snapshots.lost_mode_unchecked", severity: .suggest,
+            title: L("Mobile device snapshots not yet checked for Lost Mode text"),
+            detail: sentences.joined(separator: " "), hint: nil)]
+    }
     /// The `.warn` row: what `detail` says is left, then why merged folders wait; none when
     /// there is neither. `runs` when another pass can change what `detail` names.
     static func accountNameWarning(
