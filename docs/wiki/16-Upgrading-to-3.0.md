@@ -563,8 +563,9 @@ uncollected also carries "Sources not collected" with the count.
   Partial.
 - A collect, a report or setup in the app, and `junco collect`, no longer rewrite a `jamf_cli`
   section that holds something the app could not read. When no login could be read, they go on,
-  and a collect or a report says so in a `[warn]` line; when another login is named, they stop
-  with an error. A `config.yaml` that does not load still stops them all.
+  and a collect or a report says so in a `[warn]` line. When another login is named, they stop
+  with an error, setup at its first collect at the latest. A mistyped `data_dir` in that
+  section, or a `config.yaml` that does not load, stops them all.
 - A relative `branding.logo_path` that leaves the workspace with `..` is no longer read. Use a
   full path.
 - A `schedules.json` or `connections.json` that cannot be read is no longer taken for an empty
@@ -1197,3 +1198,4 @@ suggest.
 - If two Macs save a shared config.yaml at the same moment, one change can be lost. Check your
   change after saving.
 - A change you type while Keep is running can be lost. Check the screen before you save.
+- Finish or close an open sheet before you switch to another workspace.
