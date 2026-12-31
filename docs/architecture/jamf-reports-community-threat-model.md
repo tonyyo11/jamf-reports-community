@@ -213,7 +213,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
   - Stamp the remaining producers (among them the `summaries/` directory, the SOFA cache, `patch-release-dates`, and the Jamf School, Jamf Protect and Jamf Security Cloud snapshots) so every cached input has a hash to verify against.
   - Add a UI banner in the Sources screen showing the last-verified-manifest timestamp.
 - **Residual (accepted — Epic #103 item 14):** The writer keeps the
-  entries already in `manifest.json` and adds the new file's. The check compares the
+  entries of a `manifest.json` it can read and adds the new file's. The check compares the
   newest file of each kind only, not the older files kept for history. Accepted because: (1) it requires A1 —
   local write access to `jamf-cli-data/`; (2) the manifest is unsigned, so an A1
   attacker can already rewrite it wholesale; (3) the manifest is a tamper-*detection* aid against
