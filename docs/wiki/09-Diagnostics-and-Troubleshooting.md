@@ -458,7 +458,8 @@ fingerprint, so a match holds only if you trust where the fingerprint came from.
 - **HTML** — the report embeds a `report-sha256` `<meta>` tag and a visible verification
   footer; the footer documents how to recompute and check the digest.
 
-In the app, the fingerprint appears in the Reports screen's "report ready" notice.
+In the app, the Generate sheet and Overview's "Report generated" notice show the fingerprint when a
+run ends. For the Jamf School workbook, see its `.sha256` file.
 
 - **Run manifest** — every generate run also writes `<name>.manifest.json` beside its files:
   the size and SHA-256 of each file it made. With `output.timestamp_authority` set to an
@@ -472,8 +473,8 @@ check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Ja
 Security Cloud. Health Audit checks the newest snapshot of each kind and gives it one of five
 states: `verified` (hash matches), `mismatch` (hash does not match — the file differs from what was
 recorded, which can mean tampering, damage or a sync collision), `omitted` (the manifest exists but
-does not list this file — a partial collect), `corrupt` (the manifest itself is unparseable), or
+does not list this file), `corrupt` (the manifest itself is unparseable), or
 `absent` (no manifest exists — legacy snapshots, the file was collected before `require_manifest`
 was turned on, or the check does not cover that kind). A manifest write failure does not fail the
 collect — it appears as a `[warn]` line in Run History naming the affected kind, and that snapshot
-subsequently verifies as unverified rather than `verified`.
+has no checksum on record.

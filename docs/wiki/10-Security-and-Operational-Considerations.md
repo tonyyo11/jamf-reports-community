@@ -83,10 +83,11 @@ Each Mac also records its own last run under `automation/hosts/<host-id>.json`
 conflict copies.
 
 **The claim is advisory, not a lock.** Sync is eventual, so two machines
-starting within seconds of each other can both proceed. Nothing is corrupted
-when that happens: snapshots are written under unique timestamped names and read
-back in filename order, never by modification date. You simply get two collects
-where you wanted one.
+starting within seconds of each other can both proceed. Snapshots are
+written under names that carry the time and read back in filename order, never by
+modification date, so you usually get two collects where you wanted one. Two Macs that
+save the same source in the same second write the same name, and one file can replace the
+other.
 
 **Coordination covers every product of the environment.** The once-a-day guard and the claim run
 before any product, so when a collect stands down for another Mac, or a full, unforced command or
@@ -514,15 +515,17 @@ mistyped `jamf_cli.data_dir` line stops the collects and reports of all of them.
 failure cards sends its own, and with `notify.detail: full`, the default, the card names the line.
 [Upgrading to 3.0](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0) says what a line for another folder does.
 
-**`jamf_cli.require_manifest` hardens against tampered snapshots.** When set to `true`,
+**`jamf_cli.require_manifest` checks snapshots against a recorded checksum. A mismatch can mean tampering, damage or a sync collision.** When set to `true`,
 most collected Jamf Pro snapshots get a sibling SHA-256 `manifest.json`, and the workbook, HTML,
 PDF and Jamf School reports refuse to run at all if the newest
 snapshot in any kind folder fails verification (hash mismatch or a corrupt manifest) —
 rather than silently generating a report from it. It does not trigger on
-`absent` or `omitted` results, since legacy snapshots and partial collects cannot be
-retroactively verified. The check covers most snapshots of a Jamf Pro collect, and none from
+`absent` or `omitted` results, since a snapshot saved without a checksum cannot be
+verified afterwards. The check covers most snapshots of a Jamf Pro collect, and none from
 Jamf School, Jamf Protect or Jamf Security Cloud. It compares the newest file of each kind only,
-not the older files kept for history. Off by default.
+not the older files kept for history. Off by default; leave it off on a shared workspace. The
+switch is Config › Output › jamf-cli Cache › **Require snapshot manifest**. If a check has
+failed, look into it before you turn the switch off, because those reports then run without it.
 
 **jamf-cli's signature is checked before use.** The app runs jamf-cli, and passes it a
 client secret during setup, only when the binary carries Jamf's Developer ID signature
