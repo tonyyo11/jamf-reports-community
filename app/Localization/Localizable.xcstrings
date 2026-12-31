@@ -133875,42 +133875,42 @@
         }
       }
     },
-    "Other Macs use the same folders." : {
+    "Other Macs may use the same folders." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Andere Macs verwenden dieselben Ordner."
+            "value" : "Andere Macs verwenden möglicherweise dieselben Ordner."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otros Mac usan las mismas carpetas."
+            "value" : "Puede que otros Mac usen las mismas carpetas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "D’autres Mac utilisent les mêmes dossiers."
+            "value" : "D’autres Mac utilisent peut-être les mêmes dossiers."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Altri Mac usano le stesse cartelle."
+            "value" : "Altri Mac potrebbero usare le stesse cartelle."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "他の Mac も同じフォルダを使用します。"
+            "value" : "他の Mac も同じフォルダを使用している可能性があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outros Macs usam as mesmas pastas."
+            "value" : "Outros Macs podem usar as mesmas pastas."
           }
         }
       }
@@ -181617,42 +181617,42 @@
         }
       }
     },
-    "This workspace keeps account names, so names stay in what is copied here and in the moved source folder. Moving that folder to the Trash later removes the ones in it." : {
+    "This workspace keeps account names, so names stay in what is copied here and may stay in the moved source folder. Moving that folder to the Trash later removes the ones in it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Arbeitsbereich behält Kontonamen, daher bleiben die Namen in dem, was hierher kopiert wird, und im verschobenen Quellordner erhalten. Wenn Sie diesen Ordner später in den Papierkorb legen, werden die darin enthaltenen entfernt."
+            "value" : "Dieser Arbeitsbereich behält Kontonamen, daher bleiben die Namen in dem, was hierher kopiert wird, erhalten und können auch im verschobenen Quellordner erhalten bleiben. Wenn Sie diesen Ordner später in den Papierkorb legen, werden die darin enthaltenen entfernt."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este espacio de trabajo conserva los nombres de cuenta, así que los nombres permanecen en lo que se copia aquí y en la carpeta de origen movida. Mover después esa carpeta a la Papelera elimina los que contiene."
+            "value" : "Este espacio de trabajo conserva los nombres de cuenta, así que los nombres permanecen en lo que se copia aquí y pueden permanecer en la carpeta de origen movida. Mover después esa carpeta a la Papelera elimina los que contiene."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet espace de travail conserve les noms de compte : les noms restent dans ce qui est copié ici et dans le dossier source déplacé. Placer plus tard ce dossier dans la Corbeille retire ceux qu’il contient."
+            "value" : "Cet espace de travail conserve les noms de compte : les noms restent dans ce qui est copié ici et peuvent rester dans le dossier source déplacé. Placer plus tard ce dossier dans la Corbeille retire ceux qu’il contient."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo spazio di lavoro conserva i nomi account, quindi i nomi restano in ciò che viene copiato qui e nella cartella di origine spostata. Spostare in seguito quella cartella nel Cestino rimuove quelli che contiene."
+            "value" : "Questo spazio di lavoro conserva i nomi account, quindi i nomi restano in ciò che viene copiato qui e possono restare nella cartella di origine spostata. Spostare in seguito quella cartella nel Cestino rimuove quelli che contiene."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このワークスペースはアカウント名を保持するため、ここにコピーされたものと移動されたソースフォルダの両方に名前が残ります。後でそのフォルダをゴミ箱に入れると、その中の名前は削除されます。"
+            "value" : "このワークスペースはアカウント名を保持するため、ここにコピーされたものには名前が残り、移動されたソースフォルダにも名前が残る可能性があります。後でそのフォルダをゴミ箱に入れると、その中の名前は削除されます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este espaço de trabalho mantém os nomes de conta, então os nomes permanecem no que é copiado para cá e na pasta de origem movida. Mover essa pasta para a Lixeira depois remove os que estão nela."
+            "value" : "Este espaço de trabalho mantém os nomes de conta, então os nomes permanecem no que é copiado para cá e podem permanecer na pasta de origem movida. Mover essa pasta para a Lixeira depois remove os que estão nela."
           }
         }
       }

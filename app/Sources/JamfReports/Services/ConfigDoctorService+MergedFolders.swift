@@ -66,7 +66,7 @@ extension ConfigDoctorService {
                 good once the Trash is emptied.
                 """)]
         if onSharedStorage() || !pass.gateLocal {
-            sentences.append(L("Other Macs use the same folders."))
+            sentences.append(L("Other Macs may use the same folders."))
         }
         return " " + sentences.joined(separator: " ")
     }

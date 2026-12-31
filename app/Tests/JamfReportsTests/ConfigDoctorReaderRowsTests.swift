@@ -663,7 +663,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
 
         let detail = try XCTUnwrap(rows.first).detail
         XCTAssertTrue(detail.contains("1 of them came from a workspace"), detail)
-        XCTAssertTrue(detail.hasSuffix("Other Macs use the same folders."), detail)
+        XCTAssertTrue(detail.hasSuffix("Other Macs may use the same folders."), detail)
         let kept = try XCTUnwrap(rows.first { $0.id == "snapshots.merged_folders_kept" })
         XCTAssertEqual(kept.severity, .suggest)
         XCTAssertNil(kept.action)

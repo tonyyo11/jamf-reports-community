@@ -150,9 +150,9 @@ final class WorkspaceMergeModel {
                 """)
         case (false, true):
             L("""
-                This workspace keeps account names, so names stay in what is copied here and in \
-                the moved source folder. Moving that folder to the Trash later removes the ones \
-                in it.
+                This workspace keeps account names, so names stay in what is copied here and \
+                may stay in the moved source folder. Moving that folder to the Trash later removes \
+                the ones in it.
                 """)
         default:
             nil
