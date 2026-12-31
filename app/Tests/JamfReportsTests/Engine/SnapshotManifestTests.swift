@@ -269,6 +269,17 @@ final class SnapshotManifestTests: XCTestCase {
         XCTAssertEqual(SnapshotManifest.scanWorkspace(dataDir: tempRoot).mismatch, 1)
     }
 
+    /// The files of a flat folder share one manifest, so a missing or corrupt one counts once.
+    func testScanFlatDirCountsOneManifestOnce() throws {
+        for day in ["2026-01-01", "2026-01-02", "2026-01-03"] {
+            try Data("{}".utf8).write(to: tempRoot.appendingPathComponent("summary_\(day).json"))
+        }
+        XCTAssertEqual(SnapshotManifest.scanFlatDir(tempRoot).absent, 1)
+        try Data("{ not json".utf8)
+            .write(to: tempRoot.appendingPathComponent(SnapshotManifest.fileName))
+        XCTAssertEqual(SnapshotManifest.scanFlatDir(tempRoot).corrupt, 1)
+    }
+
     /// The state folder sits among the kind folders and holds no snapshot, so a damaged state
     /// manifest must not stop a report. The audit's own scan of that folder still reports it.
     func testScanWorkspaceSkipsTheStateFolder() throws {

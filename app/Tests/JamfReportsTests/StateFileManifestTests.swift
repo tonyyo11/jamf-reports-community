@@ -176,6 +176,19 @@ final class StateFileManifestTests: XCTestCase {
         XCTAssertEqual(summary.unverified, 1)
     }
 
+    /// The records share one manifest, so a corrupt or missing one counts once, not per record.
+    func testScanStateDirCountsOneManifestOnce() throws {
+        let store = StateFileStore(directory: tempDir)
+        for report in ["overview", "security", "computers"] {
+            try store.recordRun(report: report, at: Date(timeIntervalSince1970: 1_700_000_000))
+        }
+        let manifest = tempDir.appendingPathComponent(SnapshotManifest.fileName)
+        try Data("{ not json".utf8).write(to: manifest)
+        XCTAssertEqual(SnapshotManifest.scanStateDir(tempDir).corrupt, 1)
+        try FileManager.default.removeItem(at: manifest)
+        XCTAssertEqual(SnapshotManifest.scanStateDir(tempDir).absent, 1)
+    }
+
     func testScanStateDirOnMissingDirReturnsZeros() {
         let missing = tempDir.appendingPathComponent("nope", isDirectory: true)
         let summary = SnapshotManifest.scanStateDir(missing)
