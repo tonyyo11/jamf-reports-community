@@ -448,11 +448,13 @@ and exits 75 without doing anything.
 
 ## Report integrity envelope
 
-Generated reports carry a self-attesting fingerprint so a recipient can confirm the file
-was not altered after generation.
+The workbook, the Jamf School workbook and HTML reports carry a SHA-256 fingerprint, so a recipient
+can check that the file still matches it. Anyone who can change the report can write a matching
+fingerprint, so a match holds only if you trust where the fingerprint came from.
 
-- **XLSX** — every workbook is written with a `<basename>.xlsx.sha256` sidecar in
-  `shasum -a 256` format. Verify with `shasum -a 256 -c <file>.xlsx.sha256`.
+- **XLSX** — the workbook and the Jamf School workbook are each written with a
+  `<basename>.xlsx.sha256` sidecar in `shasum -a 256` format. Verify with
+  `shasum -a 256 -c <file>.xlsx.sha256`.
 - **HTML** — the report embeds a `report-sha256` `<meta>` tag and a visible verification
   footer; the footer documents how to recompute and check the digest.
 
@@ -464,15 +466,14 @@ In the app, the fingerprint appears in the Reports screen's "report ready" notic
   `<name>.tsr`. `junco verify <manifest>` rechecks every file and the timestamp; see
   [Command Line](https://github.com/tonyyo11/jamf-reports-community/wiki/07-Command-Line).
 
-**Cached snapshots.** Separately, when `jamf_cli.require_manifest: true`, most of the raw Jamf
-Pro JSON snapshots a collect saves are recorded in a SHA-256 `manifest.json` in their kind folder.
-The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or
-Jamf Security Cloud. Health Audit's snapshot verification reports one of five states per snapshot:
-`verified` (hash matches), `mismatch` (hash does not match — the likely-tampered case),
-`omitted` (the manifest exists but does not list this file — a partial collect),
-`corrupt` (the manifest itself is unparseable), or `absent` (no manifest exists — legacy
-snapshots, the file was collected before `require_manifest` was turned on, or the check does
-not cover that kind). A manifest
-write failure does not fail the collect — it appears as a `[warn]` line in Run History
-naming the affected kind, and that snapshot subsequently verifies as unverified rather
-than `verified`.
+**Cached snapshots.** Separately, when `jamf_cli.require_manifest: true`, most of the raw Jamf Pro
+JSON snapshots a collect saves are recorded in a SHA-256 `manifest.json` in their kind folder. The
+check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf
+Security Cloud. Health Audit checks the newest snapshot of each kind and gives it one of five
+states: `verified` (hash matches), `mismatch` (hash does not match — the file differs from what was
+recorded, which can mean tampering, damage or a sync collision), `omitted` (the manifest exists but
+does not list this file — a partial collect), `corrupt` (the manifest itself is unparseable), or
+`absent` (no manifest exists — legacy snapshots, the file was collected before `require_manifest`
+was turned on, or the check does not cover that kind). A manifest write failure does not fail the
+collect — it appears as a `[warn]` line in Run History naming the affected kind, and that snapshot
+subsequently verifies as unverified rather than `verified`.

@@ -316,9 +316,11 @@ on one.
 **`jamf_cli.require_manifest` and a shared workspace don't mix well.** If two
 Macs happen to write a snapshot with the same filename stamp — a same-second
 collision — the surviving file after sync may not be the one whose hash was
-recorded, leaving a manifest that mismatches the file on disk and blocks
-generate until you delete the manifest by hand. Leave `require_manifest` off
-on a shared workspace.
+recorded, leaving a manifest that does not match the file on disk. The workbook, HTML, PDF and
+Jamf School reports then stop. A collect that saves a newer snapshot of that kind lets them run
+again. An ordinary collect waits until that source is due; **Refresh all** or
+`junco collect --profile <name> --force` does not. If the source is turned off in Data Sources,
+turn it on first. Leave `require_manifest` off on a shared workspace.
 
 **A scheduled run needs the folder mounted to start at all.** If the shared
 folder isn't mounted when the background item's tick fires, the run can't
@@ -516,10 +518,11 @@ failure cards sends its own, and with `notify.detail: full`, the default, the ca
 most collected Jamf Pro snapshots get a sibling SHA-256 `manifest.json`, and the workbook, HTML,
 PDF and Jamf School reports refuse to run at all if the newest
 snapshot in any kind folder fails verification (hash mismatch or a corrupt manifest) —
-rather than silently generating a report from tampered data. It does not trigger on
+rather than silently generating a report from it. It does not trigger on
 `absent` or `omitted` results, since legacy snapshots and partial collects cannot be
 retroactively verified. The check covers most snapshots of a Jamf Pro collect, and none from
-Jamf School, Jamf Protect or Jamf Security Cloud. Off by default.
+Jamf School, Jamf Protect or Jamf Security Cloud. It compares the newest file of each kind only,
+not the older files kept for history. Off by default.
 
 **jamf-cli's signature is checked before use.** The app runs jamf-cli, and passes it a
 client secret during setup, only when the binary carries Jamf's Developer ID signature
