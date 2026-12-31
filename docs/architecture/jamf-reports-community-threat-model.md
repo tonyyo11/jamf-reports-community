@@ -42,12 +42,12 @@ Operator-facing version of the controls below: [Security & Operational Considera
 | `ReportEngine` (native engine) | `app/Sources/JamfReports/Engine/*` | Reads cached JSON, writes XLSX/HTML/CSV |
 | `CLIBridge` | `app/Sources/JamfReports/Services/CLIBridge*.swift` | `Process`-based async wrapper for `jamf-cli`; environment hardening; codesign gate (`codesignGate`) |
 | `LogRedactor` | `app/Sources/JamfReports/Services/LogRedactor.swift` | Free-text + JSON credential redaction (`LogRedactor.patterns` plus webhook URL patterns) |
-| `SnapshotManifest` | `app/Sources/JamfReports/Engine/SnapshotManifest.swift` | SHA-256 manifest reader/verifier (PR-7) and writer (`record`, 2.6, active when `jamf_cli.require_manifest` is true) for `jamf-cli-data/<kind>/*.json` |
+| `SnapshotManifest` | `app/Sources/JamfReports/Engine/SnapshotManifest.swift` | SHA-256 manifest reader/verifier (PR-7) and writer (`record`, 2.6, active when `jamf_cli.require_manifest` is true) for most snapshots of a Jamf Pro collect in `jamf-cli-data/<kind>/` |
 | Background item | `Contents/Library/LaunchAgents/com.github.tonyyo11.jamf-reports-community.tick.plist` inside the signed app bundle, registered through `SMAppService` (`TickerRegistrar`) | Runs `Junco --tick` every 300 s. `TickScheduler.due` decides which schedules run (managed ones derived from `AutomationPolicy`, hand-built ones from `ScheduleStore`, legacy imports). `TickLock` (a kernel `flock` on `.tick.lock`; the pid file only feeds a read-only probe) keeps one run at a time; `TickRunner` run-now markers live in Application Support. macOS lists the item in Login Items and Extensions and can require approval (BTM). |
 | `ScheduleStore` | `~/Library/Application Support/JamfReports/schedules.json` (0600, directory 0700) | Per-Mac JSON of hand-built schedules. Never in the workspace, which may be a synced folder. |
 
 ### Data stores
-- `~/Jamf-Reports/<profile>/jamf-cli-data/<kind>/<kind>_<stamp>.json` — cached snapshots (0600). Manifest-covered when `jamf_cli.require_manifest` is true (writer since 2.6). Not stamped: the SOFA cache, `patch-release-dates`, and the `summaries/` directory.
+- `~/Jamf-Reports/<profile>/jamf-cli-data/<kind>/<kind>_<stamp>.json` — cached snapshots (0600). Some are recorded in a SHA-256 `manifest.json` in their kind folder when `jamf_cli.require_manifest` is true (writer since 2.6). The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud. It compares the newest file of each kind only. Not stamped, among others: the SOFA cache, `patch-release-dates`, and the `summaries/` directory.
 - `~/Jamf-Reports/<profile>/jamf-cli-data/state/<kind>.last` — per-kind last-success timestamps read by the cadence filter in `ReportEngine.collect`. Listed in a `state/manifest.json` of SHA-256 hashes written beside them (`StateFileStore.rewriteManifest`). The manifest is unkeyed, so it detects corruption, not tampering by a writer — see T-21.
 - `~/Jamf-Reports/<profile>/Generated Reports/*.{xlsx,html}` — outputs. Each workbook gets a `.sha256` sidecar and a `.manifest.txt`; each generate run writes a `<stem>.manifest.json` and, when a time-stamp authority is configured, a `<stem>.tsr`. These sit in the same folder as the reports, so they detect damage and give a recipient a check; they do not stop someone who can write the folder (T-13, T-28).
 - `~/Jamf-Reports/<profile>/snapshots/summaries/summary_<date>.json` (the folder follows `charts.historical_csv_dir`) — trend history. **Not** manifest-covered (see T-2, T-12).
@@ -86,7 +86,7 @@ Operator-facing version of the controls below: [Security & Operational Considera
 | Jamf API client secret (OAuth2) | Most sensitive secret. Lives in macOS Keychain via `jamf-cli`; transits the app only over stdin during onboarding. Compromise → full Jamf Pro tenant read/write per role. |
 | Jamf bearer tokens | Cached on disk by `jamf-cli`; short-lived. Compromise → tenant access until expiry. |
 | Jamf School API key | Long-lived static key (no OAuth refresh). Used by `school-*` commands. Compromise → School tenant access. |
-| Device inventory + compliance JSON | Whole fleet's hardware IDs, serials, users, OS state, compliance/STIG failures. Sensitive in regulated/government environments. Checked against an unkeyed SHA-256 manifest only when `jamf_cli.require_manifest` is on (off by default) — see T-2 and T-11. Some account names and contact fields are removed before disk by default; usernames and email addresses stay (T-31). |
+| Device inventory + compliance JSON | Whole fleet's hardware IDs, serials, users, OS state, compliance/STIG failures. Sensitive in regulated/government environments. The newest file of each kind is checked against an unkeyed SHA-256 manifest, for most snapshots of a Jamf Pro collect, only when `jamf_cli.require_manifest` is on (off by default) — see T-2 and T-11. Some account names and contact fields are removed before disk by default; usernames and email addresses stay (T-31). |
 | Generated reports (XLSX/HTML) | Inherit sensitivity of inventory data. May be shared off-host (user confirmed "unknown / varies"). Hash sidecars, an embedded hash and a per-run manifest (optionally RFC 3161 time-stamped) detect damage and give a recipient a check; none is a signature, and all sit beside the reports — see T-13 and T-28. |
 | `config.yaml` | Reveals org-specific EA names + Jamf URL; pre-onboarding bootstrap values. Also steers output folders, retention mode and the webhook URL (see T-23). |
 | Change log (`~/Library/Application Support/JamfReports/change-log/`) | Per device: name, user, OS version, groups and security control states, by day, from the kept snapshots (3.0). Holds what the Devices list holds and no more (no real name, phone or position). Owner-only (0700/0600), excluded from Time Machine, never in the workspace, a diagnostic bundle, a backup, a webhook or AI input (tests pin each). A device's lines are removed when it leaves the source, and the log is pruned to the kept snapshots. A writer to Application Support can edit it but already has user-level access; on a shared workspace it is as trustworthy as the peer-writable snapshots it is built from. |
@@ -138,7 +138,7 @@ When the app is shipped to external organizations via notarized DMG or PKG insta
 | CLI subcommand invocation (`jamf-reports <cmd>`) | `HeadlessRun.swift` → `JamfReportsCLI` (`CLI/`) | Same-user, same trust as GUI; thin shells over existing engine entry points, args parsed by `swift-argument-parser`. Profile slugs validated via `ProfileService.isValid`; user-supplied `--output`/`--out` paths run through the same `WorkspacePaths.isSensitiveAbsolutePath` deny-list the GUI uses (`CLIRun.requireSafeOutput`), so a CLI write can't clobber `~/.ssh`/`~/Library`. No new privileged operation |
 | Headless invocation by the bundled background item or an external scheduler | `HeadlessRun.swift`, `App/Tick.swift` | `--tick` (the background item) and `--scheduled-run` (an external scheduler); `--tick --now <label>` is how the GUI and `jamf-reports schedules run` start a schedule immediately |
 | `config.yaml` parsing | `YAMLCodec` (Swift) | Untrusted-ish: user-edited, but could be replaced by A1 |
-| Cached JSON parsed by `ReportEngine` | `app/Sources/JamfReports/Engine/*` | Source-of-truth originates from Jamf, but file is replaceable by A1; **integrity-checked against manifest** (PR-7) for files under `jamf-cli-data/<kind>/` when `jamf_cli.require_manifest` is true |
+| Cached JSON parsed by `ReportEngine` | `app/Sources/JamfReports/Engine/*` | Source-of-truth originates from Jamf, but file is replaceable by A1; **integrity-checked against manifest** (PR-7) for the newest file of each kind, for most snapshots of a Jamf Pro collect, when `jamf_cli.require_manifest` is true |
 | Run status: `automation/logs/<label>.<stamp>.log` tails and `automation/<label>_status.json` | `RunHistoryService`, `LaunchAgentService` | Peer-writable on a shared workspace; neither is manifest-covered (T-12) |
 | Daily summaries `summary_<date>.json` | `SummaryJSONParser.decode` (`numbersAreInRange`), the HTML history and report-library readers | Peer-writable on a shared workspace (T-36) |
 | One-time EA import from a Jamf Pro CSV export (the CSV report pipeline was removed in 2.11) | `InventoryCSV`, `ScaffoldService` | Read through `BoundedFile` up to 256 MB; proposes EAs only; cell values neutralized by `OOXMLWriter.sanitizeString` before write |
@@ -190,39 +190,37 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
 - **Assets:** Integrity of generated reports → operational/compliance decisions.
 - **Existing mitigations:**
   - **SHA-256 manifest verify (PR-7):** Swift `SnapshotManifest.verify` /
-    `scanWorkspace` / `scanFlatDir` read each cached file once, verify the hash
-    against the sibling `manifest.json`, then parse from the same buffer (single-read
-    pattern closes the verify-then-parse TOCTOU race). AuditView surfaces an
-    "Unverified snapshot" card, and `jamf_cli.require_manifest: true` promotes
-    warn-only mismatches to a hard generate-time abort (`ReportEngine` strict
-    pre-flight).
+    `scanWorkspace` / `scanFlatDir` verify a file's hash against the sibling
+    `manifest.json`; `scanWorkspace` compares the newest file of each kind only.
+    AuditView shows a warning card for a mismatch or a manifest that does not parse, and
+    `jamf_cli.require_manifest: true` stops the workbook, HTML, PDF and Jamf School
+    reports on either (`ReportEngine` strict pre-flight).
   - **Producer (2.6):** `SnapshotManifest.record(snapshotFile:data:)` is called from
-    `ReportEngine.saveSnapshot` when `jamf_cli.require_manifest` is true and stamps the
-    kind's `manifest.json`, so app-collected snapshots verify as `.verified`. A
-    manifest-write failure logs and does not fail the collect. Not stamped: the SOFA
-    cache, `patch-release-dates` and the `summaries/` directory. With
-    `require_manifest` off (the default) nothing is stamped and snapshots read as
-    `.absent`.
+    `ReportEngine.saveSnapshot` for a Jamf Pro collect when `jamf_cli.require_manifest` is
+    true and stamps the kind's `manifest.json`, so those snapshots verify as `.verified`.
+    The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf
+    Protect or Jamf Security Cloud. A manifest-write failure logs and does not fail the
+    collect. Not stamped, among others: the SOFA cache, `patch-release-dates` and the
+    `summaries/` directory. With `require_manifest` off (the default) nothing is stamped
+    and a new snapshot reads as `.absent`, or `.omitted` where an earlier manifest is still
+    there.
   - `WorkspacePermissionHardener.tighten()` sets snapshot files to 0600 and directories to 0700.
   - Generation is idempotent and re-runs against fresh API data via `collect`.
 - **Likelihood:** Low (with manifest); Medium (when `require_manifest` is off, the default; see T-11).
 - **Impact:** Medium (no credential loss; downstream decisions distorted).
 - **Priority: LOW–MEDIUM** (was MEDIUM; downgraded for manifest-covered files; T-11 / T-12 / T-13 / T-21 cover residual integrity gaps).
 - **Recommended mitigations:**
-  - Stamp the remaining producers (the `summaries/` directory, the SOFA cache, `patch-release-dates`) so every cached input has a hash to verify against.
+  - Stamp the remaining producers (among them the `summaries/` directory, the SOFA cache, `patch-release-dates`, and the Jamf School, Jamf Protect and Jamf Security Cloud snapshots) so every cached input has a hash to verify against.
   - Add a UI banner in the Sources screen showing the last-verified-manifest timestamp.
-- **Residual (accepted — Epic #103 item 14):** Even when a snapshot manifest is
-  written, the writer rewrites the whole `manifest.json` and re-hashes from disk
-  every other `.json` in the directory (older snapshots retained by
-  `keep_latest_runs`, per-day summaries). An A1 attacker who tampers one of those
-  files in the window before the next manifest write gets the tampered content
-  re-hashed and recorded as authoritative. Accepted because: (1) it requires A1 —
+- **Residual (accepted — Epic #103 item 14):** The writer keeps the
+  entries of a `manifest.json` it can read and adds the new file's. The check compares the
+  newest file of each kind only, not the older files kept for history. Accepted because: (1) it requires A1 —
   local write access to `jamf-cli-data/`; (2) the manifest is unsigned, so an A1
-  attacker can already rewrite it wholesale — the re-hash window grants no
-  capability A1 lacks; (3) the manifest is a tamper-*detection* aid against
+  attacker can already rewrite it wholesale; (3) the manifest is a tamper-*detection* aid against
   non-A1 actors and accidental corruption, not a tamper-*prevention* mechanism
   against A1. `require_manifest` remains available for deployments that want
-  hard-fail on any mismatch. On a shared workspace leave it off (wiki 10 explains the same-second collision case).
+  the workbook, HTML, PDF and Jamf School reports to stop when the newest file of a kind
+  does not match, or its manifest does not parse. On a shared workspace leave it off (wiki 10 explains the same-second collision case).
 
 ### T-3. HTML report content-injection via attacker-controlled Jamf fields
 - **Goal:** Pop XSS / launch URL handlers when a sysadmin opens a shared HTML report in a browser.
@@ -349,26 +347,26 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
 
 ### T-11. Snapshot manifest absence treated as silent pass (NEW, defense evasion)
 - **Goal:** Bypass PR-7's SHA-256 integrity control by deleting the manifest itself.
-- **Path:** A1 modifies a snapshot AND deletes the matching `manifest.json` entry (or the whole file). Swift `SnapshotManifest.verify` returns `.absent`/`.corrupt` when the manifest is missing/unparseable. The comment at `SnapshotManifest.swift:11-16` documents the no-abort behavior as intentional ("partial-collect crashes look the same as tampering") — the resolution is a UI warning, not silence.
+- **Path:** A1 modifies a snapshot AND deletes the matching `manifest.json` entry (or the whole file). Swift `SnapshotManifest.verify` returns `.absent` when the manifest is missing, `.omitted` when it has no entry for the file and `.corrupt` when it does not parse. `verify` only returns the result; stopping a report is left to `require_manifest` (`ReportEngine.preflightStrictManifestCheck`). AuditView says when a snapshot has no checksum on record, so it is not silent.
 - **Existing mitigations:** **Surfaced by PR-10.** `jamf_cli.require_manifest: true`
   (and the "Require snapshot manifest" toggle in Configuration → jamf-cli Cache)
-  hard-fails generation on tampered manifests (`.mismatch`/`.corrupt`) via
-  `ReportEngine`'s strict pre-flight; missing or unparseable-legacy manifests
-  (`.absent`/`.omitted`) are tolerated, not hard-failed. AuditView surfaces an
-  "Unverified snapshot" warning card
-  listing the count and breakdown of unverified snapshot directories regardless of
-  the config setting, so manifest absence is visible rather than a silent pass.
-- **Producer (2.6):** the Swift collect path writes the per-kind `manifest.json`
-  (`SnapshotManifest.record`) when `jamf_cli.require_manifest` is true, so with the
-  option on, `require_manifest` can be satisfied. With it off, nothing is stamped and
-  JSON snapshots read as `.absent`; the AuditView card still shows that state. The
+  hard-fails generation on a mismatch or a manifest that does not parse
+  (`.mismatch`/`.corrupt`) via `ReportEngine`'s strict pre-flight; a missing manifest
+  (`.absent`) or a file with no entry (`.omitted`) is tolerated, not hard-failed.
+  AuditView shows a warning card for a mismatch or a corrupt manifest, and one plain line
+  when snapshots have no checksum on record, regardless of the config setting, so
+  manifest absence is visible rather than a silent pass.
+- **Producer (2.6):** a Jamf Pro collect writes the per-kind `manifest.json`
+  (`SnapshotManifest.record`) for most of its snapshots when `jamf_cli.require_manifest`
+  is true, so with the option on, those snapshots can be checked. With it off, nothing is
+  stamped and new JSON snapshots have no entry; AuditView still says so in one line. The
   state-file manifest (T-21) and report-artifact sidecar (T-13) are separate Swift
   writers.
 - **Likelihood:** Low (manifest absence is surfaced, not silent).
 - **Impact:** Defeats T-2 control. Medium.
-- **Priority: LOW — surfaced by PR-10** (was HIGH); the 2.6 writer closed the producer gap the single-engine change opened.
+- **Priority: LOW — surfaced by PR-10** (was HIGH); the 2.6 writer closed the producer gap the single-engine change opened for most Jamf Pro snapshots.
 - **Residual:** A workspace that never enables `require_manifest` still renders
-  tampered data, but the AuditView card makes the unverified state visible.
+  tampered data, but AuditView makes the unverified state visible.
 
 ### T-12. Run status read from peer-writable files (revised 2026-11-15, after #425)
 - **Goal:** Make a Partial or failed run read as OK, by editing one file.
@@ -440,7 +438,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
 - **Goal:** Freeze the fleet data the app shows by making the collect cadence filter believe a report is fresh when it is not.
 - **Path:** A1 writes a recent (or future) timestamp into `jamf-cli-data/state/<kind>.last`. The per-kind cadence check in `ReportEngine.collect` then skips that kind's fetch; dashboards keep rendering the last-collected JSON while the schedule appears to run normally.
 - **Assets:** Freshness/integrity of inventory + compliance data → operational decisions made on stale data.
-- **Existing mitigations:** `StateFileStore.rewriteManifest` writes `state/manifest.json`, a list of SHA-256 hashes of the `.last` files (schema v2), and AuditView's "Unverified snapshot" card scans the `state/` directory. The manifest is unkeyed and sits beside the files it covers. It detects corruption and a partial or stale edit; a writer who can change a `.last` can rewrite the manifest to match, so it does not stop tampering by A1. Run logs record `[skip] <kind>` lines and `DataFreshnessHealth` flags kinds that have not landed, which makes an unexpectedly never-fetched kind visible.
+- **Existing mitigations:** `StateFileStore.rewriteManifest` writes `state/manifest.json`, a list of SHA-256 hashes of the `.last` files (schema v2), and AuditView's "Snapshot integrity violation" card scans the `state/` directory. The manifest is unkeyed and sits beside the files it covers. It detects corruption and a partial or stale edit; a writer who can change a `.last` can rewrite the manifest to match, so it does not stop tampering by A1. Run logs record `[skip] <kind>` lines and `DataFreshnessHealth` flags kinds that have not landed, which makes an unexpectedly never-fetched kind visible.
 - **Likelihood:** Low (assumes A1; a single-file edit that the manifest does not stop).
 - **Impact:** Low–Medium (no credential loss; decision quality degraded).
 - **Priority: LOW (accepted).** The same limit as T-2's residual: the manifest is not a defence against a local writer.
@@ -627,7 +625,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
 - **Goal:** Make a collect's trailing passes destroy or corrupt saved history, write through a link outside the workspace, or run on storage whose owner did not agree to a rewrite.
 - **Path:** After a collect, only while the run holds the tick lock and no peer holds a live shared-workspace claim: `scrubCredentials` (R8, R9) redacts `config.yaml.bak-*` copies and `automation/logs/*.log` for every product, on shared storage too; `reduceAccountNames` in `.automatic` mode (R1, R15) applies the 2.12 reducers to every saved snapshot of six kinds, the retention archive and both device-page cache folders, on storage `AccountNameReduceGate` calls local. P1 or a sync provider replaces a folder or file with a link or a hard link, appends to a file mid-rewrite, plants a `credential-scrub.<host>.done` marker, an `account-names.checked` list or a result record, or sets `jamf_cli.keep_account_names`.
 - **Existing mitigations (read):**
-  - Every rewrite goes through `SnapshotRewriteWalk` (read in `Engine/SnapshotRewriteWalk.swift`): the folder is opened without following a link and checked by device and inode, the file is read with no link followed and bounded, the reduced bytes are staged with `openat` and swapped in with `renameatx_np(RENAME_SWAP)`, and the entry swapped out must still be the file read (device, inode, size, date) or it is swapped back. A snapshot's manifest entry that verifies against the original is restamped with the reduced bytes' hash before the write and put back if the write fails; an entry that does not verify is left as it is, so earlier tampering stays visible (the manifest is unkeyed, T-2, so a writer can still restamp). A link, a hard link, a non-regular file, an oversize file and an evicted cloud placeholder are skipped and counted. A rewritten snapshot is 0600 and keeps its modification date; a scrubbed backup or log keeps its mode and date too. `mayWrite` is asked before each write, so a lost lock or claim stops the pass.
+  - Every rewrite goes through `SnapshotRewriteWalk` (read in `Engine/SnapshotRewriteWalk.swift`): the folder is opened without following a link and checked by device and inode, the file is read with no link followed and bounded, the reduced bytes are staged with `openat` and swapped in with `renameatx_np(RENAME_SWAP)`, and the entry swapped out must still be the file read (device, inode, size, date) or it is swapped back. A snapshot's manifest entry that verifies against the original is restamped with the reduced bytes' hash before the write and put back if the write fails; an entry that does not verify is left as it is, so the rewrite does not hide an earlier change (the manifest is unkeyed, T-2, so a writer can still restamp). A link, a hard link, a non-regular file, an oversize file and an evicted cloud placeholder are skipped and counted. A rewritten snapshot is 0600 and keeps its modification date; a scrubbed backup or log keeps its mode and date too. `mayWrite` is asked before each write, so a lost lock or claim stops the pass.
   - The account-name pass writes nothing unless `jamf_cli.keep_account_names` is absent or false as typed, config.yaml decodes, and no other workspace on the same data folder keeps names. `.automatic` also needs `AccountNameReduceGate.storage == .local`: no `shared_workspace.enabled`, no `SharedConfigPin` on this Mac, no provider, File Provider domain, sync marker, unknown volume or dangling link on any folder it would write, and none on home itself. A peer's `shared_workspace.enabled: false` is ignored.
   - `config.yaml` is never touched. A file is rewritten only when its bytes change, so a rerun writes nothing. Logs a recorder holds open, logs modified within the heartbeat limit and logs a remaining plist names are left for a later pass. Staging leftovers older than a day are removed.
   - The pass has a budget (`jamf_cli.scan_budget_minutes`) and never opens a split day or writes a stopped-early marker; one line of counts, `[info]` or `[warn]`, never `[partial]`.
@@ -683,7 +681,7 @@ All runtime threats, highest priority first. None is marked closed: T-13, which 
 | T-3 HTML XSS in shared report | LOW–MEDIUM | Centralized `escapeHTML`; Swift sink tests still recommended; the report's CSP blocks outbound requests but allows inline script (a hash or nonce would close that) |
 | T-4 XLSX formula injection | LOW–MEDIUM | `StaleDeviceService.formulaGuarded` + Patch CSV escaper; whole plain negative numbers pass unprefixed (2.12) |
 | T-8 Exit-code silent fallback | LOW–MEDIUM | Stale banner + PARTIAL pill; the pill's own inputs are T-12 |
-| T-2 Tampered cached JSON | LOW–MEDIUM | Swift verify + writer (2.6, with `require_manifest`, off by default) + AuditView surfacing; unkeyed manifest; summaries, SOFA and patch-release-dates not stamped |
+| T-2 Tampered cached JSON | LOW–MEDIUM | Swift verify + writer (2.6, with `require_manifest`, off by default) + AuditView surfacing; unkeyed manifest; most snapshots of a Jamf Pro collect, the newest file of each kind only; not stamped, among others: summaries, SOFA and patch-release-dates |
 | T-12 Run status from peer-writable files | LOW (residual) | The per-run summary read is gone (#425); the log tail and status JSON stay peer-writable with no integrity check |
 | T-13 Report integrity checks | LOW–MEDIUM (partial) | `.sha256` sidecar, `.manifest.txt`, HTML `report-sha256` meta, run-log hash line; detects damage, not a deliberate edit |
 | T-23 Shared-workspace peer trust | LOW–MEDIUM | Local-or-team-only layout, output deny-list; per-Mac pin and Confirm (`SharedConfigPin`, 25 keys) |
@@ -696,7 +694,7 @@ All runtime threats, highest priority first. None is marked closed: T-13, which 
 | T-14 Codesign TOCTOU and check bypasses | LOW (ACCEPTED) | No `fexecve`; pid-based post-launch check bypassable; no revocation checking |
 | T-15 Device page cache | LOW | `.meta` sidecar defeats `touch -t`; cache reduced before it is written (2.12); content-editing attacker residual |
 | T-21 State-file forged to suppress a fetch | LOW (accepted) | `state/manifest.json` is unkeyed: detects corruption, not a writer |
-| T-11 Manifest absence silent pass | LOW (surfaced, PR-10) | `require_manifest` gate + AuditView card; writer since 2.6 |
+| T-11 Manifest absence silent pass | LOW (surfaced, PR-10) | `require_manifest` gate + AuditView line or card; writer since 2.6 |
 | T-22 Unified log and logging profile | LOW (accepted) | The app writes no logging settings; `.private` by default; bundled profile has no private data |
 | T-24 Dashboard frame | LOW (accepted) | Sandbox without same-origin, CSP; self-navigation not preventable |
 | T-25 Custom workspace root | LOW | Owner, mode and ACL checked except under `/Volumes` and CloudStorage |
@@ -753,7 +751,7 @@ Open questions (not verified at this refresh):
 
 1. **Run-status read (T-12): done in #425.** The per-run summary read is removed from `RunHistoryService` and `LaunchAgentService`. Still to decide: whether the schedule list should read `[partial]` when the status JSON says success.
 2. **Harden the supply-chain trust boundary for a public repo (T-9).** A public repo accepts outside PRs. Require CODEOWNERS review on `main` for any change to `Package.swift`, `Package.resolved`, the `app/scripts/` release tooling, `.github/workflows/`, and the jamf-cli Team ID constants.
-3. **Finish the manifest producers (T-2).** `SnapshotManifest.record` stamps snapshots saved through `ReportEngine.saveSnapshot` when `require_manifest` is on. The `summaries/` directory, the SOFA cache and `patch-release-dates` have no producer.
+3. **Finish the manifest producers (T-2).** `SnapshotManifest.record` stamps most snapshots of a Jamf Pro collect when `require_manifest` is on, and none from Jamf School, Jamf Protect or Jamf Security Cloud. The `summaries/` directory, the SOFA cache and `patch-release-dates` have no producer either.
 4. **Close the data-minimisation gaps (T-31).** Reduce `school-users` as the 2.12 design names. The rewrite of snapshots saved before 2.12 shipped in 2.13 (T-40, T-41).
 5. **Root the remaining readers (T-34)** listed in T-34, and audit the remaining `Int(…rounded())` sites (T-36).
 6. **Act on the release-pipeline threats (§11).** T-16 (signing-key compromise) and T-18 (downgrade). Keep the Developer ID certificate off CI, store it in a hardware token if possible, and publish a "verify build" doc carrying each release artifact's SHA-256 and the signing certificate fingerprint.
@@ -776,7 +774,7 @@ already closed (see T-7).
 - [x] PR-1..PR-9 mitigations reflected in T-1..T-10 existing mitigations.
 - [x] PR-16..PR-26 reflected: tiered-collection surface (T-21, `state/` store), xlsx-corruption fix + Patch CSV export (T-4).
 - [x] PR-10/PR-11/PR-12 reflected; T-13 re-rated on 2026-11-15 from closed to partially mitigated.
-- [x] **Single-engine refresh (2026-06-18):** standalone Python CLI removed; Python-only threat surface dropped. The snapshot-manifest writer gap this opened was closed in 2.6; the `summaries/` directory still has no producer (§9 item 3).
+- [x] **Single-engine refresh (2026-06-18):** standalone Python CLI removed; Python-only threat surface dropped. The snapshot-manifest writer gap this opened was closed in 2.6 for most Jamf Pro snapshots; the `summaries/` directory still has no producer (§9 item 3).
 - [x] **2.9.0 refresh (2026-10-10):** background item (`SMAppService`), jamf-cli gate, shared workspaces, dashboard frame, custom root, SOFA and issue triage (T-23..T-27).
 - [x] **2.12 review pass (2026-11-12):** T-28..T-33 added.
 - [x] **2.12 code refresh (2026-11-15, `dev/2-12-0` at 531bafb8):** one attacker model for local and shared workspaces (§4a, P1); every backticked class, member or function name in the document matched by `rg` in `app/` or `.github/` (a name check, not a behaviour check; Apple API names excepted); T-5, T-12, T-13, T-15, T-22, T-23, T-31 and the Homebrew and update-check statements (§4b, §5, T-16..T-19) corrected to the code; T-34..T-38 added. Depth of review per threat is listed in §8.
