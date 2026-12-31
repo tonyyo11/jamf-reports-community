@@ -334,6 +334,10 @@ final class ReportEngineTests: XCTestCase {
             },
             "Manifest write failure must be observable on the collect stream, not just Console.app"
         )
+        XCTAssertTrue(
+            lines.contains { $0.text.hasSuffix("this snapshot's checksum was not saved") },
+            lines.map(\.text).joined(separator: "\n")
+        )
     }
 
     // MARK: - generate() — no cached data

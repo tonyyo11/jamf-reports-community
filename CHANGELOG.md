@@ -277,7 +277,7 @@ versions in this repository map to git tags.
 - The Health Audit's note about snapshot checksums points at the switch that turns them on, Config › Output › jamf-cli Cache › "Require snapshot manifest", instead of a config.yaml key.
 - When the snapshot check stops a report, the message in the run log, in the Generate sheet's log and on the command line now says what lets it run again: **Refresh all**, or `junco collect --profile <name> --force`. It used to say to collect again, which did not help until that source was due.
 - That message also names the folders that failed, five at most, and says to move a failed folder out of the data folder when a collect does not clear it.
-- When the snapshot check stops a report, the app's notices say so and name the log that has the message: in the Generate sheet, in setup, on the Overview, on Trends, on the Generated Reports screen after a PDF, and beside a schedule whose last run it stopped.
+- The app's notices say when the snapshot check stopped a report, and name the log that has the message: in the Generate sheet, in setup, on the Overview, on Trends, on the Generated Reports screen after a PDF, and beside a schedule whose last run it stopped.
 - The number on the Health Audit's card for files that fail the integrity check counts only those files. Before, it also counted files with no checksum on record.
 - The card's number counts a damaged manifest once, and its text counts a missing one once. Before, either could be counted once for every file in the folder.
 - That card, the note about checksums and the "Require snapshot manifest" description say more plainly what a failed check can mean and which reports it stops.
