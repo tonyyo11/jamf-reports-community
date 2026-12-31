@@ -115,6 +115,151 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
         return result.filter { !$0.key.contains("merge-journal") && !$0.key.contains("merge-plan") }
     }
 
+    // MARK: Merged folders
+
+    private static let namedRow = #"[{"id":"1","general":{"name":"Mac-A"},"#
+        + #""userAndLocation":{"realname":"Placeholder Name"}}]"#
+
+    private func reducePass() throws -> ReportEngine.AccountNameReduceRecord? {
+        ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: tgt), mode: .automatic,
+            shouldStop: { false }, stillHolds: { true },
+            gateProbes: .init(home: root.resolvingSymlinksInPath(), hasPin: { _ in false }),
+            onLine: { _ in })
+    }
+
+    private func holders() throws -> [String] {
+        try tree().filter { String(decoding: $0.value, as: UTF8.self).contains("Placeholder Name") }
+            .keys.sorted()
+    }
+
+    /// Both workspaces keep nothing, and each holds snapshots with a name.
+    private func writeNamedSnapshots() throws {
+        for ws in [src, tgt] {
+            try write("jamf_cli:\n  profile: \"\(ws)\"\n", ws, "config.yaml")
+        }
+        let other = Self.namedRow.replacingOccurrences(of: "Mac-A", with: "Mac-B")
+        try write(Self.namedRow, src, snap + "computers_20260201T000000.json")
+        try write(Self.namedRow, src, snap + "computers_20260202T000000.json")
+        try write(other, tgt, snap + "computers_20260202T000000.json")
+    }
+
+    /// A finished merged folder made by hand, and the file in its archive that holds a name.
+    @discardableResult
+    private func plantMerged(_ name: String) throws -> URL {
+        try write("jamf_cli:\n  profile: \"x\"\n", "_merged/\(name)", "workspace/config.yaml")
+        let rel = "archive/snapshots/computers/computers_20260101T000000.json"
+        try write(Self.namedRow, "_merged/\(name)", rel)
+        return url("_merged/\(name)", rel)
+    }
+
+    private func plantJournal(naming mergedFolder: String) throws {
+        try write(#"{"done":0,"planSHA256":"x","mergedFolder":"\#(mergedFolder)"}"#,
+                  tgt, "automation/.merge-journal.json")
+        try write("{}", tgt, "automation/.merge-plan.json")
+    }
+
+    private func isUnchanged(_ file: URL) -> Bool { read(file) == Self.namedRow }
+
+    func testAMergedAwayWorkspacesSnapshotsAreReducedToo() async throws {
+        try writeNamedSnapshots()
+        try await WorkspaceMergeExecutor.run(try journal(), deps: deps())
+        _ = try reducePass()
+        XCTAssertEqual(try holders(), [])
+    }
+
+    func testAnUnfinishedMergesFolderIsLeftAloneAndResumeFinishes() async throws {
+        try writeNamedSnapshots()
+        let j = try journal()
+        // Every file step, none of the tail; then the counts lag, so Resume repeats them.
+        let files = j.plan.steps.filter { if case .tail = $0.action { false } else { true } }
+        do {
+            try await WorkspaceMergeExecutor.run(j, deps: deps(), stopAfter: files.count)
+            XCTFail("expected the run to stop")
+        } catch is CancellationError {}
+        let progress = try WorkspaceMergeJournal.location(target: tgt)
+        var lagging = try WorkspaceMergeJournal.readProgress(progress)
+        lagging.done = 0
+        try WorkspaceMergeJournal.write(lagging, to: progress)
+        func mergedFiles() throws -> [String: Data] {
+            try tree().filter { $0.key.hasPrefix("_merged/") }
+        }
+        let before = try mergedFiles()
+        XCTAssertFalse(before.isEmpty)
+        let record = try XCTUnwrap(try reducePass())
+        XCTAssertEqual(try mergedFiles(), before, "an unfinished merge's folder is left alone")
+        XCTAssertEqual(record.waiting, 1)
+        XCTAssertFalse(record.complete)
+        try await WorkspaceMergeExecutor.run(
+            try XCTUnwrap(WorkspaceMergeJournal.pending(target: tgt, appSupport: support)),
+            deps: deps())
+        XCTAssertEqual(try reducePass()?.complete, true)
+        XCTAssertEqual(try holders(), [])
+    }
+
+    func testAMergeStartedOnThisMacIsLeftAloneUntilItFinishes() async throws {
+        try writeNamedSnapshots()
+        let j = try journal()
+        let files = j.plan.steps.filter { if case .tail = $0.action { false } else { true } }
+        do {
+            try await WorkspaceMergeExecutor.run(j, deps: deps(), stopAfter: files.count)
+            XCTFail("expected the run to stop")
+        } catch is CancellationError {}
+        // The journal now names another folder; this Mac's note still names the merge's.
+        try plantMerged("Other-20260101-000000")
+        let progress = try WorkspaceMergeJournal.location(target: tgt)
+        var changed = try WorkspaceMergeJournal.readProgress(progress)
+        changed.mergedFolder = root.appendingPathComponent("_merged/Other-20260101-000000").path
+        try WorkspaceMergeJournal.write(changed, to: progress)
+        let mine = merged(j).appendingPathComponent(
+            "archive/snapshots/computers/computers_20260202T000000.json")
+        let record = try XCTUnwrap(try reducePass())
+        XCTAssertEqual(read(mine), Self.namedRow, "the folder this Mac's note names")
+        XCTAssertEqual(record.waiting, 2)
+    }
+
+    func testAMergeFromAnotherMountPointIsRecognized() throws {
+        try write("jamf_cli:\n  profile: \"\(tgt)\"\n", tgt, "config.yaml")
+        let named = try plantMerged("Old-20260101-000000")
+        let other = try plantMerged("Else-20260101-000000")
+        try plantJournal(naming: "/mnt/share/Jamf-Reports/_merged/Old-20260101-000000")
+        XCTAssertEqual(try reducePass()?.waiting, 1)
+        XCTAssertTrue(isUnchanged(named), "matched by the folder's name")
+        XCTAssertFalse(isUnchanged(other))
+        let third = try plantMerged("Third-20260101-000000")
+        try plantJournal(naming: "/mnt/share/Jamf-Reports/_merged/Gone-20260101-000000")
+        XCTAssertEqual(try reducePass()?.waiting, 3, "a journal that names nothing on disk")
+        XCTAssertTrue(isUnchanged(named))
+        XCTAssertTrue(isUnchanged(third))
+    }
+
+    func testAStartedOverMergesArchiveIsReduced() async throws {
+        try writeNamedSnapshots()
+        let now = Date()
+        let first = WorkspaceMergeJournal(plan: try WorkspaceMergePlan.make(
+            source: src, target: tgt, now: now, root: root), done: 0)
+        let files = first.plan.steps.filter { if case .tail = $0.action { false } else { true } }
+        do {
+            try await WorkspaceMergeExecutor.run(first, deps: deps(), stopAfter: files.count)
+            XCTFail("expected the run to stop")
+        } catch is CancellationError {}
+        try await WorkspaceMergeExecutor.startOver(target: tgt, deps: deps())
+        let second = WorkspaceMergeJournal(plan: try WorkspaceMergePlan.make(
+            source: src, target: tgt, now: now.addingTimeInterval(2), root: root), done: 0)
+        XCTAssertNotEqual(first.plan.mergedFolder, second.plan.mergedFolder)
+        try await WorkspaceMergeExecutor.run(second, deps: deps())
+        let firstArchive = merged(first).appendingPathComponent(
+            "archive/snapshots/computers/computers_20260202T000000.json")
+        XCTAssertNotNil(read(firstArchive))
+        XCTAssertEqual(try reducePass()?.complete, true)
+        XCTAssertFalse(read(firstArchive)?.contains("Placeholder Name") ?? true)
+        for file in try fm.subpathsOfDirectory(atPath: root.path)
+        where file.hasSuffix(".json") {
+            XCTAssertFalse(read(root.appendingPathComponent(file))?
+                .contains("Placeholder Name") ?? false, file)
+        }
+    }
+
     // MARK: Tests
 
     /// `_merged` sits beside the workspaces, outside every workspace's permission sweep, so a
