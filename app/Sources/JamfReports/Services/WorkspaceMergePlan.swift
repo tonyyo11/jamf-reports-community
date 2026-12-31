@@ -338,8 +338,15 @@ private final class Builder {
             let prefix = String(name.prefix { $0 != "." })
             return kinds.contains(prefix) ? prefix : nil
         }
+        // Records of passes finished over the source's data stay with it.
+        let cleanUpRecords: Set = [
+            ReportEngine.accountNamesCheckedFile, ReportEngine.accountNamesResultFile,
+            ReportEngine.staleBackfillMarker, ReportEngine.schoolBackfillMarker
+        ]
         var orphans: [String] = []
-        for name in srcFiles where kind(of: name) == nil { orphans.append(name) }
+        for name in srcFiles where kind(of: name) == nil && !cleanUpRecords.contains(name) {
+            orphans.append(name)
+        }
         try addRule7(.state, srcDir, tgtDir, orphans)
         for kind in kinds.sorted() {
             let srcLast = StateFileStore(directory: srcDir).lastRun(report: kind)

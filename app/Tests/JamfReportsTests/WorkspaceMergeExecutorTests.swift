@@ -260,6 +260,66 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
         }
     }
 
+    // MARK: Clean-up records
+
+    private let cleanUpRecord = "jamf-cli-data/state/account-names.result.json"
+    private let checkedList = "jamf-cli-data/state/account-names.checked"
+
+    func testAMergeStartsTheTargetsCleanUpAgain() async throws {
+        try write("record", tgt, cleanUpRecord)
+        try write("list", tgt, checkedList)
+        let j = try journal()
+        do {
+            try await WorkspaceMergeExecutor.run(j, deps: deps(), stopAfter: 1)
+            XCTFail("expected the run to stop")
+        } catch is CancellationError {}
+        XCTAssertNil(read(url(tgt, cleanUpRecord)), "after the merge starts")
+        // A collect between the runs writes it again.
+        try write("record", tgt, cleanUpRecord)
+        try await WorkspaceMergeExecutor.run(
+            try XCTUnwrap(WorkspaceMergeJournal.pending(target: tgt, appSupport: support)),
+            deps: deps())
+        XCTAssertNil(read(url(tgt, cleanUpRecord)), "after Resume")
+        XCTAssertEqual(read(url(tgt, checkedList)), "list")
+    }
+
+    func testStartOverStartsTheTargetsCleanUpAgain() async throws {
+        try write("list", tgt, checkedList)
+        let j = try journal()
+        do {
+            try await WorkspaceMergeExecutor.run(j, deps: deps(), stopAfter: 1)
+            XCTFail("expected the run to stop")
+        } catch is CancellationError {}
+        try write("record", tgt, cleanUpRecord)
+        try await WorkspaceMergeExecutor.startOver(target: tgt, deps: deps())
+        XCTAssertFalse(fm.fileExists(atPath: merged(j).appendingPathComponent("archive").path))
+        XCTAssertNil(read(url(tgt, cleanUpRecord)))
+        XCTAssertEqual(read(url(tgt, checkedList)), "list")
+    }
+
+    func testACleanUpRecordThatCannotBeRemovedKeepsTheMerge() async throws {
+        try write("record", tgt, cleanUpRecord)
+        let state = url(tgt, "jamf-cli-data/state").path
+        chmod(state, 0o500)
+        defer { chmod(state, 0o700) }
+        do {
+            try await WorkspaceMergeExecutor.run(try journal(), deps: deps())
+            XCTFail("expected the run to stop")
+        } catch let error as WorkspaceMergeExecutor.RunError {
+            guard case .step(index: 0, _) = error else { return XCTFail("\(error)") }
+        }
+        XCTAssertNotNil(WorkspaceMergeJournal.pending(target: tgt, appSupport: support))
+        do {
+            try await WorkspaceMergeExecutor.startOver(target: tgt, deps: deps())
+            XCTFail("expected Start over to stop")
+        } catch {}
+        XCTAssertNotNil(WorkspaceMergeJournal.pending(target: tgt, appSupport: support))
+        chmod(state, 0o700)
+        try await WorkspaceMergeExecutor.startOver(target: tgt, deps: deps())
+        XCTAssertNil(WorkspaceMergeJournal.pending(target: tgt, appSupport: support))
+        XCTAssertNil(read(url(tgt, cleanUpRecord)))
+    }
+
     // MARK: Tests
 
     /// `_merged` sits beside the workspaces, outside every workspace's permission sweep, so a

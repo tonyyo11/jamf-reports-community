@@ -169,6 +169,10 @@ enum WorkspaceMergeExecutor {
         let files = try startFiles(start, deps: deps)
         var journal = start
         journal.done = files.done
+        do { try clearAccountNameRecord(target: plan.target) } catch {
+            let reason = Self.reasonText(error, stepsDone: true)
+            throw RunError.step(index: journal.done, reason: reason)
+        }
         let total = plan.steps.count
         AppLogger.event(
             .collect, .notice,
@@ -246,9 +250,19 @@ enum WorkspaceMergeExecutor {
             let holds = ProfileService.workspaceURL(for: target).map(exists) ?? false
             if holds { try claim(target, deps: deps) }
             defer { if holds { deps.releaseClaim(target) } }
+            // Before the journal moves, so a failure here can be tried again.
+            if holds { try clearAccountNameRecord(target: target) }
             try moveJournalAside(target: target, appSupport: deps.appSupport, now: now)
             WorkspaceMergeJournal.clearStarted(target: target, appSupport: deps.appSupport)
         }
+    }
+
+    /// Removes the target's account-name record; the next pass writes a new one. The checked
+    /// list stays.
+    private static func clearAccountNameRecord(target: String) throws {
+        let record = try WorkspacePaths.stateDir(for: target)
+            .appendingPathComponent(ReportEngine.accountNamesResultFile)
+        if ConfigLoader.isPresent(record) { try FileManager.default.removeItem(at: record) }
     }
 
     private static func moveJournalAside(target: String, appSupport: URL, now: Date) throws {
