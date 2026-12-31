@@ -311,7 +311,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
   - **Collect timeouts (2.10):** every jamf-cli call a collect makes has a limit: 60 minutes per kind (`ReportEngine.collectKindTimeout`), 180 s per device-scan and patch-definition call, 60 s for the auth probes (`authProbeTimeout`, `CLIBridge.tokenProbeTimeout`) and 2 hours for `pro backup` (`CLIBridge.backupTimeout`). A call that hits its limit is terminated and recorded as a failed attempt, so a stalled server shows as a failure instead of holding the tick lock. Not verified at this refresh: the full list of calls left unbounded on purpose.
 
   - **PR-7 stale banner** on the device page (was `DeviceLookupView` before 3.0) surfaces last-fetched-X-ago via `RelativeDateTimeFormatter` when live calls fall back to cache.
-  - **PR-8 partial-status pill:** `Schedule.LastStatus.partial` case rendered with distinct icon (`exclamationmark.triangle.fill`) in `RunsView` + `SchedulesView`. Run History derives it from the `[partial]` lines in the run log; the schedule list derives it from the run's status JSON. T-12 describes both, and the gaps in each.
+  - **PR-8 partial-status pill:** `Schedule.LastStatus.partial` case rendered with distinct icon (`exclamationmark.triangle.fill`) in `RunsView` + `SchedulesView`. Run History and the schedule list both derive it from the run log (`RunHistoryService.runStatus`). T-12 describes how, and its limits.
 - **Likelihood:** Medium (auth/privilege drift is common).
 - **Impact:** Low–Medium.
 - **Priority: LOW–MEDIUM.**
@@ -372,14 +372,15 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
 
 ### T-12. Run status read from peer-writable files (revised 2026-11-15, after #425)
 - **Goal:** Make a Partial or failed run read as OK, by editing one file.
-- **Closed by #425 (2.12):** Run History and the schedule list no longer read a per-run `summary_<label>.<stamp>.json`. No Swift code wrote that file (its writer was the removed Python engine), and a planted one decided Partial before the `[partial]` marker was read. `RunHistoryService.isPartialRun(logTailText:)` is now the one test, and it reads only the `[partial]` marker in the log tail; `LaunchAgentService` uses the same function.
+- **Closed by #425 (2.12):** Run History and the schedule list no longer read a per-run `summary_<label>.<stamp>.json`. No Swift code wrote that file (its writer was the removed Python engine), and a planted one decided Partial before the `[partial]` marker was read. `RunHistoryService.runStatus(exitCode:logText:)` now decides for both, from the log alone: the outcome on the log's last line first, and the `[partial]` marker (`isPartialRun(logTailText:)`) when that line names no outcome or says skipped.
 - **How status is derived today:**
-  - **Run History** (`RunHistoryService`) reads the tail of each `automation/logs/<label>.<stamp>.log`: the recorder's `exit N` footer gives OK or Fail, and an exit-0 run is Partial when the tail holds a `[partial]` line.
-  - **Schedule list "Last Run"** (`LaunchAgentService.lastStatus`) reads `automation/<label>_status.json`, written by `ScheduledRunRecorder`: `success` (exit 0), `exit_code`, `sheet_failures`, `refused`. When that file has `success`, the result is OK, Fail, or Partial only for `sheet_failures > 0`; the `[partial]` log marker is consulted only when there is no status file.
-- **Path (residual):** A1, or P1 on a shared workspace, edits `<label>_status.json` (`success`, `sheet_failures`, `failure_cause`) or the log tail itself; `failure_cause` decodes only to one of ten closed words, so the peer's value picks which of ten fixed sentences a failing schedule shows and can never put its own text on screen (a forged `signInRejected` can send an admin to check an API secret that is fine, the same reach as a forged `exit_code` of 3, and a Protect-only run reads its dead verdict's cause back from the state store's `.fail` records, so a peer who writes exit 3 there reaches the same word); all are plain files in the workspace's `automation/` and `state/` folders.
+  - **Run History** (`RunHistoryService`) reads the tail of each `automation/logs/<label>.<stamp>.log`: the outcome on the recorder's last line gives OK, Partial or Fail. When that line names none or says skipped, the exit code gives OK or Fail, and an exit-0 run is Partial when the tail holds a `[partial]` line.
+  - **Schedule list "Last Run"** (`WorkspaceStore.withLastRuns`, also `junco schedules list`) shows the status of the schedule's newest finished run in Run History, so the two judge a run the same way.
+  - **Overdue and failing schedules** (`LaunchAgentService.healthInputs`) read `automation/<label>_status.json`, written by `ScheduledRunRecorder`: `finished_at`, `success`, `exit_code`, `failure_cause` and `refused`.
+- **Path (residual):** A1, or P1 on a shared workspace, edits `<label>_status.json` (`success`, `exit_code`, `failure_cause`) or the log tail itself; `failure_cause` decodes only to one of ten closed words, so the peer's value picks which of ten fixed sentences a failing schedule shows and can never put its own text on screen (a forged `signInRejected` can send an admin to check an API secret that is fine, the same reach as a forged `exit_code` of 3, and a Protect-only run reads its dead verdict's cause back from the state store's `.fail` records, so a peer who writes exit 3 there reaches the same word); all are plain files in the workspace's `automation/` and `state/` folders.
 - **Existing mitigations:** Reads are bounded and refuse a link at the file (`BoundedFile.read(followSymlinks: false)`). The log tail and status file carry no integrity check, and none is claimed.
 - **Likelihood:** Low (needs A1 or P1). **Impact:** Low (an operator misses a Partial run; collected data is unchanged, and `DataFreshnessHealth` and the health banner judge freshness from the state files, not from this status).
-- **Priority: LOW (residual accepted).** Open question, not a defect: whether the schedule list should also read `[partial]` when the status file says success.
+- **Priority: LOW (residual accepted).**
 
 ### T-13. Generated reports (XLSX/HTML) carry integrity checks, not signatures (revised 2026-11-15)
 - **Goal:** Tamper with a leadership-bound report between generation and recipient open.
@@ -752,7 +753,7 @@ Open questions (not verified at this refresh):
 
 ## 9. Highest-Value Next Actions (current state)
 
-1. **Run-status read (T-12): done in #425.** The per-run summary read is removed from `RunHistoryService` and `LaunchAgentService`. Still to decide: whether the schedule list should read `[partial]` when the status JSON says success.
+1. **Run-status read (T-12): done in #425.** The per-run summary read is removed from `RunHistoryService` and `LaunchAgentService`. The schedule list now shows the status Run History gives the run.
 2. **Harden the supply-chain trust boundary for a public repo (T-9).** A public repo accepts outside PRs. Require CODEOWNERS review on `main` for any change to `Package.swift`, `Package.resolved`, the `app/scripts/` release tooling, `.github/workflows/`, and the jamf-cli Team ID constants.
 3. **Finish the manifest producers (T-2).** `SnapshotManifest.record` stamps most snapshots of a Jamf Pro collect when `require_manifest` is on, and none from Jamf School, Jamf Protect or Jamf Security Cloud. The `summaries/` directory, the SOFA cache and `patch-release-dates` have no producer either.
 4. **Close the data-minimisation gaps (T-31).** Reduce `school-users` as the 2.12 design names. The rewrite of snapshots saved before 2.12 is in 3.0 (T-40, T-41).
