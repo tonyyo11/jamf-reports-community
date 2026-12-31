@@ -459,7 +459,7 @@ fingerprint, so a match holds only if you trust where the fingerprint came from.
   footer; the footer documents how to recompute and check the digest.
 
 In the app, the Generate sheet and Overview's "Report generated" notice show the fingerprint when a
-run ends. The Jamf School workbook's is only in its `.sha256` file.
+run ends. For the Jamf School workbook, see its `.sha256` file.
 
 - **Run manifest** — every generate run also writes `<name>.manifest.json` beside its files:
   the size and SHA-256 of each file it made. With `output.timestamp_authority` set to an
