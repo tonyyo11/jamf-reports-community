@@ -222,7 +222,7 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
   non-A1 actors and accidental corruption, not a tamper-*prevention* mechanism
   against A1. `require_manifest` remains available for deployments that want
   the workbook, HTML, PDF and Jamf School reports to stop when the newest file of a kind
-  does not match, or its manifest does not parse. On a shared workspace leave it off (wiki 10 explains the same-second collision case).
+  does not match, or its manifest does not parse. On a shared workspace leave it off (wiki 10 explains the case of two Macs that write the same file name).
 
 ### T-3. HTML report content-injection via attacker-controlled Jamf fields
 - **Goal:** Pop XSS / launch URL handlers when a sysadmin opens a shared HTML report in a browser.

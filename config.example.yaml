@@ -606,9 +606,10 @@ retention:
 # The claim is advisory, not a lock: sync is eventual, so two machines starting
 # within seconds of each other can both proceed. Snapshots are written under
 # names that carry the time and read back in filename order, never by
-# modification date, so you usually get two collects where you wanted one. Two
-# Macs that save the same source in the same second write the same name, and one
-# file can replace the other.
+# modification date, so you usually get two collects where you wanted one. The
+# time is the Mac's local time: two Macs that save the same source at the same
+# local time, to the second, write the same name, and one file can replace the
+# other.
 #
 # Config Doctor (Health Audit → Config) reports which Macs share the folder, when each
 # last collected, and whether their clocks and app versions agree.
