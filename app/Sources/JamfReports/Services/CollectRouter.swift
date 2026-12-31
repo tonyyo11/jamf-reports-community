@@ -338,6 +338,15 @@ enum CollectRouter {
                 ttl: config?.sharedWorkspace?.claimTTL ?? SharedWorkspaceConfig().claimTTL,
                 every: claimRenewal, onLost: { claimLost.value.withLock { $0 = true } })
             defer { hold.end() }
+            // A collect that ends early never reaches the passes over older saved files.
+            defer {
+                if passStart == nil {
+                    onLine(.init(timestamp: Date(), level: .info, text:
+                        "[info] older saved files were not checked for lost-mode text, web "
+                            + "addresses or account names: this collect did not finish; a later "
+                            + "one checks them"))
+                }
+            }
             // Snapshot retention (v2.2.0): config-driven, OFF by default, once per calendar day
             // by its own marker. Here, past the gate, so every product's run sweeps once;
             // best-effort, never fails the collect.

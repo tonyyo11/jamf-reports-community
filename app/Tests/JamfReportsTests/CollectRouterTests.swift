@@ -580,6 +580,18 @@ final class CollectRouterTests: XCTestCase {
         }
     }
 
+    func test_router_aCollectThatDoesNotFinishSaysTheOlderFilesWaitOnce() async throws {
+        let line = "[info] older saved files were not checked for lost-mode text, web addresses "
+            + "or account names: this collect did not finish; a later one checks them"
+        for error: Error? in [ReportEngineError.collectDead(profile: "x", failedCount: 1),
+                              CancellationError(), nil] {
+            let (_, lines, thrown) = try await runProtectEnabledProfile(
+                proThrowing: error, holdsLock: true)
+            XCTAssertEqual(thrown == nil, error == nil)
+            XCTAssertEqual(lines.filter { $0 == line }.count, error == nil ? 0 : 1, "\(lines)")
+        }
+    }
+
     /// `.writeFailed`: the body ran without the tick lock, so nothing is rewritten.
     func test_router_trailingPass_notWithoutTheTickLock() async throws {
         let (_, _, thrown) = try await runProtectEnabledProfile(prepare: plantBackup)
