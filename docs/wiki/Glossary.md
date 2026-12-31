@@ -382,7 +382,7 @@ A short lease a run publishes to a shared workspace
 (`automation/.workspace-claim.json`) naming the host, the operation and an
 expiry, so another Mac can see one is already working. **Advisory, not a lock**
 — sync is eventual, so two machines starting seconds apart can both proceed;
-nothing is corrupted when they do. An expired claim is taken over, which is what
+you then usually get two collects. An expired claim is taken over, which is what
 stops a Mac that slept mid-run wedging the folder. *see also: Shared workspace,
 Stand-down.*
 

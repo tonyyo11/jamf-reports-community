@@ -105,9 +105,9 @@ jamf_cli:
   # Hard-fail on snapshot integrity violations (SHA-256 mismatch or corrupt
   # manifest). When true, most collected Jamf Pro snapshots are also recorded in a
   # per-kind manifest.json (2.6), so a report can check the newest file of each kind:
-  # generate aborts on .mismatch/.corrupt; legacy snapshots with no manifest
-  # (.absent/.omitted) are tolerated. AuditView surfaces verify results
-  # regardless of this setting. The check covers most snapshots of a Jamf Pro
+  # the workbook, HTML, PDF and Jamf School reports stop on a mismatch or a corrupt
+  # manifest; a snapshot with no entry is tolerated. Health Audit shows the results
+  # whatever this is set to. The check covers most snapshots of a Jamf Pro
   # collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud.
   # Threat-model T-11.
   require_manifest: false

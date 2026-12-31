@@ -558,9 +558,9 @@ panel.
   digest path; report sheets still render an older cache with their own "data as of"
   subtitles rather than an empty section.
 - **`require_manifest`** — when `true`, most collected Jamf Pro snapshots are recorded in a per-kind
-  `manifest.json` (SHA-256), and a mismatch or corrupt manifest is surfaced as
-  a real finding on the Health Audit screen instead of a neutral "not yet verified"
-  line. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf
+  `manifest.json` (SHA-256), and the workbook, HTML, PDF and Jamf School reports stop on a
+  mismatch or a corrupt manifest. Health Audit shows either as a warning, whatever this is set
+  to. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf
   Protect or Jamf Security Cloud. It compares the newest file of each kind.
 
 ## Custom Extension Attribute sheets
