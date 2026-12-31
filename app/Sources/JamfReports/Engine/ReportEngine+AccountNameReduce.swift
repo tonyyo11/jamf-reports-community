@@ -86,6 +86,9 @@ extension ReportEngine {
         /// in the cloud, and files left for any other reason.
         var cloud: Int?
         var other: Int?
+        /// The catch-up's alone: the files `cloud` and `other` count, under the keys `files`
+        /// uses; true for one stored only in the cloud.
+        var left: [String: Bool]?
     }
 
     /// What a pass takes from the folders, and what it does with each file.
@@ -146,16 +149,12 @@ extension ReportEngine {
         let listURL: URL
         var checked: CheckedList
         var record: AccountNameReduceRecord
-        /// The catch-up's record as the listing left it: what it counts beyond that is files.
-        var listed: AccountNameReduceRecord?
 
-        /// The catch-up's two numbers, with `unreached` files still to do.
-        mutating func countLeft(unreached: Int) {
-            guard let listed else { return }
-            checked.cloud = record.skipped.placeholder
-            checked.other = unreached + record.skipped.unreadable + record.skipped.writeFailed
-                + record.skipped.permanent - listed.skipped.permanent
-                + record.skipped.folderFailed - listed.skipped.folderFailed
+        /// The catch-up's two numbers, from the files its list says are left.
+        mutating func countLeft() {
+            guard let left = checked.left else { return }
+            checked.cloud = left.values.filter { $0 }.count
+            checked.other = left.count - (checked.cloud ?? 0)
         }
     }
 
@@ -263,7 +262,7 @@ extension ReportEngine {
             record: &record)
         // Only a pass with work can be killed unfinished; an empty one would leave "has not
         // finished" in Doctor over a workspace that is done.
-        if !plan.isEmpty {
+        if !plan.isEmpty, stillHolds() {
             writeReduceState(record, to: stateDir.appendingPathComponent(accountNamesResultFile))
         }
         var deps = walkDependencies
@@ -308,21 +307,27 @@ extension ReportEngine {
         var checked = loadCheckedList(
             stateDir: scope.stateDir, dataDir: scope.dataDir, targets: scope.targets,
             file: lostModeCheckedFile, version: lostModeCheckedVersion)
+        checked.left = checked.left ?? [:]
         let plan = planReduce(
             targets: scope.targets, savedThisRun: [], checked: &checked, now: now, record: &record)
+        // Files in a folder this pass left out stay counted; with none left out, they are gone.
+        if scope.merged.waiting + scope.folderFailed + record.skipped.folderFailed == 0 {
+            checked.left = [:]
+        }
+        for item in plan { checked.left?[item.key] = false }
         var deps = walkDependencies
         deps.mayWrite = stillHolds
         var state = PassState(
             listURL: scope.stateDir.appendingPathComponent(lostModeCheckedFile),
-            checked: checked, record: record, listed: record)
+            checked: checked, record: record)
         // Saved before the first file, so a run killed part-way leaves a true number.
-        if !plan.isEmpty {
-            state.countLeft(unreached: plan.count)
+        if !plan.isEmpty, stillHolds() {
+            state.countLeft()
             writeReduceState(state.checked, to: state.listURL)
         }
         let done = rewritePlanned(
             plan, state: &state, dependencies: deps, shouldStop: shouldStop, progress: { _ in })
-        state.countLeft(unreached: plan.count - done)
+        state.countLeft()
         if stillHolds(), !writeReduceState(state.checked, to: state.listURL) {
             onLine(.init(timestamp: Date(), level: .warn, text: "[warn] lost-mode check: could not "
                 + "write the list of checked files; a later collect reads them again"))
@@ -397,11 +402,14 @@ extension ReportEngine {
             if outcome == .rewritten, item.target.isMerged {
                 rewritten.append((item, seen?.installed))
             }
-            if tally(outcome, into: &state.record), let seen {
-                state.checked.files[item.key] = seen.entry
+            if tally(outcome, into: &state.record) {
+                state.checked.left?[item.key] = nil
+                if let seen { state.checked.files[item.key] = seen.entry }
+            } else {
+                state.checked.left?[item.key] = outcome == .placeholder
             }
             if done % checkedListSaveEvery == 0, dependencies.mayWrite() {
-                state.countLeft(unreached: plan.count - done)
+                state.countLeft()
                 writeReduceState(state.checked, to: state.listURL)
             }
             progress(state.record)
@@ -409,6 +417,7 @@ extension ReportEngine {
         for (item, installed) in rewritten
         where installed == nil || Installed(item.file) != installed {
             state.checked.files[item.key] = nil
+            state.checked.left?[item.key] = false
             state.record.checked -= 1
             state.record.reduced -= 1
             _ = tally(.fileChanged, into: &state.record)
@@ -847,10 +856,13 @@ extension ReportEngine {
         // Saved this run through the collect's own reducers: already reduced, not read again.
         let fresh = Set(savedThisRun.map { $0.resolvingSymlinksInPath().standardizedFileURL.path })
         var plan: [PlannedFile] = []
+        // The labels whose files are all accounted for here.
+        var listedLabels: Set<String> = []
         for target in targets {
             // Readers pass a plain file here over: it hides no snapshot, so the pass can finish.
             if target.isOlderName, FileManager.isRegularFile(target.folder) {
                 record.skipped.permanent += 1
+                listedLabels.insert(target.label)
                 continue
             }
             // An interrupted swap leaves the original at a hidden staging name.
@@ -860,11 +872,14 @@ extension ReportEngine {
             switch SnapshotRewriteWalk.list(
                 dir: target.folder, limit: .max, including: SavedCopyFolders.isSnapshotCopy) {
             case .files(let listed): listing = listed
-            case .missing: continue
+            case .missing:
+                listedLabels.insert(target.label)
+                continue
             case .folderFailed, .tooManyEntries:
                 record.skipped.folderFailed += 1
                 continue
             }
+            listedLabels.insert(target.label)
             for file in listing.files {
                 let key = "\(target.label)/\(file.lastPathComponent)"
                 let entry = checkedEntry(file)
@@ -882,6 +897,10 @@ extension ReportEngine {
                     target: target, listing: listing, file: file, key: key,
                     date: CloudStorage.snapshotTimestamp(of: file) ?? entry?.mtime ?? .distantPast))
             }
+        }
+        checked.left = checked.left?.filter { entry in
+            guard let slash = entry.key.lastIndex(of: "/") else { return false }
+            return !listedLabels.contains(String(entry.key[..<slash]))
         }
         return plan.sorted { $0.date > $1.date }
     }
@@ -931,6 +950,8 @@ extension ReportEngine {
             targets.filter { !$0.isCache }.map { ($0.label, $0.folder) },
             uniquingKeysWith: { first, _ in first })
         var kept = CheckedList(version: version)
+        // Whole: the folders of a waiting merged folder are not among `targets`.
+        kept.left = list.left
         for (key, entry) in list.files {
             guard let slash = key.lastIndex(of: "/"),
                   let folder = folders[String(key[..<slash])] else { continue }

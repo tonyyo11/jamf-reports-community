@@ -445,7 +445,7 @@ final class AccountNameReduceTests: XCTestCase {
         let asked = Counter()
         let record = ReportEngine.reduceAccountNames(
             workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
-            shouldStop: { false }, stillHolds: { asked.next() < 2 },
+            shouldStop: { false }, stillHolds: { asked.next() < 3 },
             gateProbes: .init(home: root, hasPin: { _ in false }), onLine: { _ in })
         XCTAssertEqual(record?.skipped.writeFailed, 1)
         XCTAssertEqual(try text(file), Self.names)
@@ -606,6 +606,18 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertEqual(silent.all, [], "without the lock the pass says nothing")
     }
 
+    /// The hold is lost while the folders are listed: no result record is written.
+    func testAHoldLostWhileListingWritesNoResult() throws {
+        try snapshot("computers", "2026-01-01T000000", Self.names)
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: .operator, now: now,
+            shouldStop: { false },
+            stillHolds: { asked.withLock { $0 += 1; return $0 == 1 } },
+            gateProbes: .init(home: root, hasPin: { _ in false }), onLine: { _ in })
+        XCTAssertEqual(stateFiles, [])
+    }
+
     func testA25NothingIsWrittenWithoutTheLock() throws {
         let file = try snapshot("computers", "2026-01-01T000000", Self.names)
         XCTAssertNil(try reduce(holds: false))
@@ -615,7 +627,7 @@ final class AccountNameReduceTests: XCTestCase {
 
     /// An automatic collect with nothing to check must not leave an unfinished record that a
     /// kill before the closing write would keep ("has not finished" in Doctor). The lock is
-    /// lost after the first look, so only the early write could put the file there.
+    /// lost before the closing write, so only the early write could put the file there.
     func testAnEmptyPlanWritesNoEarlyUnfinishedRecordAndStampsThePassClock() throws {
         func run(stillHolds: @escaping @Sendable () -> Bool) throws
             -> ReportEngine.AccountNameReduceRecord? {
@@ -630,8 +642,9 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertEqual(stateFiles, [], "nothing planned, nothing written")
 
         try snapshot("computers", "2026-01-01T000000", Self.names)
-        first.withLock { $0 = true }
-        _ = try run { first.withLock { let was = $0; $0 = false; return was } }
+        // Held at entry and at the early write.
+        let looks = OSAllocatedUnfairLock(initialState: 0)
+        _ = try run { looks.withLock { $0 += 1; return $0 <= 2 } }
         XCTAssertEqual(stateFiles, [ReportEngine.accountNamesResultFile],
                        "a non-empty plan still writes the unfinished record first")
     }
