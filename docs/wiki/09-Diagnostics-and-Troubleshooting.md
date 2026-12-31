@@ -458,8 +458,10 @@ fingerprint, so a match holds only if you trust where the fingerprint came from.
 - **HTML** — the report embeds a `report-sha256` `<meta>` tag and a visible verification
   footer; the footer documents how to recompute and check the digest.
 
-In the app, the Generate sheet and Overview's "Report generated" notice show the fingerprint when a
-run ends. For the Jamf School workbook, see its `.sha256` file.
+In the app, the Generate sheet shows a shortened fingerprint when a run ends, with a button that
+copies all of it. Overview's "Report generated" notice shows the shortened one too, except when the
+report was written without some of its data: the notice then says that instead. For the Jamf School
+workbook, see its `.sha256` file.
 
 - **Run manifest** — every generate run also writes `<name>.manifest.json` beside its files:
   the size and SHA-256 of each file it made. With `output.timestamp_authority` set to an
