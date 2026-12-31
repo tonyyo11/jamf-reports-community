@@ -25,7 +25,7 @@ enum SavedCopyFolders {
         case setting
         /// Its settings are missing, cannot be read or do not agree.
         case unknown
-        /// A workspace whose data folder is inside it keeps names.
+        /// A workspace that keeps snapshots inside it keeps names, or may.
         case workspace
     }
 
@@ -323,16 +323,20 @@ extension SavedCopyFolders {
         }
     }
 
-    /// A workspace whose data folder is inside `folder` and which keeps names.
+    /// A workspace which keeps names and keeps snapshots inside `folder`, or whose snapshot
+    /// folders are not all known.
     private static func isKeptByAWorkspace(
         _ folder: URL, live: [(name: String, folder: URL)], dataDirOf: (URL) -> URL?
     ) -> Bool {
         let inside = resolved(folder) + "/"
         return live.contains { workspace in
             guard let data = dataDirOf(workspace.folder),
-                  (resolved(data) + "/").hasPrefix(inside) else { return false }
-            return setting(config: workspace.folder.appendingPathComponent("config.yaml"))
-                != .removes
+                  setting(config: workspace.folder.appendingPathComponent("config.yaml"))
+                      != .removes else { return false }
+            guard let folders = snapshotFolders(of: workspace.folder, dataDir: data) else {
+                return true
+            }
+            return folders.contains { (resolved($0) + "/").hasPrefix(inside) }
         }
     }
 

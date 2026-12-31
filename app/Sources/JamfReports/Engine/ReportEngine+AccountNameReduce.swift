@@ -419,15 +419,15 @@ extension ReportEngine {
         case kept
         /// The keep value is not true or false, or the reader could not judge it.
         case notBoolean
-        /// Another workspace using the same data folder keeps names.
+        /// Another workspace that keeps snapshots in these folders keeps names, or may.
         case sharedFolderKeeps
         /// `.automatic` only: the strict gate does not call the storage local.
         case storageShared
     }
 
     /// Every refusal of `reduceAccountNames` but the hold: config.yaml decodes, the keep value
-    /// allows it, no other workspace on the same data folder keeps names, and for `.automatic`
-    /// the strict gate calls the storage local.
+    /// allows it, no other workspace that keeps snapshots in the same folders keeps names, and
+    /// for `.automatic` the strict gate calls the storage local.
     private static func allowedScope(
         _ workspace: WorkspaceID, mode: AccountNameReduceMode, workspacesRoot: URL,
         gateProbes: AccountNameReduceGate.Probes, dataDirOfWorkspace: (URL) -> URL?,
@@ -557,7 +557,8 @@ extension ReportEngine {
     struct AccountNameFolders {
         /// Whether the automatic pass would run on this storage (`AccountNameReduceGate`).
         let storage: AccountNameReduceGate.Storage
-        /// The pass refuses because another workspace using this data folder keeps names.
+        /// The pass refuses because another workspace that keeps snapshots in these folders
+        /// keeps names, or may.
         let sharedFolderKeeps: Bool
         let merged: SavedCopyFolders.Found
         /// The `seen` ids on disk now; a merged folder's files are listed only with `counting`.
@@ -606,6 +607,9 @@ extension ReportEngine {
             case noDataFolder
             /// The workspaces folder cannot be listed, so no workspace is named.
             case rootUnlistable
+            /// It may keep names and its `retention.archive_dir` does not read, so where it
+            /// archives is not known.
+            case mistypedArchive
         }
 
         let workspace: String?
@@ -630,6 +634,10 @@ extension ReportEngine {
         case .notBoolean:
             return head + "\(name) uses the same data folder and its keep_account_names is "
                 + "neither true nor false; repair it, and \(next) tries again"
+        case .mistypedArchive:
+            return head + "\(name) may keep account names and its retention.archive_dir is not "
+                + "read as typed, so its archive folder is not known; repair it, and \(next) "
+                + "tries again"
         }
     }
 
@@ -650,11 +658,12 @@ extension ReportEngine {
         onLine(.init(timestamp: Date(), level: .warn, text: line))
     }
 
-    /// Another workspace under `root` whose data folder resolves to this one, or to the default
-    /// one this workspace no longer names, and whose
+    /// Another workspace under `root` that keeps snapshots (`SavedCopyFolders.snapshotFolders`)
+    /// in this one's data or archive folder, configured or default, and whose
     /// `keep_account_names` does not read as absent or false (or whose config.yaml cannot be
     /// read, a dangling link included, or that gives no data folder): the pass would remove names
-    /// that workspace keeps. A root that cannot be listed counts too. The first such workspace.
+    /// that workspace keeps. One that may keep them and whose archive folder is not known counts
+    /// too, as does a root that cannot be listed. The first such workspace.
     private static func vetoOfAnotherWorkspace(
         _ scope: ReduceScope, root: URL, dataDirOf: (URL) -> URL?
     ) -> AccountNameReduceVeto? {
@@ -679,14 +688,21 @@ extension ReportEngine {
             guard let theirs = dataDirOf(folder) else {
                 return .init(workspace: name, why: .noDataFolder)
             }
-            guard mine.contains(resolved(theirs)) else { continue }
             guard let text = try? ConfigLoader.readText(at: config) else {
+                guard mine.contains(resolved(theirs)) else { continue }
                 return .init(workspace: name, why: .unreadable)
             }
+            let why: AccountNameReduceVeto.Why
             switch ConfigLoader.keepAccountNamesSetting(text: text) {
             case .absent, .notKept: continue
-            case .keep: return .init(workspace: name, why: .keeps)
-            case .notBoolean: return .init(workspace: name, why: .notBoolean)
+            case .keep: why = .keeps
+            case .notBoolean: why = .notBoolean
+            }
+            guard let folders = SavedCopyFolders.snapshotFolders(of: folder, dataDir: theirs) else {
+                return .init(workspace: name, why: .mistypedArchive)
+            }
+            if folders.contains(where: { mine.contains(resolved($0)) }) {
+                return .init(workspace: name, why: why)
             }
         }
         return nil
