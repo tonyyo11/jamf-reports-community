@@ -476,5 +476,7 @@ recorded, which can mean tampering, damage or a sync collision), `omitted` (the 
 does not list this file), `corrupt` (the manifest itself is unparseable), or
 `absent` (no manifest exists — legacy snapshots, the file was collected before `require_manifest`
 was turned on, or the check does not cover that kind). A manifest write failure does not fail the
-collect — it appears as a `[warn]` line in Run History naming the affected kind, and that snapshot
-has no checksum on record.
+collect — it appears as a `[warn]` line in Run History naming the affected kind, and that snapshot's
+checksum is not saved. The snapshot then usually reads as `omitted` or `absent`. If it replaced a
+file of the same name, the old file's checksum is still on record, so it reads as a `mismatch`
+unless the two files are the same.

@@ -284,7 +284,7 @@ versions in this repository map to git tags.
 - The integrity note in a PDF report says to compare its fingerprint with a copy kept outside the report folder, because anyone who can change the PDF can write a matching one beside it.
 - The integrity note in an HTML report says to compare its fingerprint with a copy kept outside the file, such as the line in a scheduled run's log.
 - The Health Audit's card for files that fail the integrity check also says that a failed check of the app's own collect records stops no report.
-- The log line for a checksum that could not be saved now ends "this snapshot has no checksum on record". It still starts with `[warn] snapshot manifest write failed for` and the kind.
+- The log line for a checksum that could not be saved now ends "this snapshot's checksum was not saved". It still starts with `[warn] snapshot manifest write failed for` and the kind.
 - DDM Blueprint Adoption's legend keeps colour swatches for Deployed and Not deployed only, the two parts the donut draws; blueprints with failures or pending are counted on a line under them.
 - Compliance Benchmarks draws rules with no result in grey, as Compliance Posture draws No Data, instead of the warning colour.
 - The workbook's Management Health tab has six new finding rows, Identity certificate expired, Identity certificate expiring, More than one local admin, Admin without FileVault access, Boot volume at warning and Boot volume at critical, after Battery capacity under 80%, once the lists they come from have been collected. Macs with one of the five that are a gap or a warning are listed under "Macs with a gap or warning", with the certificate's expiry and days left, the number of admins without FileVault access, or the percent used.

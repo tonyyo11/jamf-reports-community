@@ -6779,20 +6779,21 @@ struct ReportEngine: Sendable {
         try AtomicInstall.write(data, to: file, mode: 0o600)
         // Stamp the sibling manifest.json when the caller asks (jamf_cli.require_manifest).
         // Best-effort: a manifest-write failure must NOT fail the collect. The snapshot
-        // then has no entry, so it never reads .verified.
+        // then has no entry, or the entry of a file of the same name it replaced
+        // (.mismatch, unless the bytes are the same).
         if recordManifest {
             do {
                 try SnapshotManifest.record(snapshotFile: file, data: data)
             } catch {
-                // .error, not .warning — under require_manifest this snapshot now has no
-                // checksum on record. Also surfaced on the collect stream (onLine) so it
-                // lands in Run History, not just Console.app.
+                // .error, not .warning — under require_manifest this snapshot's checksum was
+                // not saved. Also surfaced on the collect stream (onLine) so it lands in
+                // Run History, not just Console.app.
                 AppLogger.collect.error(
                     "saveSnapshot: manifest write failed for \(file.lastPathComponent, privacy: .private): \(error.englishDescription, privacy: .private)"
                 )
                 onLine(.init(
                     timestamp: Date(), level: .warn,
-                    text: "[warn] snapshot manifest write failed for \(kind) — this snapshot has no checksum on record"
+                    text: "[warn] snapshot manifest write failed for \(kind) — this snapshot's checksum was not saved"
                 ))
             }
         }
