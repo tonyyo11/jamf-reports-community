@@ -1369,6 +1369,8 @@ final class WorkspaceStore {
         noteConfigWritten()
         try await loadConfig()
         guard profile == started, !demoMode else { return ConfigSaveReport() }
+        // The edits go back over what this Keep wrote: a file that changed since is refused.
+        _loadedStamp = saved.stamp
         configState = edits
         if let file {
             configState.take(changedSections(from: file, to: saved.document), from: saved.state)

@@ -368,9 +368,34 @@ final class CredentialScrubTests: XCTestCase {
     func testAnAlreadyScrubbedCopyComesBackByteIdentical() {
         for host in ["contoso.webhook.office.com", "prod-1.westus.logic.azure.com",
                      "hooks.slack.com", "tsa.example.test"] {
-            let text = "notify:\n  url: \"\"\n  # notify.url removed from this copy (was "
-                + "https://\(host)/…)\n  enabled: true\n"
-            XCTAssertEqual(ConfigService.scrubbedForBackup(Data(text.utf8)), Data(text.utf8), host)
+            for end in ["\n  enabled: true\n", "\r\n  enabled: true\r\n", "\n", ""] {
+                let text = "notify:\n  url: \"\"\n  # notify.url removed from this copy (was "
+                    + "https://\(host)/…)" + end
+                XCTAssertEqual(
+                    ConfigService.scrubbedForBackup(Data(text.utf8)), Data(text.utf8),
+                    "\(host) \(end.debugDescription)")
+            }
+        }
+    }
+
+    /// An address in a comment that carries more than its host is removed.
+    func testAnAddressWithMoreThanItsHostIsRemovedFromACopy() throws {
+        for host in ["tsa.example.test", "files.example.com"] {
+            for address in [
+                "\(host)/…/abc123", "\(host)/…?x=abc123", "\(host)/…#abc123", "\(host)/…,abc123",
+                "\(host)/…)abc123", "\(host)/…)?x=abc123", "\(host)/…abc123)", "\(host)/…&abc123",
+                "a:abc123@\(host)/…)", "abc123@\(host)/…", "\(host)?x=abc123/…)",
+                "\(host)#abc123/…)",
+            ].map({ "https://" + $0 }) {
+                for text in [
+                    "# was \(address)\norg: a\n", "# was \(address)", "org: a # \(address) b\n",
+                ] {
+                    let scrubbed = try XCTUnwrap(String(
+                        data: ConfigService.scrubbedForBackup(Data(text.utf8)), encoding: .utf8))
+                    XCTAssertFalse(scrubbed.contains("abc123"), "\(text) → \(scrubbed)")
+                    XCTAssertTrue(scrubbed.contains("<removed>"), "\(text) → \(scrubbed)")
+                }
+            }
         }
     }
 

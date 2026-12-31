@@ -668,8 +668,11 @@ extension WorkspaceMergeExecutorTests {
     func testALineTheMergeDoesNotRewriteAroundStopsNothing() async throws {
         let typed = "profiles:\n  jamf_pro: OnPrem\n  platform: Cloud\n  words\n"
         try write(typed, tgt, "config.yaml")
-        try await WorkspaceMergeExecutor.run(try journal(), deps: depsWithRealWriters())
+        let j = try journal()
+        try await WorkspaceMergeExecutor.run(j, deps: depsWithRealWriters())
         XCTAssertEqual(read(url(tgt, "config.yaml")), typed)
+        XCTAssertFalse(fm.fileExists(atPath: root.appendingPathComponent(src).path))
+        XCTAssertNotNil(read(merged(j).appendingPathComponent("workspace/config.yaml")))
     }
 
     /// A link at the source's config.yaml would copy another file's list into the target.
