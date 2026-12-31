@@ -528,6 +528,29 @@ final class LostModeRewriteTests: XCTestCase {
             $0.hasPrefix("[warn]") && $0.contains("1 files could not be read") }, "\(lines)")
     }
 
+    /// The size and date recorded are those written, so a file put back is read again.
+    func testTheCatchUpReadsAFileRestoredRightAfterARewriteAgain() throws {
+        let (root, data) = try workspaceRoot()
+        let file = try plant(Self.old, "\(kind)/\(kind)_20250101T000000.json", under: data)
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let restore: @Sendable (URL) -> Void = { _ in
+            try? Data(Self.old.utf8).write(to: file, options: .atomic)
+            try? FileManager.default.setAttributes(
+                [.modificationDate: date], ofItemAtPath: file.path)
+        }
+        restore(file)
+        try SnapshotRewriteWalk.$afterInstall.withValue(restore, operation: {
+            try catchUp(root)
+        })
+        XCTAssertEqual(try checkedList(data).files, [])
+        XCTAssertEqual(try checkedList(data).other, 1)
+
+        try catchUp(root)
+
+        XCTAssertFalse(try holdsLostModeText(file))
+        XCTAssertEqual(try checkedList(data).other, 0)
+    }
+
     func testTheCatchUpReadsNoEvictedFile() throws {
         let (root, data) = try workspaceRoot()
         let file = try plant(Self.old, "\(kind)/\(kind)_20250101T000000.json", under: data)

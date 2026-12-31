@@ -68,9 +68,15 @@ extension ReportEngine {
         var saysWhatIsLeft: Bool { completedAt != nil && (left > 0 || retries > 0) }
     }
 
+    /// A file's size and whole-second modification date.
     private struct CheckedEntry: Codable, Equatable {
         var size: Int64
         var mtime: Date
+
+        init(size: off_t, seconds: Int) {
+            self.size = Int64(size)
+            mtime = Date(timeIntervalSince1970: TimeInterval(seconds))
+        }
     }
 
     private struct CheckedList: Codable {
@@ -166,6 +172,8 @@ extension ReportEngine {
             (inode, size) = (info.st_ino, info.st_size)
             (seconds, nanoseconds) = (info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec)
         }
+
+        var entry: CheckedEntry { CheckedEntry(size: size, seconds: seconds) }
     }
 
     private struct PlannedFile {
@@ -382,17 +390,12 @@ extension ReportEngine {
         for item in plan {
             if shouldStop() || !dependencies.mayWrite() { break }
             done += 1
-            let outcome = SnapshotRewriteWalk.rewrite(
-                file: item.file, in: item.listing, root: item.target.root,
-                limit: item.target.limit ?? BoundedFile.limit(for: item.file),
-                prefilter: item.target.reducer.prefilter, reduce: item.target.reducer.reduce,
-                keepModificationDate: true, dependencies: dependencies)
+            let (outcome, seen) = rewriteOne(item, dependencies: dependencies)
             if outcome == .rewritten, item.target.isMerged {
-                rewritten.append((item, Installed(item.file)))
+                rewritten.append((item, seen?.installed))
             }
-            if tally(outcome, into: &state.record), !item.target.isCache,
-               let entry = checkedEntry(item.file) {
-                state.checked.files[item.key] = entry
+            if tally(outcome, into: &state.record), let seen {
+                state.checked.files[item.key] = seen.entry
             }
             if done % checkedListSaveEvery == 0, dependencies.mayWrite() {
                 state.countLeft(unreached: plan.count - done)
@@ -408,6 +411,28 @@ extension ReportEngine {
             _ = tally(.fileChanged, into: &state.record)
         }
         return done
+    }
+
+    /// Rewrites one planned file, then looks at its name once. `seen` holds the checked list's
+    /// entry, of the size and date read or written, and that look; a file there with others is
+    /// `.fileChanged`. Nil for a cache file or a name with nothing at it.
+    private static func rewriteOne(
+        _ item: PlannedFile, dependencies: SnapshotRewriteWalk.Dependencies
+    ) -> (
+        outcome: SnapshotRewriteWalk.Outcome, seen: (entry: CheckedEntry, installed: Installed)?
+    ) {
+        var handled: CheckedEntry?
+        let outcome = SnapshotRewriteWalk.rewrite(
+            file: item.file, in: item.listing, root: item.target.root,
+            limit: item.target.limit ?? BoundedFile.limit(for: item.file),
+            prefilter: item.target.reducer.prefilter, reduce: item.target.reducer.reduce,
+            keepModificationDate: true, dependencies: dependencies,
+            finished: { handled = CheckedEntry(size: $0, seconds: $1.tv_sec) })
+        guard let handled, !item.target.isCache, let look = Installed(item.file) else {
+            return (outcome, nil)
+        }
+        guard look.entry == handled else { return (.fileChanged, nil) }
+        return (outcome, (handled, look))
     }
 
     /// Why a pass refuses, the hold aside.
@@ -875,9 +900,7 @@ extension ReportEngine {
     private static func checkedEntry(_ file: URL) -> CheckedEntry? {
         var info = stat()
         guard lstat(file.path, &info) == 0 else { return nil }
-        return CheckedEntry(
-            size: Int64(info.st_size),
-            mtime: Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec)))
+        return CheckedEntry(size: info.st_size, seconds: info.st_mtimespec.tv_sec)
     }
 
     /// The checked list, bounded; one that cannot be read or is of another version is empty

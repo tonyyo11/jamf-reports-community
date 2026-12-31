@@ -71,7 +71,8 @@ final class AccountNameReduceTests: XCTestCase {
 
     private func reduce(
         mode: ReportEngine.AccountNameReduceMode = .automatic,
-        stopAfter: Int? = nil, holds: Bool = true, lines: Lines = Lines(), pinned: Bool = false
+        stopAfter: Int? = nil, holds: Bool = true, lines: Lines = Lines(), pinned: Bool = false,
+        walk: SnapshotRewriteWalk.Dependencies = .live
     ) throws -> ReportEngine.AccountNameReduceRecord? {
         var asked = 0
         return ReportEngine.reduceAccountNames(
@@ -82,7 +83,7 @@ final class AccountNameReduceTests: XCTestCase {
             },
             stillHolds: { holds },
             gateProbes: .init(home: root, hasPin: { _ in pinned }),
-            onLine: lines.add)
+            walkDependencies: walk, onLine: lines.add)
     }
 
     private func text(_ url: URL) throws -> String {
@@ -881,6 +882,81 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertTrue(replaced)
         XCTAssertFalse(record.complete)
         XCTAssertEqual(try keysOnCheckedList(), [])
+    }
+
+    /// A merged folder's snapshots and the workspace's own, each with `bytes` in one file.
+    private func inBothFolders(
+        _ bytes: String, body: (URL) throws -> Void
+    ) throws {
+        let old = mergedFolder("old-20260101-120000")
+        try write(keep(nil), old.appendingPathComponent("workspace/config.yaml"))
+        let bases = [old.appendingPathComponent("archive/snapshots"), dataDir!]
+        for (index, base) in bases.enumerated() {
+            try body(try snapshot(
+                "computers", "2026-01-0\(index + 1)T000000", bytes, under: base))
+        }
+    }
+
+    /// What another writer leaves: `bytes` at the name, dated `date`.
+    private static func put(_ bytes: String, at file: URL, dated date: Date) {
+        try? Data(bytes.utf8).write(to: file, options: .atomic)
+        try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+    }
+
+    /// The size and date recorded are those read, so a file put at the name after a read that
+    /// removes nothing is read again.
+    func testAFileReplacedAfterACleanReadIsCheckedAgain() throws {
+        try inBothFolders(#"[{"id":"1","general":{"name":"Mac-A"}}]"#) { file in
+            let fired = OSAllocatedUnfairLock(initialState: false)
+            var walk = SnapshotRewriteWalk.Dependencies.live
+            walk.read = { url, limit, root in
+                let data = try BoundedFile.read(
+                    url, limit: limit, followSymlinks: false, inside: root)
+                if url.lastPathComponent == file.lastPathComponent,
+                   fired.withLock({ was in defer { was = true }; return !was }) {
+                    try Data(Self.names.utf8).write(to: file, options: .atomic)
+                }
+                return data
+            }
+            XCTAssertEqual(try reduce(walk: walk)?.complete, false, file.path)
+            XCTAssertEqual(try text(file), Self.names, "control: replaced after the read")
+            XCTAssertEqual(try reduce()?.reduced, 1, file.path)
+            XCTAssertFalse(try text(file).contains("Placeholder Name"), file.path)
+        }
+    }
+
+    /// The size and date recorded are those written.
+    func testAFileRestoredRightAfterARewriteIsCheckedAgain() throws {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        try inBothFolders(Self.names) { file in
+            Self.put(Self.names, at: file, dated: date)
+            let record = try SnapshotRewriteWalk.$afterInstall.withValue({ url in
+                guard url.lastPathComponent == file.lastPathComponent else { return }
+                Self.put(Self.names, at: file, dated: date)
+            }, operation: { try XCTUnwrap(try reduce()) })
+            XCTAssertFalse(record.complete, file.path)
+            XCTAssertEqual(record.reduced, 0, file.path)
+            XCTAssertFalse(
+                try keysOnCheckedList().contains { $0.hasSuffix(file.lastPathComponent) })
+            XCTAssertEqual(try reduce()?.reduced, 1, file.path)
+            XCTAssertFalse(try text(file).contains("Placeholder Name"), file.path)
+        }
+    }
+
+    func testAWriterThatRestoresTheOldBytesIsCountedByEveryPass() throws {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        Self.put(Self.names, at: file, dated: date)
+        try SnapshotRewriteWalk.$afterInstall.withValue({ _ in
+            Self.put(Self.names, at: file, dated: date)
+        }, operation: {
+            for pass in 1...3 {
+                let record = try XCTUnwrap(try reduce())
+                XCTAssertEqual(record.reduced, 0, "pass \(pass)")
+                XCTAssertEqual(record.skipped.writeFailed, 1, "pass \(pass)")
+                XCTAssertFalse(record.complete, "pass \(pass)")
+            }
+        })
     }
 
     func testALinkedDefaultArchiveFolderLetsThePassFinish() throws {
