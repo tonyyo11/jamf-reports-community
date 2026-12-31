@@ -107,7 +107,7 @@ extension ReportEngine {
             // Started before the first file, so a crash mid-pass leaves it incomplete.
             writeOwnAccountNameRecord(AccountNameReduceRecord(startedAt: start), to: own)
             let record = reduceAccountNames(
-                workspace: workspace, mode: .operator, now: start,
+                workspace: workspace, mode: .operator, appSupport: deps.appSupport, now: start,
                 shouldStop: { run.stopRequested },
                 stillHolds: { TickLock.bodyHoldsLock && !lost.value.withLock { $0 } },
                 walkDependencies: deps.walk,
@@ -160,7 +160,8 @@ extension ReportEngine {
     }
 
     /// On shared storage a peer can write the workspace's record: it counts as complete only
-    /// when this Mac's own record is complete and started in the same second.
+    /// when this Mac's own record is complete and started in the same second, and which folders
+    /// were covered (`seen`) and how many wait are taken from this Mac's record.
     static func trustedAccountNameRecord(
         _ shared: AccountNameReduceRecord?, own: AccountNameReduceRecord?
     ) -> AccountNameReduceRecord? {
@@ -170,6 +171,8 @@ extension ReportEngine {
         } ?? false
         record.complete = record.complete && sameRun && own?.complete == true
             && (own?.version ?? 0) >= accountNameReducerVersion
+        record.seen = own?.seen
+        record.waiting = sameRun && own?.onlyWaits == true ? own?.waiting : nil
         return record
     }
 }

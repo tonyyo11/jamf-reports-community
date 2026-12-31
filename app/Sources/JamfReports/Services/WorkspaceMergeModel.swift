@@ -51,6 +51,8 @@ final class WorkspaceMergeModel {
         var olderBackups: @Sendable (WorkspaceMergePlan) -> WorkspaceMergeExecutor.OlderBackups? =
             { _ in nil }
         var leftBenchmarks: @Sendable (WorkspaceMergePlan) -> Bool = { _ in false }
+        /// Whether `workspace`'s own settings keep account names.
+        var keepsNames: @Sendable (_ workspace: String) -> Bool = { _ in false }
 
         /// `rewritePolicy` is the GUI's: it owns the stored `AutomationPolicy`.
         static func live(
@@ -79,7 +81,11 @@ final class WorkspaceMergeModel {
                 },
                 pending: { WorkspaceMergeJournal.pending(target: $0) },
                 olderBackups: { WorkspaceMergeExecutor.olderBackups(of: $0) },
-                leftBenchmarks: { WorkspaceMergeExecutor.leftBenchmarks(of: $0) })
+                leftBenchmarks: { WorkspaceMergeExecutor.leftBenchmarks(of: $0) },
+                keepsNames: {
+                    SavedCopyFolders.keepsNames(
+                        workspace: $0, root: ProfileService.workspacesRoot())
+                })
         }
     }
 
@@ -88,6 +94,8 @@ final class WorkspaceMergeModel {
     var olderBackups: WorkspaceMergeExecutor.OlderBackups?
     /// Set with `.finished` when the source's benchmarks were not copied.
     var leftBenchmarks = false
+    /// Set with `.ready` when the two workspaces differ on keeping account names.
+    var namesNote: String?
     let target: String
     private let deps: Dependencies
 
@@ -106,6 +114,7 @@ final class WorkspaceMergeModel {
 
     func choose(source: String) async {
         phase = .checking
+        namesNote = nil
         switch await deps.hostVerdict(target, source) {
         case .same:
             break
@@ -117,9 +126,36 @@ final class WorkspaceMergeModel {
             return
         }
         do {
-            phase = .ready(try await deps.makePlan(source, target))
+            let plan = try await deps.makePlan(source, target)
+            let keeps = deps.keepsNames, target = target
+            let (sourceKeeps, targetKeeps) = await Task.detached {
+                (keeps(source), keeps(target))
+            }.value
+            namesNote = Self.namesNote(
+                source: source, sourceKeeps: sourceKeeps, targetKeeps: targetKeeps)
+            phase = .ready(plan)
         } catch {
             phase = .refused(ConfigSchema.fullDisplayText(error.localizedDescription).text)
+        }
+    }
+
+    /// What happens to account names, when only one of the two workspaces keeps them.
+    static func namesNote(source: String, sourceKeeps: Bool, targetKeeps: Bool) -> String? {
+        switch (sourceKeeps, targetKeeps) {
+        case (true, false):
+            L("""
+                '\(ConfigSchema.displayText(source))' keeps account names and this workspace \
+                does not. A later removal takes names and purchasing details out of what is \
+                copied here, for good. The moved source folder keeps them.
+                """)
+        case (false, true):
+            L("""
+                This workspace keeps account names, so names stay in what is copied here and \
+                may stay in the moved source folder. Moving that folder to the Trash later removes \
+                the ones in it.
+                """)
+        default:
+            nil
         }
     }
 

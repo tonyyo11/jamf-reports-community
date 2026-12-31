@@ -442,4 +442,236 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
             try ConfigLoader.rawMapping(fromYAML: "protect:\n  backup_on_synced_storage: true\n")),
             [])
     }
+
+    // MARK: - Merged workspace folders
+
+    private typealias Record = ReportEngine.AccountNameReduceRecord
+
+    /// A workspaces root holding "namesdoc", on storage other Macs reach unless `shared` is
+    /// false, with a removal this Mac ran on record: its `seen`, and the folders left waiting.
+    private func mergedRoot(
+        shared: Bool = true, settings: String = "", seen: [String]? = nil, waiting: Int = 0
+    ) throws -> URL {
+        let root = fileManager.temporaryDirectory
+            .appendingPathComponent("names-merged-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let workspace = root.appendingPathComponent("namesdoc", isDirectory: true)
+        let state = workspace.appendingPathComponent("jamf-cli-data/state", isDirectory: true)
+        try fileManager.createDirectory(at: state, withIntermediateDirectories: true)
+        try write("jamf_cli:\n  profile: \"namesdoc\"\n" + settings
+            + (shared ? "shared_workspace:\n  enabled: true\n" : ""),
+                  workspace.appendingPathComponent("config.yaml"))
+        // Before this Mac's record: the test app-support folder follows the root.
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        var record = Record(startedAt: Date())
+        record.completedAt = Date()
+        record.complete = waiting == 0
+        record.waiting = waiting
+        record.seen = seen
+        let own = ReportEngine.ownAccountNameRecordURL(
+            workspace: "namesdoc", appSupport: AppSupport.directory())
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        for url in [own, state.appendingPathComponent(ReportEngine.accountNamesResultFile)] {
+            try encoder.encode(record).write(to: url)
+        }
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            WorkspaceMergeJournal.clearStarted(
+                target: "namesdoc", appSupport: AppSupport.directory())
+            try? FileManager.default.removeItem(at: own)
+            try? FileManager.default.removeItem(at: root)
+        }
+        return root
+    }
+
+    private func write(_ text: String, _ url: URL) throws {
+        try fileManager.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+    }
+
+    /// A merged folder with `files` snapshots; `keep` is its own setting, nil writes no config.
+    private func merged(
+        _ root: URL, _ name: String, files: Int = 1, keep: String? = "false"
+    ) throws {
+        let folder = root.appendingPathComponent("_merged/\(name)", isDirectory: true)
+        if let keep {
+            try write("jamf_cli:\n  keep_account_names: \(keep)\n",
+                      folder.appendingPathComponent("workspace/config.yaml"))
+        }
+        for index in 1...files {
+            try write("[]", folder.appendingPathComponent(
+                "archive/snapshots/computers/computers_2025-01-0\(index)T000000.json"))
+        }
+    }
+
+    /// The two files of an unfinished merge into "namesdoc"; `noted` adds this Mac's note.
+    private func unfinishedMerge(_ root: URL, _ name: String, noted: Bool) throws {
+        let automation = root.appendingPathComponent("namesdoc/automation", isDirectory: true)
+        let plan = Data("plan".utf8)
+        let hash = WorkspaceMergeJournal.sha256Hex(plan)
+        let folder = "/elsewhere/_merged/\(name)"
+        try WorkspaceMergeJournal.write(
+            .init(done: 0, planSHA256: hash, mergedFolder: folder),
+            to: automation.appendingPathComponent(".merge-journal.json"))
+        try plan.write(to: automation.appendingPathComponent(".merge-plan.json"))
+        guard noted else { return }
+        try WorkspaceMergeJournal.markStarted(
+            planSHA256: hash, target: "namesdoc", mergedFolder: folder, done: 0,
+            appSupport: AppSupport.directory())
+    }
+
+    private func doctorRows(_ root: URL) -> [DoctorRow] {
+        ConfigDoctorService.accountNameRows(
+            profile: "namesdoc", configured: false, effective: false,
+            pass: ConfigDoctorService.accountNamePass(profile: "namesdoc", workspaceRoot: root),
+            onSharedStorage: { false })
+    }
+
+    private func namesRow(_ root: URL) -> DoctorRow? {
+        doctorRows(root).first { $0.id == "snapshots.account_names" }
+    }
+
+    private func peerClaim(_ root: URL) throws {
+        let stamp = ISO8601DateFormatter()
+        try write(#"{"host":{"id":"other-mac","name":"Other"},"operation":"collect","#
+            + #""startedAt":"\#(stamp.string(from: Date()))","#
+            + #""expiresAt":"\#(stamp.string(from: Date().addingTimeInterval(3600)))","#
+            + #""pid":1,"appVersion":"3.0"}"#,
+            root.appendingPathComponent("peer/automation/.workspace-claim.json"))
+    }
+
+    func testAnotherMacsRunBringsNoRowBackOnceEverythingIsChecked() throws {
+        let root = try mergedRoot(seen: ["merged/old-20260101-120000#1"])
+        try merged(root, "old-20260101-120000")
+        XCTAssertNil(namesRow(root))
+        try peerClaim(root)
+        XCTAssertNil(namesRow(root), "nothing waits: every folder was checked")
+        // A merge that is still running there: its Mac comes before Start over.
+        try unfinishedMerge(root, "new-20260101-120000", noted: false)
+        XCTAssertTrue(namesRow(root)?.detail.hasPrefix(
+            "Merged workspace folders wait while Other is") ?? false)
+    }
+
+    func testANewFolderThatKeepsItsNamesAsksForNoRemoval() throws {
+        let root = try mergedRoot(seen: [])
+        try merged(root, "own-20260101-120000", keep: "true")
+        XCTAssertEqual(doctorRows(root).map(\.id), ["snapshots.merged_folders_kept"])
+        try merged(root, "own-20260101-120000", keep: "false")
+        XCTAssertNotNil(namesRow(root), "its setting now lets a pass change it")
+    }
+
+    func testAMergedFolderBringsBackTheSharedWorkspacesRow() throws {
+        let root = try mergedRoot()
+        XCTAssertNil(namesRow(root))
+        try merged(root, "old-20260101-120000")
+        let row = try XCTUnwrap(namesRow(root), "a folder the record does not list")
+        XCTAssertTrue(row.detail.contains("waiting to be checked"), row.detail)
+        XCTAssertEqual(row.action, .reduceAccountNames(profile: "namesdoc"))
+    }
+
+    func testAFileThatArrivesLaterBringsTheRowBack() throws {
+        let seen = ["merged/old-20260101-120000#1", "kept/own-20260101-120000"]
+        let root = try mergedRoot(seen: seen)
+        try merged(root, "old-20260101-120000")
+        try merged(root, "own-20260101-120000", keep: "true")
+        XCTAssertNil(namesRow(root))
+        try merged(root, "own-20260101-120000", files: 2, keep: "true")
+        XCTAssertNil(namesRow(root), "a kept folder's files are not counted")
+        try merged(root, "old-20260101-120000", files: 2)
+        XCTAssertNotNil(namesRow(root), "one more file than was listed")
+
+        let local = try mergedRoot(shared: false, seen: seen)
+        try merged(local, "old-20260101-120000", files: 2)
+        XCTAssertNil(namesRow(local), "the next collect lists the files again")
+    }
+
+    func testTheRowAndToastNameTheMergeToFinish() throws {
+        let root = try mergedRoot(waiting: 1)
+        try merged(root, "old-20260101-120000")
+        try write("plan", root.appendingPathComponent("namesdoc/automation/.merge-plan.json"))
+        let row = try XCTUnwrap(namesRow(root))
+        XCTAssertEqual(row.severity, .warn)
+        XCTAssertTrue(row.detail.hasPrefix(
+            "Merged workspace folders wait: the record of a merge into 'namesdoc'"), row.detail)
+        XCTAssertNil(row.action)
+        XCTAssertTrue(row.hint?.contains("Environment card is not shown") ?? false)
+        XCTAssertEqual(row.names, ["namesdoc"])
+    }
+
+    func testTheRowOffersResumeOnlyWhereTheMergeBegan() throws {
+        let root = try mergedRoot(waiting: 1)
+        try merged(root, "old-20260101-120000")
+        try unfinishedMerge(root, "old-20260101-120000", noted: true)
+        var row = try XCTUnwrap(namesRow(root))
+        XCTAssertTrue(row.detail.hasSuffix(
+            "Choose Resume or Start over on its Environment card."), row.detail)
+        XCTAssertNil(row.action)
+
+        // A plan file that is not the journal's own: the card offers Start over alone.
+        let plan = root.appendingPathComponent("namesdoc/automation/.merge-plan.json")
+        try Data("changed".utf8).write(to: plan)
+        row = try XCTUnwrap(namesRow(root))
+        XCTAssertFalse(row.detail.contains("Resume"), row.detail)
+        XCTAssertTrue(row.detail.hasSuffix("or choose Start over here."), row.detail)
+        try Data("plan".utf8).write(to: plan)
+
+        WorkspaceMergeJournal.clearStarted(target: "namesdoc", appSupport: AppSupport.directory())
+        row = try XCTUnwrap(namesRow(root))
+        XCTAssertTrue(row.detail.hasSuffix(
+            "Finish it on the Mac that began it, or choose Start over here."), row.detail)
+        XCTAssertFalse(row.detail.contains("Resume"), row.detail)
+
+        let stamp = ISO8601DateFormatter()
+        try write(#"{"host":{"id":"other-mac","name":"Other"},"operation":"collect","#
+            + #""startedAt":"\#(stamp.string(from: Date()))","#
+            + #""expiresAt":"\#(stamp.string(from: Date().addingTimeInterval(3600)))","#
+            + #""pid":1,"appVersion":"3.0"}"#,
+            root.appendingPathComponent("peer/automation/.workspace-claim.json"))
+        row = try XCTUnwrap(namesRow(root))
+        XCTAssertTrue(row.detail.hasPrefix("Merged workspace folders wait while Other is"),
+                      row.detail)
+        XCTAssertNil(row.hint)
+        XCTAssertNil(row.action)
+        XCTAssertEqual(row.names, ["Other"])
+    }
+
+    func testTheRowCountsMergedFoldersWhileNamesAreKept() throws {
+        let root = try mergedRoot(settings: "  keep_account_names: true\n")
+        try merged(root, "old-20260101-120000")
+        try merged(root, "new-20260101-120000")
+        try unfinishedMerge(root, "new-20260101-120000", noted: false)
+        try merged(root, "own-20260101-120000", keep: "true")
+        try merged(root, "bare-20260101-120000", keep: nil)
+        try merged(root, "read-20260101-120000")
+        let data = root.appendingPathComponent(
+            "_merged/read-20260101-120000/workspace/jamf-cli-data").path
+        try fileManager.createDirectory(atPath: data, withIntermediateDirectories: true)
+        try write("jamf_cli:\n  keep_account_names: true\n",
+                  root.appendingPathComponent("reader/config.yaml"))
+        var pass = ConfigDoctorService.accountNamePass(profile: "namesdoc", workspaceRoot: root)
+        // A temporary folder is refused as a configured data folder, so the lookup is given.
+        pass.merged = SavedCopyFolders.find(
+            root: root, appSupport: AppSupport.directory(),
+            dataDirOf: {
+                $0.lastPathComponent == "reader" ? URL(fileURLWithPath: data) : nil
+            })
+        let rows = ConfigDoctorService.accountNameRows(
+            profile: "namesdoc", configured: false, effective: false, pass: pass,
+            onSharedStorage: { false })
+
+        let detail = try XCTUnwrap(rows.first).detail
+        XCTAssertTrue(detail.contains("1 of them came from a workspace"), detail)
+        XCTAssertTrue(detail.hasSuffix("Other Macs may use the same folders."), detail)
+        let kept = try XCTUnwrap(rows.first { $0.id == "snapshots.merged_folders_kept" })
+        XCTAssertEqual(kept.severity, .suggest)
+        XCTAssertNil(kept.action)
+        for part in ["because jamf_cli.keep_account_names is true",
+                     "because its settings are missing",
+                     "because a workspace that uses it keeps account names"] {
+            XCTAssertTrue(kept.detail.contains("1 merged workspace folder was not changed, "
+                + part), "\(part): \(kept.detail)")
+        }
+    }
 }

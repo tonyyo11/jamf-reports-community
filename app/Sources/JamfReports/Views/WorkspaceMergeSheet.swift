@@ -159,6 +159,11 @@ struct WorkspaceMergeSheet: View {
                     .font(.caption).foregroundStyle(Theme.Text.secondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            if let note = model.namesNote {
+                Text(note)
+                    .font(.caption).foregroundStyle(Theme.Text.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
             Text(L("The source folder moves to \(Self.full(plan.mergedFolder)) and is never deleted."))
                 .font(.callout).fixedSize(horizontal: false, vertical: true)
         }
@@ -238,7 +243,7 @@ struct WorkspaceMergeSheet: View {
 #if DEBUG
 @MainActor private func previewModel(
     _ phase: WorkspaceMergeModel.Phase, older: WorkspaceMergeExecutor.OlderBackups? = nil,
-    leftBenchmarks: Bool = false
+    leftBenchmarks: Bool = false, names: (source: Bool, target: Bool) = (false, false)
 ) -> WorkspaceMergeModel {
     let model = WorkspaceMergeModel(target: "Acme", deps: .init(
         hostVerdict: { _, _ in .same },
@@ -247,6 +252,8 @@ struct WorkspaceMergeSheet: View {
     model.phase = phase
     model.olderBackups = older
     model.leftBenchmarks = leftBenchmarks
+    model.namesNote = WorkspaceMergeModel.namesNote(
+        source: "Acme-Platform", sourceKeeps: names.source, targetKeeps: names.target)
     return model
 }
 
@@ -269,6 +276,22 @@ private let previewPlan = WorkspaceMergePlan(
     WorkspaceMergeSheet(
         model: previewModel(.ready(previewPlan)), candidates: ["Acme-Platform"], onFinished: { _ in })
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 560)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Merge sheet, ready, only the source keeps names") {
+    WorkspaceMergeSheet(
+        model: previewModel(.ready(previewPlan), names: (true, false)),
+        candidates: ["Acme-Platform"], onFinished: { _ in })
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 620)
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Merge sheet, ready, only this workspace keeps names") {
+    WorkspaceMergeSheet(
+        model: previewModel(.ready(previewPlan), names: (false, true)),
+        candidates: ["Acme-Platform"], onFinished: { _ in })
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth, height: 620)
         .preferredColorScheme(.dark)
 }
 

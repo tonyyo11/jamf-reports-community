@@ -54,6 +54,9 @@ final class ConfigReadClassScanTests: XCTestCase {
         "Engine/ReportEngine+AccountNameReduce.swift": Site(
             3, "A file that cannot be read keeps the names: the pass refuses, a peer's "
                 + "counts as keeping."),
+        "Engine/SavedCopyFolders.swift": Site(
+            4, "A merged folder whose config.yaml cannot be read, or does not load, keeps its "
+                + "names, so nothing in it is changed."),
         "Services/BackupMaintenance.swift": Site(
             1, "A file the full decode rejects answers `false` from `decodes()`, which counts "
                 + "the folder as shared, so the prune scope never widens."),

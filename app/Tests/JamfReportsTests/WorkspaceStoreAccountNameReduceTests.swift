@@ -80,6 +80,34 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         XCTAssertNil(store.accountNameReduce, "the run ends")
     }
 
+    func testTheRowAndToastNameTheMergeToFinish() async throws {
+        let file = try workspace("storereduce")
+        let workspaces = (0..<4).reduce(file) { url, _ in url.deletingLastPathComponent() }
+        let merged = workspaces.appendingPathComponent("_merged/old-20260101-120000")
+        for (path, text) in [("workspace/config.yaml", "jamf_cli:\n  profile: \"old\"\n"),
+                             ("archive/snapshots/computers/c_2025-01-01T000000.json", "[]")] {
+            let url = merged.appendingPathComponent(path)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        let automation = workspaces.appendingPathComponent("storereduce/automation")
+        try FileManager.default.createDirectory(at: automation, withIntermediateDirectories: true)
+        try Data("plan".utf8).write(to: automation.appendingPathComponent(".merge-plan.json"))
+        let hold = try temporaryTickLockHold()
+        defer { hold.release() }
+        let store = WorkspaceStore(demoMode: false)
+        let toast = await store.runConfirmedAccountNameReduce(
+            profile: "storereduce", deps: deps(hold: hold))
+        XCTAssertEqual(toast?.style, .warning)
+        XCTAssertEqual(
+            toast?.message,
+            "Account names were removed from 1 saved snapshot. Merged workspace folders wait: "
+                + "the record of a merge into 'storereduce' can't be used. Choose Start over "
+                + "on its Environment card.")
+        XCTAssertFalse(try text(file).contains("Placeholder Name"))
+    }
+
     func testDemoModeNeitherAsksNorRuns() async throws {
         let file = try workspace("storereduce")
         let hold = try temporaryTickLockHold()

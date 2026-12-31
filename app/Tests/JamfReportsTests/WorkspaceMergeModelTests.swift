@@ -89,6 +89,30 @@ final class WorkspaceMergeModelTests: XCTestCase {
     }
 
     /// The finished sheet says when the benchmarks were not copied; the next run starts afresh.
+    func testTheMergeSheetSaysWhatHappensToNames() async {
+        func note(source: Bool, target: Bool) async -> String? {
+            let plan = plan
+            let model = WorkspaceMergeModel(target: "Acme", deps: .init(
+                hostVerdict: { _, _ in .same }, makePlan: { _, _ in plan },
+                run: { _, _ in }, pending: { _ in nil },
+                keepsNames: { $0 == "Acme-P" ? source : target }))
+            await model.choose(source: "Acme-P")
+            XCTAssertEqual(model.phase, .ready(plan))
+            return model.namesNote
+        }
+        let sourceOnly = await note(source: true, target: false)
+        XCTAssertTrue(sourceOnly?.hasPrefix(
+            "'Acme-P' keeps account names and this workspace does not.") ?? false,
+                      sourceOnly ?? "nil")
+        let targetOnly = await note(source: false, target: true)
+        XCTAssertTrue(targetOnly?.hasPrefix("This workspace keeps account names, so") ?? false,
+                      targetOnly ?? "nil")
+        let both = await note(source: true, target: true)
+        let neither = await note(source: false, target: false)
+        XCTAssertNil(both)
+        XCTAssertNil(neither)
+    }
+
     func testAFinishedMergeSaysTheBenchmarksWereLeft() async {
         let plan = plan
         let left = OSAllocatedUnfairLock(initialState: true)

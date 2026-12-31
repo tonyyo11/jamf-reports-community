@@ -168,6 +168,86 @@ final class CheckMaskingClassTests: XCTestCase {
         XCTAssertEqual(rows[0].names, ["Avas-Studio"])
     }
 
+    /// A merged folder's name holds the merged workspace's, which no mask can seed once that
+    /// workspace is gone: the row lists it, and no line of the pass names it. The workspace with
+    /// the merge to repair is named, and is one the masks know.
+    func testMergedFolderNamesStayOutOfSharedText() throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory
+            .appendingPathComponent("names-shared-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? fm.removeItem(at: root)
+        }
+        let merged = "zz-source-20260101-120000"
+        let workspace = root.appendingPathComponent("target", isDirectory: true)
+        let logs = workspace.appendingPathComponent("automation/logs", isDirectory: true)
+        for folder in [logs, workspace.appendingPathComponent("jamf-cli-data"),
+                       root.appendingPathComponent("_merged")] {
+            try fm.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
+        try Data("jamf_cli:\n  profile: \"target\"\n".utf8)
+            .write(to: workspace.appendingPathComponent("config.yaml"))
+        try fm.createSymbolicLink(
+            at: root.appendingPathComponent("_merged/\(merged)"), withDestinationURL: logs)
+
+        let rows = ConfigDoctorService.accountNameRows(
+            profile: "target", configured: false, effective: false,
+            pass: ConfigDoctorService.accountNamePass(profile: "target", workspaceRoot: root),
+            onSharedStorage: { false })
+        XCTAssertTrue(rows.first?.detail.contains("'\(merged)' is a link") ?? false, "\(rows)")
+        let document = try CheckJSON.document(
+            profile: "target", report: DoctorReport(rows: rows), masker: CheckMasker())
+
+        final class Lines: @unchecked Sendable { var text: [String] = [] }
+        let lines = Lines()
+        let other = root.appendingPathComponent("other-team/automation", isDirectory: true)
+        try fm.createDirectory(at: other, withIntermediateDirectories: true)
+        try Data("jamf_cli:\n  profile: \"other-team\"\n".utf8).write(
+            to: root.appendingPathComponent("other-team/config.yaml"))
+        try Data("plan".utf8).write(to: other.appendingPathComponent(".merge-plan.json"))
+        _ = ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: "target"), mode: .automatic,
+            shouldStop: { false }, stillHolds: { true },
+            gateProbes: .init(home: root, hasPin: { _ in false }),
+            onLine: { lines.text.append($0.text) })
+        let log = lines.text.joined(separator: "\n")
+        XCTAssertTrue(log.contains("waiting on a merge into workspace 'other-team'"), log)
+        let waiting = try CheckJSON.document(
+            profile: "target",
+            report: DoctorReport(rows: ConfigDoctorService.accountNameRows(
+                profile: "target", configured: false, effective: false,
+                pass: ConfigDoctorService.accountNamePass(profile: "target", workspaceRoot: root),
+                onSharedStorage: { false })),
+            masker: CheckMasker())
+
+        try Data(log.utf8).write(to: logs.appendingPathComponent("run.log"))
+        let staging = root.appendingPathComponent("staging", isDirectory: true)
+        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
+        // The names the bundle seeds.
+        let redactor = DiagnosticRedactor()
+        redactor.seedWorkspaceNames(LogRedactor.workspaceNameSeeds(profiles: ["target"]))
+        let entries = try DiagnosticBundleService.stageFiles(
+            sources: .init(
+                workspaceName: "target", workspaceRoot: workspace, logsDir: logs,
+                summariesDir: workspace.appendingPathComponent("summaries"),
+                configURL: workspace.appendingPathComponent("config.yaml"),
+                dataDir: workspace.appendingPathComponent("jamf-cli-data")),
+            into: staging, redactor: redactor, options: .init(), now: Date())
+        let staged = try entries.filter { $0.path.hasPrefix("logs/") }.map {
+            try String(contentsOf: staging.appendingPathComponent($0.path), encoding: .utf8)
+        }
+        XCTAssertTrue(staged.joined().contains("merged folders not checked"), "\(entries)")
+        for text in [document, waiting, log] + staged {
+            XCTAssertFalse(text.contains("zz-source"), text)
+        }
+        for text in [waiting] + staged {
+            XCTAssertFalse(text.contains("other-team"), text)
+        }
+    }
+
     /// A workspace of two or three characters is no name a mask seeded from the workspaces on this
     /// Mac keeps, so the row that prints it lists it.
     func testTheSharedProfileRowListsTheOtherWorkspaceItPrints() throws {

@@ -635,6 +635,301 @@ final class AccountNameReduceTests: XCTestCase {
                        "a non-empty plan still writes the unfinished record first")
     }
 
+    // MARK: - Merged folders
+
+    private var workspaces: URL { workspace.deletingLastPathComponent() }
+
+    private func mergedFolder(_ name: String) -> URL {
+        workspaces.appendingPathComponent("_merged/\(name)", isDirectory: true)
+    }
+
+    private func write(_ text: String, _ url: URL) throws {
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+    }
+
+    private func keep(_ value: String?) -> String {
+        "jamf_cli:\n  profile: \"old\"\n"
+            + (value.map { "  keep_account_names: \($0)\n" } ?? "")
+    }
+
+    /// A merged folder whose own settings are `config`, with one archived file holding names.
+    @discardableResult
+    private func merged(_ name: String, config: String? = nil) throws -> URL {
+        if let config {
+            try write(config, mergedFolder(name).appendingPathComponent("workspace/config.yaml"))
+        }
+        return try snapshot("computers", "2025-01-01T000000", Self.names,
+                            under: mergedFolder(name).appendingPathComponent("archive/snapshots"))
+    }
+
+    private func keysOnCheckedList() throws -> Set<String> {
+        let list = try XCTUnwrap(JSONSerialization.jsonObject(with: Data(contentsOf: dataDir
+            .appendingPathComponent("state/\(ReportEngine.accountNamesCheckedFile)")))
+            as? [String: Any])
+        return Set(try XCTUnwrap(list["files"] as? [String: Any]).keys)
+    }
+
+    func testAMergedFolderThereBeforeTheUpgradeIsReducedAndListed() throws {
+        try write(#"{"version":\#(ReportEngine.accountNameReducerVersion),"complete":true,"#
+            + #""startedAt":"2026-01-01T00:00:00Z","completedAt":"2026-01-01T00:00:00Z","#
+            + #""checked":0,"reduced":0,"left":0,"skipped":{"permanent":0,"unreadable":0,"#
+            + #""writeFailed":0,"placeholder":0,"folderFailed":0}}"#,
+            dataDir.appendingPathComponent("state/\(ReportEngine.accountNamesResultFile)"))
+        XCTAssertEqual(ReportEngine.accountNameReduceRecord(dataDir: dataDir)?.complete, true)
+        let file = try merged("old-20260101-120000", config: keep(nil))
+        XCTAssertEqual(try reduce()?.reduced, 1)
+        XCTAssertFalse(try text(file).contains("Placeholder Name"))
+        XCTAssertEqual(ReportEngine.accountNameReduceRecord(dataDir: dataDir)?.seen,
+                       ["merged/old-20260101-120000#1"])
+    }
+
+    func testMergedFoldersWaitWhileAnotherMacIsWorking() throws {
+        let file = try merged("old-20260101-120000", config: keep(nil))
+        let stamp = ISO8601DateFormatter()
+        try write(#"{"host":{"id":"other-mac","name":"Other"},"operation":"collect","#
+            + #""startedAt":"\#(stamp.string(from: Date()))","#
+            + #""expiresAt":"\#(stamp.string(from: Date().addingTimeInterval(3600)))","#
+            + #""pid":1,"appVersion":"3.0"}"#,
+            workspaces.appendingPathComponent("peer/automation/.workspace-claim.json"))
+        let record = try XCTUnwrap(try reduce())
+        XCTAssertEqual(record.waiting, 1)
+        XCTAssertFalse(record.complete)
+        XCTAssertEqual(try text(file), Self.names)
+    }
+
+    func testAMergedFolderFollowsItsOwnKeepSetting() throws {
+        let kept = try [
+            merged("on-20260101-120000", config: keep("true")),
+            merged("word-20260101-120000", config: keep("maybe")),
+            merged("bare-20260101-120000"),
+            merged("renamed"),
+        ]
+        let linked = try merged("linked-20260101-120000")
+        try write("jamf_cli:\n  profile: \"old\"\n", root.appendingPathComponent("real.yaml"))
+        let link = mergedFolder("linked-20260101-120000")
+            .appendingPathComponent("workspace/config.yaml")
+        try FileManager.default.createDirectory(
+            at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            at: link, withDestinationURL: root.appendingPathComponent("real.yaml"))
+        let split = try merged("split-20260101-120000", config: keep("false"))
+        try write(keep("true"), mergedFolder("split-20260101-120000")
+            .appendingPathComponent("archive/config/config.yaml"))
+        let off = try merged("off-20260101-120000", config: keep("false"))
+        let record = try XCTUnwrap(try reduce())
+        for file in kept + [linked, split] {
+            XCTAssertEqual(try text(file), Self.names, file.path)
+        }
+        XCTAssertFalse(try text(off).contains("Placeholder Name"))
+        XCTAssertEqual(record.reduced, 1)
+        XCTAssertTrue(record.complete)
+        XCTAssertEqual(Set(record.seen ?? []), [
+            "kept/on-20260101-120000", "kept/word-20260101-120000", "kept/bare-20260101-120000",
+            "kept/renamed", "kept/linked-20260101-120000", "kept/split-20260101-120000",
+            "merged/off-20260101-120000#1",
+        ])
+    }
+
+    func testAMergedFolderAWorkspaceReadsFollowsThatWorkspace() throws {
+        let read = try merged("read-20260101-120000", config: keep("false"))
+        let other = try merged("other-20260101-120000", config: keep("false"))
+        let theirs = mergedFolder("read-20260101-120000")
+            .appendingPathComponent("workspace/jamf-cli-data")
+        try FileManager.default.createDirectory(at: theirs, withIntermediateDirectories: true)
+        try write("jamf_cli:\n  keep_account_names: true\n",
+                  workspaces.appendingPathComponent("reader/config.yaml"))
+        let record = ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
+            shouldStop: { false }, stillHolds: { true },
+            gateProbes: .init(home: root, hasPin: { _ in false }),
+            dataDirOfWorkspace: { $0.lastPathComponent == "reader" ? theirs
+                : try? WorkspacePaths.dataDir(workspace: $0) },
+            onLine: { _ in })
+        XCTAssertEqual(try text(read), Self.names)
+        XCTAssertFalse(try text(other).contains("Placeholder Name"))
+        XCTAssertEqual(record?.complete, true)
+    }
+
+    func testSavedDeviceLookupsInAMergeArchiveAreReduced() throws {
+        let name = "old-20260101-120000"
+        try write(keep(nil), mergedFolder(name).appendingPathComponent("workspace/config.yaml"))
+        let snapshots = mergedFolder(name).appendingPathComponent("archive/snapshots")
+        let computer = snapshots.appendingPathComponent("devices/C02TEST-abc.json")
+        try write(#"[{"section":"User & Location","resource":"Full Name","#
+            + #""value":"Placeholder Name"}]"#, computer)
+        let mobile = snapshots.appendingPathComponent("mobile-devices/U-1.json")
+        try write(#"{"location":{"realName":"P N"}}"#, mobile)
+        XCTAssertEqual(try reduce()?.reduced, 2)
+        XCTAssertFalse(try text(computer).contains("Placeholder Name"))
+        XCTAssertFalse(try text(mobile).contains("P N"))
+        XCTAssertEqual(try keysOnCheckedList(), [
+            "merged/\(name)/archive/snapshots/devices/C02TEST-abc.json",
+            "merged/\(name)/archive/snapshots/mobile-devices/U-1.json",
+        ])
+    }
+
+    func testAMergedWorkspacesTypedFoldersAreFound() throws {
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        XCTAssertEqual(SavedCopyFolders.placed(
+            "~/Reports-Test/old/data", source: "old",
+            root: home.appendingPathComponent("Reports-Test")), ["data"])
+        // The workspaces folder is reached through a link; the folder is typed resolved.
+        let link = root.appendingPathComponent("link")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: workspaces)
+        setenv("JRC_TEST_WORKSPACES_ROOT", link.path, 1)
+        let typed = workspaces.resolvingSymlinksInPath().path + "/old/data2"
+        let old = mergedFolder("old-20260101-120000")
+        try write(keep(nil) + "  data_dir: \(typed)\nretention:\n  archive_dir: arch2\n",
+                  old.appendingPathComponent("workspace/config.yaml"))
+        let files = try [
+            snapshot("computers", "2026-01-01T000000", Self.names,
+                     under: old.appendingPathComponent("workspace/data2")),
+            snapshot("computers", "2025-01-01T000000", Self.names,
+                     under: old.appendingPathComponent("workspace/arch2/jamf-cli-data")),
+        ]
+        try write(keep(nil) + "  data_dir: /mnt/share/Jamf-Reports/away/data\n",
+                  mergedFolder("away-20260101-120000")
+                      .appendingPathComponent("workspace/config.yaml"))
+        XCTAssertEqual(try reduce()?.reduced, 2)
+        for file in files { XCTAssertFalse(try text(file).contains("Placeholder Name")) }
+        let found = SavedCopyFolders.find(
+            root: link, appSupport: root.appendingPathComponent("support"),
+            dataDirOf: { try? WorkspacePaths.dataDir(workspace: $0) })
+        let notPlaced = found.ready.map { ($0.name, $0.notPlaced) }
+        XCTAssertEqual(Dictionary(uniqueKeysWithValues: notPlaced),
+                       ["old-20260101-120000": 0, "away-20260101-120000": 1])
+    }
+
+    func testMergedFolderPathsStayInTheWorkspacesFolder() throws {
+        let outside = root.appendingPathComponent("outside", isDirectory: true)
+        let name = "old-20260101-120000"
+        let rel = "archive/snapshots/computers"
+        let kept = try snapshot("computers", "2025-01-01T000000", Self.names,
+                                under: outside.appendingPathComponent("\(name)/archive/snapshots"))
+        try write(keep(nil), outside.appendingPathComponent("\(name)/workspace/config.yaml"))
+        let cases: [(link: String, target: URL)] = [
+            ("_merged", outside),
+            ("_merged/\(name)", outside.appendingPathComponent(name)),
+            ("_merged/\(name)/\(rel)", outside.appendingPathComponent("\(name)/\(rel)")),
+        ]
+        for (path, target) in cases {
+            try? FileManager.default.removeItem(at: workspaces.appendingPathComponent("_merged"))
+            let link = workspaces.appendingPathComponent(path)
+            try FileManager.default.createDirectory(
+                at: link.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
+            if path.hasSuffix(rel) {
+                try write(keep(nil),
+                          mergedFolder(name).appendingPathComponent("workspace/config.yaml"))
+            }
+            let record = try XCTUnwrap(try reduce(), path)
+            XCTAssertEqual(try text(kept), Self.names, path)
+            XCTAssertFalse(record.complete, path)
+            XCTAssertEqual(
+                path.hasSuffix(rel) ? record.skipped.folderFailed : record.waiting, 1, path)
+            XCTAssertEqual(record.checked, 0, path)
+        }
+    }
+
+    func testTheDefaultFoldersStayCoveredAfterASettingChange() throws {
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("_archive"), withIntermediateDirectories: true)
+        XCTAssertEqual(try reduce()?.seen, [], "both are the configured folders")
+        try config("jamf_cli:\n  profile: \"\(profile)\"\n  data_dir: data2\n"
+            + "retention:\n  archive_dir: arch2\n")
+        try FileManager.default.createDirectory(
+            at: workspace.appendingPathComponent("data2"), withIntermediateDirectories: true)
+        let data = try snapshot("computers", "2026-01-01T000000", Self.names)
+        let archive = try snapshot(
+            "computers", "2025-01-01T000000", Self.names,
+            under: workspace.appendingPathComponent("_archive/jamf-cli-data"))
+        let record = try XCTUnwrap(try reduce())
+        for file in [data, archive] {
+            XCTAssertFalse(try text(file).contains("Placeholder Name"), file.path)
+        }
+        XCTAssertEqual(Set(record.seen ?? []), ["default-data", "default-archive"])
+
+        try Data(Self.names.utf8).write(to: data)
+        try write("jamf_cli:\n  keep_account_names: true\n",
+                  workspaces.appendingPathComponent("reader/config.yaml"))
+        let theirs = dataDir
+        XCTAssertNil(ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
+            shouldStop: { false }, stillHolds: { true },
+            gateProbes: .init(home: root, hasPin: { _ in false }),
+            dataDirOfWorkspace: { $0.lastPathComponent == "reader" ? theirs
+                : try? WorkspacePaths.dataDir(workspace: $0) },
+            onLine: { _ in }))
+        XCTAssertEqual(try text(data), Self.names)
+    }
+
+    func testAFileReplacedDuringThePassIsCheckedAgain() throws {
+        let file = try merged("old-20260101-120000", config: keep(nil))
+        var replaced = false
+        let record = try XCTUnwrap(ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
+            shouldStop: { false }, stillHolds: { true },
+            gateProbes: .init(home: root, hasPin: { _ in false }),
+            progress: { record in
+                guard record.reduced == 1, !replaced else { return }
+                replaced = true
+                try? Data(Self.names.utf8).write(to: file, options: .atomic)
+            },
+            onLine: { _ in }))
+        XCTAssertTrue(replaced)
+        XCTAssertFalse(record.complete)
+        XCTAssertEqual(try keysOnCheckedList(), [])
+    }
+
+    func testALinkedDefaultArchiveFolderLetsThePassFinish() throws {
+        let away = root.appendingPathComponent("away", isDirectory: true)
+        let outside = try snapshot("computers", "2024-01-01T000000", Self.names,
+                                   under: away.appendingPathComponent("jamf-cli-data"))
+        try FileManager.default.createSymbolicLink(
+            at: workspace.appendingPathComponent("_archive"), withDestinationURL: away)
+        let old = mergedFolder("old-20260101-120000")
+        try write(keep(nil), old.appendingPathComponent("workspace/config.yaml"))
+        try FileManager.default.createSymbolicLink(
+            at: old.appendingPathComponent("workspace/_archive"), withDestinationURL: away)
+        let record = try XCTUnwrap(try reduce())
+        XCTAssertTrue(record.complete)
+        XCTAssertEqual(record.skipped.folderFailed, 0)
+        XCTAssertEqual(try text(outside), Self.names)
+        XCTAssertEqual(SavedCopyFolders.find(
+            root: workspaces, appSupport: root,
+            dataDirOf: { try? WorkspacePaths.dataDir(workspace: $0) }).ready.map(\.notPlaced), [1])
+    }
+
+    func testAnArchiveFolderAnotherWorkspaceKeepsNamesInIsUnchanged() throws {
+        let theirs = workspace.appendingPathComponent("_archive/jamf-cli-data")
+        let file = try snapshot("computers", "2025-01-01T000000", Self.names, under: theirs)
+        try write("jamf_cli:\n  keep_account_names: true\n",
+                  workspaces.appendingPathComponent("reader/config.yaml"))
+        for setting in ["", "archive_dir: arch2\n", "retention:\n  archive_dir: arch2\n"] {
+            try config("jamf_cli:\n  profile: \"\(profile)\"\n" + setting)
+            XCTAssertNil(ReportEngine.reduceAccountNames(
+                workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
+                shouldStop: { false }, stillHolds: { true },
+                gateProbes: .init(home: root, hasPin: { _ in false }),
+                dataDirOfWorkspace: { $0.lastPathComponent == "reader" ? theirs
+                    : try? WorkspacePaths.dataDir(workspace: $0) },
+                onLine: { _ in }), setting)
+            XCTAssertEqual(try text(file), Self.names, setting)
+        }
+    }
+
+    func testMergedFoldersWaitWhenTheWorkspacesFolderCannotBeListed() throws {
+        try merged("old-20260101-120000", config: keep(nil))
+        chmod(workspaces.path, 0o300)
+        defer { chmod(workspaces.path, 0o700) }
+        let found = SavedCopyFolders.find(
+            root: workspaces, appSupport: root, dataDirOf: { _ in nil })
+        XCTAssertEqual(found.ready, [])
+        XCTAssertEqual(found.waiting, 1)
+    }
+
     // MARK: - Folders
 
     func testTheArchiveAndBothCacheFoldersAreReduced() throws {

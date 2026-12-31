@@ -22516,6 +22516,132 @@
         }
       }
     },
+    "%lld merged workspace folders were not changed, because %@ is true in those workspaces' own settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld Ordner zusammengeführter Arbeitsbereiche wurden nicht geändert, weil %2$@ in den eigenen Einstellungen dieser Arbeitsbereiche auf true gesetzt ist."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "%1$lld merged workspace folders were not changed, because %2$@ is true in those workspaces' own settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han modificado %1$lld carpetas de espacios de trabajo fusionados porque %2$@ es true en los ajustes propios de esos espacios de trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld dossiers d’espaces de travail fusionnés n’ont pas été modifiés, car %2$@ vaut true dans les réglages propres à ces espaces de travail."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld cartelle di spazi di lavoro uniti non sono state modificate, perché %2$@ è true nelle impostazioni di quegli spazi di lavoro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld 件のマージ済みワークスペースのフォルダは、そのワークスペース自身の設定で %2$@ が true になっているため、変更されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$lld pastas de espaços de trabalho mesclados não foram alteradas, porque %2$@ é true nas configurações desses próprios espaços de trabalho."
+          }
+        }
+      }
+    },
+    "%lld merged workspace folders were not changed, because their settings are missing, can't be read or don't agree." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Ordner zusammengeführter Arbeitsbereiche wurden nicht geändert, weil ihre Einstellungen fehlen, nicht gelesen werden können oder nicht übereinstimmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han modificado %lld carpetas de espacios de trabajo fusionados porque sus ajustes faltan, no se pueden leer o no coinciden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dossiers d’espaces de travail fusionnés n’ont pas été modifiés, car leurs réglages sont absents, illisibles ou contradictoires."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cartelle di spazi di lavoro uniti non sono state modificate, perché le loro impostazioni mancano, non si possono leggere o non concordano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件のマージ済みワークスペースのフォルダは、設定がないか、読み取れないか、一致しないため、変更されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pastas de espaços de trabalho mesclados não foram alteradas, porque suas configurações estão ausentes, não podem ser lidas ou não coincidem."
+          }
+        }
+      }
+    },
+    "%lld merged workspace folders were not changed, because workspaces that use them keep account names." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld Ordner zusammengeführter Arbeitsbereiche wurden nicht geändert, weil Arbeitsbereiche, die sie verwenden, Kontonamen behalten."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se han modificado %lld carpetas de espacios de trabajo fusionados porque hay espacios de trabajo que las usan y conservan los nombres de cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld dossiers d’espaces de travail fusionnés n’ont pas été modifiés, car des espaces de travail qui les utilisent conservent les noms de compte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld cartelle di spazi di lavoro uniti non sono state modificate, perché gli spazi di lavoro che le usano conservano i nomi account."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld 件のマージ済みワークスペースのフォルダは、それらを使用するワークスペースがアカウント名を保持するため、変更されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld pastas de espaços de trabalho mesclados não foram alteradas, porque espaços de trabalho que as usam mantêm os nomes de conta."
+          }
+        }
+      }
+    },
     "%lld missing" : {
       "localizations" : {
         "de" : {
@@ -30724,6 +30850,46 @@
         }
       }
     },
+    "'%@' can't be read, so merged workspaces in it are not checked. Repair access to the folder, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ kann nicht gelesen werden, daher werden die zusammengeführten Arbeitsbereiche darin nicht geprüft. Stellen Sie den Zugriff auf den Ordner wieder her und versuchen Sie es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' no se puede leer, así que no se comprueban los espacios de trabajo fusionados que contiene. Repare el acceso a la carpeta y vuelva a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » est illisible : les espaces de travail fusionnés qu’il contient ne sont pas vérifiés. Rétablissez l’accès au dossier, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' non si può leggere, quindi gli spazi di lavoro uniti al suo interno non vengono controllati. Ripristinare l’accesso alla cartella, quindi riprovare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」は読み取れないため、その中のマージ済みワークスペースは確認されません。フォルダへのアクセスを修復してから、もう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' não pode ser lido, então os espaços de trabalho mesclados dentro dele não são verificados. Repare o acesso à pasta e tente novamente."
+          }
+        }
+      }
+    },
     "'%@' collected here after the last removal on a version before 2.12, or one that does not say, so snapshots it saved may hold account names and purchasing details. Choose Remove account names again once it runs 2.12 or later. The removal changes files other Macs read, cannot be undone and does not reach the provider's history." : {
       "localizations" : {
         "de" : {
@@ -30846,6 +31012,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "'%@' tem valores coletados."
+          }
+        }
+      }
+    },
+    "'%@' is a link, so merged workspaces in it are not checked. Remove the link, not what it leads to, then try again." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ ist ein Link, daher werden die zusammengeführten Arbeitsbereiche darin nicht geprüft. Entfernen Sie den Link, nicht sein Ziel, und versuchen Sie es dann erneut."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' es un enlace, así que no se comprueban los espacios de trabajo fusionados que contiene. Elimine el enlace, no aquello a lo que apunta, y vuelva a intentarlo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » est un lien : les espaces de travail fusionnés qu’il contient ne sont pas vérifiés. Supprimez le lien, pas sa cible, puis réessayez."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' è un collegamento, quindi gli spazi di lavoro uniti al suo interno non vengono controllati. Rimuovere il collegamento, non la sua destinazione, quindi riprovare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」はリンクのため、その中のマージ済みワークスペースは確認されません。リンク先ではなくリンクを削除してから、もう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' é um link, então os espaços de trabalho mesclados dentro dele não são verificados. Remova o link, não o destino dele, e tente novamente."
           }
         }
       }
@@ -31012,6 +31218,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "'%1$@' é profiles.%2$@ aqui e em '%3$@'. Cada consolidação conta esse tenant duas vezes."
+          }
+        }
+      }
+    },
+    "'%@' keeps account names and this workspace does not. A later removal takes names and purchasing details out of what is copied here, for good. The moved source folder keeps them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„%@“ behält Kontonamen, dieser Arbeitsbereich nicht. Ein späteres Entfernen löscht Namen und Kaufdetails endgültig aus dem, was hierher kopiert wird. Der verschobene Quellordner behält sie."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' conserva los nombres de cuenta y este espacio de trabajo no. Una eliminación posterior quita para siempre los nombres y los detalles de compra de lo que se copia aquí. La carpeta de origen movida los conserva."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« %@ » conserve les noms de compte, pas cet espace de travail. Un retrait ultérieur enlève définitivement les noms et les détails d’achat de ce qui est copié ici. Le dossier source déplacé les conserve."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' conserva i nomi account e questo spazio di lavoro no. Una rimozione successiva elimina definitivamente nomi e dettagli di acquisto da ciò che viene copiato qui. La cartella di origine spostata li conserva."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「%@」はアカウント名を保持しますが、このワークスペースは保持しません。後で削除を実行すると、ここにコピーされたものから名前と購入情報が完全に取り除かれます。移動されたソースフォルダには残ります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "'%@' mantém os nomes de conta e este espaço de trabalho não. Uma remoção posterior tira em definitivo os nomes e os detalhes de compra do que é copiado para cá. A pasta de origem movida os mantém."
           }
         }
       }
@@ -33698,6 +33944,126 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "1 dispositivo correspondente"
+          }
+        }
+      }
+    },
+    "1 merged workspace folder was not changed, because %@ is true in that workspace's own settings." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Ordner eines zusammengeführten Arbeitsbereichs wurde nicht geändert, weil %@ in den eigenen Einstellungen dieses Arbeitsbereichs auf true gesetzt ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha modificado 1 carpeta de un espacio de trabajo fusionado porque %@ es true en los ajustes propios de ese espacio de trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dossier d’espace de travail fusionné n’a pas été modifié, car %@ vaut true dans les réglages propres à cet espace de travail."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 cartella di uno spazio di lavoro unito non è stata modificata, perché %@ è true nelle impostazioni di quello spazio di lavoro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 件のマージ済みワークスペースのフォルダは、そのワークスペース自身の設定で %@ が true になっているため、変更されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 pasta de um espaço de trabalho mesclado não foi alterada, porque %@ é true nas configurações desse próprio espaço de trabalho."
+          }
+        }
+      }
+    },
+    "1 merged workspace folder was not changed, because a workspace that uses it keeps account names." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Ordner eines zusammengeführten Arbeitsbereichs wurde nicht geändert, weil ein Arbeitsbereich, der ihn verwendet, Kontonamen behält."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha modificado 1 carpeta de un espacio de trabajo fusionado porque un espacio de trabajo que la usa conserva los nombres de cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dossier d’espace de travail fusionné n’a pas été modifié, car un espace de travail qui l’utilise conserve les noms de compte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 cartella di uno spazio di lavoro unito non è stata modificata, perché uno spazio di lavoro che la usa conserva i nomi account."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 件のマージ済みワークスペースのフォルダは、それを使用するワークスペースがアカウント名を保持するため、変更されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 pasta de um espaço de trabalho mesclado não foi alterada, porque um espaço de trabalho que a usa mantém os nomes de conta."
+          }
+        }
+      }
+    },
+    "1 merged workspace folder was not changed, because its settings are missing, can't be read or don't agree." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 Ordner eines zusammengeführten Arbeitsbereichs wurde nicht geändert, weil seine Einstellungen fehlen, nicht gelesen werden können oder nicht übereinstimmen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se ha modificado 1 carpeta de un espacio de trabajo fusionado porque sus ajustes faltan, no se pueden leer o no coinciden."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 dossier d’espace de travail fusionné n’a pas été modifié, car ses réglages sont absents, illisibles ou contradictoires."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 cartella di uno spazio di lavoro unito non è stata modificata, perché le sue impostazioni mancano, non si possono leggere o non concordano."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 件のマージ済みワークスペースのフォルダは、設定がないか、読み取れないか、一致しないため、変更されませんでした。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 pasta de um espaço de trabalho mesclado não foi alterada, porque suas configurações estão ausentes, não podem ser lidas ou não coincidem."
           }
         }
       }
@@ -36809,6 +37175,86 @@
         }
       }
     },
+    "A merged workspace folder waits for an unfinished merge into '%@'. Choose Resume or Start over on its Environment card." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Ordner eines zusammengeführten Arbeitsbereichs wartet auf eine nicht abgeschlossene Zusammenführung in „%@“. Wählen Sie auf seiner Umgebungskarte „Fortsetzen“ oder „Neu beginnen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una carpeta de un espacio de trabajo fusionado espera a una fusión sin terminar en '%@'. Elija Reanudar o Empezar de nuevo en su tarjeta Entorno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dossier d’espace de travail fusionné attend une fusion inachevée dans « %@ ». Choisissez Reprendre ou Recommencer sur sa carte Environnement."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cartella di uno spazio di lavoro unito attende un’unione non terminata in '%@'. Scegliere Riprendi o Ricomincia nella sua scheda Ambiente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マージ済みワークスペースのフォルダは、「%@」への未完了のマージを待っています。その「環境」カードで「再開」または「最初からやり直す」を選んでください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma pasta de um espaço de trabalho mesclado aguarda uma mesclagem não concluída em '%@'. Escolha Retomar ou Recomeçar no cartão Ambiente dele."
+          }
+        }
+      }
+    },
+    "A merged workspace folder waits for an unfinished merge into '%@'. Finish it on the Mac that began it, or choose Start over here." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Ordner eines zusammengeführten Arbeitsbereichs wartet auf eine nicht abgeschlossene Zusammenführung in „%@“. Schließen Sie sie auf dem Mac ab, der sie begonnen hat, oder wählen Sie hier „Neu beginnen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una carpeta de un espacio de trabajo fusionado espera a una fusión sin terminar en '%@'. Termínela en el Mac que la inició o elija Empezar de nuevo aquí."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un dossier d’espace de travail fusionné attend une fusion inachevée dans « %@ ». Terminez-la sur le Mac qui l’a commencée, ou choisissez Recommencer ici."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una cartella di uno spazio di lavoro unito attende un’unione non terminata in '%@'. Completarla sul Mac che l’ha avviata oppure scegliere Ricomincia qui."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マージ済みワークスペースのフォルダは、「%@」への未完了のマージを待っています。開始した Mac で完了するか、ここで「最初からやり直す」を選んでください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma pasta de um espaço de trabalho mesclado aguarda uma mesclagem não concluída em '%@'. Conclua-a no Mac que a iniciou ou escolha Recomeçar aqui."
+          }
+        }
+      }
+    },
     "A mobile device is now stale after more than %lld days since its last inventory. Before, it was more than %lld days, and those days could not be counted again." : {
       "localizations" : {
         "de" : {
@@ -37131,6 +37577,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Uma atualização já está em andamento — tente novamente quando ela terminar"
+          }
+        }
+      }
+    },
+    "A removal of account names finished here, and a merged workspace folder or an earlier snapshot folder of this workspace is waiting to be checked. Choose Remove account names once every Mac that collects here runs 2.12 or later. The removal changes files other Macs read, cannot be undone and does not reach the provider's history." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Entfernen von Kontonamen wurde hier abgeschlossen, und ein Ordner eines zusammengeführten Arbeitsbereichs oder ein früherer Snapshot-Ordner dieses Arbeitsbereichs wartet auf die Prüfung. Wählen Sie „Kontonamen entfernen“, sobald jeder Mac, der hier erfasst, 2.12 oder neuer verwendet. Das Entfernen ändert Dateien, die andere Macs lesen, lässt sich nicht rückgängig machen und erreicht den Verlauf des Anbieters nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí terminó una eliminación de nombres de cuenta, y una carpeta de un espacio de trabajo fusionado o una carpeta de instantáneas anterior de este espacio de trabajo está pendiente de comprobación. Elija Eliminar nombres de cuenta cuando todos los Mac que recopilan aquí usen la versión 2.12 o posterior. La eliminación modifica archivos que leen otros Mac, no se puede deshacer y no alcanza el historial del proveedor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un retrait des noms de compte s’est terminé ici, et un dossier d’espace de travail fusionné ou un ancien dossier d’instantanés de cet espace de travail attend d’être vérifié. Choisissez Retirer les noms de compte une fois que chaque Mac qui collecte ici utilise la version 2.12 ou ultérieure. Ce retrait modifie des fichiers que d’autres Mac lisent, est irréversible et n’atteint pas l’historique du fournisseur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui è terminata una rimozione dei nomi account e una cartella di uno spazio di lavoro unito, o una cartella di snapshot precedente di questo spazio di lavoro, è in attesa di controllo. Scegliere Rimuovi nomi account quando tutti i Mac che raccolgono qui usano la 2.12 o successiva. La rimozione modifica file che altri Mac leggono, non può essere annullata e non raggiunge la cronologia del provider."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここではアカウント名の削除が完了していて、マージ済みワークスペースのフォルダ、またはこのワークスペースの以前のスナップショットフォルダが確認を待っています。ここで収集するすべての Mac が 2.12 以降になったら、「アカウント名を削除」を選んでください。削除は他の Mac が読むファイルを変更し、元に戻せず、プロバイダの履歴には及びません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma remoção de nomes de conta foi concluída aqui, e uma pasta de um espaço de trabalho mesclado ou uma pasta de snapshots anterior deste espaço de trabalho aguarda verificação. Escolha Remover nomes de conta quando todos os Macs que coletam aqui usarem a versão 2.12 ou posterior. A remoção altera arquivos que outros Macs leem, não pode ser desfeita e não alcança o histórico do provedor."
+          }
+        }
+      }
+    },
+    "A removal of account names finished here, and a merged workspace folder or an earlier snapshot folder of this workspace is waiting to be checked. The next collect checks it, or choose Remove account names to check it now. The removal cannot be undone and does not reach a sync provider's history or a backup." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Entfernen von Kontonamen wurde hier abgeschlossen, und ein Ordner eines zusammengeführten Arbeitsbereichs oder ein früherer Snapshot-Ordner dieses Arbeitsbereichs wartet auf die Prüfung. Die nächste Erfassung prüft ihn, oder wählen Sie „Kontonamen entfernen“, um ihn jetzt zu prüfen. Das Entfernen lässt sich nicht rückgängig machen und erreicht weder den Verlauf eines Synchronisierungsanbieters noch ein Backup."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aquí terminó una eliminación de nombres de cuenta, y una carpeta de un espacio de trabajo fusionado o una carpeta de instantáneas anterior de este espacio de trabajo está pendiente de comprobación. La próxima recopilación la comprueba, o elija Eliminar nombres de cuenta para comprobarla ahora. La eliminación no se puede deshacer y no alcanza el historial de un proveedor de sincronización ni una copia de seguridad."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un retrait des noms de compte s’est terminé ici, et un dossier d’espace de travail fusionné ou un ancien dossier d’instantanés de cet espace de travail attend d’être vérifié. La prochaine collecte le vérifie, ou choisissez Retirer les noms de compte pour le vérifier maintenant. Ce retrait est irréversible et n’atteint ni l’historique d’un fournisseur de synchronisation ni une sauvegarde."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Qui è terminata una rimozione dei nomi account e una cartella di uno spazio di lavoro unito, o una cartella di snapshot precedente di questo spazio di lavoro, è in attesa di controllo. La prossima raccolta la controlla, oppure scegliere Rimuovi nomi account per controllarla ora. La rimozione non può essere annullata e non raggiunge la cronologia di un provider di sincronizzazione né un backup."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ここではアカウント名の削除が完了していて、マージ済みワークスペースのフォルダ、またはこのワークスペースの以前のスナップショットフォルダが確認を待っています。次回の収集で確認されます。今すぐ確認するには「アカウント名を削除」を選んでください。削除は元に戻せず、同期プロバイダの履歴やバックアップには及びません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma remoção de nomes de conta foi concluída aqui, e uma pasta de um espaço de trabalho mesclado ou uma pasta de snapshots anterior deste espaço de trabalho aguarda verificação. A próxima coleta a verifica, ou escolha Remover nomes de conta para verificá-la agora. A remoção não pode ser desfeita e não alcança o histórico de um provedor de sincronização nem um backup."
           }
         }
       }
@@ -39131,6 +39657,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nomes de conta removidos de 1 snapshot salvo"
+          }
+        }
+      }
+    },
+    "Account names were removed from %lld saved snapshots." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen wurden aus %lld gespeicherten Snapshots entfernt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se han eliminado los nombres de cuenta de %lld instantáneas guardadas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms de compte ont été retirés de %lld instantanés enregistrés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I nomi account sono stati rimossi da %lld snapshot salvati."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存済みの %lld 件のスナップショットからアカウント名を削除しました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os nomes de conta foram removidos de %lld snapshots salvos."
+          }
+        }
+      }
+    },
+    "Account names were removed from 1 saved snapshot." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kontonamen wurden aus 1 gespeicherten Snapshot entfernt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se han eliminado los nombres de cuenta de 1 instantánea guardada."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les noms de compte ont été retirés d’1 instantané enregistré."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I nomi account sono stati rimossi da 1 snapshot salvato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "保存済みの 1 件のスナップショットからアカウント名を削除しました。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Os nomes de conta foram removidos de 1 snapshot salvo."
           }
         }
       }
@@ -93370,6 +93976,46 @@
         }
       }
     },
+    "If that workspace's Environment card is not shown, its config.yaml does not load. Fix that file first." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wird die Umgebungskarte dieses Arbeitsbereichs nicht angezeigt, lässt sich seine config.yaml nicht laden. Korrigieren Sie zuerst diese Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si no se muestra la tarjeta Entorno de ese espacio de trabajo, su config.yaml no se carga. Corrija antes ese archivo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si la carte Environnement de cet espace de travail n’apparaît pas, son config.yaml ne se charge pas. Corrigez d’abord ce fichier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se la scheda Ambiente di quello spazio di lavoro non compare, il suo config.yaml non si carica. Correggere prima quel file."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "そのワークスペースの「環境」カードが表示されない場合は、config.yaml を読み込めていません。先にそのファイルを修正してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se o cartão Ambiente desse espaço de trabalho não aparecer, o config.yaml dele não carrega. Corrija esse arquivo primeiro."
+          }
+        }
+      }
+    },
     "If you moved here from another folder, copy its config.yaml and snapshots/ across — changing the workspace location does not move existing data." : {
       "localizations" : {
         "de" : {
@@ -95935,6 +96581,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Problemas em %@"
+          }
+        }
+      }
+    },
+    "It also changes merged workspace folders, which can hold files from another workspace." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Außerdem werden Ordner zusammengeführter Arbeitsbereiche geändert, die Dateien eines anderen Arbeitsbereichs enthalten können."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También modifica carpetas de espacios de trabajo fusionados, que pueden contener archivos de otro espacio de trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elle modifie aussi les dossiers d’espaces de travail fusionnés, qui peuvent contenir des fichiers d’un autre espace de travail."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica anche le cartelle di spazi di lavoro uniti, che possono contenere file di un altro spazio di lavoro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マージ済みワークスペースのフォルダも変更します。このフォルダには別のワークスペースのファイルが含まれている場合があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Também altera pastas de espaços de trabalho mesclados, que podem conter arquivos de outro espaço de trabalho."
           }
         }
       }
@@ -108083,6 +108769,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "A etapa %1$lld da mesclagem não terminou: %2$@"
+          }
+        }
+      }
+    },
+    "Merged workspace folders wait while %@ is working in this workspaces folder. Try again when it finishes." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Ordner zusammengeführter Arbeitsbereiche warten, während %@ in diesem Arbeitsbereichsordner arbeitet. Versuchen Sie es erneut, wenn der Vorgang abgeschlossen ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las carpetas de espacios de trabajo fusionados esperan mientras %@ trabaja en esta carpeta de espacios de trabajo. Inténtelo de nuevo cuando termine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les dossiers d’espaces de travail fusionnés attendent pendant que %@ travaille dans ce dossier d’espaces de travail. Réessayez à la fin."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le cartelle di spazi di lavoro uniti attendono mentre %@ sta lavorando in questa cartella degli spazi di lavoro. Riprovare al termine."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ がこのワークスペースフォルダで作業中のため、マージ済みワークスペースのフォルダは待機しています。完了後にもう一度お試しください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As pastas de espaços de trabalho mesclados aguardam enquanto %@ trabalha nesta pasta de espaços de trabalho. Tente novamente quando terminar."
+          }
+        }
+      }
+    },
+    "Merged workspace folders wait: the record of a merge into '%@' can't be used. Choose Start over on its Environment card." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Ordner zusammengeführter Arbeitsbereiche warten: Der Eintrag einer Zusammenführung in „%@“ ist nicht verwendbar. Wählen Sie auf seiner Umgebungskarte „Neu beginnen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Las carpetas de espacios de trabajo fusionados esperan: no se puede usar el registro de una fusión en '%@'. Elija Empezar de nuevo en su tarjeta Entorno."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les dossiers d’espaces de travail fusionnés attendent : l’enregistrement d’une fusion dans « %@ » est inutilisable. Choisissez Recommencer sur sa carte Environnement."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le cartelle di spazi di lavoro uniti attendono: la registrazione di un’unione in '%@' non è utilizzabile. Scegliere Ricomincia nella sua scheda Ambiente."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "マージ済みワークスペースのフォルダは待機しています。「%@」へのマージの記録を使用できません。その「環境」カードで「最初からやり直す」を選んでください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "As pastas de espaços de trabalho mesclados aguardam: o registro de uma mesclagem em '%@' não pode ser usado. Escolha Recomeçar no cartão Ambiente dele."
           }
         }
       }
@@ -133105,6 +133871,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Outros Macs estão executando versões diferentes do app"
+          }
+        }
+      }
+    },
+    "Other Macs may use the same folders." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Macs verwenden möglicherweise dieselben Ordner."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Puede que otros Mac usen las mismas carpetas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’autres Mac utilisent peut-être les mêmes dossiers."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altri Mac potrebbero usare le stesse cartelle."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "他の Mac も同じフォルダを使用している可能性があります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros Macs podem usar as mesmas pastas."
           }
         }
       }
@@ -163710,6 +164516,46 @@
         }
       }
     },
+    "Some merged workspace folders were left as they are" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Ordner zusammengeführter Arbeitsbereiche blieben unverändert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunas carpetas de espacios de trabajo fusionados se han dejado como estaban"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains dossiers d’espaces de travail fusionnés sont restés tels quels"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcune cartelle di spazi di lavoro uniti sono rimaste invariate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "一部のマージ済みワークスペースのフォルダはそのままです"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algumas pastas de espaços de trabalho mesclados ficaram como estavam"
+          }
+        }
+      }
+    },
     "Some saved files have no checksum on record. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud. While Config › Output › jamf-cli Cache › “Require snapshot manifest” is on, a Jamf Pro collect records checksums, and the workbook, HTML, PDF and Jamf School reports stop when the check fails." : {
       "localizations" : {
         "de" : {
@@ -168783,6 +169629,86 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esse caminho é um arquivo, não uma pasta."
+          }
+        }
+      }
+    },
+    "That setting also leaves merged workspace folders as they are. %lld of them came from workspaces that do not keep account names and may still hold them. Moving those folders to the Trash removes them with the backups in them, for good once the Trash is emptied." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Einstellung lässt auch die Ordner zusammengeführter Arbeitsbereiche unverändert. %lld davon stammen aus Arbeitsbereichen, die keine Kontonamen behalten, und können sie noch enthalten. Wenn Sie diese Ordner in den Papierkorb legen, werden die Namen samt den darin enthaltenen Backups entfernt, endgültig nach dem Leeren des Papierkorbs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese ajuste también deja como están las carpetas de espacios de trabajo fusionados. %lld de ellas proceden de espacios de trabajo que no conservan los nombres de cuenta y pueden contenerlos aún. Mover esas carpetas a la Papelera elimina los nombres junto con las copias de seguridad que contienen, definitivamente al vaciar la Papelera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce réglage laisse aussi les dossiers d’espaces de travail fusionnés tels quels. %lld d’entre eux proviennent d’espaces de travail qui ne conservent pas les noms de compte et peuvent encore en contenir. Placer ces dossiers dans la Corbeille retire ces noms avec les sauvegardes qu’ils contiennent, définitivement une fois la Corbeille vidée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quell’impostazione lascia invariate anche le cartelle di spazi di lavoro uniti. %lld di esse provengono da spazi di lavoro che non conservano i nomi account e possono ancora contenerli. Spostare quelle cartelle nel Cestino li rimuove insieme ai backup che contengono, definitivamente quando il Cestino viene svuotato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この設定では、マージ済みワークスペースのフォルダもそのままになります。そのうち %lld 件はアカウント名を保持しないワークスペースのもので、まだアカウント名が含まれている可能性があります。それらのフォルダをゴミ箱に入れると、中のバックアップと一緒にアカウント名が削除され、ゴミ箱を空にすると完全に消えます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essa configuração também deixa como estão as pastas de espaços de trabalho mesclados. %lld delas vieram de espaços de trabalho que não mantêm os nomes de conta e ainda podem contê-los. Mover essas pastas para a Lixeira remove os nomes junto com os backups nelas, em definitivo quando a Lixeira for esvaziada."
+          }
+        }
+      }
+    },
+    "That setting also leaves merged workspace folders as they are. 1 of them came from a workspace that does not keep account names and may still hold them. Moving that folder to the Trash removes them with the backups in it, for good once the Trash is emptied." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Einstellung lässt auch die Ordner zusammengeführter Arbeitsbereiche unverändert. 1 davon stammt aus einem Arbeitsbereich, der keine Kontonamen behält, und kann sie noch enthalten. Wenn Sie diesen Ordner in den Papierkorb legen, werden die Namen samt den darin enthaltenen Backups entfernt, endgültig nach dem Leeren des Papierkorbs."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ese ajuste también deja como están las carpetas de espacios de trabajo fusionados. 1 de ellas procede de un espacio de trabajo que no conserva los nombres de cuenta y puede contenerlos aún. Mover esa carpeta a la Papelera elimina los nombres junto con las copias de seguridad que contiene, definitivamente al vaciar la Papelera."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce réglage laisse aussi les dossiers d’espaces de travail fusionnés tels quels. 1 d’entre eux provient d’un espace de travail qui ne conserve pas les noms de compte et peut encore en contenir. Placer ce dossier dans la Corbeille retire ces noms avec les sauvegardes qu’il contient, définitivement une fois la Corbeille vidée."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quell’impostazione lascia invariate anche le cartelle di spazi di lavoro uniti. 1 di esse proviene da uno spazio di lavoro che non conserva i nomi account e può ancora contenerli. Spostare quella cartella nel Cestino li rimuove insieme ai backup che contiene, definitivamente quando il Cestino viene svuotato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この設定では、マージ済みワークスペースのフォルダもそのままになります。そのうち 1 件はアカウント名を保持しないワークスペースのもので、まだアカウント名が含まれている可能性があります。そのフォルダをゴミ箱に入れると、中のバックアップと一緒にアカウント名が削除され、ゴミ箱を空にすると完全に消えます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Essa configuração também deixa como estão as pastas de espaços de trabalho mesclados. 1 delas veio de um espaço de trabalho que não mantém os nomes de conta e ainda pode contê-los. Mover essa pasta para a Lixeira remove os nomes junto com os backups nela, em definitivo quando a Lixeira for esvaziada."
           }
         }
       }
@@ -177787,6 +178713,46 @@
         }
       }
     },
+    "They are in the merged folder beside your workspaces. Keep them, or move one you no longer need to the Trash." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sie liegen im zusammengeführten Ordner neben Ihren Arbeitsbereichen. Behalten Sie sie oder legen Sie einen, den Sie nicht mehr brauchen, in den Papierkorb."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Están en la carpeta fusionada, junto a sus espacios de trabajo. Consérvelas o mueva a la Papelera una que ya no necesite."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ils se trouvent dans le dossier fusionné, à côté de vos espaces de travail. Conservez-les, ou placez dans la Corbeille celui dont vous n’avez plus besoin."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Si trovano nella cartella unita, accanto agli spazi di lavoro. Conservarle oppure spostare nel Cestino quella che non serve più."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "これらはワークスペースと並んでいるマージ先フォルダの中にあります。そのまま保持するか、不要になったものをゴミ箱に入れてください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elas ficam na pasta mesclada, ao lado dos seus espaços de trabalho. Mantenha-as ou mova para a Lixeira uma que não seja mais necessária."
+          }
+        }
+      }
+    },
     "They can list serial numbers, user names and email addresses. Delete or move them yourself; the app never does." : {
       "localizations" : {
         "de" : {
@@ -180647,6 +181613,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este espaço de trabalho agora está fixado neste Mac"
+          }
+        }
+      }
+    },
+    "This workspace keeps account names, so names stay in what is copied here and may stay in the moved source folder. Moving that folder to the Trash later removes the ones in it." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Arbeitsbereich behält Kontonamen, daher bleiben die Namen in dem, was hierher kopiert wird, erhalten und können auch im verschobenen Quellordner erhalten bleiben. Wenn Sie diesen Ordner später in den Papierkorb legen, werden die darin enthaltenen entfernt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espacio de trabajo conserva los nombres de cuenta, así que los nombres permanecen en lo que se copia aquí y pueden permanecer en la carpeta de origen movida. Mover después esa carpeta a la Papelera elimina los que contiene."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cet espace de travail conserve les noms de compte : les noms restent dans ce qui est copié ici et peuvent rester dans le dossier source déplacé. Placer plus tard ce dossier dans la Corbeille retire ceux qu’il contient."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo spazio di lavoro conserva i nomi account, quindi i nomi restano in ciò che viene copiato qui e possono restare nella cartella di origine spostata. Spostare in seguito quella cartella nel Cestino rimuove quelli che contiene."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースはアカウント名を保持するため、ここにコピーされたものには名前が残り、移動されたソースフォルダにも名前が残る可能性があります。後でそのフォルダをゴミ箱に入れると、その中の名前は削除されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Este espaço de trabalho mantém os nomes de conta, então os nomes permanecem no que é copiado para cá e podem permanecer na pasta de origem movida. Mover essa pasta para a Lixeira depois remove os que estão nela."
           }
         }
       }
