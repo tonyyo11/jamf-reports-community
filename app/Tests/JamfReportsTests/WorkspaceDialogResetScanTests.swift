@@ -35,6 +35,25 @@ final class WorkspaceDialogResetScanTests: XCTestCase {
         }
     }
 
+    /// The extension attribute sheet starts again for the workspace shown.
+    func testTheAdoptSheetStartsAgainForEachWorkspace() throws {
+        let call = "CSVEAWalkthroughSheet(profile: workspace.profile)"
+        var calls = 0
+        for file in try FileManager.default.contentsOfDirectory(atPath: Self.views.path)
+        where file.hasSuffix(".swift") {
+            let text = try String(
+                contentsOf: Self.views.appendingPathComponent(file), encoding: .utf8)
+            for rest in text.components(separatedBy: call).dropFirst() {
+                calls += 1
+                XCTAssertTrue(
+                    rest.trimmingCharacters(in: .whitespacesAndNewlines)
+                        .hasPrefix(".id(workspace.profile)"),
+                    "\(file): give this sheet `.id(workspace.profile)`.")
+            }
+        }
+        XCTAssertGreaterThan(calls, 0, "no call matches: teach this scan the new form")
+    }
+
     func testAConfirmationIsClosedWhenTheWorkspaceChanges() throws {
         let shown = try NSRegularExpression(
             pattern: #"isPresented:\s*(?:\$(\w+)|Binding\(\s*get:\s*\{\s*(\w+) != nil)"#)

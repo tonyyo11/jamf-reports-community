@@ -194,7 +194,9 @@ struct ReauthenticateSheet: View {
             }
             HStack(spacing: 4) {
                 Text("Re-register jamf-cli credentials for profile")
-                Text(profileSlug).foregroundStyle(Theme.Colors.goldBright)
+                // The login Verify & save writes, set when the sheet opened.
+                Text(flow.profileName.isEmpty ? profileSlug : flow.profileName)
+                    .foregroundStyle(Theme.Colors.goldBright)
             }
             .font(.callout)
             .foregroundStyle(Theme.Text.tertiary(contrast))

@@ -108,7 +108,7 @@ struct SourcesView: View {
             ProductConnectSheetView(profileSlug: workspace.profile)
         }
         .sheet(isPresented: $showingEAWalkthrough) {
-            CSVEAWalkthroughSheet(profile: workspace.profile)
+            CSVEAWalkthroughSheet(profile: workspace.profile).id(workspace.profile)
         }
         .sheet(isPresented: $showingReauth) {
             ReauthenticateSheet(

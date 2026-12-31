@@ -115,7 +115,7 @@ struct ExtensionAttributesView: View {
         }
         .tint(Theme.Colors.goldBright)
         .sheet(isPresented: $showingAdopt) {
-            CSVEAWalkthroughSheet(profile: workspace.profile)
+            CSVEAWalkthroughSheet(profile: workspace.profile).id(workspace.profile)
         }
         .task(id: "\(dataSource)|\(reloads)") { await load() }
         .wholeFleetCaption(note: $wholeFleetNote)

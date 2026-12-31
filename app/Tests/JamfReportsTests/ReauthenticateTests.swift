@@ -1,3 +1,4 @@
+import SwiftUI
 import XCTest
 @testable import JamfReports
 
@@ -10,6 +11,38 @@ import XCTest
 /// "Verify & save" action is enabled.
 @MainActor
 final class ReauthenticateTests: XCTestCase {
+
+    // MARK: - Header
+
+    @Observable
+    @MainActor
+    final class Shown { var name = "example-a" }
+
+    private struct Host: View {
+        let shown: Shown
+        let isSchool: Bool
+        var body: some View { ReauthenticateSheet(profileSlug: shown.name, isSchool: isSchool) }
+    }
+
+    /// The header names the login the sheet saves to for as long as the sheet is open.
+    func testTheHeaderNamesTheLoginTheSheetSavesTo() async throws {
+        for isSchool in [false, true] {
+            let shown = Shown()
+            var passes = 0
+            let host = Host(shown: shown, isSchool: isSchool)
+            let found = try await AccessibilityTree.nodes(of: host) {
+                guard $0.contains(where: { $0.texts.contains("example-a") }) || passes > 0
+                else { return false }
+                shown.name = "example-b"
+                passes += 1
+                return passes > 5
+            }
+            let texts = found.flatMap(\.texts)
+            XCTAssertGreaterThan(passes, 5, "the header never showed a name: \(texts)")
+            XCTAssertTrue(texts.contains("example-a"), "\(texts)")
+            XCTAssertFalse(texts.contains("example-b"), "\(texts)")
+        }
+    }
 
     // MARK: - Form selection from recorded auth method
 
