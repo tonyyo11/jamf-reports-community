@@ -160,7 +160,10 @@ extension TrendsView {
             } else {
                 workspaceStore.toast = Toast(
                     message: bridge.workbookFailedMessage(
-                        collectExit: collectExit, else: L("Archive failed · exit \(exit)")),
+                        collectExit: collectExit,
+                        else: CLIBridge.reportFailedMessage(
+                            exit, operation: L("Archive"),
+                            else: L("Archive failed · exit \(exit)"))),
                     style: .danger)
             }
         } catch {

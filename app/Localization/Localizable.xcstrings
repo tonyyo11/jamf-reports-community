@@ -175865,6 +175865,46 @@
         }
       }
     },
+    "The snapshot check stopped the report. The log above says what failed and what to do." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Snapshot-Prüfung hat den Bericht gestoppt. Das Protokoll oben zeigt, was fehlgeschlagen ist und was zu tun ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La comprobación de instantáneas ha detenido el informe. El registro de arriba indica qué ha fallado y qué hacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La vérification des instantanés a arrêté le rapport. Le journal ci-dessus indique ce qui a échoué et ce qu’il faut faire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il controllo degli snapshot ha interrotto il report. Il log qui sopra indica che cosa non è riuscito e che cosa fare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スナップショットのチェックによってレポートが中止されました。失敗した内容と対処方法は上のログに表示されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A verificação de snapshots interrompeu o relatório. O log acima indica o que falhou e o que fazer."
+          }
+        }
+      }
+    },
     "The snapshot could not be read" : {
       "localizations" : {
         "de" : {
@@ -213177,6 +213217,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "a mais lenta de %lld solicitações"
+          }
+        }
+      }
+    },
+    "the snapshot check stopped it. The log of a run in the Generate Reports sheet, or of a scheduled run, says what failed and what to do." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Snapshot-Prüfung hat dies gestoppt. Das Protokoll eines Laufs im Blatt „Berichte erstellen“ oder eines geplanten Laufs nennt, was fehlgeschlagen ist und was zu tun ist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la comprobación de instantáneas ha detenido la operación. El registro de una ejecución en la hoja “Generar informes”, o de una ejecución programada, indica qué ha fallado y qué hacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "la vérification des instantanés a arrêté l’opération. Le journal d’une exécution dans la feuille « Générer des rapports », ou d’une exécution planifiée, indique ce qui a échoué et ce qu’il faut faire."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "il controllo degli snapshot ha interrotto l’operazione. Il log di un’esecuzione nel foglio “Genera report”, o di un’esecuzione pianificata, indica che cosa non è riuscito e che cosa fare."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スナップショットのチェックによって停止しました。「レポートを生成」シートでの実行、またはスケジュール実行のログに、失敗した内容と対処方法が記録されています。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "a verificação de snapshots interrompeu a operação. O log de uma execução na folha “Gerar relatórios”, ou de uma execução agendada, diz o que falhou e o que fazer."
           }
         }
       }

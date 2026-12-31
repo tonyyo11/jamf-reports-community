@@ -700,6 +700,84 @@ final class FailedTabRunTests: AuditRunTestCase {
         }
     }
 
+    /// Every notice says that the snapshot check stopped the report, and which log has the message.
+    @MainActor
+    func testEveryNoticeSaysTheSnapshotCheckStoppedTheReport() async throws {
+        _ = useTemporaryTickLock()
+        let why = "failed: the snapshot check stopped it. The log of a run in the Generate Reports sheet, or of a scheduled run, says what failed and what to do."
+        for product in [OnboardingFlow.ProductPath.pro, .school] {
+            let school = product == .school
+            let kind = school ? SchoolFleetService.userGroupsKind : "inventory-summary"
+            let config = "jamf_cli:\n  require_manifest: true\n"
+                + (school ? "school_cli:\n  enabled: true\n" : "")
+            try await withWorkspace(config: config) { fixture in
+                try fixture.save(kind, "[]")
+                try Data("not json".utf8).write(
+                    to: fixture.data.appendingPathComponent("\(kind)/manifest.json"))
+                let bridge = CLIBridge()
+
+                let sheet = await bridge.generateAll(
+                    types: school ? [.xlsx] : [.xlsx, .html, .pdf], outputDir: nil,
+                    profile: Self.profile, schoolMode: school, onLine: Lines().add)
+                XCTAssertEqual(
+                    GenerateSheetState.summarize(sheet).message,
+                    (school ? "XLSX" : "XLSX, HTML, and PDF") + " generation " + why)
+
+                if !school {
+                    let pdf = try await bridge.generatePDF(
+                        profile: Self.profile,
+                        outFile: fixture.root.appendingPathComponent("report.pdf").path,
+                        copiesLatest: false, onLine: Lines().add)
+                    XCTAssertEqual(
+                        CLIBridge.explainExit(pdf, operation: "PDF report generation"),
+                        "PDF report generation " + why, "the Reports screen's notice")
+                }
+
+                let flow = OnboardingFlow()
+                flow.productPath = product
+                flow.profileName = Self.profile
+                await flow.runFirstReport(
+                    workspaceStore: WorkspaceStore(demoMode: true), collect: { _, _, _ in 0 })
+                XCTAssertEqual(
+                    flow.lastError,
+                    "The snapshot check stopped the report. The log above says what failed and what to do.")
+                XCTAssertEqual(flow.firstReportExitCode, 1)
+
+                let label = "com.github.tonyyo11.jamf-reports-community.nightly.jamf-cli-only"
+                _ = await runSchedule(
+                    Schedule(
+                        name: "nightly", profile: Self.profile, schedule: "manual",
+                        cadence: "custom", mode: .jamfCLIOnly, next: "—", last: "—",
+                        lastStatus: .ok, artifacts: [], enabled: true, launchAgentLabel: label),
+                    verbose: false)
+                let status = try JSONSerialization.jsonObject(with: Data(contentsOf:
+                    fixture.workspace.appendingPathComponent("automation/\(label)_status.json")))
+                let word = (status as? [String: Any])?["failure_cause"] as? String
+                XCTAssertEqual(
+                    word.flatMap(RunFailureCause.init(rawValue:))?.text(operation: "Last run"),
+                    "Last run " + why, "the failing schedule's row")
+            }
+        }
+    }
+
+    /// The Overview and the Trends archive keep their own line for any other exit.
+    func testTheOverviewAndTheArchiveSayTheSnapshotCheckStoppedTheReport() throws {
+        XCTAssertEqual(
+            CLIBridge.reportFailedMessage(1, operation: "Generate", else: "exit 1"), "exit 1")
+        XCTAssertEqual(
+            CLIBridge.reportFailedMessage(
+                CLIBridge.exitCodeSnapshotCheck, operation: "Generate", else: "exit -3"),
+            CLIBridge.explainExit(CLIBridge.exitCodeSnapshotCheck, operation: "Generate"))
+        let views = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Views", isDirectory: true)
+        for file in ["OverviewView+Header.swift", "TrendsView+Archive.swift"] {
+            let text = try String(
+                contentsOf: views.appendingPathComponent(file), encoding: .utf8)
+            XCTAssertTrue(text.contains("else: CLIBridge.reportFailedMessage("), file)
+        }
+    }
+
     /// Setup's first report ends on the sentence, with the run's own exit code.
     @MainActor
     func testSetupsFirstReportSaysWhichSheetsFailed() async throws {

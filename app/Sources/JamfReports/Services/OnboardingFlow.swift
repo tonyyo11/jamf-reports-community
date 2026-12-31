@@ -1337,7 +1337,8 @@ final class OnboardingFlow {
 
     /// Shared "generate finished" bookkeeping for both product paths.
     private func finishFirstReport(exit: Int32, workspaceStore: WorkspaceStore) async {
-        firstReportExitCode = exit
+        // The app's own code for the snapshot check is not an exit to show.
+        firstReportExitCode = exit == CLIBridge.exitCodeSnapshotCheck ? 1 : exit
         if exit == 0 {
             await finishSetup(in: workspaceStore)
         } else if CLIBridge.reportWasWritten(exit: exit) {
@@ -1346,7 +1347,9 @@ final class OnboardingFlow {
             // person who accepts that. The log on this step names what is missing.
             lastError = L("The report was written without some of its data. The log above says what is missing.")
         } else {
-            lastError = L("Generate exited \(exit) — check the log above.")
+            lastError = exit == CLIBridge.exitCodeSnapshotCheck
+                ? L("The snapshot check stopped the report. The log above says what failed and what to do.")
+                : L("Generate exited \(exit) — check the log above.")
         }
     }
 

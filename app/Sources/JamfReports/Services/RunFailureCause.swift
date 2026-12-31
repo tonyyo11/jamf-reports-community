@@ -17,6 +17,8 @@ enum RunFailureCause: String, Sendable, CaseIterable {
     /// A backup's alone: jamf-cli's backup exit code says neither an outage nor a refused
     /// sign-in, so its text does.
     case serverUnreachable
+    /// `jamf_cli.require_manifest` is on and a saved snapshot failed its check.
+    case snapshotCheck
 
     /// The cause an error that ended a run names, or nil when it names none (an outage, an
     /// unknown error): the row then keeps the exit code's wording. This names the causes a
@@ -48,6 +50,8 @@ enum RunFailureCause: String, Sendable, CaseIterable {
             self = .jamfCLIMissing
         case ReportEngineError.jamfCLITooOld:
             self = .jamfCLITooOld
+        case ReportEngineError.snapshotIntegrityViolation:
+            self = .snapshotCheck
         case is ConfigLoader.LoadError, CLIBridgeError.configLoadFailed:
             self = .configUnreadable
         case ReportEngineError.reportFolderUnavailable, CLIBridgeError.workspaceMissing,
@@ -88,7 +92,7 @@ enum RunFailureCause: String, Sendable, CaseIterable {
     }
 
     /// The sentence for a row or a banner, in the app's language: `operation` failed, and why.
-    /// A permission or a timeout reads as its exit code does.
+    /// A permission, a timeout or a failed snapshot check reads as its exit code does.
     func text(operation: String) -> String {
         switch self {
         case .signInRejected:
@@ -111,6 +115,8 @@ enum RunFailureCause: String, Sendable, CaseIterable {
             L("\(operation) failed: there was not enough free space on the disk. Free up space, or remove older backups in Backups.")
         case .serverUnreachable:
             L("\(operation) failed: \(FailureCause.unreachableLabel)")
+        case .snapshotCheck:
+            CLIBridge.explainExit(CLIBridge.exitCodeSnapshotCheck, operation: operation)
         }
     }
 }
