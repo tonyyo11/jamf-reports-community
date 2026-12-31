@@ -14946,42 +14946,42 @@
         }
       }
     },
-    "%@. A mismatch or a corrupt manifest can mean tampering, damage or a sync collision. Investigate before trusting this data. While “Require snapshot manifest” (Config › Output › jamf-cli Cache) is on, a failed snapshot check stops the workbook, HTML, PDF and Jamf School reports." : {
+    "%@. A mismatch or a corrupt manifest can mean tampering, damage or a sync collision. Investigate before trusting this data. While “Require snapshot manifest” (Config › Output › jamf-cli Cache) is on, a failed snapshot check stops the workbook, HTML, PDF and Jamf School reports; a failed check of the app's own collect records does not." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Eine Abweichung oder ein beschädigtes Manifest kann auf Manipulation, Beschädigung oder eine Synchronisierungskollision hindeuten. Prüfen Sie dies, bevor Sie diesen Daten vertrauen. Solange „Snapshot-Manifest verlangen“ (Konfiguration › Ausgabe › jamf-cli Cache) eingeschaltet ist, stoppt eine fehlgeschlagene Snapshot-Prüfung die Arbeitsmappe sowie die HTML-, PDF- und Jamf-School-Berichte."
+            "value" : "%@. Eine Abweichung oder ein beschädigtes Manifest kann auf Manipulation, Beschädigung oder eine Synchronisierungskollision hindeuten. Prüfen Sie dies, bevor Sie diesen Daten vertrauen. Solange „Snapshot-Manifest verlangen“ (Konfiguration › Ausgabe › jamf-cli Cache) eingeschaltet ist, stoppt eine fehlgeschlagene Snapshot-Prüfung die Arbeitsmappe sowie die HTML-, PDF- und Jamf-School-Berichte; eine fehlgeschlagene Prüfung der eigenen Erfassungsaufzeichnungen der App nicht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Una discrepancia o un manifiesto dañado puede indicar manipulación, daño o una colisión de sincronización. Investigue antes de confiar en estos datos. Mientras “Exigir manifiesto de instantáneas” (Configuración › Salida › Caché de jamf-cli) esté activado, una comprobación de instantánea fallida detiene el libro y los informes HTML, PDF y de Jamf School."
+            "value" : "%@. Una discrepancia o un manifiesto dañado puede indicar manipulación, daño o una colisión de sincronización. Investigue antes de confiar en estos datos. Mientras “Exigir manifiesto de instantáneas” (Configuración › Salida › Caché de jamf-cli) esté activado, una comprobación de instantánea fallida detiene el libro y los informes HTML, PDF y de Jamf School; una comprobación fallida de los registros de recopilación propios de la app, no."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Une non-concordance ou un manifeste corrompu peut indiquer une altération, un dommage ou une collision de synchronisation. Examinez ces données avant de leur faire confiance. Tant que « Exiger le manifeste des instantanés » (Config › Sortie › Cache jamf-cli) est activé, une vérification d’instantané qui échoue arrête le classeur et les rapports HTML, PDF et Jamf School."
+            "value" : "%@. Une non-concordance ou un manifeste corrompu peut indiquer une altération, un dommage ou une collision de synchronisation. Examinez ces données avant de leur faire confiance. Tant que « Exiger le manifeste des instantanés » (Config › Sortie › Cache jamf-cli) est activé, une vérification d’instantané qui échoue arrête le classeur et les rapports HTML, PDF et Jamf School ; l’échec d’une vérification des enregistrements de collecte propres à l’app ne les arrête pas."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Una mancata corrispondenza o un manifest danneggiato può indicare manomissione, danneggiamento o una collisione di sincronizzazione. Verificare prima di fare affidamento su questi dati. Finché “Richiedi manifest dello snapshot” (Config › Output › Cache di jamf-cli) è attivo, un controllo degli snapshot non riuscito interrompe la cartella di lavoro e i report HTML, PDF e di Jamf School."
+            "value" : "%@. Una mancata corrispondenza o un manifest danneggiato può indicare manomissione, danneggiamento o una collisione di sincronizzazione. Verificare prima di fare affidamento su questi dati. Finché “Richiedi manifest dello snapshot” (Config › Output › Cache di jamf-cli) è attivo, un controllo degli snapshot non riuscito interrompe la cartella di lavoro e i report HTML, PDF e di Jamf School; un controllo non riuscito dei record di raccolta propri dell’app no."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@。不一致や破損したマニフェストは、改ざん、データの損傷、または同期の競合を示している可能性があります。このデータを信頼する前に調査してください。「スナップショットのマニフェストを必須にする」（構成 › 出力 › jamf-cliキャッシュ）がオンの間は、スナップショットのチェックに失敗すると、ワークブック、HTML、PDF、Jamf School の各レポートは中止されます。"
+            "value" : "%@。不一致や破損したマニフェストは、改ざん、データの損傷、または同期の競合を示している可能性があります。このデータを信頼する前に調査してください。「スナップショットのマニフェストを必須にする」（構成 › 出力 › jamf-cliキャッシュ）がオンの間は、スナップショットのチェックに失敗すると、ワークブック、HTML、PDF、Jamf School の各レポートは中止されます。アプリ自体の収集記録のチェックに失敗しても、中止されません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@. Uma divergência ou um manifesto corrompido pode indicar adulteração, dano ou uma colisão de sincronização. Investigue antes de confiar nestes dados. Enquanto “Exigir manifesto do snapshot” (Config › Saída › Cache do jamf-cli) estiver ativado, uma verificação de snapshot com falha interrompe a pasta de trabalho e os relatórios HTML, PDF e do Jamf School."
+            "value" : "%@. Uma divergência ou um manifesto corrompido pode indicar adulteração, dano ou uma colisão de sincronização. Investigue antes de confiar nestes dados. Enquanto “Exigir manifesto do snapshot” (Config › Saída › Cache do jamf-cli) estiver ativado, uma verificação de snapshot com falha interrompe a pasta de trabalho e os relatórios HTML, PDF e do Jamf School; uma verificação com falha dos registros de coleta do próprio app, não."
           }
         }
       }
