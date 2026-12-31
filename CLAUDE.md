@@ -54,7 +54,11 @@ before the first edit of every session.
 **The GitHub epic issues (indexed in `BACKLOG.md`) are the authoritative live
 inventory of valid-but-out-of-scope findings.** Read the relevant epic before
 any change adjacent to a flagged area. Fix only items in the current PR's
-scope; log all others to the matching epic issue per protocol. When you fix an
+scope; log all others to the matching epic issue per protocol. One exception: a
+small defect you find in the file or screen you are already changing is fixed in
+its own commit in the same PR. Flag or log it instead if it needs a design
+choice, is outside that file or screen, or belongs to another session. Adjacent
+features are flagged, not built. When you fix an
 item, check it off in its epic issue and reference the issue in the commit.
 
 **Branch-history check before edit.** Before editing any file, run
