@@ -960,7 +960,7 @@ struct AuditView: View {
 
     private var auditContent: some View {
         VStack(alignment: .leading, spacing: 16) {
-            integrityCard
+            Self.integrityCard(integritySummary, contrast: contrast)
             if platformChecksNotRead {
                 InlineBanner(icon: "info.circle", tone: .info) {
                     Text(L("The Platform API checks are not in these findings: their snapshot is missing or could not be read."))
@@ -1324,8 +1324,10 @@ struct AuditView: View {
     /// when files only lack an entry, nothing when all verify. A card for a missing entry could
     /// never clear, and a warning that never clears hides a real one.
     @ViewBuilder
-    private var integrityCard: some View {
-        if let summary = integritySummary, summary.unverified > 0 {
+    fileprivate static func integrityCard(
+        _ summary: SnapshotManifest.WorkspaceVerificationSummary?, contrast: ColorSchemeContrast
+    ) -> some View {
+        if let summary, summary.unverified > 0 {
             if hasSecuritySensitiveFailure(summary) {
                 Card(padding: 14) {
                     HStack(spacing: 12) {
@@ -1357,13 +1359,13 @@ struct AuditView: View {
 
     /// A file that does not match its entry, or a manifest that does not parse. A file with no
     /// entry is not counted as one (threat-model T-11).
-    private func hasSecuritySensitiveFailure(
+    private static func hasSecuritySensitiveFailure(
         _ summary: SnapshotManifest.WorkspaceVerificationSummary
     ) -> Bool {
         summary.mismatch > 0 || summary.corrupt > 0
     }
 
-    private func integrityDetail(
+    private static func integrityDetail(
         _ summary: SnapshotManifest.WorkspaceVerificationSummary
     ) -> String {
         var parts: [String] = []
@@ -2694,6 +2696,21 @@ struct AccountNameReduceProgress: View {
 
 #if DEBUG
 #Preview("Instance Health Audit") { sortedPagePreview(AuditView(), sorts: [:]) }
+
+/// The integrity card, then the plain line, from made-up counts: nothing is read.
+#Preview("Snapshot integrity, card and plain line") {
+    VStack(alignment: .leading, spacing: 16) {
+        AuditView.integrityCard(
+            SnapshotManifest.WorkspaceVerificationSummary(corrupt: 1, omitted: 3, mismatch: 2),
+            contrast: .standard)
+        AuditView.integrityCard(
+            SnapshotManifest.WorkspaceVerificationSummary(omitted: 3), contrast: .standard)
+    }
+    .padding(24)
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
 
 /// Both tabs' header with a saved file that could not be read.
 #Preview("Header, last run not read") {
