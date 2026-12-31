@@ -390,6 +390,14 @@ enum WorkspaceMergeExecutor {
         let archive = step.archive.map { URL(fileURLWithPath: $0) }
         switch step.action {
         case .copy:
+            // Asked here too: a saved plan may list a record as a file to copy.
+            if step.area == .state,
+               WorkspaceMergePlan.isCleanUpRecord(target.lastPathComponent) {
+                AppLogger.event(.collect, .notice,
+                    "merge: clean-up record \(ConfigSchema.displayText(target.lastPathComponent)) "
+                        + "stays in the moved source folder")
+                break
+            }
             let isStatus = step.area == .runHistory && target.lastPathComponent.hasSuffix("_status.json")
             if isStatus {
                 guard let stripped = try strippedStatus(source) else {
