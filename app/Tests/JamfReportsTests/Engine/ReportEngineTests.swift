@@ -214,6 +214,41 @@ final class ReportEngineTests: XCTestCase {
                        "School workbook must not be written when pre-flight aborts")
     }
 
+    /// The stop message lists the folders that failed: five at most, each name on one line.
+    func testTheStopMessageListsTheFoldersThatFailed() throws {
+        let dataDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("preflight-names-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: dataDir) }
+        var config = ReportConfig()
+        config.jamfCli = JamfCLIConfig()
+        config.jamfCli?.requireManifest = true
+
+        func plant(_ kind: String) throws {
+            let folder = dataDir.appendingPathComponent(kind, isDirectory: true)
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            try Data("[]".utf8).write(to: folder.appendingPathComponent("a_20260101T000000.json"))
+            try Data("{ not json".utf8)
+                .write(to: folder.appendingPathComponent(SnapshotManifest.fileName))
+        }
+        func message() -> String {
+            do {
+                try ReportEngine.preflightStrictManifestCheck(config: config, dataDir: dataDir)
+                return "no stop"
+            } catch { return error.englishDescription }
+        }
+
+        try plant("computers-list")
+        XCTAssertTrue(message().contains(": 1 corrupt manifest (computers-list). "), message())
+        XCTAssertTrue(message().hasSuffix(
+            " If that does not clear it, move the folder that failed out of the data folder."),
+            message())
+
+        for kind in ["k1", "k2", "k3", "k4", "k5", "a\nb"] { try plant(kind) }
+        XCTAssertTrue(message().contains(
+            ": 7 corrupt manifest (ab, computers-list, k1, k2, k3 and 2 more). "), message())
+        XCTAssertFalse(message().contains("\n"), message())
+    }
+
     /// Pre-flight must be a no-op when `require_manifest: false` (the
     /// default). Same tampered setup as the strict-mode test, but
     /// permissive config — generate must complete and write the workbook.

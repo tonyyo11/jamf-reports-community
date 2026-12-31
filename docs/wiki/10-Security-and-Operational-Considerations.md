@@ -321,7 +321,10 @@ recorded, leaving a manifest that does not match the file on disk. The workbook,
 Jamf School reports then stop. A collect that saves a newer snapshot of that kind lets them run
 again. An ordinary collect waits until that source is due; **Refresh all** or
 `junco collect --profile <name> --force` does not. If the source is turned off in Data Sources,
-turn it on first. Leave `require_manifest` off on a shared workspace.
+turn it on first. If a collect does not clear it, look into the failed check, then move the folder
+that failed out of the data folder; the message in the run log, in the Generate sheet's log and on
+the command line names the folders, five at most. The snapshots saved in that folder move with it,
+and the app does not read them there. Leave `require_manifest` off on a shared workspace.
 
 **A scheduled run needs the folder mounted to start at all.** If the shared
 folder isn't mounted when the background item's tick fires, the run can't

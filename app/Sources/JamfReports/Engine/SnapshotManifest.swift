@@ -143,6 +143,9 @@ enum SnapshotManifest {
         var corrupt: Int = 0
         var omitted: Int = 0
         var mismatch: Int = 0
+        /// The kind folders behind `corrupt` and `mismatch` in `scanWorkspace`, sorted. A peer can
+        /// choose the names, so a line that shows one passes it through `ConfigSchema.displayText`.
+        var failedFolders: [String] = []
 
         /// Files that did not verify, a missing entry included.
         var unverified: Int { absent + corrupt + omitted + mismatch }
@@ -154,7 +157,8 @@ enum SnapshotManifest {
                 absent: lhs.absent + rhs.absent,
                 corrupt: lhs.corrupt + rhs.corrupt,
                 omitted: lhs.omitted + rhs.omitted,
-                mismatch: lhs.mismatch + rhs.mismatch
+                mismatch: lhs.mismatch + rhs.mismatch,
+                failedFolders: lhs.failedFolders + rhs.failedFolders
             )
         }
     }
@@ -184,11 +188,16 @@ enum SnapshotManifest {
             switch verify(snapshot: newest, data: data) {
             case .verified: summary.verified += 1
             case .absent:   summary.absent += 1
-            case .corrupt:  summary.corrupt += 1
+            case .corrupt:
+                summary.corrupt += 1
+                summary.failedFolders.append(typeDir.lastPathComponent)
             case .omitted:  summary.omitted += 1
-            case .mismatch: summary.mismatch += 1
+            case .mismatch:
+                summary.mismatch += 1
+                summary.failedFolders.append(typeDir.lastPathComponent)
             }
         }
+        summary.failedFolders.sort()
         return summary
     }
 

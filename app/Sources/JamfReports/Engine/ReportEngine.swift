@@ -7171,6 +7171,14 @@ enum ReportEngineError: Error, LocalizedError {
         ConfigSchema.fullDisplayText(folder.path).text
     }
 
+    /// " (computers, policies)": at most five names, then "and 3 more", so the line stays short.
+    /// Empty for none.
+    private static func listed(_ folders: [String]) -> String {
+        guard !folders.isEmpty else { return "" }
+        let names = Localization.joinedNarrow(folders.prefix(5).map(ConfigSchema.displayText))
+        return folders.count > 5 ? " (\(names) and \(folders.count - 5) more)" : " (\(names))"
+    }
+
     var errorDescription: String? {
         switch self {
         case .noCachedData(let dir, let refused):
@@ -7240,12 +7248,13 @@ enum ReportEngineError: Error, LocalizedError {
             var parts: [String] = []
             if summary.mismatch > 0 { parts.append("\(summary.mismatch) hash mismatch") }
             if summary.corrupt > 0 { parts.append("\(summary.corrupt) corrupt manifest") }
-            let breakdown = parts.joined(separator: ", ")
+            let breakdown = parts.joined(separator: ", ") + Self.listed(summary.failedFolders)
             return "Snapshot integrity violation in \(Self.shown(dataDir)): \(breakdown). " +
                 "jamf_cli.require_manifest is enabled, so this report was not written. A " +
                 "collect that saves a newer snapshot of the kind that failed lets it run " +
                 "again: use Refresh all or '\(ProductName.command) collect --profile <name> " +
-                "--force', since an ordinary collect waits until that source is due."
+                "--force', since an ordinary collect waits until that source is due. If that " +
+                "does not clear it, move the folder that failed out of the data folder."
         }
     }
 }
