@@ -197,6 +197,34 @@ final class WorkspaceMergeExecutorTests: XCTestCase {
         XCTAssertEqual(try holders(), [])
     }
 
+    func testAnUnfinishedMergesConfigIsLeftForResume() async throws {
+        let url = "https://hooks.slack.com/services/T0000/B0000/abcdefABCDEF1234"
+        try write("notify:\n  url: \"\(url)\"\n", src, "config.yaml")
+        let j = try journal()
+        // Every step but the last: the source folder has moved and the merge is not finished.
+        do {
+            try await WorkspaceMergeExecutor.run(
+                j, deps: deps(), stopAfter: j.plan.steps.count - 1)
+            XCTFail("expected the run to stop")
+        } catch is CancellationError {}
+        let copy = merged(j).appendingPathComponent("archive/config/config.yaml")
+        func scrub(_ day: Double) {
+            ReportEngine.scrubCredentials(
+                workspace: self.url(tgt, ""), dataDir: self.url(tgt, "jamf-cli-data"),
+                now: Date(timeIntervalSince1970: 1_780_000_000 + day * 86_400),
+                workspacesRoot: root, appSupport: support, stillHolds: { true }, onLine: { _ in })
+        }
+
+        scrub(0)
+        XCTAssertEqual(read(copy)?.contains(url), true, "an unfinished merge's copy is left")
+
+        try await WorkspaceMergeExecutor.run(
+            try XCTUnwrap(WorkspaceMergeJournal.pending(target: tgt, appSupport: support)),
+            deps: deps())
+        scrub(1)
+        XCTAssertEqual(read(copy)?.contains(url), false)
+    }
+
     func testAMergeStartedOnThisMacIsLeftAloneUntilItFinishes() async throws {
         try writeNamedSnapshots()
         let j = try journal()

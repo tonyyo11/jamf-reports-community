@@ -35,6 +35,15 @@ enum SavedCopyFolders {
         let name: String
         var kept: Kept?
         var keepsNames: Bool { kept != nil }
+        /// Folders that can hold its config.yaml or a backup copy of it, below the workspaces root.
+        var configFolders: [[String]] {
+            [["_merged", name, "workspace"], ["_merged", name, "archive", "config"]]
+        }
+        /// Folders holding its run logs, below the workspaces root.
+        var logFolders: [[String]] {
+            [["_merged", name, "workspace", "automation", "logs"],
+             ["_merged", name, "archive", "runHistory", "logs"]]
+        }
         /// Folders holding kind folders, as components below the workspaces root.
         var snapshotRoots: [[String]] = []
         /// Folders the merged workspace's settings name that were not found below it.
@@ -269,9 +278,7 @@ extension SavedCopyFolders {
     /// it. Any that keeps them, or none found, keeps them.
     private static func kept(_ name: String, among names: [String], root: URL) -> Kept? {
         func own(_ folder: String) -> [Setting] {
-            [["workspace"], ["archive", "config"]].compactMap {
-                setting(["_merged", folder] + $0, root: root)
-            }
+            Merged(name: folder).configFolders.compactMap { setting($0, root: root) }
         }
         var settings = own(name)
         if !settings.isEmpty {

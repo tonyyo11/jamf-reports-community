@@ -98,7 +98,10 @@ final class WorkspaceMergePlanTests: XCTestCase {
     }
 
     func testAMergeLeavesTheOtherCleanUpMarkersWithTheSource() throws {
-        let names = ["lost-mode-rewrite.done", "lost-mode-rewrite.checked"]
+        let names = [
+            "lost-mode-rewrite.done", "lost-mode-rewrite.checked",
+            "credential-scrub.Other-Mac.done",
+        ]
         for name in names + ["other.marker"] {
             try write("x", src, "jamf-cli-data/state/\(name)")
         }

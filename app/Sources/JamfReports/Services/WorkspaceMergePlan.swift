@@ -345,7 +345,9 @@ private final class Builder {
             ReportEngine.staleBackfillMarker, ReportEngine.schoolBackfillMarker
         ]
         var orphans: [String] = []
-        for name in srcFiles where kind(of: name) == nil && !cleanUpRecords.contains(name) {
+        // The scrub's marker is one per Mac, so matched by the start of its name.
+        for name in srcFiles where kind(of: name) == nil && !cleanUpRecords.contains(name)
+            && !name.hasPrefix(ReportEngine.credentialScrubMarkerPrefix) {
             orphans.append(name)
         }
         try addRule7(.state, srcDir, tgtDir, orphans)
