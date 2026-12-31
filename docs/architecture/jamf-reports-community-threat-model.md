@@ -192,9 +192,10 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
   - **SHA-256 manifest verify (PR-7):** Swift `SnapshotManifest.verify` /
     `scanWorkspace` / `scanFlatDir` verify a file's hash against the sibling
     `manifest.json`; `scanWorkspace` compares the newest file of each kind only.
-    AuditView shows a warning card for a mismatch or a manifest that does not parse, and
-    `jamf_cli.require_manifest: true` stops the workbook, HTML, PDF and Jamf School
-    reports on either (`ReportEngine` strict pre-flight).
+    AuditView shows a warning card for a mismatch or a manifest that does not parse, in
+    snapshots and in state files (T-21). `jamf_cli.require_manifest: true` stops the
+    workbook, HTML, PDF and Jamf School reports on either in the newest snapshot of a kind
+    (`ReportEngine` strict pre-flight).
   - **Producer (2.6):** `SnapshotManifest.record(snapshotFile:data:)` is called from
     `ReportEngine.saveSnapshot` for a Jamf Pro collect when `jamf_cli.require_manifest` is
     true and stamps the kind's `manifest.json`, so those snapshots verify as `.verified`.
@@ -213,7 +214,8 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
   - Stamp the remaining producers (among them the `summaries/` directory, the SOFA cache, `patch-release-dates`, and the Jamf School, Jamf Protect and Jamf Security Cloud snapshots) so every cached input has a hash to verify against.
   - Add a UI banner in the Sources screen showing the last-verified-manifest timestamp.
 - **Residual (accepted — Epic #103 item 14):** The writer keeps the
-  entries of a `manifest.json` it can read and adds the new file's. The check compares the
+  entries of a `manifest.json` it can read and parse, and adds the new file's. Otherwise it
+  starts a new one with only that entry. The check compares the
   newest file of each kind only, not the older files kept for history. Accepted because: (1) it requires A1 —
   local write access to `jamf-cli-data/`; (2) the manifest is unsigned, so an A1
   attacker can already rewrite it wholesale; (3) the manifest is a tamper-*detection* aid against
