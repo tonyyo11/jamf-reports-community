@@ -1198,4 +1198,4 @@ suggest.
 - If two Macs save a shared config.yaml at the same moment, one change can be lost. Check your
   change after saving.
 - A change you type while Keep is running can be lost. Check the screen before you save.
-- Finish or close an open sheet before you switch to another workspace.
+- Finish or close an open sheet before you switch to another workspace or turn on Demo Mode.
