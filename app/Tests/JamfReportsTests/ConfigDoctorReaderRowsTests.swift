@@ -533,6 +533,35 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         doctorRows(root).first { $0.id == "snapshots.account_names" }
     }
 
+    private func peerClaim(_ root: URL) throws {
+        let stamp = ISO8601DateFormatter()
+        try write(#"{"host":{"id":"other-mac","name":"Other"},"operation":"collect","#
+            + #""startedAt":"\#(stamp.string(from: Date()))","#
+            + #""expiresAt":"\#(stamp.string(from: Date().addingTimeInterval(3600)))","#
+            + #""pid":1,"appVersion":"3.0"}"#,
+            root.appendingPathComponent("peer/automation/.workspace-claim.json"))
+    }
+
+    func testAnotherMacsRunBringsNoRowBackOnceEverythingIsChecked() throws {
+        let root = try mergedRoot(seen: ["merged/old-20260101-120000#1"])
+        try merged(root, "old-20260101-120000")
+        XCTAssertNil(namesRow(root))
+        try peerClaim(root)
+        XCTAssertNil(namesRow(root), "nothing waits: every folder was checked")
+        // A merge that is still running there: its Mac comes before Start over.
+        try unfinishedMerge(root, "new-20260101-120000", noted: false)
+        XCTAssertTrue(namesRow(root)?.detail.hasPrefix(
+            "Merged workspace folders wait while Other is") ?? false)
+    }
+
+    func testANewFolderThatKeepsItsNamesAsksForNoRemoval() throws {
+        let root = try mergedRoot(seen: [])
+        try merged(root, "own-20260101-120000", keep: "true")
+        XCTAssertEqual(doctorRows(root).map(\.id), ["snapshots.merged_folders_kept"])
+        try merged(root, "own-20260101-120000", keep: "false")
+        XCTAssertNotNil(namesRow(root), "its setting now lets a pass change it")
+    }
+
     func testAMergedFolderBringsBackTheSharedWorkspacesRow() throws {
         let root = try mergedRoot()
         XCTAssertNil(namesRow(root))

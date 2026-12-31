@@ -3113,7 +3113,9 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
     finished: Bool = false, newFolder: Bool = false, keeps: Bool = false
 ) -> ConfigDoctorService.AccountNamePass {
     var record = ReportEngine.AccountNameReduceRecord(startedAt: Date(timeIntervalSince1970: 0))
-    record.complete = finished
+    record.complete = finished && waits.isEmpty
+    record.completedAt = record.startedAt
+    record.waiting = waits.count
     var pass = ConfigDoctorService.AccountNamePass(
         setting: keeps ? .keep : .absent, record: finished ? record : nil, gateLocal: true)
     pass.newFolder = newFolder

@@ -7,7 +7,11 @@ extension ConfigDoctorService {
     static func accountNameWarning(
         profile: String, detail: String?, pass: AccountNamePass, runs: Bool
     ) -> [DoctorRow] {
-        let wait = mergedWaitText(pass.merged.waits)
+        // Once every folder is checked, another Mac's run holds nothing back.
+        let checked = pass.record?.complete == true && pass.merged.waits.allSatisfy {
+            if case .peer = $0 { true } else { false }
+        }
+        let wait = checked ? nil : mergedWaitText(pass.merged.waits)
         let text = [detail, wait?.detail].compactMap { $0 }.joined(separator: " ")
         guard !text.isEmpty else { return [] }
         let key = SharedConfigPin.Key.keepAccountNames.rawValue

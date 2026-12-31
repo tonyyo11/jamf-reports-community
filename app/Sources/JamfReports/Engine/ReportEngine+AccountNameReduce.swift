@@ -433,16 +433,15 @@ extension ReportEngine {
     }
 
     /// Whether `ids` (`AccountNameFolders.ids`) name a folder the record's `seen` has no entry
-    /// for. Without counts a folder is compared by name, and a kept one also matches the entry
-    /// it had before its names were kept.
+    /// for. Without counts a folder is compared by name; a kept one is never new, since a pass
+    /// changes nothing in it.
     static func hasNewFolder(_ ids: [String], seen: [String]) -> Bool {
         let names = Set(seen.map { id in
             guard id.hasPrefix("merged/"), let count = id.lastIndex(of: "#") else { return id }
             return String(id[..<count])
         })
         return ids.contains { id in
-            if seen.contains(id) || names.contains(id) { return false }
-            return !id.hasPrefix("kept/") || !names.contains("merged/" + id.dropFirst(5))
+            !id.hasPrefix("kept/") && !seen.contains(id) && !names.contains(id)
         }
     }
 
