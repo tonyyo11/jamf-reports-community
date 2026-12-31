@@ -90,7 +90,7 @@ extension ConfigDoctorService {
     static func keptMergedSentences(
         _ pass: AccountNamePass, onSharedStorage: () -> Bool
     ) -> String {
-        let ready = pass.merged.ready.filter { !$0.keepsNames }.count
+        let ready = pass.merged.ready.filter { !$0.keepsNames && !$0.isUsed }.count
         guard ready > 0 else { return "" }
         var sentences = [ready == 1
             ? L("""
@@ -120,6 +120,8 @@ extension ConfigDoctorService {
         let own = kept.filter { $0 == .setting }.count
         let unread = kept.filter { $0 == .unknown }.count
         let used = kept.filter { $0 == .workspace }.count
+        // The Trash is no advice for a folder a workspace uses.
+        let isUsed = merged.ready.contains { $0.keepsNames && $0.isUsed }
         var sentences: [String] = []
         if own > 0 {
             sentences.append(own == 1
@@ -158,7 +160,7 @@ extension ConfigDoctorService {
             id: "snapshots.merged_folders_kept", severity: .suggest,
             title: L("Some merged workspace folders kept their account names"),
             detail: sentences.joined(separator: " "),
-            hint: L("""
+            hint: isUsed ? nil : L("""
                 They are in the merged folder beside your workspaces. Keep them, or move one you \
                 no longer need to the Trash.
                 """))]

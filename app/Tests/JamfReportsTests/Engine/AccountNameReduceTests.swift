@@ -996,6 +996,57 @@ final class AccountNameReduceTests: XCTestCase {
         }
     }
 
+    /// The workspace `old` is a link into a merged folder and calls its storage shared, so its
+    /// own pass waits for a person.
+    func testAnotherWorkspaceLeavesTheSnapshotsOfALinkedWorkspaceAlone() throws {
+        let name = "old-20260101-120000"
+        for linked in [false, true] {
+            let folder = mergedFolder(name)
+            try write(keep(nil) + "shared_workspace:\n  enabled: true\n",
+                      folder.appendingPathComponent("workspace/config.yaml"))
+            let inUse = try snapshot("computers", "2025-02-01T000000", Self.names,
+                                     under: folder.appendingPathComponent("workspace/jamf-cli-data"))
+            let archived = try merged(name)
+            let link = workspaces.appendingPathComponent("old")
+            if linked {
+                try FileManager.default.createSymbolicLink(
+                    atPath: link.path, withDestinationPath: "_merged/\(name)/workspace")
+            }
+            let record = try XCTUnwrap(try reduce(), "linked \(linked)")
+            XCTAssertTrue(record.complete, "linked \(linked)")
+            XCTAssertEqual(try text(inUse) == Self.names, linked, "its own data folder")
+            XCTAssertNotEqual(try text(archived), Self.names, "the merge's archive")
+            try FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: dataDir.appendingPathComponent("state"))
+        }
+    }
+
+    /// On shared storage the row comes back for a new file of the merge's copies, not for one a
+    /// linked workspace collects into its own folder.
+    func testAFileALinkedWorkspaceCollectsBringsNoRowBack() throws {
+        try config("jamf_cli:\n  profile: \"\(profile)\"\nshared_workspace:\n  enabled: true\n")
+        let name = "old-20260101-120000"
+        try merged(name, config: keep(nil))
+        let folder = mergedFolder(name)
+        try FileManager.default.createSymbolicLink(
+            atPath: workspaces.appendingPathComponent("old").path,
+            withDestinationPath: "_merged/\(name)/workspace")
+        let record = try XCTUnwrap(try reduce(mode: .operator))
+        XCTAssertTrue(record.complete)
+        func isNew() throws -> Bool {
+            let folders = try XCTUnwrap(ReportEngine.accountNameFolders(
+                workspace: try WorkspaceID(validating: profile), workspacesRoot: workspaces,
+                probes: .init(home: root, hasPin: { _ in false })))
+            return ReportEngine.hasNewFolder(folders.ids(true), seen: record.seen ?? [])
+        }
+        try snapshot("computers", "2026-02-01T000000", Self.names,
+                     under: folder.appendingPathComponent("workspace/jamf-cli-data"))
+        XCTAssertFalse(try isNew(), "the linked workspace's own data folder")
+        try snapshot("computers", "2025-02-01T000000", Self.names,
+                     under: folder.appendingPathComponent("archive/snapshots"))
+        XCTAssertTrue(try isNew(), "the merge's archive")
+    }
+
     func testMergedFoldersWaitWhenTheWorkspacesFolderCannotBeListed() throws {
         try merged("old-20260101-120000", config: keep(nil))
         chmod(workspaces.path, 0o300)

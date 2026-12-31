@@ -599,4 +599,19 @@ final class LostModeRewriteTests: XCTestCase {
         XCTAssertFalse(try holdsLostModeText(root.appendingPathComponent(path)),
                        "read once everything is on this Mac")
     }
+
+    /// A merged folder a linked workspace uses is that workspace's folder; another workspace's
+    /// catch-up removes the text there too.
+    func testLostModeTextLeavesALinkedWorkspacesSnapshots() throws {
+        let (root, _) = try workspaceRoot()
+        let merged = "_merged/old-20260101-120000"
+        try plant("jamf_cli:\n  profile: \"old\"\n", "\(merged)/workspace/config.yaml", under: root)
+        let file = try plant(
+            Self.old, "\(merged)/workspace/jamf-cli-data/\(kind)/a_20250101T000000.json", under: root)
+        try FileManager.default.createSymbolicLink(
+            atPath: root.appendingPathComponent("old").path,
+            withDestinationPath: "\(merged)/workspace")
+        try catchUp(root)
+        XCTAssertFalse(try holdsLostModeText(file))
+    }
 }

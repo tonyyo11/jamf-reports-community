@@ -772,7 +772,8 @@ extension ReportEngine {
                 root: workspace))
         }
         for one in merged.ready where keptToo || !one.keepsNames {
-            roots += one.snapshotRoots.map {
+            // A linked workspace's folder is left to its own account-name pass.
+            roots += one.snapshotRoots.filter { keptToo || !one.isLive($0) }.map {
                 OutsideRoot(
                     label: "merged/" + $0.dropFirst().joined(separator: "/"), components: $0,
                     root: workspacesRoot)

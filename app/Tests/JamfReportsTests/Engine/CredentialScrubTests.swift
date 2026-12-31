@@ -142,6 +142,56 @@ final class CredentialScrubTests: XCTestCase {
         ])
     }
 
+    /// `old` in the workspaces folder is a link into a merged folder, so that folder's
+    /// `workspace` is one in use.
+    func testTheConfigOfALinkedWorkspaceStaysAsItIs() throws {
+        let root = workspace.deletingLastPathComponent()
+        let folder = "_merged/old-20260101-120000"
+        func plant(_ path: String) throws -> URL {
+            let url = root.appendingPathComponent(path)
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            return try write(Self.configText, url)
+        }
+        let inUse = try ["workspace/config.yaml", "workspace/config.yaml.recovered-17"]
+            .map { try plant("\(folder)/\($0)") }
+        let copies = try [
+            "\(folder)/workspace/config.yaml.bak-20250101-120000",
+            "\(folder)/archive/config/config.yaml",
+            "_merged/other-20260101-120000/workspace/config.yaml",
+        ].map(plant)
+        try FileManager.default.createSymbolicLink(
+            atPath: root.appendingPathComponent("old").path,
+            withDestinationPath: "\(folder)/workspace")
+
+        // Another workspace's pass, then the linked workspace's own.
+        for (day, run) in [(Self.day1, "ws"), (Self.day2, "old")] {
+            if run == "old" { workspace = root.appendingPathComponent("old", isDirectory: true) }
+            try FileManager.default.createDirectory(at: dataDir, withIntermediateDirectories: true)
+            scrub(day)
+            for file in inUse { XCTAssertEqual(try text(file), Self.configText, "\(run) \(file.path)") }
+        }
+        for file in copies {
+            XCTAssertFalse(try text(file).contains("hooks.slack.com/services/T0000"), file.path)
+        }
+    }
+
+    func testARecoveredConfigCopyInAMergedFolderIsScrubbed() throws {
+        let folder = workspace.deletingLastPathComponent()
+            .appendingPathComponent("_merged/old-20260101-120000/workspace")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // Named by the app's own function, as a failed swap back leaves it.
+        let aside = try write(Self.configText,
+                              folder.appendingPathComponent(".config.yaml.tmp-\(UUID().uuidString)"))
+        let recovered = AtomicInstall.recover(
+            aside, of: folder.appendingPathComponent("config.yaml"), because: "test")
+        XCTAssertTrue(recovered.lastPathComponent.hasPrefix("config.yaml.recovered-"))
+
+        scrub()
+
+        XCTAssertFalse(try text(recovered).contains("hooks.slack.com/services/T0000"))
+    }
+
     // MARK: - C1 and R9
 
     func testC1EveryFileIsCheckedAndTheMarkerWritten() throws {
@@ -794,5 +844,44 @@ final class CredentialScrubWiringTests: XCTestCase {
             .appendingPathComponent(ReportEngine.accountNamesResultFile)
         XCTAssertFalse(FileManager.default.fileExists(atPath: result.path),
                        "the account-name pass waits for the peer too")
+    }
+
+    /// The app's own merge, a link back at the old name, then the target's collect.
+    func testALinkBackToAMergedFolderKeepsItsWebhook() async throws {
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("ScrubLink-\(UUID().uuidString)", isDirectory: true)
+            .resolvingSymlinksInPath()
+        let url = { root.appendingPathComponent($0) }
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        for name in ["Cloud", "OnPrem"] {
+            try FileManager.default.createDirectory(
+                at: url("\(name)/jamf-cli-data"), withIntermediateDirectories: true)
+            try ("jamf_cli:\n  profile: \"\(name)\"\nnotify:\n  enabled: true\n  provider: slack\n"
+                + "  url: \"https://hooks.slack.com/services/T0/B0/abcdefABCDEF1234\"\n").write(
+                    to: url("\(name)/config.yaml"), atomically: true, encoding: .utf8)
+        }
+        let plan = try WorkspaceMergePlan.make(source: "Cloud", target: "OnPrem", root: root)
+        try await WorkspaceMergeExecutor.run(
+            WorkspaceMergeJournal(plan: plan, done: 0), deps: .init(
+                hold: { try await $0() }, acquireClaim: { _ in .acquire }, releaseClaim: { _ in },
+                writePlatformSlot: { _, _ in }, copyBenchmarks: { _, _ in },
+                retargetSchedules: { _, _, _ in }, rewritePolicy: { _, _, _ in },
+                forgetTiming: { _ in },
+                appSupport: url(".app-support")))
+        let name = URL(fileURLWithPath: plan.mergedFolder).lastPathComponent
+        try FileManager.default.createSymbolicLink(
+            atPath: url("Cloud").path, withDestinationPath: "_merged/\(name)/workspace")
+        let before = try String(contentsOf: url("Cloud/config.yaml"), encoding: .utf8)
+
+        try await routedCollect(
+            "OnPrem", lock: TickLock(url: url(".tick.lock")),
+            lines: OSAllocatedUnfairLock(initialState: []))
+
+        XCTAssertEqual(try String(contentsOf: url("Cloud/config.yaml"), encoding: .utf8), before)
+        XCTAssertTrue(NotifyConfigLoader.load(profile: "Cloud").isUsable)
     }
 }

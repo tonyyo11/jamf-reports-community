@@ -704,4 +704,31 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
                 + "names, " + part), "\(part): \(kept.detail)")
         }
     }
+
+    /// A merged folder a linked workspace uses is not one to move to the Trash.
+    func testNoTrashAdviceForAMergedFolderInUse() throws {
+        let name = "old-20260101-120000"
+        func kept(keep: String, linked: Bool) throws -> [DoctorRow] {
+            let root = try mergedRoot(shared: false, settings: "  keep_account_names: true\n")
+            try merged(root, name, keep: keep)
+            if linked {
+                try fileManager.createSymbolicLink(
+                    atPath: root.appendingPathComponent("old").path,
+                    withDestinationPath: "_merged/\(name)/workspace")
+            }
+            return ConfigDoctorService.accountNameRows(
+                profile: "namesdoc", configured: true, effective: true,
+                pass: ConfigDoctorService.accountNamePass(
+                    profile: "namesdoc", workspaceRoot: root),
+                onSharedStorage: { false })
+        }
+
+        for linked in [false, true] {
+            let rows = try kept(keep: "false", linked: linked)
+            XCTAssertEqual(rows.contains { $0.detail.contains("Trash") }, !linked, "\(linked)")
+            let row = try XCTUnwrap(try kept(keep: "true", linked: linked)
+                .first { $0.id == "snapshots.merged_folders_kept" })
+            XCTAssertEqual(row.hint == nil, linked, "\(linked)")
+        }
+    }
 }

@@ -22,8 +22,8 @@ extension ReportEngine {
         /// No link is followed below it.
         let root: URL
         let isLog: Bool
-        /// In a folder a workspace merge keeps: its config.yaml is a copy too, and its name,
-        /// which holds a profile's, stays out of the run log.
+        /// In a folder a workspace merge keeps and no workspace uses: its config.yaml is a copy
+        /// too, and its name, which holds a profile's, stays out of the run log.
         var isMerged = false
     }
 
@@ -57,9 +57,9 @@ extension ReportEngine {
     /// recorder writes. A file is rewritten only when that changes its bytes, keeping its mode
     /// and modification date (`pruneRunLogs` keeps logs by that date). The folders a workspace
     /// merge keeps (`SavedCopyFolders`) get the same, their `config.yaml` copies included. The
-    /// workspace's own `config.yaml` is never touched, no link is followed, and a log a recorder
-    /// holds open or a remaining plist in
-    /// `agentsDir` names as its output is left alone. Once a local day: the marker gates the
+    /// `config.yaml` of a workspace in use is never touched, no link is followed, and a log a
+    /// recorder holds open or a remaining plist in `agentsDir` names as its output is left
+    /// alone. Once a local day: the marker gates the
     /// pass, which then checks every file, so a copy a peer's sync delivers late is still
     /// scrubbed. Not a source: no failure record, no `[partial]`; one line with the counts.
     static func scrubCredentials(
@@ -188,7 +188,9 @@ extension ReportEngine {
                         + "folder)")
                     continue
                 }
-                places.append(ScrubPlace(folder: folder, root: root, isLog: isLog, isMerged: true))
+                places.append(ScrubPlace(
+                    folder: folder, root: root, isLog: isLog,
+                    isMerged: !one.isLive(components)))
             }
         }
         return places
@@ -212,7 +214,7 @@ extension ReportEngine {
         }
         func isConfigCopy(_ url: URL) -> Bool {
             ConfigService.isBackupName(unrecoveredName(url.lastPathComponent))
-                || place.isMerged && url.lastPathComponent == "config.yaml"
+                || place.isMerged && unrecoveredName(url.lastPathComponent) == "config.yaml"
         }
         // An interrupted pass leaves the unscrubbed original at a staging name; the sweep
         // removes it once it is a day old (its own date, so usually at once), never a link.
