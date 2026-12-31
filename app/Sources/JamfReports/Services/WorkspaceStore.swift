@@ -1419,22 +1419,24 @@ final class WorkspaceStore {
     func requestAccountNameReduce(profile: String) async {
         // Demo mode reads no workspace; the running check follows the lookup.
         guard !demoMode else { return }
-        let (folder, changesMerged) = await Task.detached {
+        let (folder, listed) = await Task.detached {
             let merged = SavedCopyFolders.find(
                 root: ProfileService.workspacesRoot(), appSupport: AppSupport.directory(),
                 dataDirOf: { try? WorkspacePaths.dataDir(workspace: $0) })
             return ((try? WorkspacePaths.dataDir(for: profile))?.path,
-                    merged.ready.contains { !$0.keepsNames })
+                    Set(merged.ready.filter { !$0.keepsNames }.map(\.name)))
         }.value
         guard !demoMode, accountNameReduce == nil else { return }
         pendingAccountNameReduce = PendingAccountNameReduce(
-            profile: profile, dataFolder: folder ?? "", changesMerged: changesMerged)
+            profile: profile, dataFolder: folder ?? "", merged: listed)
     }
 
     /// The pass the confirmation dialog's button starts, its one caller, for the workspace the
-    /// row named (W9 PR 8). Returns the toast; nil in demo mode or while one runs.
+    /// row named (W9 PR 8). Of the merged folders it changes only `confirmedMerged`, those the
+    /// dialog listed. Returns the toast; nil in demo mode or while one runs.
     func runConfirmedAccountNameReduce(
-        profile: String, deps: ReportEngine.OperatorReduceDependencies = .live
+        profile: String, confirmedMerged: Set<String>?,
+        deps: ReportEngine.OperatorReduceDependencies = .live
     ) async -> Toast? {
         pendingAccountNameReduce = nil
         guard !demoMode, accountNameReduce == nil,
@@ -1444,7 +1446,7 @@ final class WorkspaceStore {
         defer { accountNameReduce = nil }
         do {
             let outcome = try await ReportEngine.reduceAccountNamesForOperator(
-                workspace: workspace, run: run, deps: deps,
+                workspace: workspace, confirmedMerged: confirmedMerged, run: run, deps: deps,
                 onLine: { AppLogger.event(.collect, $0.level == .warn ? .error : .notice, $0.text) })
             var waits: [SavedCopyFolders.Wait] = []
             if case .ran(let record) = outcome, record.onlyWaits {
@@ -2442,8 +2444,10 @@ struct PendingAccountNameReduce: Equatable, Sendable {
     let profile: String
     /// The data folder's path, empty when it cannot be resolved.
     let dataFolder: String
-    /// A merged workspace folder is ready, so the pass changes files beyond this workspace's.
-    var changesMerged = false
+    /// The ready merged folders whose names are not kept: the only ones the run changes.
+    var merged: Set<String> = []
+    /// The pass changes files beyond this workspace's.
+    var changesMerged: Bool { !merged.isEmpty }
 }
 
 struct Toast: Identifiable, Sendable {

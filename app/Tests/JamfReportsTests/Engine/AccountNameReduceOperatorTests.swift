@@ -164,7 +164,8 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         _ run: ReportEngine.AccountNameReduceRun
     ) async throws -> ReportEngine.OperatorReduceOutcome {
         try await ReportEngine.reduceAccountNamesForOperator(
-            workspace: try WorkspaceID(validating: profile), run: run, deps: deps,
+            workspace: try WorkspaceID(validating: profile), confirmedMerged: nil, run: run,
+            deps: deps,
             onLine: { _ in })
     }
 
@@ -471,7 +472,7 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         tracker.requestStop()
         let lines = Calls()
         _ = try await ReportEngine.reduceAccountNamesForOperator(
-            workspace: try WorkspaceID(validating: profile), run: tracker,
+            workspace: try WorkspaceID(validating: profile), confirmedMerged: nil, run: tracker,
             deps: try deps(hold: hold), onLine: { lines.add($0.text) })
         XCTAssertTrue(lines.all.contains { $0.contains("Remove account names") }, "\(lines.all)")
         XCTAssertFalse(lines.all.contains { $0.contains("next collect") }, "\(lines.all)")
@@ -487,7 +488,8 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         let collect: CLIBridgeError? = try await CLIBridge.holdingTickLock {
             do {
                 _ = try await ReportEngine.reduceAccountNamesForOperator(
-                    workspace: try WorkspaceID(validating: profile), run: .init(profile: profile),
+                    workspace: try WorkspaceID(validating: profile), confirmedMerged: nil,
+                    run: .init(profile: profile),
                     deps: deps, onLine: { _ in })
                 return nil
             } catch let error as CLIBridgeError { return error }

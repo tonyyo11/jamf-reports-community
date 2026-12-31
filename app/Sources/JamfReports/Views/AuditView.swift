@@ -465,7 +465,7 @@ struct AuditView: View {
             presenting: workspace.pendingAccountNameReduce
         ) { pending in
             Button(L("Remove account names"), role: .destructive) {
-                runAccountNameReduce(pending.profile)
+                runAccountNameReduce(pending)
             }
             Button("Cancel", role: .cancel) {}
         } message: { pending in
@@ -765,9 +765,10 @@ struct AuditView: View {
     }
 
     /// The confirmation's button: runs for the workspace the row named, then reloads the Doctor.
-    private func runAccountNameReduce(_ profile: String) {
+    private func runAccountNameReduce(_ pending: PendingAccountNameReduce) {
         Task {
-            if let toast = await workspace.runConfirmedAccountNameReduce(profile: profile) {
+            if let toast = await workspace.runConfirmedAccountNameReduce(
+                profile: pending.profile, confirmedMerged: pending.merged) {
                 workspace.toast = toast
             }
             loadDoctorReport()

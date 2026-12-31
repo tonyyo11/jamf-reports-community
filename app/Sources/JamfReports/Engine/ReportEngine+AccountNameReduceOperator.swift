@@ -83,7 +83,7 @@ extension ReportEngine {
     /// claim's renewal found it no longer this Mac's, so nothing more is written to the
     /// workspace then. Last, the own record is updated and the claim released.
     static func reduceAccountNamesForOperator(
-        workspace: WorkspaceID, run: AccountNameReduceRun,
+        workspace: WorkspaceID, confirmedMerged: Set<String>?, run: AccountNameReduceRun,
         deps: OperatorReduceDependencies = .live,
         onLine: @escaping @Sendable (CLIBridge.LogLine) -> Void
     ) async throws -> OperatorReduceOutcome {
@@ -110,7 +110,7 @@ extension ReportEngine {
                 workspace: workspace, mode: .operator, appSupport: deps.appSupport, now: start,
                 shouldStop: { run.stopRequested },
                 stillHolds: { TickLock.bodyHoldsLock && !lost.value.withLock { $0 } },
-                walkDependencies: deps.walk,
+                walkDependencies: deps.walk, confirmedMerged: confirmedMerged,
                 progress: { run.report($0) },
                 onLine: onLine)
             guard let record else {

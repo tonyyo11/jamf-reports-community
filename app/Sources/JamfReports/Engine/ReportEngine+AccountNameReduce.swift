@@ -221,6 +221,8 @@ extension ReportEngine {
     /// keeps its modification date and goes through `SnapshotRewriteWalk` (no link followed,
     /// bounded reads, the manifest stamped first). Not a source: no failure record, no `[partial]`,
     /// no stopped-early marker; one line of counts when something was reduced or not checked.
+    /// `confirmedMerged` names the merged folders a confirmation listed: with it, any other ready
+    /// folder whose names are not kept is left and counted as waiting. Nil takes every one.
     @discardableResult
     static func reduceAccountNames(
         workspace: WorkspaceID, mode: AccountNameReduceMode,
@@ -230,7 +232,7 @@ extension ReportEngine {
         stillHolds: @escaping @Sendable () -> Bool = { TickLock.bodyHoldsLock },
         gateProbes: AccountNameReduceGate.Probes = .live,
         walkDependencies: SnapshotRewriteWalk.Dependencies = .live,
-        savedThisRun: [URL] = [],
+        savedThisRun: [URL] = [], confirmedMerged: Set<String>? = nil,
         dataDirOfWorkspace: (URL) -> URL? = { try? WorkspacePaths.dataDir(workspace: $0) },
         progress: (AccountNameReduceRecord) -> Void = { _ in },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
@@ -238,7 +240,8 @@ extension ReportEngine {
         guard stillHolds() else { return nil }
         let allowed = allowedScope(
             workspace, mode: mode, workspacesRoot: workspacesRoot, gateProbes: gateProbes,
-            dataDirOfWorkspace: dataDirOfWorkspace, appSupport: appSupport)
+            dataDirOfWorkspace: dataDirOfWorkspace, appSupport: appSupport,
+            confirmedMerged: confirmedMerged)
         guard case .success(let scope) = allowed else {
             if case .failure(.sharedFolderKeeps) = allowed {
                 warnOfVeto(
@@ -456,10 +459,11 @@ extension ReportEngine {
     private static func allowedScope(
         _ workspace: WorkspaceID, mode: AccountNameReduceMode, workspacesRoot: URL,
         gateProbes: AccountNameReduceGate.Probes, dataDirOfWorkspace: (URL) -> URL?,
-        appSupport: URL = AppSupport.directory()
+        appSupport: URL = AppSupport.directory(), confirmedMerged: Set<String>? = nil
     ) -> Result<ReduceScope, AccountNameReduceRefusal> {
         guard let scope = reduceScope(
-            workspace, workspacesRoot, dataDirOf: dataDirOfWorkspace, appSupport: appSupport)
+            workspace, workspacesRoot, dataDirOf: dataDirOfWorkspace, appSupport: appSupport,
+            confirmedMerged: confirmedMerged)
         else {
             return .failure(.noDataFolder)
         }
@@ -542,7 +546,7 @@ extension ReportEngine {
         _ workspace: WorkspaceID, _ root: URL,
         dataDirOf: (URL) -> URL? = { try? WorkspacePaths.dataDir(workspace: $0) },
         appSupport: URL = AppSupport.directory(), pass: PassKind? = nil,
-        isEvicted: ((URL) -> Bool)? = nil
+        isEvicted: ((URL) -> Bool)? = nil, confirmedMerged: Set<String>? = nil
     ) -> ReduceScope? {
         let pass = pass ?? accountNameKind
         let workspaceURL = WorkspacePaths.workspaceURL(for: workspace, under: root)
@@ -563,8 +567,13 @@ extension ReportEngine {
             ? nil : reduceArchiveRoot(profile: workspace.name, workspace: workspaceURL)
         let left = SavedCopyFolders.leftDefaults(
             workspace: workspaceURL, dataDir: dataDir, archiveRoot: archiveRoot)
-        let merged = SavedCopyFolders.find(
+        var merged = SavedCopyFolders.find(
             root: root, appSupport: appSupport, dataDirOf: dataDirOf, isEvicted: isEvicted)
+        if let confirmedMerged {
+            let found = merged.ready.count
+            merged.ready.removeAll { !$0.keepsNames && !confirmedMerged.contains($0.name) }
+            merged.waiting += found - merged.ready.count
+        }
         let listed = reduceTargets(
             dataDir: dataDir, archiveRoot: archiveRoot, workspace: workspaceURL,
             outside: outsideRoots(left, merged, workspaceURL, root, keptToo: pass.coversKept),
