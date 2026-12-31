@@ -121,13 +121,27 @@ extension ConfigDoctorService {
         /// read or names no data folder (the gate cannot tell it from a sharing one), so the pass
         /// refuses.
         var sharedFolderKeeps = false
+        /// The merged folders as they are now: which are ready, kept or waiting.
+        var merged = SavedCopyFolders.Found()
+        /// A merged or earlier folder the last finished removal has yet to check.
+        var newFolder = false
     }
 
     /// The `snapshots.account_names` row: which applies to account names in new snapshots, and
     /// whether the pass that removes them from snapshots saved before 2.12 is done; a `.warn`
     /// when this Mac keeps them on storage other Macs reach. `configured` is what config.yaml
-    /// says, `effective` what this Mac does after the pin (`SharedConfigPin`).
+    /// says, `effective` what this Mac does after the pin (`SharedConfigPin`). Then the row for
+    /// merged folders whose names are kept.
     static func accountNameRows(
+        profile: String, configured: Bool, effective: Bool, pass: AccountNamePass,
+        onSharedStorage: () -> Bool
+    ) -> [DoctorRow] {
+        accountNamePassRows(
+            profile: profile, configured: configured, effective: effective, pass: pass,
+            onSharedStorage: onSharedStorage) + keptMergedRows(pass.merged)
+    }
+
+    private static func accountNamePassRows(
         profile: String, configured: Bool, effective: Bool, pass: AccountNamePass,
         onSharedStorage: () -> Bool
     ) -> [DoctorRow] {
@@ -137,7 +151,11 @@ extension ConfigDoctorService {
             var rows = [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Names no report reads are kept in new snapshots"),
-                detail: L("\(key) is true, so new snapshots hold the account names jamf-cli returns. \(earlier)"),
+                detail: L("""
+                    \(key) is true, so new snapshots hold the account names jamf-cli returns. \
+                    \(earlier)
+                    """)
+                    + keptMergedSentences(pass, onSharedStorage: onSharedStorage),
                 hint: L("Set it to false to remove them from new snapshots."))]
             if onSharedStorage() {
                 rows.append(DoctorRow(
@@ -159,7 +177,14 @@ extension ConfigDoctorService {
             return [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Names no report reads are removed from new snapshots"),
-                detail: L("New computer, mobile and enrollment snapshots leave out account names, FileVault users, real name, phone, position, room and the enrollment contact fields. The username and email under user and location stay (Offline Outreach reads them), as do the username columns of the patch and update failure reports.\(waiting) \(earlier)"),
+                detail: L("""
+                    New computer, mobile and enrollment snapshots leave out account names, \
+                    FileVault users, real name, phone, position, room and the enrollment contact \
+                    fields. The username and email under user and location stay (Offline \
+                    Outreach reads them), as do the username columns of the patch and update \
+                    failure reports.\(waiting) \(earlier)
+                    """)
+                    + keptMergedSentences(pass, onSharedStorage: onSharedStorage),
                 hint: L("Set \(key) to true only if your own tools read those fields."))]
         case .absent, .notKept:
             break
@@ -171,15 +196,17 @@ extension ConfigDoctorService {
                 detail: L("Another workspace that uses this data folder keeps account names, or the app could not check whether it does (for example, its config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
                 hint: L("Set \(key) to true only if your own tools read those fields."))]
         }
-        let complete = pass.record?.complete == true
+        let finished = pass.record?.finished == true
         // Files the pass can never use (a link, a hard link, oversize, not JSON) let it complete.
-        let unusable = complete ? pass.record?.skipped.permanent ?? 0 : 0
+        let unusable = finished ? pass.record?.skipped.permanent ?? 0 : 0
         let unusableDetail = L("The last pass finished, but \(unusable) files it cannot use (a link, a second hard link, over the size limit or not JSON) may still hold account names and purchasing details. Delete or replace them; the pass does not change them.")
-        let detail: String
-        if !onSharedStorage(), pass.gateLocal {
-            guard !complete || unusable > 0 else { return [] }
-            if complete {
-                detail = unusableDetail
+        let local = !onSharedStorage() && pass.gateLocal
+        let detail: String?
+        if finished && pass.newFolder {
+            detail = newFolderText(local: local)
+        } else if local {
+            if finished {
+                detail = unusable > 0 ? unusableDetail : nil
             } else if let record = pass.record, record.saysWhatIsLeft {
                 detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not finished (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked); the next collect continues it, or choose Remove account names to finish it now. The removal cannot be undone and does not reach a sync provider's history or a backup.")
             } else if pass.record != nil {
@@ -187,7 +214,7 @@ extension ConfigDoctorService {
             } else {
                 detail = L("Snapshots saved before 2.12 kept account names and purchasing details. The pass that removes them on this Mac has not run yet; the next collect runs it, or choose Remove account names to run it now. The removal cannot be undone and does not reach a sync provider's history or a backup.")
             }
-        } else if !complete {
+        } else if !finished {
             let unfinished = pass.record.map {
                 !$0.saysWhatIsLeft
                     ? L(" This Mac has no record of a removal here that finished.")
@@ -199,15 +226,10 @@ extension ConfigDoctorService {
         } else if unusable > 0 {
             detail = unusableDetail
         } else {
-            return []
+            detail = nil
         }
-        return [DoctorRow(
-            id: "snapshots.account_names", severity: .warn,
-            title: L("Earlier snapshots may still hold account names"), detail: detail,
-            hint: L("Set \(key) to true only if your own tools read those fields."),
-            // Another pass cannot change files it cannot use.
-            action: detail == unusableDetail ? nil : .reduceAccountNames(profile: profile),
-            names: pass.olderPeer.map { [$0] } ?? [])]
+        return accountNameWarning(
+            profile: profile, detail: detail, pass: pass, runs: detail != unusableDetail)
     }
 
     /// `AccountNamePass` read from disk: the keep value as typed, the newest result record, the
@@ -222,27 +244,30 @@ extension ConfigDoctorService {
         }
         let record = workspace.flatMap { try? WorkspacePaths.dataDir(workspace: $0) }
             .flatMap { ReportEngine.accountNameReduceRecord(dataDir: $0) }
-        var gateLocal = true
-        if let id = try? WorkspaceID(validating: profile),
-           case .shared? = ReportEngine.accountNameReduceStorage(
-               workspace: id, workspacesRoot: root) {
-            gateLocal = false
+        let folders = (try? WorkspaceID(validating: profile)).flatMap {
+            ReportEngine.accountNameFolders(workspace: $0, workspacesRoot: root)
         }
+        var gateLocal = true
+        if case .shared? = folders?.storage { gateLocal = false }
         let hosts = workspace.flatMap {
             try? WorkspacePaths.confinedFolder(["automation", "hosts"], under: $0)
         }
         // On storage peers write, a complete record counts only beside this Mac's own copy.
         let trusted = gateLocal ? record : ReportEngine.trustedAccountNameRecord(
             record, own: ReportEngine.ownAccountNameRecord(workspace: profile))
+        // Files are counted only where no collect lists them again.
+        let newFolder = trusted.map { record in
+            record.finished && ReportEngine.hasNewFolder(
+                folders?.ids(!gateLocal) ?? [], seen: record.seen ?? [])
+        }
         return AccountNamePass(
             setting: text.map(ConfigLoader.keepAccountNamesSetting(text:)) ?? .notBoolean,
             record: trusted, gateLocal: gateLocal,
             olderPeer: trusted.flatMap {
-                $0.complete ? accountNamesOlderPeer(hostsDir: hosts, since: $0.startedAt) : nil
+                $0.finished ? accountNamesOlderPeer(hostsDir: hosts, since: $0.startedAt) : nil
             },
-            sharedFolderKeeps: (try? WorkspaceID(validating: profile)).map {
-                ReportEngine.accountNameSharedFolderKeeps(workspace: $0, workspacesRoot: root)
-            } ?? false)
+            sharedFolderKeeps: folders?.sharedFolderKeeps ?? false,
+            merged: folders?.merged ?? .init(), newFolder: newFolder ?? false)
     }
 
     /// The first Mac other than this one whose host record (`automation/hosts`, a folder peers

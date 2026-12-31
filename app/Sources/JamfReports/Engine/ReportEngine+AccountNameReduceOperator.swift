@@ -161,7 +161,7 @@ extension ReportEngine {
 
     /// On shared storage a peer can write the workspace's record: it counts as complete only
     /// when this Mac's own record is complete and started in the same second, and which folders
-    /// were covered (`seen`) is taken from this Mac's record.
+    /// were covered (`seen`) and how many wait are taken from this Mac's record.
     static func trustedAccountNameRecord(
         _ shared: AccountNameReduceRecord?, own: AccountNameReduceRecord?
     ) -> AccountNameReduceRecord? {
@@ -172,6 +172,7 @@ extension ReportEngine {
         record.complete = record.complete && sameRun && own?.complete == true
             && (own?.version ?? 0) >= accountNameReducerVersion
         record.seen = own?.seen
+        record.waiting = sameRun && own?.onlyWaits == true ? own?.waiting : nil
         return record
     }
 }

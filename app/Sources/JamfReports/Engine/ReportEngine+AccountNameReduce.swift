@@ -37,6 +37,15 @@ extension ReportEngine {
         /// Merged folders left for later; the pass is not complete while there is one.
         var waiting: Int?
 
+        /// Nothing is left but the merged folders that wait.
+        var onlyWaits: Bool {
+            version >= accountNameReducerVersion && completedAt != nil && left == 0
+                && retries == 0 && (waiting ?? 0) > 0
+        }
+
+        /// All the pass could do is done.
+        var finished: Bool { complete || onlyWaits }
+
         /// Retried by the next pass: they keep it incomplete. The sum is capped.
         var retries: Int {
             [skipped.unreadable, skipped.writeFailed, skipped.placeholder, skipped.folderFailed]
@@ -211,7 +220,7 @@ extension ReportEngine {
             writeReduceState(checked, to: stateDir.appendingPathComponent(accountNamesCheckedFile))
             writeReduceState(record, to: stateDir.appendingPathComponent(accountNamesResultFile))
         }
-        reportReduce(record, mode: mode, onLine)
+        reportReduce(record, merged: scope.merged, mode: mode, onLine)
         return record
     }
 
@@ -333,12 +342,14 @@ extension ReportEngine {
         let left: (data: URL?, archive: URL?)
         let merged: SavedCopyFolders.Found
 
-        /// The record's `seen` for this scope.
-        func seen() -> [String] {
+        /// The record's `seen` for this scope; without `counting`, a merged folder is named
+        /// with no file count.
+        func seen(counting: Bool = true) -> [String] {
             (left.data == nil ? [] : ["default-data"])
                 + (left.archive == nil ? [] : ["default-archive"])
                 + merged.ready.map { one in
                     if one.keepsNames { return "kept/\(one.name)" }
+                    if !counting { return "merged/\(one.name)" }
                     let count = SavedCopyFolders.fileCount(of: one, root: workspacesRoot)
                     return "merged/\(one.name)#\(count)"
                 }
@@ -395,25 +406,44 @@ extension ReportEngine {
             folderFailed: folderFailed, workspacesRoot: root, left: left, merged: merged)
     }
 
-    /// Whether the automatic pass would run on this storage (`AccountNameReduceGate`), for
-    /// Config Doctor; nil when the workspace has no data folder yet.
-    static func accountNameReduceStorage(
-        workspace: WorkspaceID, workspacesRoot: URL = ProfileService.workspacesRoot(),
-        probes: AccountNameReduceGate.Probes = .live
-    ) -> AccountNameReduceGate.Storage? {
-        reduceScope(workspace, workspacesRoot)?.storage(workspace, probes: probes)
+    /// What Config Doctor reads of a pass's folders, from one scope.
+    struct AccountNameFolders {
+        /// Whether the automatic pass would run on this storage (`AccountNameReduceGate`).
+        let storage: AccountNameReduceGate.Storage
+        /// The pass refuses because another workspace using this data folder keeps names.
+        let sharedFolderKeeps: Bool
+        let merged: SavedCopyFolders.Found
+        /// The `seen` ids on disk now; a merged folder's files are listed only with `counting`.
+        let ids: (_ counting: Bool) -> [String]
     }
 
-    /// Whether the pass refuses because another workspace using this data folder keeps names,
-    /// for Config Doctor.
-    static func accountNameSharedFolderKeeps(
-        workspace: WorkspaceID, workspacesRoot: URL = ProfileService.workspacesRoot()
-    ) -> Bool {
-        reduceScope(workspace, workspacesRoot).map {
-            vetoOfAnotherWorkspace($0, root: workspacesRoot) {
-                try? WorkspacePaths.dataDir(workspace: $0)
-            } != nil
-        } ?? false
+    /// Nil when the workspace has no data folder yet.
+    static func accountNameFolders(
+        workspace: WorkspaceID, workspacesRoot: URL = ProfileService.workspacesRoot(),
+        probes: AccountNameReduceGate.Probes = .live
+    ) -> AccountNameFolders? {
+        reduceScope(workspace, workspacesRoot).map { scope in
+            AccountNameFolders(
+                storage: scope.storage(workspace, probes: probes),
+                sharedFolderKeeps: vetoOfAnotherWorkspace(scope, root: workspacesRoot) {
+                    try? WorkspacePaths.dataDir(workspace: $0)
+                } != nil,
+                merged: scope.merged, ids: { scope.seen(counting: $0) })
+        }
+    }
+
+    /// Whether `ids` (`AccountNameFolders.ids`) name a folder the record's `seen` has no entry
+    /// for. Without counts a folder is compared by name, and a kept one also matches the entry
+    /// it had before its names were kept.
+    static func hasNewFolder(_ ids: [String], seen: [String]) -> Bool {
+        let names = Set(seen.map { id in
+            guard id.hasPrefix("merged/"), let count = id.lastIndex(of: "#") else { return id }
+            return String(id[..<count])
+        })
+        return ids.contains { id in
+            if seen.contains(id) || names.contains(id) { return false }
+            return !id.hasPrefix("kept/") || !names.contains("merged/" + id.dropFirst(5))
+        }
     }
 
     /// Which other workspace vetoes the pass, and why.
@@ -744,8 +774,8 @@ extension ReportEngine {
     }
 
     private static func reportReduce(
-        _ record: AccountNameReduceRecord, mode: AccountNameReduceMode,
-        _ onLine: @Sendable (CLIBridge.LogLine) -> Void
+        _ record: AccountNameReduceRecord, merged: SavedCopyFolders.Found,
+        mode: AccountNameReduceMode, _ onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
         // The operator's run continues only when someone starts it again.
         let next = mode == .automatic
@@ -770,12 +800,32 @@ extension ReportEngine {
         var waits = false
         if let waiting = record.waiting, waiting > 0 {
             waits = true
-            parts.append("\(waiting) merged folders not checked; tried again on \(next)")
+            parts.append("\(waiting) merged folders not checked\(mergeToRepair(merged.waits)); "
+                + "tried again on \(next)")
+        }
+        let notFound = merged.ready.filter { !$0.keepsNames }.reduce(0) { $0 + $1.notPlaced }
+        if notFound > 0 {
+            parts.append("\(notFound) folders named in merged workspaces' settings not found, "
+                + "so not checked")
         }
         guard !parts.isEmpty else { return }
         let problem = waits || record.skipped.permanent + record.retries > 0
         onLine(.init(timestamp: Date(), level: problem ? .warn : .info,
             text: "[\(problem ? "warn" : "info")] account names: "
                 + parts.joined(separator: "; ")))
+    }
+
+    /// Names the workspaces whose merge to repair; never a merged folder, whose name holds the
+    /// merged workspace's.
+    private static func mergeToRepair(_ waits: [SavedCopyFolders.Wait]) -> String {
+        let names = waits.compactMap { wait -> String? in
+            switch wait {
+            case .merge(let workspace, _), .record(let workspace):
+                return "'\(ConfigSchema.displayText(workspace))'"
+            case .peer, .folder: return nil
+            }
+        }
+        guard !names.isEmpty else { return "" }
+        return ", waiting on a merge into workspace " + Set(names).sorted().joined(separator: ", ")
     }
 }

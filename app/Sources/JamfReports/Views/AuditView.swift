@@ -784,7 +784,23 @@ struct AuditView: View {
         let folder = pending.dataFolder.isEmpty
             ? L("this workspace's data folder")
             : ConfigSchema.fullDisplayText(pending.dataFolder).text
-        return L("This cannot be undone. It removes account names and purchasing details from the saved computer, mobile device, app and profile status and enrollment snapshots in \(folder), which other Macs read, from the copies retention moved to the workspace's archive, and from Device Lookup's saved copies: logged-in, FileVault, MDM-capable and Shared iPad users, the management account's name, real names, phone numbers, positions, rooms, the usernames in status rows, lost-mode text, enrollment contact fields, and purchasing details (on Macs, all but the PO date). The assigned user's username and email stay. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached.")
+        let message = L("""
+            This cannot be undone. It removes account names and purchasing details from the \
+            saved computer, mobile device, app and profile status and enrollment snapshots in \
+            \(folder), which other Macs read, from the copies retention moved to the workspace's \
+            archive, and from Device Lookup's saved copies: logged-in, FileVault, MDM-capable \
+            and Shared iPad users, the management account's name, real names, phone numbers, \
+            positions, rooms, the usernames in status rows, lost-mode text, enrollment contact \
+            fields, and purchasing details (on Macs, all but the PO date). The assigned user's \
+            username and email stay. Jamf does not keep the earlier values, so they cannot be \
+            collected again, and copies in a sync provider's history or a backup are not reached.
+            """)
+        guard pending.changesMerged else { return message }
+        return message + " "
+            + L("""
+                It also changes merged workspace folders, which can hold files from another \
+                workspace.
+                """)
     }
 
     /// The dialog's text, from the lists the row showed: what is held, what stays in use for a
@@ -3075,5 +3091,66 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
         .padding()
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .preferredColorScheme(.dark)
+}
+
+/// Demo rows of one state, as Config Doctor lists them.
+@MainActor private func accountNameRowsPreview(
+    _ pass: ConfigDoctorService.AccountNamePass, shared: Bool = false
+) -> some View {
+    let rows = ConfigDoctorService.accountNameRows(
+        profile: "Example", configured: false, effective: false, pass: pass,
+        onSharedStorage: { shared })
+    return VStack(alignment: .leading, spacing: 0) {
+        ForEach(rows) { DoctorRowView(row: $0, onAction: { _ in }) }
+    }
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
+
+@MainActor private func previewPass(
+    waits: [SavedCopyFolders.Wait] = [], kept: [SavedCopyFolders.Kept?] = [],
+    finished: Bool = false, newFolder: Bool = false, keeps: Bool = false
+) -> ConfigDoctorService.AccountNamePass {
+    var record = ReportEngine.AccountNameReduceRecord(startedAt: Date(timeIntervalSince1970: 0))
+    record.complete = finished
+    var pass = ConfigDoctorService.AccountNamePass(
+        setting: keeps ? .keep : .absent, record: finished ? record : nil, gateLocal: true)
+    pass.newFolder = newFolder
+    pass.merged.waits = waits
+    pass.merged.ready = kept.enumerated().map {
+        .init(name: "Example-Platform-\($0.offset)", kept: $0.element)
+    }
+    return pass
+}
+
+#Preview("Doctor rows, a merge to finish") {
+    VStack(spacing: 12) {
+        accountNameRowsPreview(previewPass(
+            waits: [.merge(workspace: "Example", beganHere: true)], finished: true))
+        accountNameRowsPreview(previewPass(
+            waits: [.merge(workspace: "Example", beganHere: false)]), shared: true)
+        accountNameRowsPreview(previewPass(
+            waits: [.record(workspace: "Example")], finished: true))
+    }
+}
+
+#Preview("Doctor rows, another Mac or a folder") {
+    VStack(spacing: 12) {
+        accountNameRowsPreview(previewPass(waits: [.peer(host: "Example Mac")], finished: true))
+        accountNameRowsPreview(previewPass(
+            waits: [.folder("_merged", isLink: true)], finished: true))
+        accountNameRowsPreview(previewPass(
+            waits: [.folder("Example-Platform-20260101-120000", isLink: false)], finished: true))
+    }
+}
+
+#Preview("Doctor rows, new and kept merged folders") {
+    VStack(spacing: 12) {
+        accountNameRowsPreview(previewPass(finished: true, newFolder: true), shared: true)
+        accountNameRowsPreview(previewPass(
+            kept: [.setting, .setting, .unknown, .workspace], finished: true))
+        accountNameRowsPreview(previewPass(kept: [nil, nil], keeps: true), shared: true)
+    }
 }
 #endif

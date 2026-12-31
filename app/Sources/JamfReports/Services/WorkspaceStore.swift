@@ -1419,12 +1419,16 @@ final class WorkspaceStore {
     func requestAccountNameReduce(profile: String) async {
         // Demo mode reads no workspace; the running check follows the lookup.
         guard !demoMode else { return }
-        let folder = await Task.detached {
-            (try? WorkspacePaths.dataDir(for: profile))?.path
+        let (folder, changesMerged) = await Task.detached {
+            let merged = SavedCopyFolders.find(
+                root: ProfileService.workspacesRoot(), appSupport: AppSupport.directory(),
+                dataDirOf: { try? WorkspacePaths.dataDir(workspace: $0) })
+            return ((try? WorkspacePaths.dataDir(for: profile))?.path,
+                    merged.ready.contains { !$0.keepsNames })
         }.value
         guard !demoMode, accountNameReduce == nil else { return }
         pendingAccountNameReduce = PendingAccountNameReduce(
-            profile: profile, dataFolder: folder ?? "")
+            profile: profile, dataFolder: folder ?? "", changesMerged: changesMerged)
     }
 
     /// The pass the confirmation dialog's button starts, its one caller, for the workspace the
@@ -1442,7 +1446,16 @@ final class WorkspaceStore {
             let outcome = try await ReportEngine.reduceAccountNamesForOperator(
                 workspace: workspace, run: run, deps: deps,
                 onLine: { AppLogger.event(.collect, $0.level == .warn ? .error : .notice, $0.text) })
-            return Self.accountNameReduceToast(outcome)
+            var waits: [SavedCopyFolders.Wait] = []
+            if case .ran(let record) = outcome, record.onlyWaits {
+                let appSupport = deps.appSupport
+                waits = await Task.detached {
+                    SavedCopyFolders.find(
+                        root: ProfileService.workspacesRoot(), appSupport: appSupport,
+                        dataDirOf: { try? WorkspacePaths.dataDir(workspace: $0) }).waits
+                }.value
+            }
+            return Self.accountNameReduceToast(outcome, waits: waits)
         } catch {
             return Self.collectFailureToast(error, operation: L("Removing account names"))
         }
@@ -1450,15 +1463,24 @@ final class WorkspaceStore {
 
     func stopAccountNameReduce() { accountNameReduce?.requestStop() }
 
+    /// `waits` is why merged folders are left, read after a run that left nothing else.
     nonisolated static func accountNameReduceToast(
-        _ outcome: ReportEngine.OperatorReduceOutcome
+        _ outcome: ReportEngine.OperatorReduceOutcome, waits: [SavedCopyFolders.Wait] = []
     ) -> Toast {
+        let wait = ConfigDoctorService.mergedWaitText(waits)
         switch outcome {
         case .ran(let record) where record.complete:
             return Toast(message: record.reduced == 1
                 ? L("Account names removed from 1 saved snapshot")
                 : L("Account names removed from \(record.reduced) saved snapshots"),
                 style: .success)
+        case .ran(let record) where record.onlyWaits && wait != nil:
+            let removed = record.reduced == 1
+                ? L("Account names were removed from 1 saved snapshot.")
+                : L("Account names were removed from \(record.reduced) saved snapshots.")
+            return Toast(
+                message: [removed, wait?.detail].compactMap { $0 }.joined(separator: " "),
+                style: .warning)
         case .ran(let record):
             return Toast(
                 message: L("Removing account names did not finish (\(record.reduced) reduced, \(record.left) left, \(record.retries) not checked). Choose Remove account names again to continue."),
@@ -2420,6 +2442,8 @@ struct PendingAccountNameReduce: Equatable, Sendable {
     let profile: String
     /// The data folder's path, empty when it cannot be resolved.
     let dataFolder: String
+    /// A merged workspace folder is ready, so the pass changes files beyond this workspace's.
+    var changesMerged = false
 }
 
 struct Toast: Identifiable, Sendable {
