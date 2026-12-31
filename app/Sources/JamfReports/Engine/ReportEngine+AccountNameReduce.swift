@@ -662,12 +662,13 @@ extension ReportEngine {
             return head + "the workspaces folder could not be listed to check the other "
                 + "workspaces; tried again on \(next)"
         case .unreadable, .noDataFolder:
-            return head + "\(name) may use the same data folder and its config.yaml cannot be "
-                + "read or names no data folder the app can use; repair it, and \(next) tries "
-                + "again"
+            return head + "\(name) may keep snapshots in this workspace's folders and its "
+                + "config.yaml cannot be read or names no data folder the app can use; repair "
+                + "it, and \(next) tries again"
         case .notBoolean:
-            return head + "\(name) uses the same data folder and its keep_account_names is "
-                + "neither true nor false; repair it, and \(next) tries again"
+            return head + "\(name) keeps snapshots in this workspace's folders and its "
+                + "keep_account_names is neither true nor false; repair it, and \(next) tries "
+                + "again"
         case .mistypedArchive:
             return head + "\(name) may keep account names and its retention.archive_dir is not "
                 + "read as typed, so its archive folder is not known; repair it, and \(next) "

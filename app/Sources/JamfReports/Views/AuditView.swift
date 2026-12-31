@@ -3111,7 +3111,8 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
 
 @MainActor private func previewPass(
     waits: [SavedCopyFolders.Wait] = [], kept: [SavedCopyFolders.Kept?] = [],
-    finished: Bool = false, newFolder: Bool = false, keeps: Bool = false
+    finished: Bool = false, newFolder: Bool = false, keeps: Bool = false,
+    sharedFolder: Bool = false
 ) -> ConfigDoctorService.AccountNamePass {
     var record = ReportEngine.AccountNameReduceRecord(startedAt: Date(timeIntervalSince1970: 0))
     record.complete = finished && waits.isEmpty
@@ -3120,6 +3121,7 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
     var pass = ConfigDoctorService.AccountNamePass(
         setting: keeps ? .keep : .absent, record: finished ? record : nil, gateLocal: true)
     pass.newFolder = newFolder
+    pass.sharedFolderKeeps = sharedFolder
     pass.merged.waits = waits
     pass.merged.ready = kept.enumerated().map {
         .init(name: "Example-Platform-\($0.offset)", kept: $0.element)
@@ -3154,6 +3156,7 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
         accountNameRowsPreview(previewPass(
             kept: [.setting, .setting, .unknown, .workspace], finished: true))
         accountNameRowsPreview(previewPass(kept: [nil, nil], keeps: true), shared: true)
+        accountNameRowsPreview(previewPass(sharedFolder: true))
     }
 }
 

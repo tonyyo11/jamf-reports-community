@@ -299,7 +299,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertFalse(pass.gateLocal)
     }
 
-    /// The pass refuses while another workspace using the same data folder keeps names; the
+    /// The pass refuses while another workspace that keeps snapshots here keeps names; the
     /// row says so instead of promising the next collect.
     func testASharedDataFolderThatKeepsNamesIsNamed() {
         for (shared, record) in [(false, nil), (false, record(complete: false)),
@@ -700,8 +700,8 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         for part in ["because jamf_cli.keep_account_names is true",
                      "because its settings are missing",
                      "because a workspace that uses it keeps account names"] {
-            XCTAssertTrue(kept.detail.contains("1 merged workspace folder was not changed, "
-                + part), "\(part): \(kept.detail)")
+            XCTAssertTrue(kept.detail.contains("1 merged workspace folder kept its account "
+                + "names, " + part), "\(part): \(kept.detail)")
         }
     }
 }
