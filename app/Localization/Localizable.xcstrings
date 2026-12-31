@@ -46583,6 +46583,166 @@
         }
       }
     },
+    "As of the last collect, %lld snapshots stored only in the cloud are not checked yet. They are checked once they are on the Mac that collects." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand der letzten Erfassung: %lld Snapshots, die nur in der Cloud gespeichert sind, sind noch nicht geprüft. Sie werden geprüft, sobald sie auf dem Mac liegen, der erfasst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A fecha de la última recopilación, %lld instantáneas guardadas solo en la nube aún no están comprobadas. Se comprueban cuando estén en el Mac que recopila."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lors de la dernière collecte, %lld instantanés stockés uniquement dans le cloud n’étaient pas encore vérifiés. Ils seront vérifiés une fois présents sur le Mac qui collecte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All’ultima raccolta, %lld snapshot archiviati solo nel cloud non sono ancora controllati. Vengono controllati quando si trovano sul Mac che raccoglie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回の収集時点で、クラウドにのみ保存されている %lld 件のスナップショットはまだ確認されていません。収集する Mac に保存されると確認されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na última coleta, %lld snapshots armazenados somente na nuvem ainda não foram verificados. Eles são verificados quando estiverem no Mac que coleta."
+          }
+        }
+      }
+    },
+    "As of the last collect, %lld snapshots were not reached or could not be used. The app tries them again after the next collect, and each stays counted until it can be checked." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand der letzten Erfassung: %lld Snapshots wurden nicht erreicht oder konnten nicht verwendet werden. Die App versucht es nach der nächsten Erfassung erneut, und jeder wird mitgezählt, bis er geprüft werden kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A fecha de la última recopilación, no se llegó a %lld instantáneas o no se pudieron usar. La app vuelve a intentarlo después de la próxima recopilación, y cada una sigue contándose hasta que pueda comprobarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lors de la dernière collecte, %lld instantanés n’ont pas été atteints ou n’ont pas pu être utilisés. L’app réessaiera après la prochaine collecte, et chacun reste compté tant qu’il ne peut pas être vérifié."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All’ultima raccolta, %lld snapshot non sono stati raggiunti o non sono stati utilizzabili. L’app riprova dopo la raccolta successiva e ciascuno resta conteggiato finché non può essere controllato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回の収集時点で、%lld 件のスナップショットは処理が及ばなかったか、使用できませんでした。次の収集後にアプリが再試行し、確認できるまで件数に含まれます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na última coleta, %lld snapshots não foram alcançados ou não puderam ser usados. O app tenta novamente depois da próxima coleta, e cada um continua contado até poder ser verificado."
+          }
+        }
+      }
+    },
+    "As of the last collect, 1 snapshot stored only in the cloud is not checked yet. It is checked once it is on the Mac that collects." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand der letzten Erfassung: 1 Snapshot, der nur in der Cloud gespeichert ist, ist noch nicht geprüft. Er wird geprüft, sobald er auf dem Mac liegt, der erfasst."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A fecha de la última recopilación, 1 instantánea guardada solo en la nube aún no está comprobada. Se comprueba cuando esté en el Mac que recopila."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lors de la dernière collecte, 1 instantané stocké uniquement dans le cloud n’était pas encore vérifié. Il sera vérifié une fois présent sur le Mac qui collecte."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All’ultima raccolta, 1 snapshot archiviato solo nel cloud non è ancora controllato. Viene controllato quando si trova sul Mac che raccoglie."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回の収集時点で、クラウドにのみ保存されている 1 件のスナップショットはまだ確認されていません。収集する Mac に保存されると確認されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na última coleta, 1 snapshot armazenado somente na nuvem ainda não foi verificado. Ele é verificado quando estiver no Mac que coleta."
+          }
+        }
+      }
+    },
+    "As of the last collect, 1 snapshot was not reached or could not be used. The app tries it again after the next collect, and it stays counted until it can be checked." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stand der letzten Erfassung: 1 Snapshot wurde nicht erreicht oder konnte nicht verwendet werden. Die App versucht es nach der nächsten Erfassung erneut, und er wird mitgezählt, bis er geprüft werden kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A fecha de la última recopilación, no se llegó a 1 instantánea o no se pudo usar. La app vuelve a intentarlo después de la próxima recopilación, y sigue contándose hasta que pueda comprobarse."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lors de la dernière collecte, 1 instantané n’a pas été atteint ou n’a pas pu être utilisé. L’app réessaiera après la prochaine collecte, et il reste compté tant qu’il ne peut pas être vérifié."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All’ultima raccolta, 1 snapshot non è stato raggiunto o non è stato utilizzabile. L’app riprova dopo la raccolta successiva e lo snapshot resta conteggiato finché non può essere controllato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "前回の収集時点で、1 件のスナップショットは処理が及ばなかったか、使用できませんでした。次の収集後にアプリが再試行し、確認できるまで件数に含まれます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Na última coleta, 1 snapshot não foi alcançado ou não pôde ser usado. O app tenta novamente depois da próxima coleta, e ele continua contado até poder ser verificado."
+          }
+        }
+      }
+    },
     "Ask GitHub for the latest stable release now." : {
       "localizations" : {
         "de" : {
@@ -109451,6 +109611,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Lista de dispositivos móveis não salva: o texto do modo perdido não foi removido"
+          }
+        }
+      }
+    },
+    "Mobile device snapshots not yet checked for Lost Mode text" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mobilgeräte-Snapshots noch nicht auf Text für den Modus „Verloren“ geprüft"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instantáneas de dispositivos móviles aún sin comprobar en busca de texto del modo perdido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Instantanés d’appareils mobiles pas encore vérifiés pour le texte du mode Perdu"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshot dei dispositivi mobili non ancora controllati per il testo della modalità smarrito"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "紛失モードのテキストがまだ確認されていないモバイルデバイスのスナップショット"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Snapshots de dispositivos móveis ainda não verificados quanto a texto do modo perdido"
           }
         }
       }

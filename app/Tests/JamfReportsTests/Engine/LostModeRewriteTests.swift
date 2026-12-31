@@ -2,8 +2,9 @@ import Foundation
 import XCTest
 @testable import JamfReports
 
-/// The one-time rewrite of mobile snapshots saved before 2.11
-/// (`ReportEngine.rewriteLostModeTextOnce`).
+/// The rewrite of saved mobile snapshots: the start of a Jamf Pro collect
+/// (`ReportEngine.rewriteLostModeTextOnce`) and the catch-up after it
+/// (`ReportEngine.catchUpLostModeText`).
 final class LostModeRewriteTests: XCTestCase {
     private var dataDir: URL!
     private var folder: URL!
@@ -26,6 +27,11 @@ final class LostModeRewriteTests: XCTestCase {
             .resolvingSymlinksInPath()
         folder = dataDir.appendingPathComponent(kind, isDirectory: true)
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        // A finished check long ago, so the start pass reads every stamped file here.
+        try FileManager.default.createDirectory(
+            at: markerURL.deletingLastPathComponent(), withIntermediateDirectories: true,
+            attributes: [.posixPermissions: 0o700])
+        try Data("2000-01-01".utf8).write(to: markerURL)
     }
 
     override func tearDownWithError() throws {
@@ -63,7 +69,11 @@ final class LostModeRewriteTests: XCTestCase {
     private var markerURL: URL {
         dataDir.appendingPathComponent("state/\(ReportEngine.lostModeRewriteMarker)")
     }
-    private var markerExists: Bool { FileManager.default.fileExists(atPath: markerURL.path) }
+    private var today: String { SummaryJSONParser.dateFormatter.string(from: fixedNow) }
+    /// The marker holds the day of the run under test.
+    private var markerExists: Bool {
+        (try? String(contentsOf: markerURL, encoding: .utf8)) == today
+    }
 
     private func mode(_ url: URL) throws -> Int {
         let attrs = try FileManager.default.attributesOfItem(atPath: url.path)
@@ -106,20 +116,19 @@ final class LostModeRewriteTests: XCTestCase {
         XCTAssertTrue(markerExists)
     }
 
-    func testConflictCopyIsRewrittenAndManifestJSONIsUntouched() throws {
+    /// A name with no stamp at its end is the catch-up's to read.
+    func testConflictCopyIsLeftForTheCatchUpAndManifestJSONIsUntouched() throws {
         let copy = try write(Self.old, "\(kind)_20260101T000000 2.json")
         let manifest = try write("not a manifest", SnapshotManifest.fileName)
         let lines = rewrite()
-        XCTAssertEqual(try Data(contentsOf: copy), Self.stripped)
+        XCTAssertEqual(try Data(contentsOf: copy), Data(Self.old.utf8))
         XCTAssertEqual(try Data(contentsOf: manifest), Data("not a manifest".utf8))
         XCTAssertTrue(lines.all.filter { $0.hasPrefix("[warn]") }.isEmpty)
     }
 
     func testUnparsableFileIsLeftWarnedWithoutForgeryAndStillCompletes() throws {
         let junk = "{\"lostModeMessage\": \"secret"
-        let bad = try write(junk, "\(kind)_20260102T000000\n[partial] forged.json")
-            .deletingLastPathComponent().appendingPathComponent(
-                "\(kind)_20260102T000000\n[partial] forged.json")
+        let bad = try write(junk, "\(kind)\n[partial] forged_20260102T000000.json")
         let good = try write(Self.old, "\(kind)_20260101T000000.json")
         let lines = rewrite()
 
@@ -259,6 +268,7 @@ final class LostModeRewriteTests: XCTestCase {
         let file = try write(Self.old, "\(kind)_20260101T000000.json")
         let elsewhere = dataDir.appendingPathComponent("elsewhere")
         try FileManager.default.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+        try FileManager.default.removeItem(at: markerURL.deletingLastPathComponent())
         try FileManager.default.createSymbolicLink(
             at: dataDir.appendingPathComponent("state"), withDestinationURL: elsewhere)
         let lines = rewrite()
@@ -319,6 +329,19 @@ final class LostModeRewriteTests: XCTestCase {
         XCTAssertEqual(lines.all, [])
     }
 
+    func testTheFirstCheckReadsSnapshotsStampedToday() throws {
+        try FileManager.default.removeItem(at: markerURL)
+        let older = try write(Self.old, "\(kind)_20260101T000000.json")
+        let stamp = DateFormatter()
+        stamp.locale = Locale(identifier: "en_US_POSIX")
+        stamp.dateFormat = "yyyyMMdd"
+        let newer = try write(Self.old, "\(kind)_\(stamp.string(from: fixedNow))T120000.json")
+        _ = rewrite()
+        XCTAssertEqual(try Data(contentsOf: older), Data(Self.old.utf8))
+        XCTAssertEqual(try Data(contentsOf: newer), Self.stripped)
+        XCTAssertTrue(markerExists)
+    }
+
     func testSnapshotNewerThanTheMarkerIsStillRewritten() throws {
         _ = rewrite()
         XCTAssertTrue(markerExists)
@@ -364,5 +387,193 @@ final class LostModeRewriteTests: XCTestCase {
         defer { chmod(file.path, 0o600) }
         _ = rewrite()
         XCTAssertEqual(try String(contentsOf: markerURL, encoding: .utf8), "2020-01-01")
+    }
+
+    // MARK: - The catch-up
+
+    private static let named = #"[{"id":"7","userAndLocation":{"realName":"Placeholder Name"},"#
+        + #""security":{"lostModeEnabled":true,"lostModeMessage":"Call the help desk"}}]"#
+    private let profile = "lostprof"
+
+    /// A workspaces root of its own, with one workspace and its data folder.
+    private func workspaceRoot() throws -> (root: URL, data: URL) {
+        let root = dataDir.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        let data = root.appendingPathComponent("\(profile)/jamf-cli-data", isDirectory: true)
+        try FileManager.default.createDirectory(at: data, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        addTeardownBlock { unsetenv("JRC_TEST_WORKSPACES_ROOT") }
+        return (root, data)
+    }
+
+    @discardableResult
+    private func plant(_ text: String, _ path: String, under base: URL) throws -> URL {
+        let url = base.appendingPathComponent(path)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+
+    @discardableResult
+    private func catchUp(
+        _ root: URL, stopAfter: Int? = nil,
+        dependencies: SnapshotRewriteWalk.Dependencies = .live
+    ) throws -> [String] {
+        var asked = 0
+        let lines = Lines()
+        ReportEngine.catchUpLostModeText(
+            workspace: try WorkspaceID(validating: profile), workspacesRoot: root, now: fixedNow,
+            shouldStop: {
+                defer { asked += 1 }
+                return stopAfter.map { asked >= $0 } ?? false
+            },
+            stillHolds: { true }, walkDependencies: dependencies, onLine: lines.add)
+        return lines.all
+    }
+
+    private func checkedList(_ data: URL) throws -> (files: [String], cloud: Int?, other: Int?) {
+        let url = data.appendingPathComponent("state/\(ReportEngine.lostModeCheckedFile)")
+        let list = try XCTUnwrap(
+            JSONSerialization.jsonObject(with: Data(contentsOf: url)) as? [String: Any])
+        let files = try XCTUnwrap(list["files"] as? [String: Any])
+        return (files.keys.sorted(), list["cloud"] as? Int, list["other"] as? Int)
+    }
+
+    private func holdsLostModeText(_ file: URL) throws -> Bool {
+        let text = String(decoding: try Data(contentsOf: file), as: UTF8.self)
+        return ReportEngine.lostModeTextKeys.contains { text.contains("\"\($0)\"") }
+    }
+
+    /// Merged folders and the live folders, older folder names and saved lookups, on a shared
+    /// workspace that keeps names: the text goes and the names stay.
+    func testLostModeTextIsRemovedFromMergedFolders() throws {
+        let (root, data) = try workspaceRoot()
+        let keep = "jamf_cli:\n  keep_account_names: true\n"
+        try plant(keep + "shared_workspace:\n  enabled: true\n",
+                  "\(profile)/config.yaml", under: root)
+        let merged = "_merged/oldsite-20260101-120000"
+        try plant(keep, "\(merged)/workspace/config.yaml", under: root)
+        let legacy = MobileFleetService.legacyInventoryKind
+        let files = try [
+            "\(merged)/archive/snapshots/\(kind)/\(kind)_20250101T000000.json",
+            "\(merged)/workspace/jamf-cli-data/mobile_devices_list/a_20250102T000000.json",
+            "\(merged)/workspace/jamf-cli-data/mobile-devices/C02TEST.json",
+            "\(merged)/workspace/_archive/jamf-cli-data/\(legacy)/b_20250103T000000.json",
+            "\(profile)/jamf-cli-data/\(kind)/\(kind)_20250101T000000 2.json",
+            "\(profile)/jamf-cli-data/mobile_device_inventory_details/c_20250104T000000.json",
+            "\(profile)/jamf-cli-data/mobile-devices/C02LIVE.json",
+        ].map { try plant(Self.named, $0, under: root) }
+        let computers = try plant(
+            Self.named, "\(merged)/archive/snapshots/computers/computers_20250101T000000.json",
+            under: root)
+
+        let lines = try catchUp(root)
+
+        for file in files {
+            XCTAssertFalse(try holdsLostModeText(file), file.path)
+            XCTAssertTrue(String(decoding: try Data(contentsOf: file), as: UTF8.self)
+                .contains("Placeholder Name"), file.path)
+        }
+        XCTAssertEqual(try Data(contentsOf: computers), Data(Self.named.utf8))
+        XCTAssertEqual(lines, [
+            "[info] lost-mode check: removed lost-mode text from 7 mobile device snapshots"
+        ])
+        let list = try checkedList(data)
+        XCTAssertEqual(list.files.count, 7)
+        XCTAssertEqual(list.cloud, 0)
+        XCTAssertEqual(list.other, 0)
+        XCTAssertEqual(try catchUp(root), [], "every file is on the list")
+    }
+
+    func testTheCatchUpContinuesAfterAStop() throws {
+        let (root, data) = try workspaceRoot()
+        let files = try (1...3).map {
+            try plant(Self.old, "\(kind)/\(kind)_2025010\($0)T000000.json", under: data)
+        }
+        let lines = try catchUp(root, stopAfter: 1)
+        XCTAssertEqual(try checkedList(data).files.count, 1)
+        XCTAssertEqual(try checkedList(data).other, 2)
+        XCTAssertFalse(try holdsLostModeText(files[2]), "newest first")
+        XCTAssertTrue(lines.contains { $0.contains("2 files not reached") }, "\(lines)")
+
+        try catchUp(root)
+
+        XCTAssertEqual(try checkedList(data).files.count, 3)
+        XCTAssertEqual(try checkedList(data).other, 0)
+        for file in files { XCTAssertFalse(try holdsLostModeText(file)) }
+    }
+
+    func testAFileThatCannotBeReadCostsOneReadPerCollect() throws {
+        let (root, data) = try workspaceRoot()
+        try plant(Self.old, "\(kind)/good_20250101T000000.json", under: data)
+        try plant(Self.old, "\(kind)/bad_20250102T000000.json", under: data)
+        let reads = Lines()
+        var deps = SnapshotRewriteWalk.Dependencies.live
+        let live = deps.read
+        deps.read = { file, limit, root in
+            reads.add(.init(timestamp: Date(), level: .info, text: file.lastPathComponent))
+            guard !file.lastPathComponent.hasPrefix("bad") else {
+                throw BoundedFile.Failure.unreadable(EACCES)
+            }
+            return try live(file, limit, root)
+        }
+        try catchUp(root, dependencies: deps)
+        XCTAssertEqual(reads.all.count, 2)
+
+        let lines = try catchUp(root, dependencies: deps)
+
+        XCTAssertEqual(reads.all.count, 3)
+        XCTAssertEqual(try checkedList(data).other, 1)
+        XCTAssertTrue(lines.contains {
+            $0.hasPrefix("[warn]") && $0.contains("1 files could not be read") }, "\(lines)")
+    }
+
+    func testTheCatchUpReadsNoEvictedFile() throws {
+        let (root, data) = try workspaceRoot()
+        let file = try plant(Self.old, "\(kind)/\(kind)_20250101T000000.json", under: data)
+        let reads = Lines()
+        var deps = SnapshotRewriteWalk.Dependencies.live
+        deps.isPlaceholder = { _ in true }
+        deps.read = { file, _, _ in
+            reads.add(.init(timestamp: Date(), level: .info, text: file.lastPathComponent))
+            return Data()
+        }
+        let lines = try catchUp(root, dependencies: deps)
+        XCTAssertEqual(reads.all, [])
+        XCTAssertEqual(try checkedList(data).cloud, 1)
+        XCTAssertEqual(try checkedList(data).other, 0)
+        XCTAssertTrue(lines.contains {
+            $0.contains("1 stored only in the cloud, not checked yet") }, "\(lines)")
+
+        // The folder's manifest alone stored in the cloud: rewriting the file would read it.
+        try plant("{}", "\(kind)/\(SnapshotManifest.fileName)", under: data)
+        deps = .live
+        deps.isPlaceholder = { $0.lastPathComponent == SnapshotManifest.fileName }
+        try catchUp(root, dependencies: deps)
+        XCTAssertEqual(try Data(contentsOf: file), Data(Self.old.utf8))
+        XCTAssertEqual(try checkedList(data).cloud, 0, "the snapshot itself is on this Mac")
+        XCTAssertEqual(try checkedList(data).other, 1)
+    }
+
+    /// Settings and merge records stored only in the cloud are not read either: the merged
+    /// folders wait until they are on this Mac.
+    func testMergedFoldersWaitForSettingsAndRecordsStoredInTheCloud() throws {
+        let (root, _) = try workspaceRoot()
+        let merged = "_merged/oldsite-20260101-120000"
+        try plant("jamf_cli:\n  data_dir: typed\n", "\(merged)/workspace/config.yaml", under: root)
+        let path = "\(merged)/workspace/typed/\(kind)/a_20250101T000000.json"
+        for name in ["config.yaml", SharedWorkspace.claimFilename, ".merge-journal.json",
+                     ".merge-plan.json"] {
+            var deps = SnapshotRewriteWalk.Dependencies.live
+            deps.isPlaceholder = { $0.lastPathComponent == name }
+            let file = try plant(Self.old, path, under: root)
+            let lines = try catchUp(root, dependencies: deps)
+            XCTAssertEqual(try Data(contentsOf: file), Data(Self.old.utf8), name)
+            XCTAssertTrue(
+                lines.contains { $0.contains("1 merged folders not checked") }, "\(name) \(lines)")
+        }
+        try catchUp(root)
+        XCTAssertFalse(try holdsLostModeText(root.appendingPathComponent(path)),
+                       "read once everything is on this Mac")
     }
 }

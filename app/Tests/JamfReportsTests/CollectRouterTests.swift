@@ -587,6 +587,74 @@ final class CollectRouterTests: XCTestCase {
         XCTAssertFalse(try backupWasScrubbed())
     }
 
+    // MARK: - The Lost Mode catch-up
+
+    private static let lostModeSnapshot =
+        "jamf-cli-data/mobile-devices-list/mobile-devices-list_2025-01-01T000000.json"
+
+    /// A mobile snapshot older than the day of the finished check beside it.
+    private func plantLostModeText(_ workspace: URL) throws {
+        let file = workspace.appendingPathComponent(Self.lostModeSnapshot)
+        let state = workspace.appendingPathComponent("jamf-cli-data/state")
+        for folder in [file.deletingLastPathComponent(), state] {
+            try FileManager.default.createDirectory(
+                at: folder, withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700])
+        }
+        try Data(#"[{"security":{"lostModeMessage":"x","lostModePhoneNumber":"555-0100","#
+            .appending(#""lostModeLocation":"y","lostModeFootnote":"z"}}]"#).utf8).write(to: file)
+        try Data(SummaryJSONParser.dateFormatter.string(from: Date()).utf8)
+            .write(to: state.appendingPathComponent(ReportEngine.lostModeRewriteMarker))
+    }
+
+    private func lostModeTextRemains() throws -> Bool {
+        let file = try workspaceAfterRun().appendingPathComponent(Self.lostModeSnapshot)
+        let text = try String(contentsOf: file, encoding: .utf8)
+        return ReportEngine.lostModeTextKeys.contains { text.contains($0) }
+    }
+
+    func testLostModeTextIsRemovedFromFilesAMergeBringsIn() async throws {
+        let (_, lines, thrown) = try await runProtectEnabledProfile(
+            holdsLock: true, prepare: plantLostModeText)
+        XCTAssertNil(thrown)
+        XCTAssertFalse(try lostModeTextRemains(), "\(lines)")
+    }
+
+    func testTheCatchUpWritesOnlyWhileTheLockAndClaimAreHeld() async throws {
+        let skip = "[info] lost-mode check: skipped: this run does not hold the "
+            + "shared-workspace claim"
+        _ = try await runProtectEnabledProfile(prepare: plantLostModeText)
+        XCTAssertTrue(try lostModeTextRemains(), "no tick lock")
+
+        let (_, forced, _) = try await runProtectEnabledProfile(
+            holdsLock: true, prepare: plantLostModeText,
+            gate: { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: true) })
+        XCTAssertTrue(try lostModeTextRemains(), "no claim")
+        XCTAssertTrue(forced.contains(skip), "\(forced)")
+
+        let (_, held, _) = try await runProtectEnabledProfile(
+            holdsLock: true, prepare: plantLostModeText,
+            gate: { _, _, _, _, _, _ in .proceed(holdsClaim: true, coordinating: true) })
+        XCTAssertFalse(try lostModeTextRemains(), "\(held)")
+
+        // No claim file, so the first renewal finds the claim is not this Mac's.
+        let lost = try await runProtectEnabledProfile(
+            holdsLock: true, prepare: plantLostModeText,
+            gate: { _, _, _, _, _, _ in .proceed(holdsClaim: true, coordinating: true) },
+            claimRenewal: 0.02, proDelay: .milliseconds(400))
+        XCTAssertTrue(try lostModeTextRemains(), "claim lost during the collect")
+        XCTAssertTrue(lost.lines.contains(skip), "\(lost.lines)")
+    }
+
+    func testTheCatchUpTakesFiveMinutesAtMostOnASharedWorkspace() {
+        func limit(_ budget: TimeInterval, _ shared: Bool) -> TimeInterval {
+            CollectRouter.catchUpLimit(scanBudget: budget, coordinating: shared)
+        }
+        XCTAssertEqual(limit(30 * 60, true), 300)
+        XCTAssertEqual(limit(30 * 60, false), 900)
+        XCTAssertEqual(limit(8 * 60, true), 240)
+    }
+
     // MARK: - The account-name pass in the trailing step (W9 R1, R15; A26)
 
     private static let namedComputers =
@@ -959,7 +1027,9 @@ final class CollectRouterTests: XCTestCase {
         force: Bool = false,
         holdsLock: Bool = false,
         prepare: (URL) throws -> Void = { _ in },
-        gate: @escaping CollectRouter.Gate = { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) }
+        gate: @escaping CollectRouter.Gate = { _, _, _, _, _, _ in .proceed(holdsClaim: false, coordinating: false) },
+        claimRenewal: TimeInterval = SharedWorkspace.claimRenewal,
+        proDelay: Duration? = nil
     ) async throws -> (spy: RouterSpy, lines: [String], thrown: Error?) {
         let root = FileManager.default.temporaryDirectory
             .appendingPathComponent("CollectRouterTests-\(UUID().uuidString)", isDirectory: true)
@@ -998,11 +1068,16 @@ final class CollectRouterTests: XCTestCase {
                 force: force,
                 config: config,
                 workspacePaths: WorkspacePaths.self,
-                proCollect: spy.proCollect,
+                proCollect: { workspace, profile, paths, tiers, skip, force, onLine in
+                    if let proDelay { try await Task.sleep(for: proDelay) }
+                    return try await spy.proCollect(
+                        workspace, profile, paths, tiers, skip, force, onLine)
+                },
                 schoolCollect: spy.schoolCollect,
                 protectCollect: spy.protectCollect,
                 resolved: resolved,
                 gate: gate,
+                claimRenewal: claimRenewal,
                 onLine: { line in lines.append(line.text) }
             )
             }

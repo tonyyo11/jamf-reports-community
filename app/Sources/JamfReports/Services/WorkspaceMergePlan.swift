@@ -341,6 +341,7 @@ private final class Builder {
         // Records of passes finished over the source's data stay with it.
         let cleanUpRecords: Set = [
             ReportEngine.accountNamesCheckedFile, ReportEngine.accountNamesResultFile,
+            ReportEngine.lostModeRewriteMarker, ReportEngine.lostModeCheckedFile,
             ReportEngine.staleBackfillMarker, ReportEngine.schoolBackfillMarker
         ]
         var orphans: [String] = []

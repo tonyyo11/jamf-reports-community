@@ -159,6 +159,8 @@ enum ConfigDoctorService {
                     .filter {
                         !(eaUnread && $0.id == "accuracy.coverage_drift.ok" && $0.severity == .pass)
                     }
+                rows += lostModeUncheckedRows(
+                    dataDir: try? WorkspacePaths.dataDir(for: profile))
                 rows += dataFolderSizeRows(
                     dataDir: try? WorkspacePaths.dataDir(for: profile),
                     retentionEnabled: config.retention?.enabled ?? false)

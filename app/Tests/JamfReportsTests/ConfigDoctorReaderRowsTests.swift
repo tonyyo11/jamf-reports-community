@@ -637,6 +637,36 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertEqual(row.names, ["Other"])
     }
 
+    func testConfigDoctorCountsMobileSnapshotsNotChecked() throws {
+        let data = fileManager.temporaryDirectory
+            .appendingPathComponent("unchecked-\(UUID().uuidString)", isDirectory: true)
+        addTeardownBlock { try? FileManager.default.removeItem(at: data) }
+        XCTAssertEqual(ConfigDoctorService.lostModeUncheckedRows(dataDir: data), [], "no list")
+        func rows(_ counts: String, version: Int = 1) throws -> [DoctorRow] {
+            try write(#"{"version":\#(version),"files":{},\#(counts)}"#,
+                      data.appendingPathComponent("state/\(ReportEngine.lostModeCheckedFile)"))
+            return ConfigDoctorService.lostModeUncheckedRows(dataDir: data)
+        }
+        let row = try XCTUnwrap(try rows(#""cloud":2,"other":3"#).first)
+        XCTAssertEqual(row.severity, .suggest)
+        XCTAssertEqual(row.title, "Mobile device snapshots not yet checked for Lost Mode text")
+        XCTAssertTrue(row.detail.contains("2 snapshots stored only in the cloud"), row.detail)
+        XCTAssertTrue(row.detail.contains("3 snapshots were not reached"), row.detail)
+        XCTAssertNil(row.action)
+
+        let one = try XCTUnwrap(try rows(#""cloud":1,"other":0"#).first)
+        XCTAssertTrue(one.detail.hasPrefix("As of the last collect, 1 snapshot stored only"),
+                      one.detail)
+        XCTAssertFalse(one.detail.contains("not reached"), one.detail)
+
+        let huge = try XCTUnwrap(try rows(#""cloud":0,"other":\#(Int.max)"#).first)
+        XCTAssertTrue(huge.detail.contains("1000000 snapshots"), huge.detail)
+
+        XCTAssertEqual(try rows(#""cloud":-4,"other":-1"#), [])
+        XCTAssertEqual(try rows(#""cloud":0,"other":0"#), [])
+        XCTAssertEqual(try rows(#""cloud":2,"other":3"#, version: 9), [], "another version")
+    }
+
     func testTheRowCountsMergedFoldersWhileNamesAreKept() throws {
         let root = try mergedRoot(settings: "  keep_account_names: true\n")
         try merged(root, "old-20260101-120000")

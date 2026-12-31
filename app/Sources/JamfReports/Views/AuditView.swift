@@ -3155,4 +3155,15 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
         accountNameRowsPreview(previewPass(kept: [nil, nil], keeps: true), shared: true)
     }
 }
+
+#Preview("Doctor rows, Lost Mode not yet checked") {
+    VStack(spacing: 0) {
+        ForEach(ConfigDoctorService.lostModeUncheckedRows(cloud: 120, other: 345)) {
+            DoctorRowView(row: $0, onAction: { _ in })
+        }
+    }
+    .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+    .background(Theme.Colors.winBG)
+    .preferredColorScheme(.dark)
+}
 #endif

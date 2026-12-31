@@ -9,6 +9,12 @@ extension ReportEngine {
     /// In the data folder's `state`: the files a pass finished with, and its last result.
     static let accountNamesCheckedFile = "account-names.checked"
     static let accountNamesResultFile = "account-names.result.json"
+    /// In the data folder's `state`: the files the Lost Mode catch-up finished with, and how
+    /// many it has left.
+    static let lostModeCheckedFile = "lost-mode-rewrite.checked"
+
+    /// Raise it when what the catch-up removes changes, so every file is read again.
+    private static let lostModeCheckedVersion = 1
 
     /// The checked list's and the record's version: raise it when a reducer in the table changes,
     /// so every file is checked again and an earlier pass does not count as done. A folder outside
@@ -70,6 +76,40 @@ extension ReportEngine {
     private struct CheckedList: Codable {
         var version = accountNameReducerVersion
         var files: [String: CheckedEntry] = [:]
+        /// The catch-up's alone, shown by Config Doctor: files left because they are stored only
+        /// in the cloud, and files left for any other reason.
+        var cloud: Int?
+        var other: Int?
+    }
+
+    /// What a pass takes from the folders, and what it does with each file.
+    private struct PassKind {
+        var reducer: (_ kind: String) -> AccountNameReducer?
+        var cacheReducer: (_ mobile: Bool) -> AccountNameReducer?
+        /// Also the merged folders whose names are kept.
+        var coversKept = false
+        /// The data folder's device cache is read on every pass, never put on the list.
+        var rereadsCache = true
+    }
+
+    private static var accountNameKind: PassKind {
+        PassKind(reducer: accountNameReducer(forKind:), cacheReducer: deviceCacheReducer(mobile:))
+    }
+
+    /// Lost-mode text alone leaves the mobile snapshots and lookups; account names stay.
+    private static var lostModeKind: PassKind {
+        let prefilter: @Sendable (Data) -> Bool = { data in
+            lostModeTextKeyBytes.contains { data.range(of: $0) != nil }
+        }
+        let snapshot = AccountNameReducer(
+            reduce: { droppingLostModeText($0, sortedKeys: true) }, prefilter: prefilter)
+        let cache = AccountNameReducer(
+            reduce: { reducingDeviceDetail(
+                $0, mobile: true, keepAccountNames: true, sortedKeys: true) },
+            prefilter: prefilter)
+        return PassKind(
+            reducer: { lostModeKinds.contains($0) ? snapshot : nil },
+            cacheReducer: { $0 ? cache : nil }, coversKept: true, rereadsCache: false)
     }
 
     private struct ReduceTarget {
@@ -100,6 +140,17 @@ extension ReportEngine {
         let listURL: URL
         var checked: CheckedList
         var record: AccountNameReduceRecord
+        /// The catch-up's record as the listing left it: what it counts beyond that is files.
+        var listed: AccountNameReduceRecord?
+
+        /// The catch-up's two numbers, with `unreached` files still to do.
+        mutating func countLeft(unreached: Int) {
+            guard let listed else { return }
+            checked.cloud = record.skipped.placeholder
+            checked.other = unreached + record.skipped.unreadable + record.skipped.writeFailed
+                + record.skipped.permanent - listed.skipped.permanent
+                + record.skipped.folderFailed - listed.skipped.folderFailed
+        }
     }
 
     /// What a rewrite left at a name, to tell later whether it is still there.
@@ -224,6 +275,99 @@ extension ReportEngine {
         return record
     }
 
+    /// The Lost Mode catch-up: lost-mode text leaves every mobile snapshot and saved mobile
+    /// lookup of this workspace, and of the ready merged folders, that is not on its own list,
+    /// whatever its date, newest first. That text is all it removes, so it also runs where names
+    /// are kept and on shared storage. Nothing without `stillHolds`; `shouldStop` is asked before
+    /// each file. The list holds what is done and how many files are left, so a later run
+    /// continues. A file keeps its modification date; an evicted one is counted, never read.
+    static func catchUpLostModeText(
+        workspace: WorkspaceID, workspacesRoot: URL = ProfileService.workspacesRoot(),
+        now: Date = Date(), shouldStop: () -> Bool,
+        stillHolds: @escaping @Sendable () -> Bool,
+        walkDependencies: SnapshotRewriteWalk.Dependencies = .live,
+        onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
+        guard stillHolds(),
+              let scope = reduceScope(
+                workspace, workspacesRoot, pass: lostModeKind,
+                isEvicted: walkDependencies.isPlaceholder)
+        else { return }
+        var record = AccountNameReduceRecord(startedAt: now)
+        var checked = loadCheckedList(
+            stateDir: scope.stateDir, dataDir: scope.dataDir, targets: scope.targets,
+            file: lostModeCheckedFile, version: lostModeCheckedVersion)
+        let plan = planReduce(
+            targets: scope.targets, savedThisRun: [], checked: &checked, now: now, record: &record)
+        var deps = walkDependencies
+        deps.mayWrite = stillHolds
+        var state = PassState(
+            listURL: scope.stateDir.appendingPathComponent(lostModeCheckedFile),
+            checked: checked, record: record, listed: record)
+        // Saved before the first file, so a run killed part-way leaves a true number.
+        if !plan.isEmpty {
+            state.countLeft(unreached: plan.count)
+            writeReduceState(state.checked, to: state.listURL)
+        }
+        let done = rewritePlanned(
+            plan, state: &state, dependencies: deps, shouldStop: shouldStop, progress: { _ in })
+        state.countLeft(unreached: plan.count - done)
+        if stillHolds(), !writeReduceState(state.checked, to: state.listURL) {
+            onLine(.init(timestamp: Date(), level: .warn, text: "[warn] lost-mode check: could not "
+                + "write the list of checked files; a later collect reads them again"))
+        }
+        reportCatchUp(state.record, unreached: plan.count - done, scope: scope, onLine)
+    }
+
+    /// One line of counts of what is removed and left; never a file or merged folder name.
+    private static func reportCatchUp(
+        _ record: AccountNameReduceRecord, unreached: Int, scope: ReduceScope,
+        _ onLine: @Sendable (CLIBridge.LogLine) -> Void
+    ) {
+        let (refused, merged, skipped) = (scope.folderFailed, scope.merged, record.skipped)
+        let failed = skipped.unreadable + skipped.writeFailed
+        let folders = skipped.folderFailed + refused
+        let notFound = merged.ready.reduce(0) { $0 + $1.notPlaced }
+        let counts: [(Int, String)] = [
+            (record.reduced, "removed lost-mode text from \(record.reduced) mobile device "
+                + "snapshots"),
+            (skipped.permanent, "\(skipped.permanent) files cannot be used (a link, a hard link, "
+                + "over the size limit or not JSON) and may contain lost-mode text"),
+            (skipped.placeholder, "\(skipped.placeholder) stored only in the cloud, not checked "
+                + "yet"),
+            (failed, "\(failed) files could not be read or rewritten"),
+            (folders, "\(folders) folders could not be checked"),
+            (unreached, "\(unreached) files not reached"),
+            (merged.waiting, "\(merged.waiting) merged folders not checked"
+                + mergeToRepair(merged.waits)),
+            (notFound, "\(notFound) folders named in merged workspaces' settings not found, so "
+                + "not checked")
+        ]
+        var parts = counts.filter { $0.0 > 0 }.map(\.1)
+        guard !parts.isEmpty else { return }
+        if failed + folders + unreached + skipped.placeholder + merged.waiting > 0 {
+            parts.append("checked again on a later collect")
+        }
+        let problem = merged.waiting + skipped.permanent + record.retries + refused > 0
+        onLine(.init(timestamp: Date(), level: problem ? .warn : .info,
+            text: "[\(problem ? "warn" : "info")] lost-mode check: "
+                + parts.joined(separator: "; ")))
+    }
+
+    /// What the catch-up's list says is left: files stored only in the cloud, and files left for
+    /// another reason. Nil with no list of this version. Another Mac can write it, so each number
+    /// is kept between 0 and 1,000,000.
+    static func lostModeUnchecked(dataDir: URL) -> (cloud: Int, other: Int)? {
+        guard let stateDir = try? WorkspacePaths.confinedFolder(["state"], under: dataDir),
+              let data = BoundedFile.stateData(
+                stateDir.appendingPathComponent(lostModeCheckedFile),
+                limit: SnapshotManifest.maxManifestBytes, inside: dataDir),
+              let list = try? stateCoder.decoder.decode(CheckedList.self, from: data),
+              list.version == lostModeCheckedVersion else { return nil }
+        func clamped(_ count: Int?) -> Int { min(max(count ?? 0, 0), 1_000_000) }
+        return (clamped(list.cloud), clamped(list.other))
+    }
+
     /// Rewrites the planned files until `shouldStop` or the hold is gone, saving the checked
     /// list as it goes, and returns how many were reached. Each file rewritten in a merged folder
     /// is looked at once more at the end: one replaced since counts as not written and leaves
@@ -251,6 +395,7 @@ extension ReportEngine {
                 state.checked.files[item.key] = entry
             }
             if done % checkedListSaveEvery == 0, dependencies.mayWrite() {
+                state.countLeft(unreached: plan.count - done)
                 writeReduceState(state.checked, to: state.listURL)
             }
             progress(state.record)
@@ -371,8 +516,10 @@ extension ReportEngine {
     private static func reduceScope(
         _ workspace: WorkspaceID, _ root: URL,
         dataDirOf: (URL) -> URL? = { try? WorkspacePaths.dataDir(workspace: $0) },
-        appSupport: URL = AppSupport.directory()
+        appSupport: URL = AppSupport.directory(), pass: PassKind? = nil,
+        isEvicted: ((URL) -> Bool)? = nil
     ) -> ReduceScope? {
+        let pass = pass ?? accountNameKind
         let workspaceURL = WorkspacePaths.workspaceURL(for: workspace, under: root)
             .resolvingSymlinksInPath().standardizedFileURL
         guard let dataDir = try? WorkspacePaths.dataDir(workspace: workspaceURL),
@@ -389,20 +536,20 @@ extension ReportEngine {
         }
         let archiveRoot = isArchiveUnknown
             ? nil : reduceArchiveRoot(profile: workspace.name, workspace: workspaceURL)
-        var folderFailed = isArchiveUnknown ? 1 : 0
         let left = SavedCopyFolders.leftDefaults(
             workspace: workspaceURL, dataDir: dataDir, archiveRoot: archiveRoot)
         let merged = SavedCopyFolders.find(
-            root: root, appSupport: appSupport, dataDirOf: dataDirOf)
-        let targets = reduceTargets(
+            root: root, appSupport: appSupport, dataDirOf: dataDirOf, isEvicted: isEvicted)
+        let listed = reduceTargets(
             dataDir: dataDir, archiveRoot: archiveRoot, workspace: workspaceURL,
-            outside: outsideRoots(left, merged, workspaceURL, root),
-            refused: { folderFailed += 1 })
+            outside: outsideRoots(left, merged, workspaceURL, root, keptToo: pass.coversKept),
+            pass: pass)
+        let folderFailed = (isArchiveUnknown ? 1 : 0) + listed.refused
         return ReduceScope(
             workspaceURL: workspaceURL,
             configText: try? ConfigLoader.readText(
                 at: workspaceURL.appendingPathComponent("config.yaml")),
-            dataDir: dataDir, stateDir: stateDir, archiveRoot: archiveRoot, targets: targets,
+            dataDir: dataDir, stateDir: stateDir, archiveRoot: archiveRoot, targets: listed.targets,
             folderFailed: folderFailed, workspacesRoot: root, left: left, merged: merged)
     }
 
@@ -561,7 +708,7 @@ extension ReportEngine {
     /// The folders outside the configured ones that the pass reduces, each with its label.
     private static func outsideRoots(
         _ left: (data: URL?, archive: URL?), _ merged: SavedCopyFolders.Found,
-        _ workspace: URL, _ workspacesRoot: URL
+        _ workspace: URL, _ workspacesRoot: URL, keptToo: Bool
     ) -> [OutsideRoot] {
         var roots: [OutsideRoot] = []
         if left.data != nil {
@@ -573,7 +720,7 @@ extension ReportEngine {
                 label: "default-archive", components: ["_archive", "jamf-cli-data"],
                 root: workspace))
         }
-        for one in merged.ready where !one.keepsNames {
+        for one in merged.ready where keptToo || !one.keepsNames {
             roots += one.snapshotRoots.map {
                 OutsideRoot(
                     label: "merged/" + $0.dropFirst().joined(separator: "/"), components: $0,
@@ -585,9 +732,9 @@ extension ReportEngine {
 
     /// Every folder the pass reads, confined below its root; a refused one is counted.
     private static func reduceTargets(
-        dataDir: URL, archiveRoot: URL?, workspace: URL, outside: [OutsideRoot],
-        refused: () -> Void
-    ) -> [ReduceTarget] {
+        dataDir: URL, archiveRoot: URL?, workspace: URL, outside: [OutsideRoot], pass: PassKind
+    ) -> (targets: [ReduceTarget], refused: Int) {
+        var refused = 0
         var targets: [ReduceTarget] = []
         var seen: Set<String> = []
         func add(_ label: String, _ components: [String], _ root: URL,
@@ -595,7 +742,7 @@ extension ReportEngine {
                  limit: Int? = nil) {
             guard let reducer else { return }
             guard let folder = try? WorkspacePaths.confinedFolder(components, under: root) else {
-                refused()
+                refused += 1
                 return
             }
             // The fixed pre-2.10 cache folder is the current one under the default data folder.
@@ -606,7 +753,7 @@ extension ReportEngine {
                 isOlderName: older, limit: limit))
         }
         for (kind, folders) in reduceKinds {
-            let reducer = accountNameReducer(forKind: kind)
+            let reducer = pass.reducer(kind)
             for folder in folders {
                 add(folder, [folder], dataDir, reducer, older: folder != kind)
                 if let archiveRoot {
@@ -616,15 +763,15 @@ extension ReportEngine {
             }
         }
         for (index, cache) in deviceCacheFolders.enumerated() {
-            let reducer = deviceCacheReducer(mobile: index == 1)
+            let reducer = pass.cacheReducer(index == 1)
             let limit = BoundedFile.deviceDetailLimit
-            add(cache, [cache], dataDir, reducer, cache: true, limit: limit)
-            add("legacy/\(cache)", ["jamf-cli-data", cache], workspace, reducer, cache: true,
-                limit: limit)
+            add(cache, [cache], dataDir, reducer, cache: pass.rereadsCache, limit: limit)
+            add("legacy/\(cache)", ["jamf-cli-data", cache], workspace, reducer,
+                cache: pass.rereadsCache, limit: limit)
         }
         for other in outside {
             for (kind, folders) in reduceKinds {
-                let reducer = accountNameReducer(forKind: kind)
+                let reducer = pass.reducer(kind)
                 for folder in folders {
                     add("\(other.label)/\(folder)", other.components + [folder], other.root,
                         reducer, older: folder != kind)
@@ -633,10 +780,10 @@ extension ReportEngine {
             // Saved lookups outside the data folder change no more, so they are listed.
             for (index, cache) in deviceCacheFolders.enumerated() {
                 add("\(other.label)/\(cache)", other.components + [cache], other.root,
-                    deviceCacheReducer(mobile: index == 1), limit: BoundedFile.deviceDetailLimit)
+                    pass.cacheReducer(index == 1), limit: BoundedFile.deviceDetailLimit)
             }
         }
-        return targets
+        return (targets, refused)
     }
 
     /// The listed files not on the checked list with their size and date, newest first (the
@@ -721,18 +868,19 @@ extension ReportEngine {
     /// (every file is checked again). Entries for files gone, or folders the pass no longer
     /// reads, are dropped.
     private static func loadCheckedList(
-        stateDir: URL, dataDir: URL, targets: [ReduceTarget]
+        stateDir: URL, dataDir: URL, targets: [ReduceTarget],
+        file: String = accountNamesCheckedFile, version: Int = accountNameReducerVersion
     ) -> CheckedList {
         // The manifest's cap: the list grows with the same folders (about 140,000 entries).
         guard let data = BoundedFile.stateData(
-            stateDir.appendingPathComponent(accountNamesCheckedFile),
+            stateDir.appendingPathComponent(file),
             limit: SnapshotManifest.maxManifestBytes, inside: dataDir),
               let list = try? stateCoder.decoder.decode(CheckedList.self, from: data),
-              list.version == accountNameReducerVersion else { return CheckedList() }
+              list.version == version else { return CheckedList(version: version) }
         let folders = Dictionary(
             targets.filter { !$0.isCache }.map { ($0.label, $0.folder) },
             uniquingKeysWith: { first, _ in first })
-        var kept = CheckedList()
+        var kept = CheckedList(version: version)
         for (key, entry) in list.files {
             guard let slash = key.lastIndex(of: "/"),
                   let folder = folders[String(key[..<slash])] else { continue }
@@ -744,15 +892,18 @@ extension ReportEngine {
         return kept
     }
 
-    private static func writeReduceState<T: Encodable>(_ value: T, to url: URL) {
+    @discardableResult
+    private static func writeReduceState<T: Encodable>(_ value: T, to url: URL) -> Bool {
         do {
             try FileManager.default.createDirectory(
                 at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
                 attributes: [.posixPermissions: 0o700])
             try AtomicInstall.write(stateCoder.encoder.encode(value), to: url, mode: 0o600)
+            return true
         } catch {
             AppLogger.collect.warning(
-                "account names: state not written: \(error.englishDescription, privacy: .private)")
+                "snapshot pass: state not written: \(error.englishDescription, privacy: .private)")
+            return false
         }
     }
 
