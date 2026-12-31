@@ -64,8 +64,8 @@ extension HtmlReport {
             Integrity check, not a signature. This PDF's SHA-256 is in \
             <code>\(pdf).manifest.txt</code> beside it and in the <code>[ok] sha256:</code> line \
             of the run log that generated it. To check, run <code>shasum -a 256 \(pdf)</code> \
-            and compare. A match shows the file is unchanged since it was generated; the run \
-            log, kept outside the report folder, is the reference to trust.
+            and compare with the run log, kept outside the report folder. Anyone who can change \
+            the PDF can write a matching hash beside it.
             """
         }
         return """

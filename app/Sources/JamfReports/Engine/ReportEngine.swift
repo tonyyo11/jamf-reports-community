@@ -6800,7 +6800,7 @@ struct ReportEngine: Sendable {
                 )
                 onLine(.init(
                     timestamp: Date(), level: .warn,
-                    text: "[warn] snapshot manifest write failed for \(kind) — verify will report this snapshot as unverified"
+                    text: "[warn] snapshot manifest write failed for \(kind) — this snapshot has no checksum on record"
                 ))
             }
         }
@@ -7258,8 +7258,10 @@ enum ReportEngineError: Error, LocalizedError {
             if summary.corrupt > 0 { parts.append("\(summary.corrupt) corrupt manifest") }
             let breakdown = parts.joined(separator: ", ")
             return "Snapshot integrity violation in \(Self.shown(dataDir)): \(breakdown). " +
-                "jamf_cli.require_manifest is enabled; re-run 'collect' to refresh the " +
-                "snapshot+manifest, or set require_manifest: false to bypass."
+                "jamf_cli.require_manifest is enabled, so this report was not written. A " +
+                "collect that saves a newer snapshot of the kind that failed lets it run " +
+                "again: use Refresh all or '\(ProductName.command) collect --profile <name> " +
+                "--force', since an ordinary collect waits until that source is due."
         }
     }
 }

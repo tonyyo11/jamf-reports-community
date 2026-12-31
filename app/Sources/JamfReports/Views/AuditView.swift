@@ -1338,11 +1338,11 @@ struct AuditView: View {
             if hasSecuritySensitiveFailure(summary) {
                 Card(padding: 14) {
                     HStack(spacing: 12) {
-                        Image(systemName: integrityIcon(summary))
+                        Image(systemName: "exclamationmark.shield.fill")
                             .font(.title3)
-                            .foregroundStyle(integrityTint(summary))
+                            .foregroundStyle(Theme.Colors.danger)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(integrityTitle(summary))
+                            Text("Saved files failed the integrity check")
                                 .font(.callout.weight(.semibold))
                                 .foregroundStyle(Theme.Colors.fg)
                             Text(integrityDetail(summary))
@@ -1350,60 +1350,26 @@ struct AuditView: View {
                                 .foregroundStyle(Theme.Text.tertiary(contrast))
                         }
                         Spacer()
-                        Pill(text: "\(summary.unverified)", tone: integrityTone(summary),
+                        Pill(text: "\(summary.mismatch + summary.corrupt)", tone: .danger,
                              icon: "shield.lefthalf.filled")
                     }
                 }
                 .accessibilityElement(children: .combine)
-                .accessibilityLabel("\(integrityTitle(summary)): \(summary.unverified) snapshot directories")
-                .accessibilityHint(integrityHint(summary))
             } else {
-                // 2.6 shipped the writer (ReportEngine.saveSnapshot ->
-                // SnapshotManifest.record). This branch means no manifests were
-                // found, which is the DEFAULT state, not an unreleased feature —
-                // the old copy said "a future release" and talked operators out
-                // of a setting they already have.
-                Text("Some snapshots have no checksum on record. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud. To use it, turn on Config › Output › jamf-cli Cache › “Require snapshot manifest”, then collect. The workbook, HTML, PDF and Jamf School reports then stop when the check fails.")
+                // The normal state, with the setting on or off: some files never get an entry.
+                Text("Some saved files have no checksum on record. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud. While Config › Output › jamf-cli Cache › “Require snapshot manifest” is on, a Jamf Pro collect records checksums, and the workbook, HTML, PDF and Jamf School reports stop when the check fails.")
                     .font(.caption)
                     .foregroundStyle(Theme.Text.tertiary(contrast))
             }
         }
     }
 
-    /// True when at least one snapshot failed in a way that suggests
-    /// tampering rather than pre-PR-7 legacy state.
+    /// A file that does not match its entry, or a manifest that does not parse. A file with no
+    /// entry is not counted as one (threat-model T-11).
     private func hasSecuritySensitiveFailure(
         _ summary: SnapshotManifest.WorkspaceVerificationSummary
     ) -> Bool {
         summary.mismatch > 0 || summary.corrupt > 0
-    }
-
-    private func integrityIcon(
-        _ summary: SnapshotManifest.WorkspaceVerificationSummary
-    ) -> String {
-        hasSecuritySensitiveFailure(summary)
-            ? "exclamationmark.shield.fill"
-            : "clock.arrow.circlepath"
-    }
-
-    private func integrityTint(
-        _ summary: SnapshotManifest.WorkspaceVerificationSummary
-    ) -> Color {
-        hasSecuritySensitiveFailure(summary) ? Theme.Colors.danger : Theme.Colors.warn
-    }
-
-    private func integrityTone(
-        _ summary: SnapshotManifest.WorkspaceVerificationSummary
-    ) -> Pill.Tone {
-        hasSecuritySensitiveFailure(summary) ? .danger : .warn
-    }
-
-    private func integrityTitle(
-        _ summary: SnapshotManifest.WorkspaceVerificationSummary
-    ) -> String {
-        hasSecuritySensitiveFailure(summary)
-            ? L("Snapshot integrity violation")
-            : L("Snapshots from before SHA-256 manifests")
     }
 
     private func integrityDetail(
@@ -1412,29 +1378,10 @@ struct AuditView: View {
         var parts: [String] = []
         if summary.absent > 0 { parts.append(L("\(summary.absent) missing manifest")) }
         if summary.corrupt > 0 { parts.append(L("\(summary.corrupt) corrupt manifest")) }
-        if summary.omitted > 0 { parts.append(L("\(summary.omitted) partial collect")) }
+        if summary.omitted > 0 { parts.append(L("\(summary.omitted) not in the manifest")) }
         if summary.mismatch > 0 { parts.append(L("\(summary.mismatch) hash mismatch")) }
         let breakdown = parts.joined(separator: " · ")
-        if hasSecuritySensitiveFailure(summary) {
-            return L("\(breakdown). Possible tampering or bit-rot — investigate before trusting this data. Turn on “Require snapshot manifest” (Config › Output › jamf-cli Cache) to stop report generation when this happens again.")
-        }
-        // Only-`.absent`/`.omitted` case. When strict mode is OFF this is
-        // almost always pre-PR-7 legacy snapshots (re-run Collect fixes it).
-        // When strict mode is ON, `.absent` is also the documented T-11
-        // attack signal (attacker deleted manifest.json after tampering) so
-        // we can't claim it's "not a security concern." (security-reviewer S-01)
-        if workspace.configState.jamfCLIRequireManifest {
-            return L("\(breakdown). May mean snapshots collected without a manifest, or a deleted manifest — re-run Collect to confirm. If the warning persists after a fresh Collect, investigate as possible tampering.")
-        }
-        return L("\(breakdown). Snapshots collected without a manifest (before 2.6, or while “Require snapshot manifest” was off). Re-run Collect with it on to attach SHA-256 manifests; not a security concern while it is off.")
-    }
-
-    private func integrityHint(
-        _ summary: SnapshotManifest.WorkspaceVerificationSummary
-    ) -> String {
-        hasSecuritySensitiveFailure(summary)
-            ? L("Investigate before trusting this data.")
-            : L("Re-run Collect to attach manifests.")
+        return L("\(breakdown). A mismatch or a corrupt manifest can mean tampering, damage or a sync collision. Investigate before trusting this data. While “Require snapshot manifest” (Config › Output › jamf-cli Cache) is on, a failed snapshot check stops the workbook, HTML, PDF and Jamf School reports.")
     }
 
     @ViewBuilder
