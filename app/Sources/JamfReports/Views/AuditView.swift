@@ -1374,7 +1374,7 @@ struct AuditView: View {
         if summary.omitted > 0 { parts.append(L("\(summary.omitted) not in the manifest")) }
         if summary.mismatch > 0 { parts.append(L("\(summary.mismatch) hash mismatch")) }
         let breakdown = parts.joined(separator: " · ")
-        return L("\(breakdown). A mismatch or a corrupt manifest can mean tampering, damage or a sync collision. Investigate before trusting this data. While “Require snapshot manifest” (Config › Output › jamf-cli Cache) is on, a failed snapshot check stops the workbook, HTML, PDF and Jamf School reports.")
+        return L("\(breakdown). A mismatch or a corrupt manifest can mean tampering, damage or a sync collision. Investigate before trusting this data. While “Require snapshot manifest” (Config › Output › jamf-cli Cache) is on, a failed snapshot check stops the workbook, HTML, PDF and Jamf School reports; a failed check of the app's own collect records does not.")
     }
 
     @ViewBuilder
@@ -2706,6 +2706,7 @@ struct AccountNameReduceProgress: View {
         AuditView.integrityCard(
             SnapshotManifest.WorkspaceVerificationSummary(omitted: 3), contrast: .standard)
     }
+    .fixedSize(horizontal: false, vertical: true)
     .padding(24)
     .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
     .background(Theme.Colors.winBG)

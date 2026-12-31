@@ -238,7 +238,10 @@ extension OverviewView {
             } else {
                 workspace.toast = Toast(
                     message: bridge.workbookFailedMessage(
-                        collectExit: collectExit, else: L("Generate failed · exit \(exit)")),
+                        collectExit: collectExit,
+                        else: CLIBridge.reportFailedMessage(
+                            exit, operation: L("Generate"),
+                            else: L("Generate failed · exit \(exit)"))),
                     style: .danger)
                 generatedHashes.removeAll()
             }

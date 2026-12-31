@@ -252,8 +252,9 @@ enum RunHistoryService {
         return (hasFatal ? 1 : nil, nil, text)
     }
 
-    /// A `[partial]` line in a run's log tail: the one signal Run History and the schedule list
-    /// both read. The recorder writes the log; no file a peer can write overrides it.
+    /// True when a run's log tail holds a `[partial]` line. `runStatus` asks it only when the log's
+    /// last line gives no ok, partial or failed outcome; Run History and the schedule list show
+    /// that status. On a shared workspace a peer can write the log too.
     static func isPartialRun(logTailText: String) -> Bool {
         logTailText.components(separatedBy: "\n")
             .contains { $0.drop(while: \.isWhitespace).hasPrefix("[partial]") }

@@ -602,9 +602,9 @@ await engine.writeHTMLWithWorkbook(
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] generate failed: \(error.englishDescription)"))
             keepWorkbookFailure(error)
-            // Engine-layer failure: no CLIBridgeError case — return 1 (real non-zero exit).
+            // Engine-layer failure: no CLIBridgeError case — a real non-zero exit.
             await tightenOnSuccess(1, profile: profile)
-            return 1
+            return Self.reportExit(error: error)
         }
     }
 
@@ -785,9 +785,9 @@ try await ReportEngine.schoolGenerateReport(
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] school-generate failed: \(error.englishDescription)"))
             keepWorkbookFailure(error)
-            // Engine-layer failure: no CLIBridgeError case — return 1 (real non-zero exit).
+            // Engine-layer failure: no CLIBridgeError case — a real non-zero exit.
             await tightenOnSuccess(1, profile: profile)
-            return 1
+            return Self.reportExit(error: error)
         }
     }
 
@@ -965,6 +965,9 @@ try await ReportEngine.schoolGenerateReport(
     /// Returned by `runAndCapture(timeout:)` when it stopped the child. jamf-cli never exits
     /// with it; a signal-terminated child would otherwise read as exit 15.
     nonisolated static let exitCodeTimedOut: Int32 = -2
+    /// Returned by a report the snapshot check stopped (`RunFailureCause.snapshotCheck`). The
+    /// app's own, as `exitCodeTimedOut` is: no process exits with it.
+    nonisolated static let exitCodeSnapshotCheck: Int32 = -3
     /// The start of the line `runAndCapture` adds when it stops a command at its time limit. The
     /// line is the app's own, so Source timing does not count it as a jamf-cli line it missed.
     nonisolated static let timedOutLinePrefix = "[warn] timed out after "
@@ -1019,6 +1022,18 @@ try await ReportEngine.schoolGenerateReport(
     /// has no sheets, so its sources are not counted as failed ones.
     nonisolated static func reportExit(unreadSources: [UnreadSource]) -> Int32 {
         unreadSources.isEmpty ? 0 : exitCodePartialFailure
+    }
+
+    /// The exit of a report run that ended on `error`: its own code for the snapshot check, else 1.
+    nonisolated static func reportExit(error: any Error) -> Int32 {
+        RunFailureCause(error: error) == .snapshotCheck ? exitCodeSnapshotCheck : 1
+    }
+
+    /// `fallback`, which names the run and its exit, unless the snapshot check stopped it.
+    nonisolated static func reportFailedMessage(
+        _ exit: Int32, operation: String, else fallback: String
+    ) -> String {
+        exit == exitCodeSnapshotCheck ? explainExit(exit, operation: operation) : fallback
     }
 
     /// The line for a written HTML or PDF report: `[ok]`, or `[partial]` naming the sources it
@@ -1122,6 +1137,11 @@ try await ReportEngine.schoolGenerateReport(
         case exitCodeTimedOut:
             // The code alone does not say whether the app or jamf-cli ended the wait.
             detail = L("timed out: no answer came within the time limit. The server may be overloaded or unreachable; check that this Mac can reach it, then try again.")
+        case exitCodeSnapshotCheck:
+            detail = L("""
+                the snapshot check stopped it. The log of a run in the Generate Reports sheet, \
+                or of a scheduled run, says what failed and what to do.
+                """)
         case exitCodeUsage:
             detail = L("internal argument error (exit 2) — please report this along with this run's log output. On a Platform API profile, exit 2 is also the retired `apigw.jamf.com` host or an environment/tenant scope conflict — run `jamf-cli config validate`.")
         case exitCodeRefusedByPolicy:
@@ -1898,9 +1918,9 @@ try await ReportEngine.generateHTML(
         } catch {
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] html generation failed: \(error.englishDescription)"))
-            // Engine-layer failure: return 1 (real non-zero exit).
+            // Engine-layer failure: a real non-zero exit.
             await tightenOnSuccess(1, profile: profile)
-            return 1
+            return Self.reportExit(error: error)
         }
     }
 
@@ -1991,7 +2011,7 @@ try await ReportEngine.generatePDF(
             onLine(.init(timestamp: Date(), level: .fail,
                          text: "[error] pdf generation failed: \(error.englishDescription)"))
             await tightenOnSuccess(1, profile: profile)
-            return 1
+            return Self.reportExit(error: error)
         }
     }
 

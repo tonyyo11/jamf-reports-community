@@ -85,9 +85,9 @@ conflict copies.
 **The claim is advisory, not a lock.** Sync is eventual, so two machines
 starting within seconds of each other can both proceed. Snapshots are
 written under names that carry the time and read back in filename order, never by
-modification date, so you usually get two collects where you wanted one. Two Macs that
-save the same source in the same second write the same name, and one file can replace the
-other.
+modification date, so you usually get two collects where you wanted one. The time is the
+Mac's local time: two Macs that save the same source at the same local time, to the second,
+write the same name, and one file can replace the other.
 
 **Coordination covers every product of the environment.** The once-a-day guard and the claim run
 before any product, so when a collect stands down for another Mac, or a full, unforced command or
@@ -293,7 +293,9 @@ peer's timestamps are more than five minutes ahead.
 
 If Macs in different time zones share a workspace, a report made in another time zone than the one
 that collected the data can show some Jamf Pro ages a day too low or too high (two at most),
-because the data files' names carry no time zone.
+because the data files' names carry no time zone. Reports read the file with the latest time in
+its name, so for some hours a collect from a Mac further east can be used in place of a later one
+from a Mac further west.
 
 **Conflict copies.** When two machines do write the same file at once, providers
 keep both as `summary_2026-08-20 2.json` or `computers_… (1).json`. The app
@@ -315,13 +317,16 @@ have their webhook URLs scrubbed, precisely because that archive often ends up
 on one.
 
 **`jamf_cli.require_manifest` and a shared workspace don't mix well.** If two
-Macs happen to write a snapshot with the same filename stamp — a same-second
-collision — the surviving file after sync may not be the one whose hash was
+Macs happen to write a snapshot with the same filename stamp — the same local
+time, to the second — the surviving file after sync may not be the one whose hash was
 recorded, leaving a manifest that does not match the file on disk. The workbook, HTML, PDF and
 Jamf School reports then stop. A collect that saves a newer snapshot of that kind lets them run
 again. An ordinary collect waits until that source is due; **Refresh all** or
 `junco collect --profile <name> --force` does not. If the source is turned off in Data Sources,
-turn it on first. Leave `require_manifest` off on a shared workspace.
+turn it on first. If a collect does not clear it, look into the failed check, then move the folder
+that failed out of the data folder; the message in the run log, in the Generate sheet's log and on
+the command line names the folders, five at most. The snapshots saved in that folder move with it,
+and the app does not read them there. Leave `require_manifest` off on a shared workspace.
 
 **A scheduled run needs the folder mounted to start at all.** If the shared
 folder isn't mounted when the background item's tick fires, the run can't

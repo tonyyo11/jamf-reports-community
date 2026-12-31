@@ -16,12 +16,13 @@ import Synchronization
 ///
 /// **A claim is advisory, not a lock.** A sync provider propagates the file on
 /// its own schedule, so two machines starting within seconds of each other can
-/// both believe they hold it. That is tolerable because nothing downstream
-/// depends on mutual exclusion for correctness: snapshot writes are additive
-/// and uniquely stamped, and every reader orders by the timestamp in the
-/// filename rather than by an mtime the provider rewrites. The claim exists to
-/// stop the common case — two scheduled runs an hour apart, or an operator
-/// hitting Refresh while a teammate's LaunchAgent is mid-collect.
+/// both believe they hold it. That usually costs one extra collect: snapshots are
+/// written under names that carry the time, and the snapshot pickers order by that
+/// stamp, not by an mtime the provider rewrites. The time is the Mac's local time:
+/// two Macs that save one source at the same local time, to the second, write the
+/// same name, and one file can replace the other. A collect that is not forced
+/// stands down when it sees another Mac's live claim; a forced one, such as
+/// Refresh, goes on with a warning that names that Mac.
 enum SharedWorkspace {
 
     /// Strips control characters (including newlines) only — no length

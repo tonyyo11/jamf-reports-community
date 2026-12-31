@@ -143,8 +143,12 @@ enum SnapshotManifest {
         var corrupt: Int = 0
         var omitted: Int = 0
         var mismatch: Int = 0
+        /// The kind folders behind `corrupt` and `mismatch` in `scanWorkspace`, sorted. A peer can
+        /// choose the names, so a line that shows one passes it through `ConfigSchema.displayText`.
+        var failedFolders: [String] = []
 
-        /// Files that did not verify, a missing entry included.
+        /// What did not verify, a missing entry included. Not a count of files: in the daily
+        /// summaries and the collect records a missing or corrupt manifest counts once.
         var unverified: Int { absent + corrupt + omitted + mismatch }
 
         /// Combine two summary regions (e.g. `jamf-cli-data/` + `summaries/`).
@@ -154,7 +158,8 @@ enum SnapshotManifest {
                 absent: lhs.absent + rhs.absent,
                 corrupt: lhs.corrupt + rhs.corrupt,
                 omitted: lhs.omitted + rhs.omitted,
-                mismatch: lhs.mismatch + rhs.mismatch
+                mismatch: lhs.mismatch + rhs.mismatch,
+                failedFolders: lhs.failedFolders + rhs.failedFolders
             )
         }
     }
@@ -184,17 +189,22 @@ enum SnapshotManifest {
             switch verify(snapshot: newest, data: data) {
             case .verified: summary.verified += 1
             case .absent:   summary.absent += 1
-            case .corrupt:  summary.corrupt += 1
+            case .corrupt:
+                summary.corrupt += 1
+                summary.failedFolders.append(typeDir.lastPathComponent)
             case .omitted:  summary.omitted += 1
-            case .mismatch: summary.mismatch += 1
+            case .mismatch:
+                summary.mismatch += 1
+                summary.failedFolders.append(typeDir.lastPathComponent)
             }
         }
+        summary.failedFolders.sort()
         return summary
     }
 
     /// Verify EVERY `.json` file directly inside `dir` (no recursion, no
     /// "newest-only" filtering). Used for the daily summaries, which have no
-    /// manifest, so each reads `.absent`.
+    /// manifest, so the folder counts one `.absent`.
     /// Returns a zeroed summary when `dir` does not exist.
     static func scanFlatDir(_ dir: URL) -> WorkspaceVerificationSummary {
         var summary = WorkspaceVerificationSummary()
@@ -213,8 +223,9 @@ enum SnapshotManifest {
             else { continue }
             switch verify(snapshot: snapshot, data: data) {
             case .verified: summary.verified += 1
-            case .absent:   summary.absent += 1
-            case .corrupt:  summary.corrupt += 1
+            // One manifest serves the folder, so a missing or corrupt one counts once.
+            case .absent:   summary.absent = 1
+            case .corrupt:  summary.corrupt = 1
             case .omitted:  summary.omitted += 1
             case .mismatch: summary.mismatch += 1
             }
@@ -242,8 +253,9 @@ enum SnapshotManifest {
             guard let data = BoundedFile.stateData(snapshot) else { continue }
             switch verify(snapshot: snapshot, data: data) {
             case .verified: summary.verified += 1
-            case .absent:   summary.absent += 1
-            case .corrupt:  summary.corrupt += 1
+            // One manifest serves the folder, so a missing or corrupt one counts once.
+            case .absent:   summary.absent = 1
+            case .corrupt:  summary.corrupt = 1
             case .omitted:  summary.omitted += 1
             case .mismatch: summary.mismatch += 1
             }

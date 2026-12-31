@@ -6779,20 +6779,21 @@ struct ReportEngine: Sendable {
         try AtomicInstall.write(data, to: file, mode: 0o600)
         // Stamp the sibling manifest.json when the caller asks (jamf_cli.require_manifest).
         // Best-effort: a manifest-write failure must NOT fail the collect. The snapshot
-        // then has no entry, so it never reads .verified.
+        // then has no entry, or the entry of a file of the same name it replaced
+        // (.mismatch, unless the bytes are the same).
         if recordManifest {
             do {
                 try SnapshotManifest.record(snapshotFile: file, data: data)
             } catch {
-                // .error, not .warning — under require_manifest this snapshot now has no
-                // checksum on record. Also surfaced on the collect stream (onLine) so it
-                // lands in Run History, not just Console.app.
+                // .error, not .warning — under require_manifest this snapshot's checksum was
+                // not saved. Also surfaced on the collect stream (onLine) so it lands in
+                // Run History, not just Console.app.
                 AppLogger.collect.error(
                     "saveSnapshot: manifest write failed for \(file.lastPathComponent, privacy: .private): \(error.englishDescription, privacy: .private)"
                 )
                 onLine(.init(
                     timestamp: Date(), level: .warn,
-                    text: "[warn] snapshot manifest write failed for \(kind) — this snapshot has no checksum on record"
+                    text: "[warn] snapshot manifest write failed for \(kind) — this snapshot's checksum was not saved"
                 ))
             }
         }
@@ -7171,6 +7172,14 @@ enum ReportEngineError: Error, LocalizedError {
         ConfigSchema.fullDisplayText(folder.path).text
     }
 
+    /// " (computers, policies)": at most five names, then "and 3 more", so the line stays short.
+    /// Empty for none.
+    private static func listed(_ folders: [String]) -> String {
+        guard !folders.isEmpty else { return "" }
+        let names = Localization.joinedNarrow(folders.prefix(5).map(ConfigSchema.displayText))
+        return folders.count > 5 ? " (\(names) and \(folders.count - 5) more)" : " (\(names))"
+    }
+
     var errorDescription: String? {
         switch self {
         case .noCachedData(let dir, let refused):
@@ -7240,12 +7249,13 @@ enum ReportEngineError: Error, LocalizedError {
             var parts: [String] = []
             if summary.mismatch > 0 { parts.append("\(summary.mismatch) hash mismatch") }
             if summary.corrupt > 0 { parts.append("\(summary.corrupt) corrupt manifest") }
-            let breakdown = parts.joined(separator: ", ")
+            let breakdown = parts.joined(separator: ", ") + Self.listed(summary.failedFolders)
             return "Snapshot integrity violation in \(Self.shown(dataDir)): \(breakdown). " +
                 "jamf_cli.require_manifest is enabled, so this report was not written. A " +
                 "collect that saves a newer snapshot of the kind that failed lets it run " +
                 "again: use Refresh all or '\(ProductName.command) collect --profile <name> " +
-                "--force', since an ordinary collect waits until that source is due."
+                "--force', since an ordinary collect waits until that source is due. If that " +
+                "does not clear it, move the folder that failed out of the data folder."
         }
     }
 }

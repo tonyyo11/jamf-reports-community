@@ -106,9 +106,10 @@ jamf_cli:
   # manifest). When true, most collected Jamf Pro snapshots are also recorded in a
   # per-kind manifest.json (2.6), so a report can check the newest file of each kind:
   # the workbook, HTML, PDF and Jamf School reports stop on a mismatch or a corrupt
-  # manifest; a snapshot with no entry is tolerated. Health Audit shows the results
-  # whatever this is set to. The check covers most snapshots of a Jamf Pro
-  # collect, and none from Jamf School, Jamf Protect or Jamf Security Cloud.
+  # manifest; a snapshot with no entry is tolerated. Health Audit warns about a
+  # mismatch or a corrupt manifest whatever this is set to. The check covers most
+  # snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or
+  # Jamf Security Cloud.
   # Threat-model T-11.
   require_manifest: false
   # Sources collect never runs. Data Sources has a switch for each one; this is the
@@ -606,9 +607,10 @@ retention:
 # The claim is advisory, not a lock: sync is eventual, so two machines starting
 # within seconds of each other can both proceed. Snapshots are written under
 # names that carry the time and read back in filename order, never by
-# modification date, so you usually get two collects where you wanted one. Two
-# Macs that save the same source in the same second write the same name, and one
-# file can replace the other.
+# modification date, so you usually get two collects where you wanted one. The
+# time is the Mac's local time: two Macs that save the same source at the same
+# local time, to the second, write the same name, and one file can replace the
+# other.
 #
 # Config Doctor (Health Audit → Config) reports which Macs share the folder, when each
 # last collected, and whether their clocks and app versions agree.

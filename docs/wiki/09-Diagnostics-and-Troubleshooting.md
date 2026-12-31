@@ -458,8 +458,10 @@ fingerprint, so a match holds only if you trust where the fingerprint came from.
 - **HTML** — the report embeds a `report-sha256` `<meta>` tag and a visible verification
   footer; the footer documents how to recompute and check the digest.
 
-In the app, the Generate sheet and Overview's "Report generated" notice show the fingerprint when a
-run ends. For the Jamf School workbook, see its `.sha256` file.
+In the app, the Generate sheet shows a shortened fingerprint when a run ends, with a button that
+copies all of it. Overview's "Report generated" notice shows the shortened one too, except when the
+report was written without some of its data: the notice then says that instead. For the Jamf School
+workbook, see its `.sha256` file.
 
 - **Run manifest** — every generate run also writes `<name>.manifest.json` beside its files:
   the size and SHA-256 of each file it made. With `output.timestamp_authority` set to an
@@ -476,5 +478,7 @@ recorded, which can mean tampering, damage or a sync collision), `omitted` (the 
 does not list this file), `corrupt` (the manifest itself is unparseable), or
 `absent` (no manifest exists — legacy snapshots, the file was collected before `require_manifest`
 was turned on, or the check does not cover that kind). A manifest write failure does not fail the
-collect — it appears as a `[warn]` line in Run History naming the affected kind, and that snapshot
-has no checksum on record.
+collect — it appears as a `[warn]` line in Run History naming the affected kind, and that snapshot's
+checksum is not saved. The snapshot then usually reads as `omitted` or `absent`. If it replaced a
+file of the same name, the old file's checksum is still on record, so it reads as a `mismatch`
+unless the two files are the same.
