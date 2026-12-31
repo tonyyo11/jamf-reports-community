@@ -212,18 +212,15 @@ For each: **goal → path → assets → likelihood × impact → priority**, wi
 - **Recommended mitigations:**
   - Stamp the remaining producers (among them the `summaries/` directory, the SOFA cache, `patch-release-dates`, and the Jamf School, Jamf Protect and Jamf Security Cloud snapshots) so every cached input has a hash to verify against.
   - Add a UI banner in the Sources screen showing the last-verified-manifest timestamp.
-- **Residual (accepted — Epic #103 item 14):** Even when a snapshot manifest is
-  written, the writer rewrites the whole `manifest.json` and re-hashes from disk
-  every other `.json` in the directory (older snapshots retained by
-  `keep_latest_runs`, per-day summaries). An A1 attacker who tampers one of those
-  files in the window before the next manifest write gets the tampered content
-  re-hashed and recorded as authoritative. Accepted because: (1) it requires A1 —
+- **Residual (accepted — Epic #103 item 14):** The writer keeps the
+  entries already in `manifest.json` and adds the new file's. The check compares the
+  newest file of each kind only, not the older files kept for history. Accepted because: (1) it requires A1 —
   local write access to `jamf-cli-data/`; (2) the manifest is unsigned, so an A1
-  attacker can already rewrite it wholesale — the re-hash window grants no
-  capability A1 lacks; (3) the manifest is a tamper-*detection* aid against
+  attacker can already rewrite it wholesale; (3) the manifest is a tamper-*detection* aid against
   non-A1 actors and accidental corruption, not a tamper-*prevention* mechanism
   against A1. `require_manifest` remains available for deployments that want
-  hard-fail on any mismatch. On a shared workspace leave it off (wiki 10 explains the same-second collision case).
+  the workbook, HTML, PDF and Jamf School reports to stop when the newest file of a kind
+  does not match, or its manifest does not parse. On a shared workspace leave it off (wiki 10 explains the same-second collision case).
 
 ### T-3. HTML report content-injection via attacker-controlled Jamf fields
 - **Goal:** Pop XSS / launch URL handlers when a sysadmin opens a shared HTML report in a browser.
