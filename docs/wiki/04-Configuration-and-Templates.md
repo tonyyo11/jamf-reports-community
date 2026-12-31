@@ -561,7 +561,7 @@ panel.
   `manifest.json` (SHA-256), and a mismatch or corrupt manifest is surfaced as
   a real finding on the Health Audit screen instead of a neutral "not yet verified"
   line. The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf
-  Protect or Jamf Security Cloud.
+  Protect or Jamf Security Cloud. It compares the newest file of each kind.
 
 ## Custom Extension Attribute sheets
 

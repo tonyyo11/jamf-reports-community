@@ -651,9 +651,9 @@ and warns that a report covers only what the login sees. *see also: Config Docto
 
 ### Snapshot manifest
 The sibling `manifest.json` SHA-256 file written next to most collected Jamf Pro snapshots when
-`jamf_cli.require_manifest: true`, used to detect tampering between collect and
-generate. Verification states are `verified`, `mismatch`, `omitted`, `corrupt`, and
-`absent`.
+`jamf_cli.require_manifest: true`, used to check the newest file of each kind before a workbook,
+HTML, PDF or Jamf School report is made. Verification states are `verified`, `mismatch`,
+`omitted`, `corrupt`, and `absent`.
 
 ### Stability Index
 A management-level health score derived from compliance, patch posture,

@@ -448,8 +448,9 @@ and exits 75 without doing anything.
 
 ## Report integrity envelope
 
-Generated reports carry a self-attesting fingerprint so a recipient can confirm the file
-was not altered after generation.
+Generated workbooks and HTML reports carry a SHA-256 fingerprint, so a recipient can check that
+the file still matches it. Anyone who can change the report can write a matching fingerprint, so
+a match holds only if you trust where the fingerprint came from.
 
 - **XLSX** — every workbook is written with a `<basename>.xlsx.sha256` sidecar in
   `shasum -a 256` format. Verify with `shasum -a 256 -c <file>.xlsx.sha256`.
@@ -467,7 +468,8 @@ In the app, the fingerprint appears in the Reports screen's "report ready" notic
 **Cached snapshots.** Separately, when `jamf_cli.require_manifest: true`, most of the raw Jamf
 Pro JSON snapshots a collect saves are recorded in a SHA-256 `manifest.json` in their kind folder.
 The check covers most snapshots of a Jamf Pro collect, and none from Jamf School, Jamf Protect or
-Jamf Security Cloud. Health Audit's snapshot verification reports one of five states per snapshot:
+Jamf Security Cloud. Health Audit checks the newest snapshot of each kind and gives it one of five
+states:
 `verified` (hash matches), `mismatch` (hash does not match — the likely-tampered case),
 `omitted` (the manifest exists but does not list this file — a partial collect),
 `corrupt` (the manifest itself is unparseable), or `absent` (no manifest exists — legacy
