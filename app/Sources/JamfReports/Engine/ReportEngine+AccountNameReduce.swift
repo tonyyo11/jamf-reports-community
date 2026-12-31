@@ -898,11 +898,19 @@ extension ReportEngine {
                     date: CloudStorage.snapshotTimestamp(of: file) ?? entry?.mtime ?? .distantPast))
             }
         }
-        checked.left = checked.left?.filter { entry in
-            guard let slash = entry.key.lastIndex(of: "/") else { return false }
-            return !listedLabels.contains(String(entry.key[..<slash]))
-        }
+        checked.left = dropping(listedLabels, from: checked.left)
         return plan.sorted { $0.date > $1.date }
+    }
+
+    /// `left` without the entries of `labels`. A key's label runs up to its last "/", since
+    /// one label can start another.
+    private static func dropping(
+        _ labels: Set<String>, from left: [String: Bool]?
+    ) -> [String: Bool]? {
+        left?.filter { entry in
+            guard let slash = entry.key.lastIndex(of: "/") else { return false }
+            return !labels.contains(String(entry.key[..<slash]))
+        }
     }
 
     /// Counts `outcome`; true when the file is finished with and goes on the checked list (a
