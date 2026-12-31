@@ -518,7 +518,7 @@ failure cards sends its own, and with `notify.detail: full`, the default, the ca
 most collected Jamf Pro snapshots get a sibling SHA-256 `manifest.json`, and the workbook, HTML,
 PDF and Jamf School reports refuse to run at all if the newest
 snapshot in any kind folder fails verification (hash mismatch or a corrupt manifest) —
-rather than silently generating a report from tampered data. It does not trigger on
+rather than silently generating a report from it. It does not trigger on
 `absent` or `omitted` results, since legacy snapshots and partial collects cannot be
 retroactively verified. The check covers most snapshots of a Jamf Pro collect, and none from
 Jamf School, Jamf Protect or Jamf Security Cloud. It compares the newest file of each kind only,
