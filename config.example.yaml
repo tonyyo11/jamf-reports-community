@@ -89,7 +89,10 @@ jamf_cli:
   # and email under user and location stay (Offline Outreach reads them), as do the username
   # columns of the patch and update failure reports. Set true to keep everything, for example
   # when you read the snapshots with your own tools. On a shared folder each Mac asks you to
-  # confirm true in Config Doctor first. Snapshots saved earlier keep what they hold.
+  # confirm true in Config Doctor first. While this is false and the workspace is on this Mac's
+  # own disk, the app also removes these names and purchasing details from snapshots saved
+  # earlier, after a collect; that cannot be undone. On a shared folder only Remove account
+  # names in Config Doctor does. While it is true, they keep what they hold.
   keep_account_names: false
 
   # Reuse the latest saved JSON snapshot when a live jamf-cli command fails.
@@ -146,7 +149,7 @@ jamf_cli:
   run_budget_minutes: 45
   # How long one pass of the weekly per-device scan (Jamf Pro or Jamf School) may run before it
   # leaves the rest of the fleet for the next day's pass (minutes, 5 to 240). Collect now scans
-  # a Jamf Pro fleet whole.
+  # a Jamf Pro fleet whole. A Jamf School scan that replaces an unreadable saved scan ignores it.
   scan_budget_minutes: 30
 
 
