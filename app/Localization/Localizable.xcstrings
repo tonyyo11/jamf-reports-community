@@ -39501,42 +39501,42 @@
         }
       }
     },
-    "Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless %@ is set to anything but false, another workspace on this Mac is set to keep account names and shares a snapshot folder with this workspace, or the app cannot check all other workspaces." : {
+    "Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless something holds the removal back." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, werden nach einer Erfassung auf diesem Mac nicht mehr automatisch entfernt. „Kontonamen entfernen“ in Config Doctor entfernt sie weiterhin, wenn Sie es auswählen, es sei denn, %@ ist auf etwas anderes als false gesetzt, ein anderer Arbeitsbereich auf diesem Mac ist so eingestellt, dass er Kontonamen behält, und teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, oder die App kann nicht alle anderen Arbeitsbereiche prüfen."
+            "value" : "Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, werden nach einer Erfassung auf diesem Mac nicht mehr automatisch entfernt. „Kontonamen entfernen“ in Config Doctor entfernt sie weiterhin, wenn Sie es auswählen, es sei denn, etwas hält das Entfernen zurück."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, ya no se eliminan automáticamente tras una recopilación en este Mac. La acción «Eliminar nombres de cuenta» de Config Doctor sigue eliminándolos cuando la elige, salvo que %@ tenga un valor distinto de false, que otro espacio de trabajo de este Mac esté configurado para conservar los nombres de cuenta y comparta una carpeta de instantáneas con este espacio de trabajo, o que la app no pueda comprobar todos los demás espacios de trabajo."
+            "value" : "Los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, ya no se eliminan automáticamente tras una recopilación en este Mac. La acción «Eliminar nombres de cuenta» de Config Doctor sigue eliminándolos cuando la elige, salvo que algo frene la eliminación."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, ne sont plus retirés automatiquement après une collecte sur ce Mac. L’action « Retirer les noms de compte » de Config Doctor les retire toujours lorsque vous la choisissez, sauf si %@ est défini sur autre chose que false, si un autre espace de travail de ce Mac est configuré pour conserver les noms de compte et partage un dossier d’instantanés avec cet espace de travail, ou si l’app ne peut pas vérifier tous les autres espaces de travail."
+            "value" : "Les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, ne sont plus retirés automatiquement après une collecte sur ce Mac. L’action « Retirer les noms de compte » de Config Doctor les retire toujours lorsque vous la choisissez, sauf si quelque chose empêche le retrait."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, non vengono più rimossi automaticamente dopo una raccolta su questo Mac. L’azione «Rimuovi nomi account» di Config Doctor li rimuove ancora quando la sceglie, a meno che %@ sia impostato su un valore diverso da false, che un altro spazio di lavoro su questo Mac sia impostato per conservare i nomi account e condivida una cartella di snapshot con questo spazio di lavoro, o che l’app non possa verificare tutti gli altri spazi di lavoro."
+            "value" : "I nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, non vengono più rimossi automaticamente dopo una raccolta su questo Mac. L’azione «Rimuovi nomi account» di Config Doctor li rimuove ancora quando la sceglie, a meno che qualcosa non blocchi la rimozione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）内のアカウント名と購入情報は、このMacでの収集後に自動では削除されなくなります。Config Doctor の「アカウント名を削除」を選ぶと引き続き削除できますが、%@ が false 以外に設定されている場合、このMacの別のワークスペースがアカウント名を保持する設定になっていてこのワークスペースとスナップショットフォルダを共有している場合、またはアプリが他のワークスペースをすべては確認できない場合は削除されません。"
+            "value" : "このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）内のアカウント名と購入情報は、このMacでの収集後に自動では削除されなくなります。何かが削除を止めていない限り、Config Doctor の「アカウント名を削除」を選ぶと引き続き削除できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, não são mais removidos automaticamente após uma coleta neste Mac. A ação “Remover nomes de conta” do Config Doctor ainda os remove quando você a escolhe, a menos que %@ esteja definido com algo diferente de false, outro espaço de trabalho neste Mac esteja configurado para manter os nomes de conta e compartilhe uma pasta de snapshots com este espaço de trabalho, ou o app não consiga verificar todos os outros espaços de trabalho."
+            "value" : "Os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, não são mais removidos automaticamente após uma coleta neste Mac. A ação “Remover nomes de conta” do Config Doctor ainda os remove quando você a escolhe, a menos que algo impeça a remoção."
           }
         }
       }
@@ -88152,42 +88152,42 @@
         }
       }
     },
-    "From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed again when the folders involved are local, %@ is absent or false, no other workspace on this Mac that is set to keep account names shares a snapshot folder with this workspace, and the app can check all other workspaces. The removal cannot be undone." : {
+    "From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed automatically again when the folders involved are local, unless something else holds the removal back. The removal cannot be undone. To keep those in this workspace, set %@ to true first." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ab der nächsten Erfassung auf diesem Mac können Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, und in Ordnern zusammengeführter Arbeitsbereiche wieder entfernt werden, wenn die beteiligten Ordner lokal sind, %@ fehlt oder false ist, kein anderer Arbeitsbereich auf diesem Mac, der so eingestellt ist, dass er Kontonamen behält, sich einen Snapshot-Ordner mit diesem Arbeitsbereich teilt und die App alle anderen Arbeitsbereiche prüfen kann. Das Entfernen lässt sich nicht rückgängig machen."
+            "value" : "Ab der nächsten Erfassung auf diesem Mac können Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, und in Ordnern zusammengeführter Arbeitsbereiche wieder automatisch entfernt werden, wenn die beteiligten Ordner lokal sind, es sei denn, etwas anderes hält das Entfernen zurück. Das Entfernen lässt sich nicht rückgängig machen. Um die Angaben in diesem Arbeitsbereich zu behalten, setzen Sie zuerst %@ auf true."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir de la próxima recopilación en este Mac, los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, y de las carpetas de espacios de trabajo fusionados pueden volver a eliminarse cuando las carpetas implicadas son locales, %@ está ausente o es false, ningún otro espacio de trabajo de este Mac configurado para conservar los nombres de cuenta comparte una carpeta de instantáneas con este espacio de trabajo y la app puede comprobar todos los demás espacios de trabajo. La eliminación no se puede deshacer."
+            "value" : "A partir de la próxima recopilación en este Mac, los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, y de las carpetas de espacios de trabajo fusionados pueden volver a eliminarse automáticamente cuando las carpetas implicadas son locales, salvo que otra cosa frene la eliminación. La eliminación no se puede deshacer. Para conservar los de este espacio de trabajo, establezca antes %@ en true."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À partir de la prochaine collecte sur ce Mac, les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, et des dossiers d’espaces de travail fusionnés peuvent de nouveau être retirés lorsque les dossiers concernés sont locaux, que %@ est absent ou à false, qu’aucun autre espace de travail de ce Mac configuré pour conserver les noms de compte ne partage un dossier d’instantanés avec cet espace de travail et que l’app peut vérifier tous les autres espaces de travail. Le retrait est irréversible."
+            "value" : "À partir de la prochaine collecte sur ce Mac, les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, et des dossiers d’espaces de travail fusionnés peuvent de nouveau être retirés automatiquement lorsque les dossiers concernés sont locaux, sauf si autre chose empêche le retrait. Le retrait est irréversible. Pour conserver ceux de cet espace de travail, définissez d’abord %@ sur true."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dalla prossima raccolta su questo Mac, i nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, e nelle cartelle di spazi di lavoro uniti possono essere rimossi di nuovo quando le cartelle coinvolte sono locali, %@ è assente o false, nessun altro spazio di lavoro su questo Mac impostato per conservare i nomi account condivide una cartella di snapshot con questo spazio di lavoro e l’app può verificare tutti gli altri spazi di lavoro. La rimozione non può essere annullata."
+            "value" : "Dalla prossima raccolta su questo Mac, i nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, e nelle cartelle di spazi di lavoro uniti possono essere rimossi di nuovo automaticamente quando le cartelle coinvolte sono locali, a meno che qualcos’altro non blocchi la rimozione. La rimozione non può essere annullata. Per conservare quelli in questo spazio di lavoro, impostare prima %@ su true."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このMacでの次回の収集から、このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）と、マージ済みワークスペースのフォルダ内のアカウント名と購入情報は、関係するフォルダがローカルにあり、%@ が未設定または false で、このMacの他のワークスペースのうち、アカウント名を保持する設定になっているものがこのワークスペースとスナップショットフォルダを共有しておらず、アプリが他のすべてのワークスペースを確認できる場合に、再び削除されることがあります。この削除は元に戻せません。"
+            "value" : "このMacでの次回の収集から、このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）と、マージ済みワークスペースのフォルダ内のアカウント名と購入情報は、関係するフォルダがローカルにある場合、ほかに削除を止めるものがない限り、再び自動的に削除されることがあります。この削除は元に戻せません。このワークスペース内のものを残すには、先に %@ を true に設定してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir da próxima coleta neste Mac, os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, e nas pastas de espaços de trabalho mesclados podem voltar a ser removidos quando as pastas envolvidas são locais, %@ está ausente ou é false, nenhum outro espaço de trabalho neste Mac configurado para manter os nomes de conta compartilha uma pasta de snapshots com este espaço de trabalho e o app consegue verificar todos os outros espaços de trabalho. A remoção não pode ser desfeita."
+            "value" : "A partir da próxima coleta neste Mac, os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, e nas pastas de espaços de trabalho mesclados podem voltar a ser removidos automaticamente quando as pastas envolvidas são locais, a menos que outra coisa impeça a remoção. A remoção não pode ser desfeita. Para manter os deste espaço de trabalho, antes defina %@ como true."
           }
         }
       }
