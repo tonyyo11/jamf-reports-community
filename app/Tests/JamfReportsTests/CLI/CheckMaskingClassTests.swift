@@ -430,6 +430,66 @@ final class CheckMaskingClassTests: XCTestCase {
         }
     }
 
+    /// Each `names:` argument of the Config Doctor row builders, as the rest of its line, in file
+    /// order, marked with what it holds.
+    private static let listedNames: [String: [String]] = [
+        "ConfigDoctorService+Environment.swift": [
+            "[otherName]",  // workspace
+            "[jamfProHost, platformHost]",  // host
+            "unreadable)]",  // workspace
+            "names)",  // the helper passing `unreadable` on
+        ],
+        "ConfigDoctorService+MergedFolders.swift": [
+            #"(pass.olderPeer.map { [$0] } ?? []) + (wait?.names ?? []))]"#,  // Mac, and the wait's
+            "[mac])",  // Mac
+            "[name])",  // workspace
+            "[name])",  // workspace
+            #"folder == "_merged" ? [] : [name])"#,  // workspace
+        ],
+        "ConfigDoctorService+Products.swift": [
+            #"veto.workspace.map { [ConfigSchema.displayText($0)] } ?? [])]"#,  // workspace
+            #"[pair.platform.name, pair.twin.name].filter { $0 != profile }"#,  // workspace
+        ],
+        "ConfigDoctorService.swift": [
+            #"baselines.map(\.name))"#,  // not a row: baseline labels
+            #"baselines.map(\.name))"#,  // not a row: baseline labels
+            #"inputs.otherHosts.map(\.host.display)"#,  // Mac
+            "[claim.host.display]",  // Mac
+            "[claim.host.display]",  // Mac
+            #"ahead.map(\.0)"#,  // Mac
+            "inputs.conflictCopies.flatMap(Self.conflictCopyOwners)",  // Mac
+        ],
+    ]
+
+    func testEveryNamesArgumentOfTheRowBuildersIsListed() throws {
+        let services = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Services", isDirectory: true)
+        // A `[String]` after the colon declares a property or a parameter.
+        let argument = try NSRegularExpression(pattern: #"\bnames:(?!\s*\[String\])\s*(.*)"#)
+        var found: [String: [String]] = [:]
+        for file in try FileManager.default.contentsOfDirectory(atPath: services.path)
+        where file.hasPrefix("ConfigDoctorService") && file.hasSuffix(".swift") {
+            let source = try String(
+                contentsOf: services.appendingPathComponent(file), encoding: .utf8)
+            let code = source.split(separator: "\n")
+                .filter { !$0.drop { $0 == " " }.hasPrefix("//") }
+                .joined(separator: "\n")
+            let sites = argument
+                .matches(in: code, range: NSRange(code.startIndex..., in: code))
+                .compactMap { Range($0.range(at: 1), in: code).map { String(code[$0]) } }
+            if !sites.isEmpty { found[file] = sites }
+        }
+        for file in Set(found.keys).union(Self.listedNames.keys).sorted() {
+            XCTAssertEqual(
+                found[file, default: []], Self.listedNames[file, default: []],
+                "\(file): for a row that lists a workspace, quote the name in the row and add it "
+                    + "to this test (testTheRowsThatListAWorkspaceQuoteItsName). Add every new "
+                    + "`names:` argument to listedNames with what it holds.")
+        }
+    }
+
     /// The two hosts are what the servers report, so they sit in the app's memory and in no
     /// config the mask is seeded from.
     func testThePlatformHostRowListsTheHostsItPrints() throws {
