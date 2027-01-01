@@ -89,10 +89,11 @@ jamf_cli:
   # and email under user and location stay (Offline Outreach reads them), as do the username
   # columns of the patch and update failure reports. Set true to keep everything, for example
   # when you read the snapshots with your own tools. On a shared folder each Mac asks you to
-  # confirm true in Config Doctor first. While this is false and the workspace is on this Mac's
-  # own disk, the app also removes these names and purchasing details from snapshots saved
-  # earlier, after a collect; that cannot be undone. On a shared folder only Remove account
-  # names in Config Doctor does. While it is true, they keep what they hold.
+  # confirm true in Config Doctor first. While this is false or absent and the workspace is on this
+  # Mac's own disk, the app also removes these names and purchasing details from older snapshots
+  # after a collect, unless something holds that back; it cannot be undone. On a shared folder only
+  # Remove account names in Config Doctor does. While this is set to anything else, older snapshots
+  # keep them.
   keep_account_names: false
 
   # Reuse the latest saved JSON snapshot when a live jamf-cli command fails.
