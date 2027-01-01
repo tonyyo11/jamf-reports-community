@@ -265,7 +265,7 @@ final class CheckMaskingClassTests: XCTestCase {
 
     /// The account-name row names the workspace that holds the removal back: a short name, and
     /// one a folder name encodes.
-    func testTheAccountNameRowListsTheWorkspaceThatHoldsTheRemovalBack() throws {
+    func testTheRowListsTheWorkspaceThatHoldsTheRemovalBack() throws {
         for name in ["it", "Acme/Prod"] {
             let rows = ConfigDoctorService.accountNameRows(
                 profile: "ws", configured: false, effective: false,

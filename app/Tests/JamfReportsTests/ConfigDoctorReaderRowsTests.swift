@@ -687,12 +687,12 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         try merged(root, "new-20260101-120000")
         try unfinishedMerge(root, "new-20260101-120000", noted: false)
         try merged(root, "own-20260101-120000", keep: "true")
-        try merged(root, "bare-20260101-120000", keep: "maybe")
+        try merged(root, "bare-20260101-120000", keep: nil)
         try merged(root, "read-20260101-120000")
         let data = root.appendingPathComponent(
             "_merged/read-20260101-120000/workspace/jamf-cli-data").path
         try fileManager.createDirectory(atPath: data, withIntermediateDirectories: true)
-        try write("jamf_cli:\n  keep_account_names: maybe\n",
+        try write("jamf_cli:\n  keep_account_names: true\n",
                   root.appendingPathComponent("reader/config.yaml"))
         var pass = ConfigDoctorService.accountNamePass(profile: "namesdoc", workspaceRoot: root)
         // A temporary folder is refused as a configured data folder, so the lookup is given.
@@ -717,6 +717,28 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
             XCTAssertTrue(kept.detail.contains("1 merged workspace folder kept its account "
                 + "names, " + part), "\(part): \(kept.detail)")
         }
+    }
+
+    /// `maybe` in a merged folder's own file, and in a workspace in use that has its data there.
+    func testAnUnclearSettingKeepsAMergedFoldersNames() throws {
+        let root = try mergedRoot(settings: "  keep_account_names: false\n")
+        try merged(root, "own-20260101-120000", keep: "maybe")
+        try merged(root, "read-20260101-120000")
+        let data = root.appendingPathComponent(
+            "_merged/read-20260101-120000/workspace/jamf-cli-data").path
+        try fileManager.createDirectory(atPath: data, withIntermediateDirectories: true)
+        try write("jamf_cli:\n  keep_account_names: maybe\n",
+                  root.appendingPathComponent("reader/config.yaml"))
+        let found = SavedCopyFolders.find(
+            root: root, appSupport: AppSupport.directory(),
+            dataDirOf: {
+                $0.lastPathComponent == "reader" ? URL(fileURLWithPath: data) : nil
+            })
+        XCTAssertEqual(
+            try XCTUnwrap(ConfigDoctorService.keptMergedRows(found).first).detail,
+            "1 merged workspace folder kept its account names, because its settings do not "
+                + "clearly allow removing them. 1 merged workspace folder kept its account "
+                + "names, because a workspace in use may keep account names in it.")
     }
 
     func testTheRowNamesSeveralMergedFoldersAWorkspaceUses() throws {

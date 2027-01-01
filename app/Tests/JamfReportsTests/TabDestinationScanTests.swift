@@ -51,6 +51,8 @@ final class TabDestinationScanTests: XCTestCase {
         "Services/ConfigDoctorService+SharedConfig.swift": 1,
         "Services/SecurityCloudPartModel.swift": 1,
         "Services/SharedConfigPin.swift": 9,
+        // The refusal of Remove account names, a button Config Doctor alone has.
+        "Services/WorkspaceStore.swift": 1,
         "Theme/GlobalHealthBanner.swift": 1,
         // Names it for each Mac that shares the workspace; what those hide is not known here.
         "Views/ConfigView.swift": 1,
