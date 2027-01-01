@@ -263,21 +263,132 @@ final class CheckMaskingClassTests: XCTestCase {
         XCTAssertEqual(row.names, ["it"])
     }
 
-    /// The account-name row names the workspace that holds the removal back: a short name, and
-    /// one a folder name encodes.
+    /// The reasons whose text names the workspace that holds the removal back.
+    private static let namedReasons: [ReportEngine.AccountNameReduceVeto.Why] =
+        [.keeps, .notBoolean, .unreadable, .noDataFolder, .mistypedArchive]
+
+    private func heldRow(
+        by name: String, why: ReportEngine.AccountNameReduceVeto.Why
+    ) throws -> DoctorRow {
+        try XCTUnwrap(ConfigDoctorService.accountNameRows(
+            profile: "ws", configured: false, effective: false,
+            pass: .init(
+                setting: .absent, record: nil, gateLocal: true,
+                heldBy: .init(workspace: name, why: why)),
+            onSharedStorage: { false }).first)
+    }
+
+    private func checkText(_ report: DoctorReport) throws -> String {
+        let pipe = Pipe()
+        _ = printDoctorReport(report, to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let bytes = try XCTUnwrap(try pipe.fileHandleForReading.readToEnd())
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    /// The first row's `detail`, decoded: the document writes `/` as `\/`.
+    private func checkJSONDetail(_ report: DoctorReport) throws -> String {
+        let document = try CheckJSON.document(
+            profile: "ws", report: report, masker: CheckMasker())
+        let json = try JSONSerialization.jsonObject(with: Data(document.utf8))
+        let rows = (json as? [String: Any])?["findings"] as? [[String: Any]]
+        return try XCTUnwrap(rows?.first?["detail"] as? String)
+    }
+
+    /// The account-name row names the workspace that holds the removal back: one character, a
+    /// short name, and one a folder name encodes.
     func testTheRowListsTheWorkspaceThatHoldsTheRemovalBack() throws {
-        for name in ["it", "Acme/Prod"] {
-            let rows = ConfigDoctorService.accountNameRows(
-                profile: "ws", configured: false, effective: false,
-                pass: .init(
-                    setting: .absent, record: nil, gateLocal: true,
-                    heldBy: .init(workspace: name, why: .notBoolean)),
-                onSharedStorage: { false })
-            let row = try XCTUnwrap(rows.first)
-            XCTAssertTrue(row.detail.contains("'\(name)'"), row.detail)
-            XCTAssertEqual(row.names, [name])
-            let masked = CheckMasker().mask(row.detail, names: row.names)
-            XCTAssertFalse(masked.contains("'\(name)'"), masked)
+        for name in ["a", "é", "7", "a ", " a", "it", "Acme/Prod"] {
+            for why in Self.namedReasons {
+                let row = try heldRow(by: name, why: why)
+                XCTAssertTrue(row.detail.contains("'\(name)'"), row.detail)
+                XCTAssertEqual(row.names, [name])
+                let report = DoctorReport(rows: [row])
+                for shown in [try checkText(report), try checkJSONDetail(report)] {
+                    XCTAssertFalse(shown.contains("'\(name)'"), "\(why): \(shown)")
+                    XCTAssertTrue(shown.contains("workspace-"), shown)
+                    XCTAssertTrue(shown.contains("A removal cannot be undone."), shown)
+                    if why == .keeps || why == .notBoolean {
+                        XCTAssertTrue(shown.contains("shares a snapshot folder"), shown)
+                    }
+                }
+            }
+        }
+    }
+
+    func testAOneCharacterNameIsHiddenInQuotesAndTheSameLetterOutsideThemStays() {
+        let shown = CheckMasker().mask("a é 7 beside 'a', 'é' and '7'", names: ["a", "é", "7"])
+        XCTAssertTrue(shown.hasPrefix("a é 7 beside workspace-"), shown)
+        for quoted in ["'a'", "'é'", "'7'"] {
+            XCTAssertFalse(shown.contains(quoted), shown)
+        }
+    }
+
+    func testAnEmptyOrAllSpaceNameLeavesEmptyQuotesAsTheyAre() {
+        let text = "set to '' here, and \"\" there"
+        XCTAssertEqual(CheckMasker().mask(text, names: ["", " ", "  "]), text)
+    }
+
+    /// A one-character name is matched with its quotes (`CheckMasker`), so a row that lists a
+    /// workspace in `names` quotes the name wherever it prints it.
+    func testTheRowsThatListAWorkspaceQuoteItsName() throws {
+        let name = "zz-team"
+        var printed: [(text: String, names: [String])] = []
+        func add(_ rows: [DoctorRow], id: String) throws {
+            let row = try XCTUnwrap(rows.first { $0.id == id }, id)
+            printed.append(
+                ([row.title, row.detail, row.hint ?? ""].joined(separator: " "), row.names))
+        }
+
+        for why in Self.namedReasons {
+            try add([heldRow(by: name, why: why)], id: "snapshots.account_names")
+        }
+
+        let config = try ConfigLoader.loadFromString(
+            "profiles:\n  jamf_pro: ws\n  platform: shared-tenant\n")
+        func environment(_ workspace: String) -> EnvironmentProfiles {
+            EnvironmentProfiles.resolve(config: config, workspace: workspace)
+        }
+        try add(
+            ConfigDoctorService.profileSharedRows(
+                profile: "ws", environment: environment("ws"),
+                others: [(name, environment(name))], confirmed: { _, _, _ in true }),
+            id: "environment.profile_shared")
+
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("quoted-names-\(UUID().uuidString)", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        for (folder, yaml) in [("ws", "profiles:\n  jamf_pro: ws\n  platform: shared-tenant\n"),
+                               (name, "profiles: [\n")] {
+            let url = root.appendingPathComponent(folder, isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try yaml.write(
+                to: url.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        }
+        try add(
+            ConfigDoctorService.profileSharedRows(profile: "ws", config: config),
+            id: "environment.profile_shared_unchecked")
+
+        let waits: [SavedCopyFolders.Wait] = [
+            .merge(workspace: name, beganHere: true), .merge(workspace: name, beganHere: false),
+            .record(workspace: name), .folder(name, isLink: true),
+            .folder(name, isLink: false),
+        ]
+        for wait in waits {
+            let text = try XCTUnwrap(ConfigDoctorService.mergedWaitText([wait]))
+            printed.append(
+                ([text.detail, text.hint ?? ""].joined(separator: " "), text.names))
+        }
+
+        for (text, names) in printed {
+            XCTAssertEqual(names, [name], text)
+            XCTAssertTrue(text.contains("'\(name)'"), text)
+            XCTAssertFalse(
+                text.replacingOccurrences(of: "'\(name)'", with: "").contains(name), text)
         }
     }
 

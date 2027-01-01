@@ -1339,6 +1339,10 @@ versions in this repository map to git tags.
 - After a Keep on the Config screen, a Save is refused if another Mac changed `config.yaml` while the Keep was finishing, and that change stays in the file. The confirmations to keep a section, restore the default config, turn off a data source and disconnect Jamf Protect now close when the workspace changes.
 - The sheet that updates credentials names the login it saves to for as long as it is open. The sheet that adopts extension attributes starts again when the workspace changes, with the attributes of the workspace shown.
 
+### Security
+
+- `jamf-reports check` and `check --json` now hide another workspace's one-character name in the rows about account names in saved snapshots and about a login that two workspaces name.
+
 ## [2.12.0] - 2026-11-23
 
 2.12.0 treats a workspace as one environment: a Jamf Pro or Jamf School server together with the
