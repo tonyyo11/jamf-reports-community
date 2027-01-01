@@ -600,10 +600,29 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
     /// VoiceOver steps through the sheet's texts, so each consequence is one of its own.
     func testTheSheetShowsEachConsequenceAsItsOwnParagraph() {
         let message = AuditView.treatAsSharedMessage(.init(held: [], review: []))
-        let paragraphs = TreatAsSharedSheet.paragraphs(message)
+        let paragraphs = SharedWorkspaceSheet.paragraphs(message)
         for consequence in ConfigDoctorService.treatAsSharedConsequences() {
             XCTAssertTrue(paragraphs.contains(consequence), consequence)
         }
+        XCTAssertEqual(paragraphs.joined(separator: "\n\n"), message)
+    }
+
+    func testTheStopSheetShowsEachSentenceAsItsOwnParagraph() throws {
+        let pin = try XCTUnwrap(SharedConfigPin.current(fromYAML: "", profile: nil))
+        let nothing = SharedConfigPin.StopTreatingAsShared(released: [], pin: pin)
+        XCTAssertEqual(
+            SharedWorkspaceSheet.paragraphs(AuditView.stopTreatingAsSharedMessage(nothing)),
+            ConfigDoctorService.stopTreatingAsSharedLines(nothing, workspace: workspace))
+
+        let one = SharedConfigPin.StopTreatingAsShared(
+            released: [SharedConfigPin.Drift(key: .notifyURL, pinned: "a", current: "b")], pin: pin)
+        let message = AuditView.stopTreatingAsSharedMessage(one)
+        let paragraphs = SharedWorkspaceSheet.paragraphs(message)
+        XCTAssertEqual(paragraphs.first, ConfigDoctorService.stopTreatingAsSharedLines(
+            one, workspace: workspace).first)
+        XCTAssertTrue(paragraphs[1].hasSuffix("notify.url"), paragraphs[1])
+        XCTAssertEqual(
+            Array(paragraphs.dropFirst(2)), ConfigDoctorService.stopTreatingAsSharedEffects())
         XCTAssertEqual(paragraphs.joined(separator: "\n\n"), message)
     }
 
@@ -616,4 +635,21 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         XCTAssertTrue(dialog.contains("notify.url and notify.detail"), dialog)
     }
 
+}
+
+@MainActor
+final class SharedWorkspaceSheetTests: XCTestCase {
+
+    /// Stopping is destructive, so Return does not press its button; treating keeps the default.
+    func testOnlyTheStopSheetsConfirmIsDestructive() throws {
+        let pin = try XCTUnwrap(SharedConfigPin.current(fromYAML: "", profile: nil))
+        let stop = SharedWorkspaceSheet.stopping(.init(released: [], pin: pin), onConfirm: {})
+        XCTAssertTrue(stop.isDestructive)
+        XCTAssertEqual(stop.confirmTitle, "Stop treating as shared")
+        XCTAssertEqual(stop.title, "Stop treating this workspace as shared on this Mac?")
+        let treat = SharedWorkspaceSheet.treating(.init(held: [], review: []), onConfirm: {})
+        XCTAssertFalse(treat.isDestructive)
+        XCTAssertEqual(treat.confirmTitle, "Treat as shared")
+        XCTAssertEqual(treat.title, "Treat this workspace as shared on this Mac?")
+    }
 }
