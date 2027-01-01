@@ -3121,7 +3121,7 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
     var pass = ConfigDoctorService.AccountNamePass(
         setting: keeps ? .keep : .absent, record: finished ? record : nil, gateLocal: true)
     pass.newFolder = newFolder
-    pass.sharedFolderKeeps = sharedFolder
+    pass.heldBy = sharedFolder ? .init(workspace: "Example", why: .keeps) : nil
     pass.merged.waits = waits
     pass.merged.ready = kept.enumerated().map {
         .init(name: "Example-Platform-\($0.offset)", kept: $0.element)

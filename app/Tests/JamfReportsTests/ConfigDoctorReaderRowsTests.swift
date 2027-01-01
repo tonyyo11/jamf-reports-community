@@ -307,7 +307,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
             let row = ConfigDoctorService.accountNameRows(
                 profile: "names", configured: false, effective: false,
                 pass: Pass(setting: .absent, record: record, gateLocal: true, olderPeer: nil,
-                           sharedFolderKeeps: true),
+                           heldBy: .init(workspace: "keeper", why: .keeps)),
                 onSharedStorage: { shared })
             XCTAssertEqual(row.map(\.severity), [.suggest], "\(shared)")
             XCTAssertTrue(row.first?.detail.contains("Another workspace") ?? false, "\(shared)")

@@ -242,9 +242,9 @@ extension ReportEngine {
             dataDirOfWorkspace: dataDirOfWorkspace, appSupport: appSupport,
             confirmedMerged: confirmedMerged)
         guard case .success(let scope) = allowed else {
-            if case .failure(.sharedFolderKeeps) = allowed {
+            if case .failure(.sharedFolderKeeps(let veto)) = allowed {
                 warnOfVeto(
-                    workspace, mode: mode, workspacesRoot: workspacesRoot,
+                    veto, workspace, mode: mode, workspacesRoot: workspacesRoot,
                     gateProbes: gateProbes, dataDirOfWorkspace: dataDirOfWorkspace, onLine)
             }
             return nil
@@ -458,7 +458,7 @@ extension ReportEngine {
         case notBoolean
         /// Another workspace whose folder settings include one of these folders keeps names, or
         /// may, or the other workspaces could not all be checked (`vetoOfAnotherWorkspace`).
-        case sharedFolderKeeps
+        case sharedFolderKeeps(AccountNameReduceVeto)
         /// `.automatic` only: the strict gate does not call the storage local.
         case storageShared
     }
@@ -486,9 +486,9 @@ extension ReportEngine {
         case .keep: return .failure(.kept)
         case .notBoolean: return .failure(.notBoolean)
         }
-        guard vetoOfAnotherWorkspace(
-            scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace) == nil else {
-            return .failure(.sharedFolderKeeps)
+        if let veto = vetoOfAnotherWorkspace(
+            scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace) {
+            return .failure(.sharedFolderKeeps(veto))
         }
         if mode == .automatic, scope.storage(workspace, probes: gateProbes) != .local {
             return .failure(.storageShared)
@@ -601,8 +601,8 @@ extension ReportEngine {
     struct AccountNameFolders {
         /// Whether the automatic pass would run on this storage (`AccountNameReduceGate`).
         let storage: AccountNameReduceGate.Storage
-        /// The pass refuses because another workspace holds it back (`vetoOfAnotherWorkspace`).
-        let sharedFolderKeeps: Bool
+        /// Why the pass refuses for another workspace (`vetoOfAnotherWorkspace`), or nil.
+        let heldBy: AccountNameReduceVeto?
         let merged: SavedCopyFolders.Found
         /// The `seen` ids on disk now; a merged folder's files are listed only with `counting`.
         let ids: (_ counting: Bool) -> [String]
@@ -616,9 +616,9 @@ extension ReportEngine {
         reduceScope(workspace, workspacesRoot).map { scope in
             AccountNameFolders(
                 storage: scope.storage(workspace, probes: probes),
-                sharedFolderKeeps: vetoOfAnotherWorkspace(scope, root: workspacesRoot) {
+                heldBy: vetoOfAnotherWorkspace(scope, root: workspacesRoot) {
                     try? WorkspacePaths.dataDir(workspace: $0)
-                } != nil,
+                },
                 merged: scope.merged, ids: { scope.seen(counting: $0) })
         }
     }
@@ -688,14 +688,12 @@ extension ReportEngine {
     /// Nothing is said on storage the strict gate does not call local: the automatic pass
     /// refuses there whatever the other workspace does, so repairing it would change nothing.
     private static func warnOfVeto(
-        _ workspace: WorkspaceID, mode: AccountNameReduceMode, workspacesRoot: URL,
-        gateProbes: AccountNameReduceGate.Probes, dataDirOfWorkspace: (URL) -> URL?,
-        _ onLine: @Sendable (CLIBridge.LogLine) -> Void
+        _ veto: AccountNameReduceVeto, _ workspace: WorkspaceID, mode: AccountNameReduceMode,
+        workspacesRoot: URL, gateProbes: AccountNameReduceGate.Probes,
+        dataDirOfWorkspace: (URL) -> URL?, _ onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
         guard let scope = reduceScope(workspace, workspacesRoot, dataDirOf: dataDirOfWorkspace),
               mode != .automatic || scope.storage(workspace, probes: gateProbes) == .local,
-              let veto = vetoOfAnotherWorkspace(
-                scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace),
               let line = vetoLine(veto, next: mode == .automatic
                   ? "the next collect" : "the next Remove account names in Config Doctor")
         else { return }

@@ -92,10 +92,18 @@ final class AccountNameReduceArchiveTests: XCTestCase {
     }
 
     /// The pass of "plain" is refused for the other workspace, and `file` keeps its bytes.
-    private func assertVetoed(_ file: URL, line: UInt = #line) throws {
+    private func assertVetoed(
+        _ file: URL, why: ReportEngine.AccountNameReduceVeto.Why = .keeps, line: UInt = #line
+    ) throws {
         XCTAssertNil(try pass(), "the pass", line: line)
         XCTAssertEqual(try text(file), Self.names, "the file", line: line)
-        XCTAssertEqual(try refusal(), .sharedFolderKeeps, line: line)
+        XCTAssertEqual(try refusal(), held(why), line: line)
+    }
+
+    private func held(
+        _ why: ReportEngine.AccountNameReduceVeto.Why, by workspace: String? = "keeper"
+    ) -> ReportEngine.AccountNameReduceRefusal {
+        .sharedFolderKeeps(.init(workspace: workspace, why: why))
     }
 
     // MARK: Archive folders
@@ -177,7 +185,7 @@ final class AccountNameReduceArchiveTests: XCTestCase {
         try keeper("retention:\n  archive_dir: 5\n")
         let lines = Lines()
         XCTAssertNil(try pass(lines))
-        try assertVetoed(file)
+        try assertVetoed(file, why: .mistypedArchive)
         let line = try XCTUnwrap(lines.all.first)
         XCTAssertTrue(line.hasPrefix("[warn] account names: not removed"), line)
         XCTAssertTrue(line.contains("workspace 'keeper'"), line)
@@ -208,7 +216,7 @@ final class AccountNameReduceArchiveTests: XCTestCase {
         try breakKeeperSettings()
         let lines = Lines()
         XCTAssertNil(try pass(lines), "the pass")
-        try assertVetoed(file)
+        try assertVetoed(file, why: .unreadable)
         let line = try XCTUnwrap(lines.all.first)
         XCTAssertTrue(line.contains("workspace 'keeper'"), line)
         XCTAssertTrue(line.contains("its config.yaml cannot be read"), line)

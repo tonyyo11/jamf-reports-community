@@ -117,10 +117,8 @@ extension ConfigDoctorService {
         /// A Mac below 2.12, or one whose version cannot be read, that collected here since the
         /// newest complete pass started.
         var olderPeer: String?
-        /// Another workspace whose folder settings share a snapshot folder with this one has
-        /// `keep_account_names` true or not a boolean, or its config.yaml cannot be read or names
-        /// no data folder (the gate cannot tell it from a sharing one), so the pass refuses.
-        var sharedFolderKeeps = false
+        /// Why another workspace holds the pass back, so it refuses; nil when none does.
+        var heldBy: ReportEngine.AccountNameReduceVeto?
         /// The merged folders as they are now: which are ready, kept or waiting.
         var merged = SavedCopyFolders.Found()
         /// A merged or earlier folder the last finished removal has yet to check.
@@ -189,7 +187,7 @@ extension ConfigDoctorService {
         case .absent, .notKept:
             break
         }
-        if pass.sharedFolderKeeps {
+        if pass.heldBy != nil {
             return [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Earlier snapshots may still hold account names"),
@@ -266,7 +264,7 @@ extension ConfigDoctorService {
             olderPeer: trusted.flatMap {
                 $0.finished ? accountNamesOlderPeer(hostsDir: hosts, since: $0.startedAt) : nil
             },
-            sharedFolderKeeps: folders?.sharedFolderKeeps ?? false,
+            heldBy: folders?.heldBy,
             merged: folders?.merged ?? .init(), newFolder: newFolder ?? false)
     }
 
