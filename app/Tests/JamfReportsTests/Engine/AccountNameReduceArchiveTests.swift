@@ -191,4 +191,39 @@ final class AccountNameReduceArchiveTests: XCTestCase {
         try keeper("retention:\n  archive_dir: 5\n", keeps: false)
         XCTAssertEqual(try pass()?.reduced, 1)
     }
+
+    // MARK: A keeper whose config.yaml does not load
+
+    /// One wrong-typed value elsewhere in the keeper's config.yaml, so the file does not load.
+    private func breakKeeperSettings() throws {
+        let config = workspaces.appendingPathComponent("keeper/config.yaml")
+        let broken = try text(config).replacingOccurrences(
+            of: "jamf_cli:\n", with: "jamf_cli:\n  use_cached_data: maybe\n")
+        try write(broken, "keeper/config.yaml")
+        XCTAssertThrowsError(try ConfigLoader.loadIfPresent(from: config))
+    }
+
+    func testAKeeperWhoseSettingsDoNotLoadStopsThePass() throws {
+        let file = try keeperArchives(to: "plain/_archive")
+        try breakKeeperSettings()
+        let lines = Lines()
+        XCTAssertNil(try pass(lines), "the pass")
+        try assertVetoed(file)
+        let line = try XCTUnwrap(lines.all.first)
+        XCTAssertTrue(line.contains("workspace 'keeper'"), line)
+        XCTAssertTrue(line.contains("its config.yaml cannot be read"), line)
+        XCTAssertFalse(line.contains(root.path), "no path: \(line)")
+    }
+
+    func testAMergedFolderHoldingThatKeepersArchiveIsKept() throws {
+        try plantMerged()
+        let file = try keeperArchives(to: "\(old)/workspace/_archive")
+        try breakKeeperSettings()
+        let found = SavedCopyFolders.find(
+            root: workspaces, appSupport: root.appendingPathComponent("support"),
+            dataDirOf: { try? WorkspacePaths.dataDir(workspace: $0) })
+        XCTAssertEqual(found.ready.map(\.kept), [.workspace])
+        XCTAssertNil(try pass(), "the pass")
+        XCTAssertEqual(try text(file), Self.names)
+    }
 }

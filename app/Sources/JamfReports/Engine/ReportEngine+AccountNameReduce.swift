@@ -742,6 +742,11 @@ extension ReportEngine {
             case .keep: why = .keeps
             case .notBoolean: why = .notBoolean
             }
+            // A file that does not load gives no folders, and no mistyped one to name.
+            do { _ = try ConfigLoader.loadFromString(text) } catch {
+                AppLogger.collect.warning("account names: a peer's config.yaml does not load")
+                return .init(workspace: name, why: .unreadable)
+            }
             guard let folders = SavedCopyFolders.snapshotFolders(of: folder, dataDir: theirs) else {
                 return .init(workspace: name, why: .mistypedArchive)
             }
