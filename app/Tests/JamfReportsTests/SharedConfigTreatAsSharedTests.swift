@@ -1,3 +1,5 @@
+import AppKit
+import SwiftUI
 import XCTest
 
 @testable import JamfReports
@@ -664,5 +666,125 @@ final class SharedWorkspaceSheetTests: XCTestCase {
         XCTAssertEqual(target(shift: true, offset: 100, end: 500), 0)
         XCTAssertNil(target(shift: false, offset: 0, end: 0))
         XCTAssertNil(target(shift: true, offset: 0, end: 0))
+    }
+
+    // MARK: Keys, through a presented sheet
+
+    private struct Presenter: View {
+        let sheet: SharedWorkspaceSheet
+        @State private var isPresented = true
+
+        var body: some View {
+            Color.clear.sheet(isPresented: $isPresented) { sheet }
+        }
+    }
+
+    func testReturnRunsTheTreatActionOnceAndSpaceScrollsItsText() async throws {
+        let keys = SharedConfigPin.Key.allCases
+        var runs = 0
+        let (window, sheet) = try await present(.treating(
+            .init(
+                held: keys.dropLast(3).map { .init(key: $0, pinned: "", current: "x") },
+                review: keys.suffix(3).map { .init(key: $0, current: "x", currentToken: "x") }),
+            onConfirm: { runs += 1 }))
+        defer { close(window) }
+
+        try await scrollWithSpace(sheet)
+        try press("\r", code: 36, in: sheet)
+        try await waitUntil("Return closes the sheet") { window.attachedSheet == nil }
+        XCTAssertEqual(runs, 1)
+    }
+
+    func testReturnLeavesTheStopSheetUpAndSpaceScrollsItsText() async throws {
+        let pin = try XCTUnwrap(SharedConfigPin.current(fromYAML: "", profile: nil))
+        let released = SharedConfigPin.Key.allCases.map {
+            SharedConfigPin.Drift(key: $0, pinned: "", current: "x")
+        }
+        var runs = 0
+        let (window, sheet) = try await present(
+            .stopping(.init(released: released, pin: pin), onConfirm: { runs += 1 }))
+        defer { close(window) }
+
+        try await scrollWithSpace(sheet)
+        try press("\r", code: 36, in: sheet)
+        // Long enough for a sheet that Return closed to have left the window.
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(runs, 0, "Return does not run the stop action")
+        XCTAssertTrue(window.attachedSheet === sheet, "the sheet stays presented")
+
+        // Escape reaches the same sheet, so the keys above were delivered to it.
+        try press("\u{1B}", code: 53, in: sheet)
+        try await waitUntil("Escape closes the sheet") { window.attachedSheet == nil }
+        XCTAssertEqual(runs, 0)
+    }
+
+    /// A window with `sheet` presented on it the way a screen presents it. The caller closes the
+    /// window; when no sheet is presented on it, it is closed here.
+    private func present(_ sheet: SharedWorkspaceSheet) async throws -> (NSWindow, NSWindow) {
+        try XCTSkipIf(NSScreen.screens.isEmpty, "no window server: a sheet cannot be presented")
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.borderless],
+            backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = NSHostingView(rootView: Presenter(sheet: sheet))
+        // A sheet is presented only on a window that is ordered in; neither needs to be seen.
+        window.alphaValue = 0
+        window.orderFront(nil)
+        do {
+            try await waitUntil("the sheet is presented") { window.attachedSheet != nil }
+            let presented = try XCTUnwrap(window.attachedSheet)
+            presented.alphaValue = 0
+            return (window, presented)
+        } catch {
+            close(window)
+            throw error
+        }
+    }
+
+    private func close(_ window: NSWindow) {
+        if let sheet = window.attachedSheet { window.endSheet(sheet) }
+        window.orderOut(nil)
+        window.contentView = nil
+    }
+
+    /// Presses Space until the text has moved: the sheet gives the text focus as it appears,
+    /// which can take a turn of the run loop.
+    private func scrollWithSpace(_ sheet: NSWindow) async throws {
+        try await waitUntil("the text is taller than its view") {
+            guard let scroll = Self.scrollView(in: sheet.contentView),
+                  let text = scroll.documentView else { return false }
+            return text.frame.height > scroll.contentView.bounds.height + 1
+        }
+        let scroll = try XCTUnwrap(Self.scrollView(in: sheet.contentView))
+        let top = scroll.contentView.bounds.minY
+        try await waitUntil("Space scrolls the text") {
+            if scroll.contentView.bounds.minY > top + 1 { return true }
+            try press(" ", code: 49, in: sheet)
+            return false
+        }
+    }
+
+    private static func scrollView(in view: NSView?) -> NSScrollView? {
+        guard let view else { return nil }
+        return view as? NSScrollView
+            ?? view.subviews.lazy.compactMap { scrollView(in: $0) }.first
+    }
+
+    /// A key as the app delivers it: offered as a key equivalent, then to the focused view.
+    private func press(_ characters: String, code: UInt16, in window: NSWindow) throws {
+        let event = try XCTUnwrap(NSEvent.keyEvent(
+            with: .keyDown, location: .zero, modifierFlags: [],
+            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+            context: nil, characters: characters, charactersIgnoringModifiers: characters,
+            isARepeat: false, keyCode: code))
+        if !window.performKeyEquivalent(with: event) { window.sendEvent(event) }
+    }
+
+    private func waitUntil(_ what: String, _ condition: () throws -> Bool) async throws {
+        let deadline = Date().addingTimeInterval(20)
+        while try !condition() {
+            guard Date() < deadline else { return XCTFail("timed out: \(what)") }
+            try await Task.sleep(for: .milliseconds(50))
+        }
     }
 }
