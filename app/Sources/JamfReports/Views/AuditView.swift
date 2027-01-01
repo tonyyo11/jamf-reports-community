@@ -3046,6 +3046,13 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
     }
 }
 
+#Preview("Stop treating as shared sheet, ordinary text") {
+    if let pin = SharedConfigPin.current(fromYAML: "", profile: nil) {
+        SharedWorkspaceSheet.stopping(.init(released: [], pin: pin), onConfirm: {})
+            .preferredColorScheme(.dark)
+    }
+}
+
 #Preview("Config Doctor, treat as shared, German text") {
     let row = DoctorRow(
         id: "shared_config.treat_as_shared", severity: .pass,
