@@ -340,6 +340,11 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
                     + "while the app cannot tell from config.yaml whether "
                     + "jamf_cli.keep_account_names is true or false.") ?? false,
             typed.first?.detail ?? "none")
+        // A typed true beside a skipped line is no confirmed true: the row does not say it is.
+        let unclear = rows(configured: true, setting: .notBoolean)
+        XCTAssertFalse(
+            unclear.first?.detail.contains("is true in config.yaml") ?? true,
+            unclear.first?.detail ?? "none")
 
         let kept = rows(configured: true, effective: true, setting: .keep)
         XCTAssertEqual(kept.map(\.id), ["snapshots.account_names"])

@@ -166,7 +166,7 @@ extension ConfigDoctorService {
         }
         switch pass.setting {
         case .keep, .notBoolean:
-            let waiting = configured
+            let waiting = configured && pass.setting == .keep
                 ? L(" \(key) is true in config.yaml but not confirmed on this Mac, so names are still removed.")
                 : ""
             let earlier = pass.setting == .keep
