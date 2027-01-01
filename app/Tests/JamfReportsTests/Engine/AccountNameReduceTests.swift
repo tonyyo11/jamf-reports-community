@@ -445,7 +445,7 @@ final class AccountNameReduceTests: XCTestCase {
         let asked = Counter()
         let record = ReportEngine.reduceAccountNames(
             workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
-            shouldStop: { false }, stillHolds: { asked.next() < 3 },
+            shouldStop: { false }, stillHolds: { asked.next() < 4 },
             gateProbes: .init(home: root, hasPin: { _ in false }), onLine: { _ in })
         XCTAssertEqual(record?.skipped.writeFailed, 1)
         XCTAssertEqual(try text(file), Self.names)

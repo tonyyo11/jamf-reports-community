@@ -44,7 +44,8 @@ enum SnapshotRewriteWalk {
         var downloadsPlaceholders = false
         /// The written file's permission bits; nil keeps those of the file read.
         var mode: mode_t? = 0o600
-        /// Asked right before the file is replaced; false writes nothing (`writeFailed`).
+        /// Asked before the manifest stamp and again right before the file is replaced; false
+        /// writes nothing more (`writeFailed`).
         var mayWrite: @Sendable () -> Bool = { true }
 
         static let live = Dependencies(
@@ -147,6 +148,7 @@ enum SnapshotRewriteWalk {
         }
         let restamp = SnapshotManifest.entries(in: folder.url)[name]?
             .lowercased() == SnapshotManifest.sha256Hex(data)
+        guard deps.mayWrite() else { return .writeFailed }
         // The stamp goes by path, so the folder is checked right before it.
         guard isUnchanged(folder) else { return .folderFailed }
         if restamp, (try? deps.stamp(file, reduced)) == nil { return .writeFailed }

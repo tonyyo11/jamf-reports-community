@@ -18,6 +18,17 @@ final class SnapshotRewriteWalkTests: XCTestCase {
         var all: [String] { lock.lock(); defer { lock.unlock() }; return stored }
     }
 
+    /// A hold that agrees before the stamp and answers `atSwap` before the swap.
+    private static func secondLook(
+        _ atSwap: @escaping @Sendable () -> Bool
+    ) -> @Sendable () -> Bool {
+        let looks = Calls()
+        return {
+            looks.add("look")
+            return looks.all.count == 1 ? true : atSwap()
+        }
+    }
+
     override func setUpWithError() throws {
         root = FileManager.default.temporaryDirectory
             .appendingPathComponent("rewrite-walk-\(UUID().uuidString)", isDirectory: true)
@@ -241,7 +252,7 @@ final class SnapshotRewriteWalkTests: XCTestCase {
     func testAFileChangedRightBeforeTheSwapIsPutBack() throws {
         let file = try write()
         var deps = SnapshotRewriteWalk.Dependencies.live
-        deps.mayWrite = {
+        deps.mayWrite = Self.secondLook {
             let handle = try? FileHandle(forWritingTo: file)
             _ = try? handle?.seekToEnd()
             try? handle?.write(contentsOf: Data("more".utf8))
@@ -342,7 +353,7 @@ final class SnapshotRewriteWalkTests: XCTestCase {
         let moved = root.appendingPathComponent("moved", isDirectory: true)
         let folder = self.folder!
         var deps = SnapshotRewriteWalk.Dependencies.live
-        deps.mayWrite = {
+        deps.mayWrite = Self.secondLook {
             try? FileManager.default.moveItem(at: folder, to: moved)
             try? FileManager.default.moveItem(at: impostor, to: folder)
             return true
@@ -358,7 +369,7 @@ final class SnapshotRewriteWalkTests: XCTestCase {
     func testNoWriteOnceTheCallerMayNoLongerWrite() throws {
         let file = try write()
         var deps = SnapshotRewriteWalk.Dependencies.live
-        deps.mayWrite = { false }
+        deps.mayWrite = Self.secondLook { false }
         XCTAssertEqual(rewrite(file, dependencies: deps), .writeFailed)
         XCTAssertEqual(try Data(contentsOf: file), Self.original)
         XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: folder.path),
@@ -503,7 +514,7 @@ final class SnapshotRewriteWalkTests: XCTestCase {
         }
         deps.mayWrite = { calls.add("write"); return true }
         XCTAssertEqual(rewrite(file, dependencies: deps), .rewritten)
-        XCTAssertEqual(calls.all, ["stamp reduced", "write"])
+        XCTAssertEqual(calls.all, ["write", "stamp reduced", "write"])
         XCTAssertEqual(SnapshotManifest.verify(snapshot: file, data: Self.reduced), .verified)
     }
 
@@ -511,10 +522,26 @@ final class SnapshotRewriteWalkTests: XCTestCase {
         let file = try write()
         try SnapshotManifest.record(snapshotFile: file, data: Self.original)
         var deps = SnapshotRewriteWalk.Dependencies.live
-        deps.mayWrite = { false }
+        deps.mayWrite = Self.secondLook { false }
         XCTAssertEqual(rewrite(file, dependencies: deps), .writeFailed)
         XCTAssertEqual(try Data(contentsOf: file), Self.original)
         XCTAssertEqual(SnapshotManifest.verify(snapshot: file, data: Self.original), .verified)
+    }
+
+    /// The stamp is a write too: the hold is asked before it.
+    func testAHoldAlreadyLostStampsNothing() throws {
+        let file = try write()
+        try SnapshotManifest.record(snapshotFile: file, data: Self.original)
+        let calls = Calls()
+        var deps = SnapshotRewriteWalk.Dependencies.live
+        deps.stamp = { url, data in
+            calls.add("stamp")
+            try SnapshotRewriteWalk.Dependencies.live.stamp(url, data)
+        }
+        deps.mayWrite = { false }
+        XCTAssertEqual(rewrite(file, dependencies: deps), .writeFailed)
+        XCTAssertEqual(calls.all, [])
+        XCTAssertEqual(try Data(contentsOf: file), Self.original)
     }
 
     func testFailedStampWritesNothing() throws {

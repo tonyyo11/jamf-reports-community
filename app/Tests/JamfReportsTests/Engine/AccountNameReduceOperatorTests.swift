@@ -452,11 +452,13 @@ final class AccountNameReduceOperatorTests: XCTestCase {
     func testAPassThatLosesTheHoldWritesNoStateAfterwards() throws {
         for stamp in ["2026-01-01T000000", "2026-01-02T000000"] { try snapshot(stamp) }
         let asked = Calls()
-        // The start check, the first file's loop check and its write; then the lock is gone.
+        // The start, the early record, the first file's loop check and its two write checks;
+        // then the lock is gone.
         let record = ReportEngine.reduceAccountNames(
             workspace: try WorkspaceID(validating: profile), mode: .operator,
             shouldStop: { false },
-            stillHolds: { asked.add("x"); return asked.all.count <= 3 }, onLine: { _ in })
+            stillHolds: { asked.add("x"); return asked.all.count <= 5 }, onLine: { _ in })
+        XCTAssertEqual(record?.reduced, 1, "the first file is written")
         XCTAssertEqual(record?.complete, false)
         XCTAssertFalse(stateFiles.contains(ReportEngine.accountNamesCheckedFile), "\(stateFiles)")
         XCTAssertNil(ReportEngine.accountNameReduceRecord(dataDir: dataDir)?.completedAt,
