@@ -699,10 +699,20 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertNil(kept.action)
         for part in ["because jamf_cli.keep_account_names is true",
                      "because its settings are missing",
-                     "because a workspace that uses it keeps account names"] {
+                     "because a workspace that keeps account names uses it, or the app could not "
+                         + "check whether one does."] {
             XCTAssertTrue(kept.detail.contains("1 merged workspace folder kept its account "
                 + "names, " + part), "\(part): \(kept.detail)")
         }
+    }
+
+    func testTheRowNamesSeveralMergedFoldersAWorkspaceUses() throws {
+        var merged = SavedCopyFolders.Found()
+        merged.ready = [.init(name: "a", kept: .workspace), .init(name: "b", kept: .workspace)]
+        XCTAssertEqual(
+            try XCTUnwrap(ConfigDoctorService.keptMergedRows(merged).first).detail,
+            "2 merged workspace folders kept their account names, because workspaces that keep "
+                + "account names use them, or the app could not check whether they do.")
     }
 
     /// A merged folder a linked workspace uses is not one to move to the Trash.

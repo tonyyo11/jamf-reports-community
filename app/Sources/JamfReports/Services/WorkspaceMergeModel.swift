@@ -151,7 +151,8 @@ final class WorkspaceMergeModel {
                 copied here, for good. The assigned user's username and email stay in the \
                 computer and mobile device snapshots and in the lookups. The removal does not \
                 change other copied files, such as other snapshots, reports, CSV files and run \
-                logs. The moved source folder keeps them.
+                logs. The moved source folder keeps the account names, contact details and \
+                purchasing details.
                 """)
         case (false, true):
             L("""

@@ -580,7 +580,7 @@ final class CollectRouterTests: XCTestCase {
         }
     }
 
-    func test_router_aCollectThatDoesNotFinishSaysTheOlderFilesWaitOnce() async throws {
+    func test_router_aCollectThatDoesNotFinishSaysOnceOlderFilesWereNotChecked() async throws {
         let line = "[info] older saved files were not checked for lost-mode text, web addresses "
             + "or account names: this collect did not finish"
         for error: Error? in [ReportEngineError.collectDead(profile: "x", failedCount: 1),

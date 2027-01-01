@@ -149,11 +149,12 @@ extension ConfigDoctorService {
             sentences.append(used == 1
                 ? L("""
                     1 merged workspace folder kept its account names, because a workspace that \
-                    uses it keeps account names.
+                    keeps account names uses it, or the app could not check whether one does.
                     """)
                 : L("""
                     \(used) merged workspace folders kept their account names, because \
-                    workspaces that use them keep account names.
+                    workspaces that keep account names use them, or the app could not check \
+                    whether they do.
                     """))
         }
         return [DoctorRow(

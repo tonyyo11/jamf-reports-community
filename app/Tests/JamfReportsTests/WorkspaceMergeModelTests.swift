@@ -107,6 +107,9 @@ final class WorkspaceMergeModelTests: XCTestCase {
         let targetOnly = await note(source: false, target: true)
         XCTAssertTrue(targetOnly?.hasPrefix("This workspace keeps account names, so") ?? false,
                       targetOnly ?? "nil")
+        XCTAssertTrue(sourceOnly?.hasSuffix(
+            "The moved source folder keeps the account names, contact details and purchasing "
+                + "details.") ?? false, sourceOnly ?? "nil")
         for part in ["username and email stay", "snapshots"] {
             XCTAssertTrue(sourceOnly?.contains(part) ?? false, "\(part): \(sourceOnly ?? "nil")")
         }

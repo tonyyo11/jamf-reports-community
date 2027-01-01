@@ -259,7 +259,7 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         XCTAssertTrue(AuditView.accountNameReduceTitle(pending).contains("Example-Pro"))
         let message = AuditView.accountNameReduceMessage(pending)
         for words in ["cannot be undone", "account names and purchasing details",
-                      "/Volumes/Team/Example/jamf-cli-data", "other Macs read",
+                      pending.dataFolder, "other Macs may read",
                       "username and email stay", "all but the PO date"] {
             XCTAssertTrue(message.contains(words), words)
         }
@@ -267,6 +267,12 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         let unresolved = AuditView.accountNameReduceMessage(
             PendingAccountNameReduce(profile: "Example-Pro", dataFolder: ""))
         XCTAssertTrue(unresolved.contains("this workspace's data folder"))
+        var merged = pending
+        merged.merged = ["Example-Platform-20260101-120000"]
+        XCTAssertEqual(
+            AuditView.accountNameReduceMessage(merged),
+            message + " It also changes the merged workspace folders that are ready now and do "
+                + "not keep account names. They can hold files from another workspace.")
     }
 
     func testEachOutcomeHasItsOwnToast() {

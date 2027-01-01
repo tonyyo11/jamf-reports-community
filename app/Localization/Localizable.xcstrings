@@ -22602,42 +22602,42 @@
         }
       }
     },
-    "%lld merged workspace folders kept their account names, because workspaces that use them keep account names." : {
+    "%lld merged workspace folders kept their account names, because workspaces that keep account names use them, or the app could not check whether they do." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld Ordner zusammengeführter Arbeitsbereiche haben ihre Kontonamen behalten, weil Arbeitsbereiche, die sie verwenden, Kontonamen behalten."
+            "value" : "%lld Ordner zusammengeführter Arbeitsbereiche haben ihre Kontonamen behalten, weil Arbeitsbereiche, die Kontonamen behalten, sie verwenden oder die App nicht prüfen konnte, ob dies der Fall ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld carpetas de espacios de trabajo fusionados han conservado sus nombres de cuenta porque hay espacios de trabajo que las usan y conservan los nombres de cuenta."
+            "value" : "%lld carpetas de espacios de trabajo fusionados han conservado sus nombres de cuenta porque las usan espacios de trabajo que conservan los nombres de cuenta, o porque la app no pudo comprobar si es así."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld dossiers d’espaces de travail fusionnés ont conservé leurs noms de compte, car des espaces de travail qui les utilisent conservent les noms de compte."
+            "value" : "%lld dossiers d’espaces de travail fusionnés ont conservé leurs noms de compte, car des espaces de travail qui conservent les noms de compte les utilisent, ou l’app n’a pas pu vérifier si c’est le cas."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld cartelle di spazi di lavoro uniti hanno conservato i nomi account, perché gli spazi di lavoro che le usano conservano i nomi account."
+            "value" : "%lld cartelle di spazi di lavoro uniti hanno conservato i nomi account, perché le usano spazi di lavoro che conservano i nomi account, oppure l’app non ha potuto verificare se è così."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 件のマージ済みワークスペースのフォルダは、それらを使用するワークスペースがアカウント名を保持するため、アカウント名が保持されました。"
+            "value" : "%lld 件のマージ済みワークスペースのフォルダは、アカウント名を保持するワークスペースがそれらを使用しているか、使用しているかどうかをアプリが確認できなかったため、アカウント名が保持されました。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld pastas de espaços de trabalho mesclados mantiveram seus nomes de conta, porque espaços de trabalho que as usam mantêm os nomes de conta."
+            "value" : "%lld pastas de espaços de trabalho mesclados mantiveram seus nomes de conta, porque espaços de trabalho que mantêm os nomes de conta as usam, ou o app não conseguiu verificar se é o caso."
           }
         }
       }
@@ -31222,42 +31222,42 @@
         }
       }
     },
-    "'%@' keeps account names and this workspace does not. A later removal takes account names, contact details and purchasing details (on Macs, all but the PO date) out of the computer, mobile device, app and profile status and enrollment snapshots and Device Lookup's saved copies copied here, for good. The assigned user's username and email stay in the computer and mobile device snapshots and in the lookups. The removal does not change other copied files, such as other snapshots, reports, CSV files and run logs. The moved source folder keeps them." : {
+    "'%@' keeps account names and this workspace does not. A later removal takes account names, contact details and purchasing details (on Macs, all but the PO date) out of the computer, mobile device, app and profile status and enrollment snapshots and Device Lookup's saved copies copied here, for good. The assigned user's username and email stay in the computer and mobile device snapshots and in the lookups. The removal does not change other copied files, such as other snapshots, reports, CSV files and run logs. The moved source folder keeps the account names, contact details and purchasing details." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„%@“ behält Kontonamen, dieser Arbeitsbereich nicht. Ein späteres Entfernen löscht Kontonamen, Kontaktdaten und Kaufdetails (bei Macs alle außer dem PO-Datum) endgültig aus den hierher kopierten Snapshots von Computern, Mobilgeräten, App- und Profilstatus und Registrierungen und aus den hierher kopierten gespeicherten Kopien der Gerätesuche. Benutzername und E-Mail des zugewiesenen Benutzers bleiben in den Snapshots von Computern und Mobilgeräten und in den Gerätesuchen. Das Entfernen ändert keine anderen kopierten Dateien, etwa andere Snapshots, Berichte, CSV-Dateien und Laufprotokolle. Der verschobene Quellordner behält sie."
+            "value" : "„%@“ behält Kontonamen, dieser Arbeitsbereich nicht. Ein späteres Entfernen löscht Kontonamen, Kontaktdaten und Kaufdetails (bei Macs alle außer dem PO-Datum) endgültig aus den hierher kopierten Snapshots von Computern, Mobilgeräten, App- und Profilstatus und Registrierungen und aus den hierher kopierten gespeicherten Kopien der Gerätesuche. Benutzername und E-Mail des zugewiesenen Benutzers bleiben in den Snapshots von Computern und Mobilgeräten und in den Gerätesuchen. Das Entfernen ändert keine anderen kopierten Dateien, etwa andere Snapshots, Berichte, CSV-Dateien und Laufprotokolle. Der verschobene Quellordner behält die Kontonamen, Kontaktdaten und Kaufdetails."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' conserva los nombres de cuenta y este espacio de trabajo no. Una eliminación posterior quita para siempre los nombres de cuenta, los datos de contacto y los detalles de compra (en los Mac, todos salvo la fecha del pedido) de las instantáneas de ordenadores, dispositivos móviles, estado de apps y perfiles e inscripciones y de las copias guardadas de Búsqueda de dispositivos que se copian aquí. El nombre de usuario y el correo del usuario asignado se conservan en las instantáneas de ordenadores y dispositivos móviles y en las consultas. La eliminación no cambia otros archivos copiados, como otras instantáneas, informes, archivos CSV y registros de ejecución. La carpeta de origen movida los conserva."
+            "value" : "'%@' conserva los nombres de cuenta y este espacio de trabajo no. Una eliminación posterior quita para siempre los nombres de cuenta, los datos de contacto y los detalles de compra (en los Mac, todos salvo la fecha del pedido) de las instantáneas de ordenadores, dispositivos móviles, estado de apps y perfiles e inscripciones y de las copias guardadas de Búsqueda de dispositivos que se copian aquí. El nombre de usuario y el correo del usuario asignado se conservan en las instantáneas de ordenadores y dispositivos móviles y en las consultas. La eliminación no cambia otros archivos copiados, como otras instantáneas, informes, archivos CSV y registros de ejecución. La carpeta de origen movida conserva los nombres de cuenta, los datos de contacto y los detalles de compra."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« %@ » conserve les noms de compte, pas cet espace de travail. Un retrait ultérieur enlève définitivement les noms de compte, les coordonnées et les détails d’achat (sur les Mac, tous sauf la date de commande) des instantanés d’ordinateurs, d’appareils mobiles, d’état des apps et des profils et d’inscriptions et des copies enregistrées de Recherche d’appareil copiés ici. Le nom d’utilisateur et l’adresse e-mail de l’utilisateur attribué restent dans les instantanés d’ordinateurs et d’appareils mobiles et dans les recherches. Le retrait ne modifie pas les autres fichiers copiés, tels que les autres instantanés, les rapports, les fichiers CSV et les journaux d’exécution. Le dossier source déplacé les conserve."
+            "value" : "« %@ » conserve les noms de compte, pas cet espace de travail. Un retrait ultérieur enlève définitivement les noms de compte, les coordonnées et les détails d’achat (sur les Mac, tous sauf la date de commande) des instantanés d’ordinateurs, d’appareils mobiles, d’état des apps et des profils et d’inscriptions et des copies enregistrées de Recherche d’appareil copiés ici. Le nom d’utilisateur et l’adresse e-mail de l’utilisateur attribué restent dans les instantanés d’ordinateurs et d’appareils mobiles et dans les recherches. Le retrait ne modifie pas les autres fichiers copiés, tels que les autres instantanés, les rapports, les fichiers CSV et les journaux d’exécution. Le dossier source déplacé conserve les noms de compte, les coordonnées et les détails d’achat."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' conserva i nomi account e questo spazio di lavoro no. Una rimozione successiva elimina definitivamente nomi account, dati di contatto e dettagli di acquisto (sui Mac, tutti tranne la data dell’ordine) dagli snapshot di computer, dispositivi mobili, stato di app e profili e registrazioni e dalle copie salvate di Ricerca dispositivo copiati qui. Il nome utente e l’e-mail dell’utente assegnato restano negli snapshot di computer e dispositivi mobili e nelle ricerche. La rimozione non modifica gli altri file copiati, come altri snapshot, report, file CSV e log delle esecuzioni. La cartella di origine spostata li conserva."
+            "value" : "'%@' conserva i nomi account e questo spazio di lavoro no. Una rimozione successiva elimina definitivamente nomi account, dati di contatto e dettagli di acquisto (sui Mac, tutti tranne la data dell’ordine) dagli snapshot di computer, dispositivi mobili, stato di app e profili e registrazioni e dalle copie salvate di Ricerca dispositivo copiati qui. Il nome utente e l’e-mail dell’utente assegnato restano negli snapshot di computer e dispositivi mobili e nelle ricerche. La rimozione non modifica gli altri file copiati, come altri snapshot, report, file CSV e log delle esecuzioni. La cartella di origine spostata conserva i nomi account, i dati di contatto e i dettagli di acquisto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」はアカウント名を保持しますが、このワークスペースは保持しません。後で削除を実行すると、ここにコピーされたコンピュータ、モバイルデバイス、App とプロファイルの状況、および登録のスナップショットとデバイス検索の保存済みコピーから、アカウント名、連絡先情報、購入情報（Mac では発注日以外すべて）が完全に取り除かれます。割り当てられたユーザのユーザ名とメールアドレスは、コンピュータとモバイルデバイスのスナップショットと検索コピーに残ります。ほかのスナップショット、レポート、CSV ファイル、実行ログなど、コピーされたその他のファイルは削除で変更されません。移動されたソースフォルダには残ります。"
+            "value" : "「%@」はアカウント名を保持しますが、このワークスペースは保持しません。後で削除を実行すると、ここにコピーされたコンピュータ、モバイルデバイス、App とプロファイルの状況、および登録のスナップショットとデバイス検索の保存済みコピーから、アカウント名、連絡先情報、購入情報（Mac では発注日以外すべて）が完全に取り除かれます。割り当てられたユーザのユーザ名とメールアドレスは、コンピュータとモバイルデバイスのスナップショットと検索コピーに残ります。ほかのスナップショット、レポート、CSV ファイル、実行ログなど、コピーされたその他のファイルは削除で変更されません。移動されたソースフォルダには、アカウント名、連絡先情報、購入情報が残ります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' mantém os nomes de conta e este espaço de trabalho não. Uma remoção posterior tira em definitivo os nomes de conta, os dados de contato e os detalhes de compra (nos Macs, todos menos a data do pedido) dos snapshots de computadores, dispositivos móveis, status de apps e perfis e registros e das cópias salvas da Busca de dispositivos copiados para cá. O nome de usuário e o e-mail do usuário atribuído permanecem nos snapshots de computadores e dispositivos móveis e nas buscas. A remoção não altera outros arquivos copiados, como outros snapshots, relatórios, arquivos CSV e logs de execução. A pasta de origem movida os mantém."
+            "value" : "'%@' mantém os nomes de conta e este espaço de trabalho não. Uma remoção posterior tira em definitivo os nomes de conta, os dados de contato e os detalhes de compra (nos Macs, todos menos a data do pedido) dos snapshots de computadores, dispositivos móveis, status de apps e perfis e registros e das cópias salvas da Busca de dispositivos copiados para cá. O nome de usuário e o e-mail do usuário atribuído permanecem nos snapshots de computadores e dispositivos móveis e nas buscas. A remoção não altera outros arquivos copiados, como outros snapshots, relatórios, arquivos CSV e logs de execução. A pasta de origem movida mantém os nomes de conta, os dados de contato e os detalhes de compra."
           }
         }
       }
@@ -33988,42 +33988,42 @@
         }
       }
     },
-    "1 merged workspace folder kept its account names, because a workspace that uses it keeps account names." : {
+    "1 merged workspace folder kept its account names, because a workspace that keeps account names uses it, or the app could not check whether one does." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 Ordner eines zusammengeführten Arbeitsbereichs hat seine Kontonamen behalten, weil ein Arbeitsbereich, der ihn verwendet, Kontonamen behält."
+            "value" : "1 Ordner eines zusammengeführten Arbeitsbereichs hat seine Kontonamen behalten, weil ein Arbeitsbereich, der Kontonamen behält, ihn verwendet oder die App nicht prüfen konnte, ob dies einer tut."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 carpeta de un espacio de trabajo fusionado ha conservado sus nombres de cuenta porque un espacio de trabajo que la usa conserva los nombres de cuenta."
+            "value" : "1 carpeta de un espacio de trabajo fusionado ha conservado sus nombres de cuenta porque la usa un espacio de trabajo que conserva los nombres de cuenta, o porque la app no pudo comprobar si la usa alguno."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 dossier d’espace de travail fusionné a conservé ses noms de compte, car un espace de travail qui l’utilise conserve les noms de compte."
+            "value" : "1 dossier d’espace de travail fusionné a conservé ses noms de compte, car un espace de travail qui conserve les noms de compte l’utilise, ou l’app n’a pas pu vérifier si c’est le cas."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 cartella di uno spazio di lavoro unito ha conservato i nomi account, perché uno spazio di lavoro che la usa conserva i nomi account."
+            "value" : "1 cartella di uno spazio di lavoro unito ha conservato i nomi account, perché la usa uno spazio di lavoro che conserva i nomi account, oppure l’app non ha potuto verificare se ce n’è uno."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 件のマージ済みワークスペースのフォルダは、それを使用するワークスペースがアカウント名を保持するため、アカウント名が保持されました。"
+            "value" : "1 件のマージ済みワークスペースのフォルダは、アカウント名を保持するワークスペースがそれを使用しているか、使用しているかどうかをアプリが確認できなかったため、アカウント名が保持されました。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 pasta de um espaço de trabalho mesclado manteve seus nomes de conta, porque um espaço de trabalho que a usa mantém os nomes de conta."
+            "value" : "1 pasta de um espaço de trabalho mesclado manteve seus nomes de conta, porque um espaço de trabalho que mantém os nomes de conta a usa, ou o app não conseguiu verificar se algum usa."
           }
         }
       }
@@ -39501,42 +39501,42 @@
         }
       }
     },
-    "Account names and purchasing details in snapshots saved before 2.12 are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless %@ is set to anything but false or another workspace using the same data folder keeps account names." : {
+    "Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless %@ is set to anything but false, or another workspace that keeps snapshots in this workspace's folders keeps account names or cannot be checked." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kontonamen und Kaufdetails in Snapshots, die vor Version 2.12 gespeichert wurden, werden nach einer Erfassung auf diesem Mac nicht mehr automatisch entfernt. „Kontonamen entfernen“ in Config Doctor entfernt sie weiterhin, wenn Sie es auswählen, es sei denn, %@ ist auf etwas anderes als false gesetzt oder ein anderer Arbeitsbereich mit demselben Datenordner behält Kontonamen."
+            "value" : "Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, werden nach einer Erfassung auf diesem Mac nicht mehr automatisch entfernt. „Kontonamen entfernen“ in Config Doctor entfernt sie weiterhin, wenn Sie es auswählen, es sei denn, %@ ist auf etwas anderes als false gesetzt oder ein anderer Arbeitsbereich, der Snapshots in den Ordnern dieses Arbeitsbereichs speichert, behält Kontonamen oder kann nicht geprüft werden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los nombres de cuenta y los detalles de compra de las instantáneas guardadas antes de la versión 2.12 ya no se eliminan automáticamente tras una recopilación en este Mac. La acción «Eliminar nombres de cuenta» de Config Doctor sigue eliminándolos cuando la elige, salvo que %@ tenga un valor distinto de false o que otro espacio de trabajo que use la misma carpeta de datos conserve los nombres de cuenta."
+            "value" : "Los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, ya no se eliminan automáticamente tras una recopilación en este Mac. La acción «Eliminar nombres de cuenta» de Config Doctor sigue eliminándolos cuando la elige, salvo que %@ tenga un valor distinto de false o que otro espacio de trabajo que guarde instantáneas en las carpetas de este espacio de trabajo conserve los nombres de cuenta o no se pueda comprobar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les noms de compte et les détails d’achat des instantanés enregistrés avant la version 2.12 ne sont plus retirés automatiquement après une collecte sur ce Mac. L’action « Retirer les noms de compte » de Config Doctor les retire toujours lorsque vous la choisissez, sauf si %@ est défini sur autre chose que false ou si un autre espace de travail utilisant le même dossier de données conserve les noms de compte."
+            "value" : "Les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, ne sont plus retirés automatiquement après une collecte sur ce Mac. L’action « Retirer les noms de compte » de Config Doctor les retire toujours lorsque vous la choisissez, sauf si %@ est défini sur autre chose que false ou si un autre espace de travail qui garde des instantanés dans les dossiers de cet espace de travail conserve les noms de compte ou ne peut pas être vérifié."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I nomi account e i dettagli di acquisto negli snapshot salvati prima della versione 2.12 non vengono più rimossi automaticamente dopo una raccolta su questo Mac. L’azione «Rimuovi nomi account» di Config Doctor li rimuove ancora quando la sceglie, a meno che %@ sia impostato su un valore diverso da false o che un altro spazio di lavoro che usa la stessa cartella dati conservi i nomi account."
+            "value" : "I nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, non vengono più rimossi automaticamente dopo una raccolta su questo Mac. L’azione «Rimuovi nomi account» di Config Doctor li rimuove ancora quando la sceglie, a meno che %@ sia impostato su un valore diverso da false o che un altro spazio di lavoro che tiene snapshot nelle cartelle di questo spazio di lavoro conservi i nomi account o non possa essere verificato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "バージョン 2.12 より前に保存されたスナップショット内のアカウント名と購入情報は、このMacでの収集後に自動では削除されなくなります。Config Doctor の「アカウント名を削除」を選ぶと引き続き削除できますが、%@ が false 以外に設定されている場合、または同じデータフォルダを使う別のワークスペースがアカウント名を保持している場合は削除されません。"
+            "value" : "このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）内のアカウント名と購入情報は、このMacでの収集後に自動では削除されなくなります。Config Doctor の「アカウント名を削除」を選ぶと引き続き削除できますが、%@ が false 以外に設定されている場合、またはこのワークスペースのフォルダにスナップショットを保存している別のワークスペースがアカウント名を保持しているか、確認できない場合は削除されません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os nomes de conta e os detalhes de compra nos snapshots salvos antes da versão 2.12 não são mais removidos automaticamente após uma coleta neste Mac. A ação “Remover nomes de conta” do Config Doctor ainda os remove quando você a escolhe, a menos que %@ esteja definido com algo diferente de false ou outro espaço de trabalho que use a mesma pasta de dados mantenha os nomes de conta."
+            "value" : "Os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, não são mais removidos automaticamente após uma coleta neste Mac. A ação “Remover nomes de conta” do Config Doctor ainda os remove quando você a escolhe, a menos que %@ esteja definido com algo diferente de false ou outro espaço de trabalho que guarde snapshots nas pastas deste espaço de trabalho mantenha os nomes de conta ou não possa ser verificado."
           }
         }
       }
@@ -88192,42 +88192,42 @@
         }
       }
     },
-    "From the next collect on this Mac, account names and purchasing details in snapshots saved before 2.12 can be removed again when the folders involved are local, %@ is absent or false and no other workspace using the same data folder keeps account names. The removal cannot be undone." : {
+    "From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed again when the folders involved are local, %@ is absent or false, and no other workspace that keeps snapshots in this workspace's folders keeps account names or cannot be checked. The removal cannot be undone." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ab der nächsten Erfassung auf diesem Mac können Kontonamen und Kaufdetails in Snapshots, die vor Version 2.12 gespeichert wurden, wieder entfernt werden, wenn die beteiligten Ordner lokal sind, %@ fehlt oder false ist und kein anderer Arbeitsbereich mit demselben Datenordner Kontonamen behält. Das Entfernen lässt sich nicht rückgängig machen."
+            "value" : "Ab der nächsten Erfassung auf diesem Mac können Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, und in Ordnern zusammengeführter Arbeitsbereiche wieder entfernt werden, wenn die beteiligten Ordner lokal sind, %@ fehlt oder false ist und kein anderer Arbeitsbereich, der Snapshots in den Ordnern dieses Arbeitsbereichs speichert, Kontonamen behält oder nicht geprüft werden kann. Das Entfernen lässt sich nicht rückgängig machen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir de la próxima recopilación en este Mac, los nombres de cuenta y los detalles de compra de las instantáneas guardadas antes de la versión 2.12 pueden volver a eliminarse cuando las carpetas implicadas son locales, %@ está ausente o es false y ningún otro espacio de trabajo que use la misma carpeta de datos conserva los nombres de cuenta. La eliminación no se puede deshacer."
+            "value" : "A partir de la próxima recopilación en este Mac, los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, y de las carpetas de espacios de trabajo fusionados pueden volver a eliminarse cuando las carpetas implicadas son locales, %@ está ausente o es false y ningún otro espacio de trabajo que guarde instantáneas en las carpetas de este espacio de trabajo conserva los nombres de cuenta o es imposible de comprobar. La eliminación no se puede deshacer."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À partir de la prochaine collecte sur ce Mac, les noms de compte et les détails d’achat des instantanés enregistrés avant la version 2.12 peuvent de nouveau être retirés lorsque les dossiers concernés sont locaux, que %@ est absent ou à false et qu’aucun autre espace de travail utilisant le même dossier de données ne conserve les noms de compte. Le retrait est irréversible."
+            "value" : "À partir de la prochaine collecte sur ce Mac, les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, et des dossiers d’espaces de travail fusionnés peuvent de nouveau être retirés lorsque les dossiers concernés sont locaux, que %@ est absent ou à false et qu’aucun autre espace de travail qui garde des instantanés dans les dossiers de cet espace de travail ne conserve les noms de compte ni ne reste impossible à vérifier. Le retrait est irréversible."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dalla prossima raccolta su questo Mac, i nomi account e i dettagli di acquisto negli snapshot salvati prima della versione 2.12 possono essere rimossi di nuovo quando le cartelle coinvolte sono locali, %@ è assente o false e nessun altro spazio di lavoro che usa la stessa cartella dati conserva i nomi account. La rimozione non può essere annullata."
+            "value" : "Dalla prossima raccolta su questo Mac, i nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, e nelle cartelle di spazi di lavoro uniti possono essere rimossi di nuovo quando le cartelle coinvolte sono locali, %@ è assente o false e nessun altro spazio di lavoro che tiene snapshot nelle cartelle di questo spazio di lavoro conserva i nomi account o risulta impossibile da verificare. La rimozione non può essere annullata."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このMacでの次回の収集から、バージョン 2.12 より前に保存されたスナップショット内のアカウント名と購入情報は、関係するフォルダがローカルにあり、%@ が未設定または false で、同じデータフォルダを使う他のワークスペースがアカウント名を保持していない場合に、再び削除されることがあります。この削除は元に戻せません。"
+            "value" : "このMacでの次回の収集から、このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）と、マージ済みワークスペースのフォルダ内のアカウント名と購入情報は、関係するフォルダがローカルにあり、%@ が未設定または false で、このワークスペースのフォルダにスナップショットを保存している他のワークスペースに、アカウント名を保持しているものも、確認できないものもない場合に、再び削除されることがあります。この削除は元に戻せません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir da próxima coleta neste Mac, os nomes de conta e os detalhes de compra nos snapshots salvos antes da versão 2.12 podem voltar a ser removidos quando as pastas envolvidas são locais, %@ está ausente ou é false e nenhum outro espaço de trabalho que use a mesma pasta de dados mantém os nomes de conta. A remoção não pode ser desfeita."
+            "value" : "A partir da próxima coleta neste Mac, os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, e nas pastas de espaços de trabalho mesclados podem voltar a ser removidos quando as pastas envolvidas são locais, %@ está ausente ou é false e nenhum outro espaço de trabalho que guarde snapshots nas pastas deste espaço de trabalho mantém os nomes de conta ou é impossível de verificar. A remoção não pode ser desfeita."
           }
         }
       }
@@ -96745,42 +96745,42 @@
         }
       }
     },
-    "It also changes merged workspace folders, which can hold files from another workspace." : {
+    "It also changes the merged workspace folders that are ready now and do not keep account names. They can hold files from another workspace." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Außerdem werden Ordner zusammengeführter Arbeitsbereiche geändert, die Dateien eines anderen Arbeitsbereichs enthalten können."
+            "value" : "Außerdem werden die Ordner zusammengeführter Arbeitsbereiche geändert, die jetzt bereit sind und keine Kontonamen behalten. Sie können Dateien eines anderen Arbeitsbereichs enthalten."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "También modifica carpetas de espacios de trabajo fusionados, que pueden contener archivos de otro espacio de trabajo."
+            "value" : "También modifica las carpetas de espacios de trabajo fusionados que ahora están listas y no conservan los nombres de cuenta. Pueden contener archivos de otro espacio de trabajo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elle modifie aussi les dossiers d’espaces de travail fusionnés, qui peuvent contenir des fichiers d’un autre espace de travail."
+            "value" : "Elle modifie aussi les dossiers d’espaces de travail fusionnés qui sont prêts maintenant et ne conservent pas les noms de compte. Ils peuvent contenir des fichiers d’un autre espace de travail."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modifica anche le cartelle di spazi di lavoro uniti, che possono contenere file di un altro spazio di lavoro."
+            "value" : "Modifica anche le cartelle di spazi di lavoro uniti che sono pronte ora e non conservano i nomi account. Possono contenere file di un altro spazio di lavoro."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "マージ済みワークスペースのフォルダも変更します。このフォルダには別のワークスペースのファイルが含まれている場合があります。"
+            "value" : "現在準備ができていて、アカウント名を保持しないマージ済みワークスペースのフォルダも変更します。これらのフォルダには別のワークスペースのファイルが含まれている場合があります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Também altera pastas de espaços de trabalho mesclados, que podem conter arquivos de outro espaço de trabalho."
+            "value" : "Também altera as pastas de espaços de trabalho mesclados que estão prontas agora e não mantêm os nomes de conta. Elas podem conter arquivos de outro espaço de trabalho."
           }
         }
       }
@@ -179759,42 +179759,42 @@
         }
       }
     },
-    "This cannot be undone. It removes account names and purchasing details from the saved computer, mobile device, app and profile status and enrollment snapshots in %@, which other Macs read, from the copies retention moved to the workspace's archive, and from Device Lookup's saved copies: logged-in, FileVault, MDM-capable and Shared iPad users, the management account's name, real names, phone numbers, positions, rooms, the usernames in status rows, lost-mode text, enrollment contact fields, and purchasing details (on Macs, all but the PO date). The assigned user's username and email stay. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached." : {
+    "This cannot be undone. It removes account names and purchasing details from the saved computer, mobile device, app and profile status and enrollment snapshots in %@, which other Macs may read, from the copies retention moved to the workspace's archive, and from Device Lookup's saved copies: logged-in, FileVault, MDM-capable and Shared iPad users, the management account's name, real names, phone numbers, positions, rooms, the usernames in status rows, lost-mode text, enrollment contact fields, and purchasing details (on Macs, all but the PO date). The assigned user's username and email stay. Jamf does not keep the earlier values, so they cannot be collected again, and copies in a sync provider's history or a backup are not reached." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dies lässt sich nicht rückgängig machen. Kontonamen und Kaufdetails werden aus den gespeicherten Snapshots von Computern, Mobilgeräten, App- und Profilstatus und Registrierungen in %@, den andere Macs lesen, aus den Kopien, die die Aufbewahrung ins Archiv des Arbeitsbereichs verschoben hat, und aus den gespeicherten Kopien der Gerätesuche entfernt: angemeldete, FileVault-, MDM-fähige und Shared-iPad-Benutzer, der Name des Verwaltungskontos, echte Namen, Telefonnummern, Positionen, Räume, die Benutzernamen in Statuszeilen, Text für den Modus „Verloren“, Kontaktfelder der Registrierung und Kaufdetails (bei Macs alle außer dem PO-Datum). Benutzername und E-Mail des zugewiesenen Benutzers bleiben. Jamf bewahrt die früheren Werte nicht auf, sodass sie nicht erneut erfasst werden können, und Kopien im Verlauf eines Synchronisierungsanbieters oder in einem Backup werden nicht erreicht."
+            "value" : "Dies lässt sich nicht rückgängig machen. Kontonamen und Kaufdetails werden aus den gespeicherten Snapshots von Computern, Mobilgeräten, App- und Profilstatus und Registrierungen in %@, den andere Macs möglicherweise lesen, aus den Kopien, die die Aufbewahrung ins Archiv des Arbeitsbereichs verschoben hat, und aus den gespeicherten Kopien der Gerätesuche entfernt: angemeldete, FileVault-, MDM-fähige und Shared-iPad-Benutzer, der Name des Verwaltungskontos, echte Namen, Telefonnummern, Positionen, Räume, die Benutzernamen in Statuszeilen, Text für den Modus „Verloren“, Kontaktfelder der Registrierung und Kaufdetails (bei Macs alle außer dem PO-Datum). Benutzername und E-Mail des zugewiesenen Benutzers bleiben. Jamf bewahrt die früheren Werte nicht auf, sodass sie nicht erneut erfasst werden können, und Kopien im Verlauf eines Synchronisierungsanbieters oder in einem Backup werden nicht erreicht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esto no se puede deshacer. Elimina nombres de cuenta y detalles de compra de las instantáneas guardadas de ordenadores, dispositivos móviles, estado de apps y perfiles e inscripciones en %@, que leen otros Mac, de las copias que la retención movió al archivo del espacio de trabajo y de las copias guardadas de Búsqueda de dispositivos: usuarios con sesión iniciada, de FileVault, con capacidad MDM y de Shared iPad, el nombre de la cuenta de gestión, nombres reales, números de teléfono, cargos, salas, los nombres de usuario de las filas de estado, el texto del modo perdido, los campos de contacto de la inscripción y los detalles de compra (en los Mac, todos salvo la fecha del pedido). El nombre de usuario y el correo del usuario asignado se conservan. Jamf no conserva los valores anteriores, así que no se pueden volver a recopilar, y no alcanza las copias en el historial de un proveedor de sincronización ni en una copia de seguridad."
+            "value" : "Esto no se puede deshacer. Elimina nombres de cuenta y detalles de compra de las instantáneas guardadas de ordenadores, dispositivos móviles, estado de apps y perfiles e inscripciones en %@, que otros Mac pueden leer, de las copias que la retención movió al archivo del espacio de trabajo y de las copias guardadas de Búsqueda de dispositivos: usuarios con sesión iniciada, de FileVault, con capacidad MDM y de Shared iPad, el nombre de la cuenta de gestión, nombres reales, números de teléfono, cargos, salas, los nombres de usuario de las filas de estado, el texto del modo perdido, los campos de contacto de la inscripción y los detalles de compra (en los Mac, todos salvo la fecha del pedido). El nombre de usuario y el correo del usuario asignado se conservan. Jamf no conserva los valores anteriores, así que no se pueden volver a recopilar, y no alcanza las copias en el historial de un proveedor de sincronización ni en una copia de seguridad."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cette action est irréversible. Elle retire les noms de compte et les détails d'achat des instantanés enregistrés d'ordinateurs, d'appareils mobiles, d'état des apps et des profils et d'inscriptions dans %@, que d'autres Mac lisent, des copies que la rétention a déplacées dans l'archive de l'espace de travail et des copies enregistrées de Recherche d'appareil : utilisateurs connectés, FileVault, compatibles MDM et Shared iPad, nom du compte de gestion, noms réels, numéros de téléphone, postes, salles, noms d'utilisateur des lignes d'état, texte du mode Perdu, champs de contact de l'inscription et détails d'achat (sur les Mac, tous sauf la date de commande). Le nom d'utilisateur et l'adresse e-mail de l'utilisateur attribué restent. Jamf ne conserve pas les valeurs antérieures, qui ne peuvent donc pas être collectées de nouveau, et les copies dans l'historique d'un fournisseur de synchronisation ou une sauvegarde ne sont pas atteintes."
+            "value" : "Cette action est irréversible. Elle retire les noms de compte et les détails d'achat des instantanés enregistrés d'ordinateurs, d'appareils mobiles, d'état des apps et des profils et d'inscriptions dans %@, que d'autres Mac peuvent lire, des copies que la rétention a déplacées dans l'archive de l'espace de travail et des copies enregistrées de Recherche d'appareil : utilisateurs connectés, FileVault, compatibles MDM et Shared iPad, nom du compte de gestion, noms réels, numéros de téléphone, postes, salles, noms d'utilisateur des lignes d'état, texte du mode Perdu, champs de contact de l'inscription et détails d'achat (sur les Mac, tous sauf la date de commande). Le nom d'utilisateur et l'adresse e-mail de l'utilisateur attribué restent. Jamf ne conserve pas les valeurs antérieures, qui ne peuvent donc pas être collectées de nouveau, et les copies dans l'historique d'un fournisseur de synchronisation ou une sauvegarde ne sont pas atteintes."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "L'operazione non può essere annullata. Rimuove nomi account e dettagli di acquisto dagli snapshot salvati di computer, dispositivi mobili, stato di app e profili e registrazioni in %@, che altri Mac leggono, dalle copie che la conservazione ha spostato nell'archivio dello spazio di lavoro e dalle copie salvate di Ricerca dispositivo: utenti connessi, FileVault, con capacità MDM e di Shared iPad, il nome dell'account di gestione, nomi reali, numeri di telefono, posizioni, stanze, i nomi utente nelle righe di stato, il testo della modalità smarrito, i campi di contatto della registrazione e i dettagli di acquisto (sui Mac, tutti tranne la data dell'ordine). Il nome utente e l'e-mail dell'utente assegnato restano. Jamf non conserva i valori precedenti, quindi non possono essere raccolti di nuovo, e le copie nella cronologia di un provider di sincronizzazione o in un backup non vengono raggiunte."
+            "value" : "L'operazione non può essere annullata. Rimuove nomi account e dettagli di acquisto dagli snapshot salvati di computer, dispositivi mobili, stato di app e profili e registrazioni in %@, che altri Mac possono leggere, dalle copie che la conservazione ha spostato nell'archivio dello spazio di lavoro e dalle copie salvate di Ricerca dispositivo: utenti connessi, FileVault, con capacità MDM e di Shared iPad, il nome dell'account di gestione, nomi reali, numeri di telefono, posizioni, stanze, i nomi utente nelle righe di stato, il testo della modalità smarrito, i campi di contatto della registrazione e i dettagli di acquisto (sui Mac, tutti tranne la data dell'ordine). Il nome utente e l'e-mail dell'utente assegnato restano. Jamf non conserva i valori precedenti, quindi non possono essere raccolti di nuovo, e le copie nella cronologia di un provider di sincronizzazione o in un backup non vengono raggiunte."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "この操作は元に戻せません。他の Mac が読む %@ 内のコンピュータ、モバイルデバイス、App とプロファイルの状況、および登録の保存済みスナップショット、保持設定がワークスペースのアーカイブへ移したコピー、デバイス検索の保存済みコピーから、アカウント名と購入情報を削除します。対象は、ログインユーザ、FileVault・MDM 対応・Shared iPad のユーザ、管理アカウント名、本名、電話番号、役職、部屋、状況行のユーザ名、紛失モードのテキスト、登録の連絡先フィールド、購入情報（Mac では発注日以外すべて）です。割り当てられたユーザのユーザ名とメールアドレスは残ります。Jamf は以前の値を保持しないため再び収集することはできず、同期プロバイダの履歴やバックアップ内のコピーには及びません。"
+            "value" : "この操作は元に戻せません。他の Mac が読む可能性がある %@ 内のコンピュータ、モバイルデバイス、App とプロファイルの状況、および登録の保存済みスナップショット、保持設定がワークスペースのアーカイブへ移したコピー、デバイス検索の保存済みコピーから、アカウント名と購入情報を削除します。対象は、ログインユーザ、FileVault・MDM 対応・Shared iPad のユーザ、管理アカウント名、本名、電話番号、役職、部屋、状況行のユーザ名、紛失モードのテキスト、登録の連絡先フィールド、購入情報（Mac では発注日以外すべて）です。割り当てられたユーザのユーザ名とメールアドレスは残ります。Jamf は以前の値を保持しないため再び収集することはできず、同期プロバイダの履歴やバックアップ内のコピーには及びません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Isso não pode ser desfeito. Remove nomes de conta e detalhes de compra dos snapshots salvos de computadores, dispositivos móveis, status de apps e perfis e registros em %@, que outros Macs leem, das cópias que a retenção moveu para o arquivo do espaço de trabalho e das cópias salvas da Busca de dispositivos: usuários com sessão, do FileVault, compatíveis com MDM e do Shared iPad, o nome da conta de gerenciamento, nomes reais, números de telefone, cargos, salas, os nomes de usuário das linhas de status, o texto do modo perdido, os campos de contato do registro e os detalhes de compra (nos Macs, todos menos a data do pedido). O nome de usuário e o e-mail do usuário atribuído permanecem. A Jamf não guarda os valores anteriores, então eles não podem ser coletados de novo, e cópias no histórico de um provedor de sincronização ou em um backup não são alcançadas."
+            "value" : "Isso não pode ser desfeito. Remove nomes de conta e detalhes de compra dos snapshots salvos de computadores, dispositivos móveis, status de apps e perfis e registros em %@, que outros Macs podem ler, das cópias que a retenção moveu para o arquivo do espaço de trabalho e das cópias salvas da Busca de dispositivos: usuários com sessão, do FileVault, compatíveis com MDM e do Shared iPad, o nome da conta de gerenciamento, nomes reais, números de telefone, cargos, salas, os nomes de usuário das linhas de status, o texto do modo perdido, os campos de contato do registro e os detalhes de compra (nos Macs, todos menos a data do pedido). O nome de usuário e o e-mail do usuário atribuído permanecem. A Jamf não guarda os valores anteriores, então eles não podem ser coletados de novo, e cópias no histórico de um provedor de sincronização ou em um backup não são alcançadas."
           }
         }
       }
