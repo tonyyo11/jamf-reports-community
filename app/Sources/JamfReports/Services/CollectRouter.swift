@@ -343,8 +343,7 @@ enum CollectRouter {
                 if passStart == nil {
                     onLine(.init(timestamp: Date(), level: .info, text:
                         "[info] older saved files were not checked for lost-mode text, web "
-                            + "addresses or account names: this collect did not finish; a later "
-                            + "one checks them"))
+                            + "addresses or account names: this collect did not finish"))
                 }
             }
             // Snapshot retention (v2.2.0): config-driven, OFF by default, once per calendar day
