@@ -3162,7 +3162,7 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
 
 #Preview("Doctor rows, held back by another workspace") {
     let whys: [ReportEngine.AccountNameReduceVeto.Why] = [
-        .keeps, .notBoolean, .unreadable, .noDataFolder, .mistypedArchive, .rootUnlistable,
+        .keeps, .notBoolean, .unreadable, .noDataFolder, .mistypedArchive, .rootUnlistable
     ]
     VStack(spacing: 12) {
         ForEach(whys.indices, id: \.self) { index in

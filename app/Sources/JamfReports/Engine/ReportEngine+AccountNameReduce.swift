@@ -449,7 +449,8 @@ extension ReportEngine {
 
     /// Why a pass refuses, the hold aside.
     enum AccountNameReduceRefusal: Error, Equatable, Sendable {
-        /// No data folder yet, or its `state` folder is refused: nothing to reduce.
+        /// No data folder the app can use (none yet, or a refused `data_dir` or `state` folder):
+        /// nothing to reduce.
         case noDataFolder
         case configUnreadable
         /// `jamf_cli.keep_account_names` is true.
@@ -730,8 +731,8 @@ extension ReportEngine {
                   ConfigLoader.isPresent(config) else { continue }
             let name = ProfileName.name(fromPathComponent: entry.lastPathComponent)
                 ?? entry.lastPathComponent
-            // Read first: the data folder lookup reads the same file, and whatever it says, a
-            // held setting reads as its default, not as what is typed.
+            // Read first: for a folder name no profile can have, the data folder lookup throws on
+            // an unreadable file. And whatever it says, a held setting reads as its default.
             guard let text = try? ConfigLoader.readText(at: config) else {
                 return .init(workspace: name, why: .unreadable)
             }
