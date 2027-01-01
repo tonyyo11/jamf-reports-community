@@ -537,8 +537,13 @@ Config, Customize, Data Sources, Backups and Settings.
   damaged run record is not copied: it stays in the moved source folder, and the sheet does
   not name it. The
   source's profile becomes the target's Platform API profile, and the source folder moves to
-  `_merged/<name>-<date>/workspace`, with nothing deleted. If the app quits or a step fails, a
-  Resume button on the card continues from where it stopped. Known limit: if the target's
+  `_merged/<name>-<date>/workspace`, and the merge deletes nothing. When the two workspaces have
+  different settings for account names, the sheet says before you merge whether a later removal
+  takes them out of the copied files, and whether they stay in the moved source folder. The app's
+  clean-up of older saved files covers the moved folder too: see [What saved snapshots
+  hold](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations#what-saved-snapshots-hold).
+  If the app quits or a step fails, a Resume button on the card continues from where it stopped.
+  Known limit: if the target's
   `config.yaml` does not load when the merge comes to add the Platform API profile to it, the merge
   stops there and the sheet says which step failed and why. Nothing is lost: the source workspace
   stays in place, and the merge leaves that file as it is. Fix the file, then choose **Resume**. The

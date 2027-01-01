@@ -273,10 +273,18 @@ addresses among them. After a restore, enter those again: look for `<removed>` a
 `notify.url` or `output.timestamp_authority`. The app's message about the copy names those two
 settings only. The copy sits in the same folder, so on a synced workspace it syncs like
 config.yaml itself. From 3.0, web addresses are also taken out of older copies in place, once a
-day after a collect. A copy the cleanup could not check, such as a link, a file over 4 MB or one
-not downloaded to this Mac, keeps its addresses. The run log then has a `[warn] credential
-scrub:` line that gives a count but no file names, so look through the `config.yaml.bak-*` files
-yourself and delete the ones you do not need.
+day after a collect that finishes. A copy the cleanup could not check, such as a link, a file over
+4 MB or one not downloaded to this Mac, keeps its addresses. The run log then has a `[warn]
+credential scrub:` line that gives a count but no file names, so look through the
+`config.yaml.bak-*` files yourself and delete the ones you do not need.
+
+The same cleanup covers the folders that a workspace merge keeps under `_merged`: `config.yaml`
+there, its `config.yaml.bak-*` copies, a `.recovered-<number>` copy of either, and the run logs. It
+leaves `config.yaml.broken-*` files and copies under another name, such as `config 2.yaml`, as they
+are, so look through those yourself. The `config.yaml` of a workspace in use is not changed. Where a
+workspace's folder is a link to a merged one, neither that file nor its `.recovered-` copy is
+changed there. Removing an address or a credential does
+not cancel it: if someone who should not use it may know it, replace it where it was issued.
 
 When a save, a Replace or a Keep drops a comment or text the app could not read, that text is
 kept only in the copy, and web addresses in it are left out of the copy, sometimes without the
@@ -398,21 +406,23 @@ backed the workspace up on this Mac, up to 3 more scheduled or command-line back
 backups this Mac wrote; account names and purchasing details in snapshots saved before 2.12 are no
 longer removed automatically after a collect (Config Doctor's Remove account names still removes
 them when you choose it, unless `jamf_cli.keep_account_names` is set to anything but `false` or
-another workspace using the same data folder keeps account names). The pin stays until you
-stop: Config Doctor's "Stop treating as shared…" button (or `treat-as-shared --undo`, which lists
-what it releases and, with `--apply`, removes the pin only when no held value would take effect) shows the held values that then take
-effect from `config.yaml`, that backups and pruning treat the folder as local again (pruning then
-deletes the oldest scheduled backups beyond the newest 10, and beyond the newest 10 without a Jamf
-Pro part, whoever wrote them, except the newest complete Jamf Pro and Jamf Protect backups and
-those it cannot judge that no complete one is newer than) and that the next collect can remove
-account names and purchasing details from snapshots saved before 2.12 again, when the folders are
-local, `jamf_cli.keep_account_names` is absent or `false` and no other workspace using the same
-data folder keeps account names (it cannot be undone), and is offered only for a folder the app
-does not see as shared, since a pin on one that it does see would come back at the next look. It
-is also refused while this Mac cannot list the workspace's folder or the workspaces folder. Each
-Mac that reaches the folder does this for itself, and the pin holds that Mac's values; it does not
-make runs coordinate between Macs (a `shared_workspace.enabled: true` already in the file does
-that as well).
+another workspace holds the removal back, because it keeps account names and has snapshots in the
+same folders or because it cannot be checked). The pin stays until you stop: Config Doctor's "Stop
+treating as shared…" button (or `treat-as-shared --undo`, which lists what it releases and, with
+`--apply`, removes the pin only when no held value would take effect) shows the held values that
+then take effect from `config.yaml`, that backups and pruning treat the folder as local again
+(pruning then deletes the oldest scheduled backups beyond the newest 10, and beyond the newest 10
+without a Jamf Pro part, whoever wrote them, except the newest complete Jamf Pro and Jamf Protect
+backups and those it cannot judge that no complete one is newer than) and that the next collect can
+remove account names and purchasing details from snapshots saved before 2.12 again, those in merged
+workspace folders included, when the folders are local, `jamf_cli.keep_account_names` is absent or
+`false` and no other workspace holds the removal back, because it keeps account names and has
+snapshots in the same folders or because it cannot be checked (it cannot be undone), and is offered
+only for a folder the app does not see as shared, since a pin on one that it does see would come
+back at the next look. It is also refused while this Mac cannot list the workspace's folder or the
+workspaces folder. Each Mac that reaches the folder does this for itself, and the pin holds that
+Mac's values; it does not make runs coordinate between Macs (a `shared_workspace.enabled: true`
+already in the file does that as well).
 
 The first time a Mac sees a shared workspace it pins what the file holds, but some values
 already in the file count as unconfirmed: an absolute folder or file outside the workspace (an
@@ -560,9 +570,9 @@ tail -f ~/Jamf-Reports/<profile>/automation/logs/*.log | nc -q1 siem.example.com
 Logs include timestamps, profile name, command, exit status, and error details. The common forms
 of a credential are masked in the log file itself when each line is written, not only when Run
 History displays it, so check a sample before you ship logs elsewhere. Logs written before 2.10
-were not masked; from 3.0 they are masked in place once a day after a collect, keeping each
-file's date, except a log written in the last six hours, one a run is still writing, or one
-an old schedule file still names.
+were not masked; from 3.0 they are masked in place once a day after a collect that finishes,
+keeping each file's date, except a log written in the last six hours, one a run is still writing,
+or one an old schedule file still names.
 
 **The unified log hides values.** The app's entries in macOS's unified log (Console.app,
 `log show`) show dynamic values such as profile names, paths and hosts as `<private>`. The
@@ -614,14 +624,17 @@ applies there, so one Mac cannot switch it on for another. Turning it back off a
 Config Doctor says which applies and warns when names are kept on shared storage.
 
 **Snapshots saved before 2.12 are reduced the same way, on this Mac's own disk.** After each
-collect, the app removes the same fields, and purchasing details other than the PO date, from
-the computer, mobile device, status report and enrollment snapshots saved earlier, the copies
-retention moved to the workspace's own archive, and the saved copies of a device's server answer,
-newest first. A snapshot archive set outside the workspace is not included.
+collect that finishes, the app removes the same fields, and purchasing details other than the PO
+date, from the computer, mobile device, status report and enrollment snapshots saved earlier, the
+copies retention moved to the workspace's own archive, and the saved copies of a device's server
+answer, newest first. The default folders, `jamf-cli-data` and `_archive`, stay covered after a
+setting names others, and the folders a workspace merge keeps are covered too (see **Merged
+workspace folders** below).
 It runs on the time left in the run's scan budget (`jamf_cli.scan_budget_minutes`), and a
 checked list in the data folder's `state` lets the next collect continue where it stopped. Each
 file keeps its date; a link, a second hard link, a file over the read limit and a file that is
-not JSON are never written and are counted in the run log.
+not JSON are never written and are counted in the run log. A change to a file that was already
+checked can go unnoticed.
 
 It runs only when every folder it would write is on this Mac's own disk: not under a sync
 provider, a File Provider folder, a sync tool's folder or a network volume, not when this Mac
@@ -629,23 +642,99 @@ pins the workspace's shared config, and not when `shared_workspace.enabled` is s
 but `false`. It also needs config.yaml to load and `jamf_cli.keep_account_names` to be absent
 or `false`; any other value, or a line the reader skipped, stops it.
 
+**Another workspace can hold the removal back.** No account names are removed in a workspace while:
+
+- another workspace that keeps account names, or whose `jamf_cli.keep_account_names` is neither
+  `true` nor `false`, keeps or archives snapshots in the same folders, whether its `config.yaml`
+  names those folders or they are the defaults
+- such a workspace's `config.yaml` does not load, or its `retention.archive_dir` cannot be read as
+  typed, whichever folders it uses
+- any other workspace's `config.yaml` cannot be read or names a data folder the app refuses
+- the workspaces folder cannot be listed
+
+Config Doctor's row **Earlier snapshots may still hold account names** says that another workspace
+can be the reason. Except where that workspace keeps account names on purpose, the run log of an
+automatic removal held back this way has a `[warn] account names:` line that says what to repair.
+
+**Merged workspace folders.** A workspace merge moves the source workspace to
+`_merged/<name>-<date>` beside your workspaces. The removal covers the snapshots there too, and it
+is final there too. A merged folder keeps its account names while:
+
+- `jamf_cli.keep_account_names` in its own `config.yaml`, or in the copy of it under
+  `archive/config` in the merged folder, is set to anything but `false`, or either file cannot be
+  read or does not load. A merged folder with neither file follows the workspace of the same
+  name and the newest other merged folder of it; when there is neither, it keeps its names
+- a workspace that keeps account names, or may, keeps or archives snapshots inside it
+- the `config.yaml` of any workspace in use cannot be read or does not load
+
+Config Doctor then shows **Some merged workspace folders kept their account names**, or, when the
+`config.yaml` of another workspace cannot be read, **Earlier snapshots may still hold account
+names**. Keep such a folder, or move one that you no longer need and no workspace uses to the Trash;
+the names are gone for good once the Trash is emptied.
+
+Merged folders are not checked while another Mac holds a shared claim on a workspace beside them.
+One that an unfinished merge names, or all of them when the merge's record cannot be used, wait
+until you settle that merge on the Environment card: **Resume** or **Start over**. One that is a
+link or cannot be listed waits until that is put right. Where a workspace's own folder is a link to
+a merged one, the snapshots in it are left to that workspace's own removal.
+
+**What the removal does not reach.** Look through these yourself:
+
+- Snapshot files directly in the data folder. The app does not change or delete them; see [Account
+  names in older loose
+  files](https://github.com/tonyyo11/jamf-reports-community/wiki/16-Upgrading-to-3.0#account-names-in-older-loose-files).
+- A snapshot archive set outside the workspace.
+- A data or archive folder that was in the settings earlier, other than the two defaults, or an
+  archive folder the app refuses now. The app does not recognize it as the workspace's own.
+- A folder that a merged workspace's settings name and the app cannot find inside the merged folder.
+- Snapshots stored only in the cloud, until they are downloaded to the Mac that runs the removal.
+- Other files: CSV files, reports, run logs and snapshots of other kinds.
+- Files in the Trash, and every backup.
+
+**Lost Mode text in older mobile device snapshots is removed whatever the account-name setting
+says.** New snapshots leave out the Lost Mode phone number, location, message and footnote. After
+each collect that finishes, on a shared workspace too, the app takes them out of the mobile device
+snapshots and saved device lookups from before, in the same folders and in merged folders that keep
+their account names. This also covers snapshots a merge copied in. It cannot be undone. The check
+stops after half of `jamf_cli.scan_budget_minutes`, and after five minutes at most on a shared
+workspace; it saves its progress, and the next collect goes on from there. It downloads no snapshot
+that is stored only in the cloud, and checks such a one once it is on the Mac that collects. Of the
+files stored only in the cloud it may read three: its own progress list, the workspace's
+`config.yaml` and the workspace's claim file. A Jamf Pro collect also checks the newest mobile
+device snapshots when it starts, and that check can download them.
+
+Config Doctor's row **Mobile device snapshots not yet checked for Lost Mode text** counts the files
+this check had not finished as of the last collect. Each check counts again in every folder it can
+list, so a file it has checked, or that you deleted, leaves the count then. A file the app cannot
+use (a link, a second hard link, a file over the read limit or one that is not JSON) stays in it
+until you replace or delete it. Files in a merged folder that waits, or that you moved away, stay in
+it until a check leaves no folder out.
+
+**While a workspace's collects fail, its older files can stay as they are.** Apart from the check at
+the start of a Jamf Pro collect, the clean-up of older saved files (Lost Mode text, web addresses in
+config copies and run logs, account names) runs on its own only after a collect that finishes, and
+Config Doctor may not list the files that wait. When a collect that has started stops with an error
+or is cancelled, one line in the run log says they were not checked. Fix the collect first.
+
 **The removal cannot be undone.** No copy is kept, on purpose: a copy would keep the names in
 the same place. Jamf still holds the current values, but not earlier ones (past users, devices
 deleted since), and copies in a sync provider's version history, Time Machine or another backup
 are not reached.
 
-**On a shared workspace the removal is an action a person starts.** A workspace another Mac or a
-sync provider can reach is never changed on its own. Config Doctor (**Health Audit → Config**)
-shows **Remove account names…** on its account-name row and asks for a confirmation that says
-the removal cannot be undone and changes files other Macs read. It is refused while a collect, a
-report or a scheduled run is running on this Mac, and while another Mac holds the workspace's
-shared claim; it then takes that claim itself, so neither starts beside it, and works through
-the files with a progress line and a **Stop** button. It stops on its own if this Mac loses the
-claim or its lock. What is done stays done; start it again to finish. Run it once every Mac that
-collects in the workspace runs 2.12 or later: an older Mac writes the names again, and the row
-comes back naming it. The keep setting stops it as above. Whether the removal finished is read
-from a record this Mac keeps in Application Support, since a record in the shared folder could
-have been written by another Mac.
+**On a shared workspace the removal is an action a person starts.** In a workspace another Mac or a
+sync provider can reach, account names are never removed from saved snapshots on their own. Config
+Doctor (**Health Audit → Config**) shows **Remove account names…** on its account-name row and asks
+for a confirmation that says the removal cannot be undone and that other Macs may read the files. Of
+the merged workspace folders, it changes only those that do not keep account names and were ready
+when the confirmation opened; one that becomes ready later is left for the next removal. It is
+refused while a collect, a report or a scheduled run is running on this Mac, and while another Mac
+holds the workspace's shared claim; it then takes that claim itself, so neither starts beside it,
+and works through the files with a progress line and a **Stop** button. It stops on its own if this
+Mac loses the claim or its lock. What is done stays done; start it again to finish. Run it once
+every Mac that collects in the workspace runs 2.12 or later: an older Mac writes the names again,
+and the row comes back naming it. The keep setting and another workspace stop it as above. Whether
+the removal finished is read from a record this Mac keeps in Application Support, since a record in
+the shared folder could have been written by another Mac.
 
 **A snapshot folder that has been replaced by a link is refused.** The readers behind every
 screen and report open snapshots only inside the workspace's data folder, so a Mac sharing the
