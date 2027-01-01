@@ -597,6 +597,16 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
             [.protectProfile])
     }
 
+    /// VoiceOver steps through the sheet's texts, so each consequence is one of its own.
+    func testTheSheetShowsEachConsequenceAsItsOwnParagraph() {
+        let message = AuditView.treatAsSharedMessage(.init(held: [], review: []))
+        let paragraphs = TreatAsSharedSheet.paragraphs(message)
+        for consequence in ConfigDoctorService.treatAsSharedConsequences() {
+            XCTAssertTrue(paragraphs.contains(consequence), consequence)
+        }
+        XCTAssertEqual(paragraphs.joined(separator: "\n\n"), message)
+    }
+
     /// The held keys read as a sentence's list, in the app's language.
     func testTheDialogJoinsTheHeldKeysAsAList() {
         let held = [SharedConfigPin.Key.notifyURL, .notifyDetail].map {
