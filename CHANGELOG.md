@@ -1341,7 +1341,7 @@ versions in this repository map to git tags.
 
 ### Security
 
-- `jamf-reports check` and `check --json` now hide another workspace's one-character name in the rows about account names in saved snapshots and about a login that two workspaces name.
+- `jamf-reports check` and `check --json` now hide another workspace's one-character name in the rows about account names in saved snapshots and about a login that two workspaces name, and another workspace's name of any length in the row about two workspaces that reach the same Jamf Pro.
 
 ## [2.12.0] - 2026-11-23
 
