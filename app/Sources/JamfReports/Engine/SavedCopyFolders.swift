@@ -25,7 +25,7 @@ enum SavedCopyFolders {
         case setting
         /// Its settings are missing, cannot be read or do not agree.
         case unknown
-        /// A workspace whose data folder is inside it keeps names.
+        /// A workspace that keeps snapshots inside it keeps names, or may.
         case workspace
     }
 
@@ -48,6 +48,14 @@ enum SavedCopyFolders {
         var snapshotRoots: [[String]] = []
         /// Folders the merged workspace's settings name that were not found below it.
         var notPlaced = 0
+        /// Its config folders that are a workspace's own folder, by a link in the workspaces
+        /// folder.
+        var liveFolders: [[String]] = []
+        /// A workspace's folder, or one it keeps snapshots in, is inside: not one to throw away.
+        var isUsed = false
+        func isLive(_ components: [String]) -> Bool {
+            liveFolders.contains { components.starts(with: $0) }
+        }
     }
 
     struct Found: Equatable, Sendable {
@@ -100,10 +108,16 @@ enum SavedCopyFolders {
                 continue
             }
             var one = Merged(name: name)
+            // Exact: a link lower down leaves the rest of the merged folder unused.
+            one.liveFolders = one.configFolders.filter { components in
+                let path = resolved(components.reduce(root) { $0.appendingPathComponent($1) })
+                return live.contains { resolved($0.folder) == path }
+            }
             if isEvicted == nil {
                 one.kept = kept(name, among: names, root: root)
                     ?? (isKeptByAWorkspace(folder, live: live, dataDirOf: dataDirOf)
                         ? .workspace : nil)
+                one.isUsed = isUsed(folder, live: live, dataDirOf: dataDirOf)
             }
             (one.snapshotRoots, one.notPlaced) = snapshotRoots(name, root: root)
             found.ready.append(one)
@@ -133,7 +147,7 @@ enum SavedCopyFolders {
     static func fileCount(of merged: Merged, root: URL) -> Int {
         let kinds = ReportEngine.reduceKinds.flatMap(\.folders) + ReportEngine.deviceCacheFolders
         var count = 0
-        for components in merged.snapshotRoots {
+        for components in merged.snapshotRoots where !merged.isLive(components) {
             for kind in kinds {
                 guard let folder = try? WorkspacePaths.confinedFolder(
                     components + [kind], under: root),
@@ -187,75 +201,6 @@ enum SavedCopyFolders {
 
     private static func resolved(_ url: URL) -> String {
         url.resolvingSymlinksInPath().standardizedFileURL.path
-    }
-
-    // MARK: - Waiting
-
-    /// Every workspace folder under `root`, with its name.
-    private static func liveWorkspaces(under root: URL) -> [(name: String, folder: URL)]? {
-        FileManager.snapshotFolderEntries(
-            in: root.resolvingSymlinksInPath(), includingPropertiesForKeys: nil)?
-            .compactMap { entry in
-                guard let name = ProfileName.name(fromPathComponent: entry.lastPathComponent),
-                      ProfileService.isValid(name) else { return nil }
-                return (name, entry.resolvingSymlinksInPath())
-            }
-    }
-
-    /// What keeps merged folders waiting: `all` holds every one, `named` the one a merge record
-    /// or this Mac's note of a merge names.
-    private static func holds(
-        _ live: [(name: String, folder: URL)], names: Set<String>, appSupport: URL
-    ) -> (all: [Wait], named: [String: [Wait]]) {
-        var all: [Wait] = []
-        var named: [String: [Wait]] = [:]
-        for (workspace, folder) in live {
-            if case .blocked(let claim) = SharedWorkspace.decide(
-                existing: SharedWorkspace.readClaim(profile: workspace),
-                me: SharedWorkspace.currentHost, now: Date()) {
-                all.append(.peer(host: claim.host.display))
-            }
-            for held in mergeHolds(workspace, folder, names: names, appSupport: appSupport) {
-                if let name = held.name {
-                    named[name, default: []].append(held.why)
-                } else {
-                    all.append(held.why)
-                }
-            }
-        }
-        return (all, named)
-    }
-
-    /// What one workspace's merge record holds: the folder it names, or every folder (nil) when
-    /// it cannot be read or names nothing on disk. A record is matched by the folder's name
-    /// alone. The files are only read.
-    private static func mergeHolds(
-        _ workspace: String, _ folder: URL, names: Set<String>, appSupport: URL
-    ) -> [(name: String?, why: Wait)] {
-        let unreadable: [(name: String?, why: Wait)] = [(nil, .record(workspace: workspace))]
-        guard let automation = try? WorkspacePaths.confinedFolder(
-            ["automation"], under: folder) else { return unreadable }
-        let progress = automation.appendingPathComponent(".merge-journal.json")
-        let plan = automation.appendingPathComponent(".merge-plan.json")
-        let present = [progress, plan].filter { ConfigLoader.isPresent($0) }.count
-        guard present > 0 else { return [] }
-        guard present == 2,
-              let record = try? WorkspaceMergeJournal.readProgress(progress) else {
-            return unreadable
-        }
-        let note = WorkspaceMergeJournal.started(target: workspace, appSupport: appSupport)
-        // The two tests the Environment card makes before it offers Resume.
-        let planData = try? BoundedFile.read(
-            plan, limit: WorkspaceMergeJournal.planLimit, followSymlinks: false)
-        let beganHere = note?.planSHA256 == record.planSHA256
-            && planData.map(WorkspaceMergeJournal.sha256Hex) == record.planSHA256
-        let why = Wait.merge(workspace: workspace, beganHere: beganHere)
-        let name = URL(fileURLWithPath: record.mergedFolder).lastPathComponent
-        var held = [(names.contains(name) ? name : nil, why)]
-        if let note {
-            held.append((URL(fileURLWithPath: note.mergedFolder).lastPathComponent, why))
-        }
-        return held
     }
 }
 
@@ -323,17 +268,37 @@ extension SavedCopyFolders {
         }
     }
 
-    /// A workspace whose data folder is inside `folder` and which keeps names.
+    /// A workspace which keeps names and keeps snapshots inside `folder`, or whose snapshot
+    /// folders are not all known.
     private static func isKeptByAWorkspace(
         _ folder: URL, live: [(name: String, folder: URL)], dataDirOf: (URL) -> URL?
     ) -> Bool {
         let inside = resolved(folder) + "/"
         return live.contains { workspace in
-            guard let data = dataDirOf(workspace.folder),
-                  (resolved(data) + "/").hasPrefix(inside) else { return false }
-            return setting(config: workspace.folder.appendingPathComponent("config.yaml"))
-                != .removes
+            setting(config: workspace.folder.appendingPathComponent("config.yaml")) != .removes
+                && keepsSnapshots(workspace.folder, inside: inside, dataDirOf: dataDirOf)
         }
+    }
+
+    /// A workspace whose folder is `folder` or inside it, or which keeps snapshots there.
+    private static func isUsed(
+        _ folder: URL, live: [(name: String, folder: URL)], dataDirOf: (URL) -> URL?
+    ) -> Bool {
+        let inside = resolved(folder) + "/"
+        return live.contains {
+            (resolved($0.folder) + "/").hasPrefix(inside)
+                || keepsSnapshots($0.folder, inside: inside, dataDirOf: dataDirOf)
+        }
+    }
+
+    /// Whether `workspace` keeps snapshots below `inside` (a path ending in "/"), or has
+    /// snapshot folders that are not all known.
+    private static func keepsSnapshots(
+        _ workspace: URL, inside: String, dataDirOf: (URL) -> URL?
+    ) -> Bool {
+        guard let data = dataDirOf(workspace) else { return false }
+        guard let folders = snapshotFolders(of: workspace, dataDir: data) else { return true }
+        return folders.contains { (resolved($0) + "/").hasPrefix(inside) }
     }
 
     // MARK: - Folders

@@ -1,0 +1,229 @@
+import Foundation
+import XCTest
+@testable import JamfReports
+
+/// `ReportEngine.reduceAccountNames` beside a workspace that keeps names: the folder retention
+/// archives to, and its default folders, count as that workspace's.
+final class AccountNameReduceArchiveTests: XCTestCase {
+
+    private var root: URL!
+    private var workspaces: URL!
+    private let now = Date()
+    private let old = "_merged/old-20260101-120000"
+
+    private static let names = #"[{"id":"1","general":{"name":"Mac-A"},"#
+        + #""userAndLocation":{"username":"placeholder-user","realname":"Placeholder Name"}}]"#
+
+    private final class Lines: @unchecked Sendable {
+        private let lock = NSLock()
+        private var stored: [String] = []
+        func add(_ line: CLIBridge.LogLine) { lock.withLock { stored.append(line.text) } }
+        var all: [String] { lock.withLock { stored } }
+    }
+
+    /// Under the home folder: the temp folder resolves under /private, which the path rules
+    /// refuse for any absolute path.
+    override func setUpWithError() throws {
+        root = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("jrc-test-archive-\(UUID().uuidString)", isDirectory: true)
+        workspaces = root.appendingPathComponent("Jamf-Reports", isDirectory: true)
+        try FileManager.default.createDirectory(at: workspaces, withIntermediateDirectories: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", workspaces.path, 1)
+        try write("jamf_cli:\n  profile: \"plain\"\n", "plain/config.yaml")
+        try write("{}", "plain/jamf-cli-data/state/x")
+    }
+
+    override func tearDownWithError() throws {
+        unsetenv("JRC_TEST_WORKSPACES_ROOT")
+        try? FileManager.default.removeItem(at: root)
+    }
+
+    // MARK: Helpers
+
+    @discardableResult
+    private func write(_ text: String, _ rel: String) throws -> URL {
+        let url = workspaces.appendingPathComponent(rel)
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data(text.utf8).write(to: url)
+        return url
+    }
+
+    private func text(_ url: URL) throws -> String {
+        try String(contentsOf: url, encoding: .utf8)
+    }
+
+    private func pass(_ lines: Lines = Lines()) throws -> ReportEngine.AccountNameReduceRecord? {
+        ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: "plain"), mode: .automatic, now: now,
+            shouldStop: { false }, stillHolds: { true },
+            gateProbes: .init(home: root, hasPin: { _ in false }), onLine: lines.add)
+    }
+
+    private func refusal() throws -> ReportEngine.AccountNameReduceRefusal? {
+        ReportEngine.accountNameReduceRefusal(
+            workspace: try WorkspaceID(validating: "plain"), mode: .operator,
+            workspacesRoot: workspaces)
+    }
+
+    private func keeper(_ settings: String, keeps: Bool = true) throws {
+        try write("jamf_cli:\n  profile: \"keeper\"\n"
+            + (keeps ? "  keep_account_names: true\n" : "") + settings, "keeper/config.yaml")
+    }
+
+    private func allowed(_ rel: String) -> String {
+        "\"\(workspaces.appendingPathComponent(rel).path)\"\noutput:\n  allow_absolute_paths: true\n"
+    }
+
+    /// "keeper" uses its default data folder and archives to `rel`; its own retention sweep
+    /// moves one old snapshot there. Returns the archived file.
+    private func keeperArchives(to rel: String, keeps: Bool = true) throws -> URL {
+        try keeper("retention:\n  enabled: true\n  mode: archive\n  keep_days: 30\n"
+            + "  archive_dir: " + allowed(rel), keeps: keeps)
+        let name = "computers_20250101T000000.json"
+        try write(Self.names, "keeper/jamf-cli-data/computers/\(name)")
+        XCTAssertEqual(SnapshotRetentionService.sweepIfDue(
+            profile: "keeper", now: now, onLine: { _ in }), 1, "the sweep moved the snapshot")
+        return workspaces.appendingPathComponent("\(rel)/jamf-cli-data/computers/\(name)")
+    }
+
+    private func plantMerged() throws {
+        try write("jamf_cli:\n  profile: \"old\"\n", "\(old)/workspace/config.yaml")
+    }
+
+    /// The pass of "plain" is refused for the other workspace, and `file` keeps its bytes.
+    private func assertVetoed(_ file: URL, line: UInt = #line) throws {
+        XCTAssertNil(try pass(), "the pass", line: line)
+        XCTAssertEqual(try text(file), Self.names, "the file", line: line)
+        XCTAssertEqual(try refusal(), .sharedFolderKeeps, line: line)
+    }
+
+    // MARK: Archive folders
+
+    func testAKeepersArchiveInsideAMergedFolderIsLeftAlone() throws {
+        try plantMerged()
+        let file = try keeperArchives(to: "\(old)/workspace/_archive")
+        let record = try pass()
+        XCTAssertEqual(try text(file), Self.names)
+        XCTAssertEqual(record?.seen, ["kept/old-20260101-120000"])
+    }
+
+    func testAKeepersDataFolderInsideAMergedFolderIsLeftAlone() throws {
+        try plantMerged()
+        let data = "\(old)/workspace/jamf-cli-data"
+        let file = try write(Self.names, "\(data)/computers/computers_20250101T000000.json")
+        try keeper("  data_dir: " + allowed(data))
+        XCTAssertEqual(try pass()?.seen, ["kept/old-20260101-120000"])
+        XCTAssertEqual(try text(file), Self.names)
+    }
+
+    func testARefusedArchiveFolderStaysInTheKeepersOwnFolder() throws {
+        try plantMerged()
+        try keeper("retention:\n  archive_dir: \(workspaces.path)/\(old)/workspace/_archive\n")
+        let own = try write(
+            Self.names, "keeper/_archive/jamf-cli-data/computers/computers_20250101T000000.json")
+        XCTAssertNotNil(try pass())
+        XCTAssertEqual(try text(own), Self.names)
+    }
+
+    func testAKeepersArchiveInThisWorkspacesArchiveIsLeftAlone() throws {
+        let file = try keeperArchives(to: "plain/_archive")
+        try assertVetoed(file)
+        let row = ConfigDoctorService.accountNameRows(
+            profile: "plain", configured: false, effective: false,
+            pass: ConfigDoctorService.accountNamePass(
+                profile: "plain", workspaceRoot: workspaces),
+            onSharedStorage: { false }).first { $0.id == "snapshots.account_names" }
+        XCTAssertTrue(row?.detail.hasPrefix("Another workspace") == true, row?.detail ?? "none")
+    }
+
+    func testAKeepersArchiveInALeftDefaultArchiveIsLeftAlone() throws {
+        try write("jamf_cli:\n  profile: \"plain\"\nretention:\n  archive_dir: arch2\n",
+                  "plain/config.yaml")
+        try assertVetoed(try keeperArchives(to: "plain/_archive"))
+    }
+
+    /// Retention adds `jamf-cli-data` below its archive folder.
+    func testAKeepersArchiveInALeftDefaultDataFolderIsLeftAlone() throws {
+        try write("jamf_cli:\n  profile: \"plain\"\n  data_dir: data2\n", "plain/config.yaml")
+        try write("{}", "plain/data2/state/x")
+        try assertVetoed(try keeperArchives(to: "plain"))
+    }
+
+    func testAWorkspaceThatKeepsNothingArchivesWhereItLikes() throws {
+        let file = try keeperArchives(to: "plain/_archive", keeps: false)
+        XCTAssertEqual(try pass()?.reduced, 1)
+        XCTAssertFalse(try text(file).contains("Placeholder Name"))
+    }
+
+    func testADataFolderInAKeepersDefaultArchiveIsLeftAlone() throws {
+        let data = "keeper/_archive/jamf-cli-data"
+        try write("jamf_cli:\n  profile: \"plain\"\n  data_dir: " + allowed(data),
+                  "plain/config.yaml")
+        try write("{}", "\(data)/state/x")
+        let file = try write(Self.names, "\(data)/computers/computers_20250101T000000.json")
+        try keeper("")
+        try assertVetoed(file)
+        try keeper("", keeps: false)
+        XCTAssertEqual(try pass()?.reduced, 1, "control")
+    }
+
+    // MARK: A typed archive folder that does not read
+
+    func testAKeeperWhoseArchiveFolderDoesNotReadStopsThePass() throws {
+        try plantMerged()
+        let file = try write(
+            Self.names, "plain/jamf-cli-data/computers/computers_20250101T000000.json")
+        try keeper("retention:\n  archive_dir: 5\n")
+        let lines = Lines()
+        XCTAssertNil(try pass(lines))
+        try assertVetoed(file)
+        let line = try XCTUnwrap(lines.all.first)
+        XCTAssertTrue(line.hasPrefix("[warn] account names: not removed"), line)
+        XCTAssertTrue(line.contains("workspace 'keeper'"), line)
+        XCTAssertTrue(line.contains("retention.archive_dir"), line)
+        XCTAssertFalse(line.contains(root.path), "no path: \(line)")
+        let found = SavedCopyFolders.find(
+            root: workspaces, appSupport: root.appendingPathComponent("support"),
+            dataDirOf: { try? WorkspacePaths.dataDir(workspace: $0) })
+        XCTAssertEqual(found.ready.map(\.kept), [.workspace])
+
+        try keeper("retention:\n  archive_dir: 5\n", keeps: false)
+        XCTAssertEqual(try pass()?.reduced, 1)
+    }
+
+    // MARK: A keeper whose config.yaml does not load
+
+    /// One wrong-typed value elsewhere in the keeper's config.yaml, so the file does not load.
+    private func breakKeeperSettings() throws {
+        let config = workspaces.appendingPathComponent("keeper/config.yaml")
+        let broken = try text(config).replacingOccurrences(
+            of: "jamf_cli:\n", with: "jamf_cli:\n  use_cached_data: maybe\n")
+        try write(broken, "keeper/config.yaml")
+        XCTAssertThrowsError(try ConfigLoader.loadIfPresent(from: config))
+    }
+
+    func testAKeeperWhoseSettingsDoNotLoadStopsThePass() throws {
+        let file = try keeperArchives(to: "plain/_archive")
+        try breakKeeperSettings()
+        let lines = Lines()
+        XCTAssertNil(try pass(lines), "the pass")
+        try assertVetoed(file)
+        let line = try XCTUnwrap(lines.all.first)
+        XCTAssertTrue(line.contains("workspace 'keeper'"), line)
+        XCTAssertTrue(line.contains("its config.yaml cannot be read"), line)
+        XCTAssertFalse(line.contains(root.path), "no path: \(line)")
+    }
+
+    func testAMergedFolderHoldingThatKeepersArchiveIsKept() throws {
+        try plantMerged()
+        let file = try keeperArchives(to: "\(old)/workspace/_archive")
+        try breakKeeperSettings()
+        let found = SavedCopyFolders.find(
+            root: workspaces, appSupport: root.appendingPathComponent("support"),
+            dataDirOf: { try? WorkspacePaths.dataDir(workspace: $0) })
+        XCTAssertEqual(found.ready.map(\.kept), [.workspace])
+        XCTAssertNil(try pass(), "the pass")
+        XCTAssertEqual(try text(file), Self.names)
+    }
+}

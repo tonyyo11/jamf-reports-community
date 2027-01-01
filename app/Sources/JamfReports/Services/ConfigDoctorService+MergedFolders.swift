@@ -90,18 +90,18 @@ extension ConfigDoctorService {
     static func keptMergedSentences(
         _ pass: AccountNamePass, onSharedStorage: () -> Bool
     ) -> String {
-        let ready = pass.merged.ready.filter { !$0.keepsNames }.count
+        let ready = pass.merged.ready.filter { !$0.keepsNames && !$0.isUsed }.count
         guard ready > 0 else { return "" }
         var sentences = [ready == 1
             ? L("""
-                That setting also leaves merged workspace folders as they are. 1 of them came \
-                from a workspace that does not keep account names and may still hold them. \
+                That setting also leaves account names in merged workspace folders. 1 of them \
+                came from a workspace that does not keep account names and may still hold them. \
                 Moving that folder to the Trash removes them with the backups in it, for good \
                 once the Trash is emptied.
                 """)
             : L("""
-                That setting also leaves merged workspace folders as they are. \(ready) of them \
-                came from workspaces that do not keep account names and may still hold them. \
+                That setting also leaves account names in merged workspace folders. \(ready) of \
+                them came from workspaces that do not keep account names and may still hold them. \
                 Moving those folders to the Trash removes them with the backups in them, for \
                 good once the Trash is emptied.
                 """)]
@@ -120,45 +120,48 @@ extension ConfigDoctorService {
         let own = kept.filter { $0 == .setting }.count
         let unread = kept.filter { $0 == .unknown }.count
         let used = kept.filter { $0 == .workspace }.count
+        // The Trash is no advice for a folder a workspace uses.
+        let isUsed = merged.ready.contains { $0.keepsNames && $0.isUsed }
         var sentences: [String] = []
         if own > 0 {
             sentences.append(own == 1
                 ? L("""
-                    1 merged workspace folder was not changed, because \(key) is true in that \
-                    workspace's own settings.
+                    1 merged workspace folder kept its account names, because \(key) is true in \
+                    that workspace's own settings.
                     """)
                 : L("""
-                    \(own) merged workspace folders were not changed, because \(key) is true in \
-                    those workspaces' own settings.
+                    \(own) merged workspace folders kept their account names, because \(key) is \
+                    true in those workspaces' own settings.
                     """))
         }
         if unread > 0 {
             sentences.append(unread == 1
                 ? L("""
-                    1 merged workspace folder was not changed, because its settings are missing, \
-                    can't be read or don't agree.
+                    1 merged workspace folder kept its account names, because its settings are \
+                    missing, can't be read or don't agree.
                     """)
                 : L("""
-                    \(unread) merged workspace folders were not changed, because their settings \
-                    are missing, can't be read or don't agree.
+                    \(unread) merged workspace folders kept their account names, because their \
+                    settings are missing, can't be read or don't agree.
                     """))
         }
         if used > 0 {
             sentences.append(used == 1
                 ? L("""
-                    1 merged workspace folder was not changed, because a workspace that uses it \
-                    keeps account names.
+                    1 merged workspace folder kept its account names, because a workspace that \
+                    keeps account names uses it, or the app could not check whether one does.
                     """)
                 : L("""
-                    \(used) merged workspace folders were not changed, because workspaces that \
-                    use them keep account names.
+                    \(used) merged workspace folders kept their account names, because \
+                    workspaces that keep account names use them, or the app could not check \
+                    whether they do.
                     """))
         }
         return [DoctorRow(
             id: "snapshots.merged_folders_kept", severity: .suggest,
-            title: L("Some merged workspace folders were left as they are"),
+            title: L("Some merged workspace folders kept their account names"),
             detail: sentences.joined(separator: " "),
-            hint: L("""
+            hint: isUsed ? nil : L("""
                 They are in the merged folder beside your workspaces. Keep them, or move one you \
                 no longer need to the Trash.
                 """))]

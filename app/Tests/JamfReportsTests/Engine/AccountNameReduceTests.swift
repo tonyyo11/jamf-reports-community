@@ -71,7 +71,8 @@ final class AccountNameReduceTests: XCTestCase {
 
     private func reduce(
         mode: ReportEngine.AccountNameReduceMode = .automatic,
-        stopAfter: Int? = nil, holds: Bool = true, lines: Lines = Lines(), pinned: Bool = false
+        stopAfter: Int? = nil, holds: Bool = true, lines: Lines = Lines(), pinned: Bool = false,
+        walk: SnapshotRewriteWalk.Dependencies = .live
     ) throws -> ReportEngine.AccountNameReduceRecord? {
         var asked = 0
         return ReportEngine.reduceAccountNames(
@@ -82,7 +83,7 @@ final class AccountNameReduceTests: XCTestCase {
             },
             stillHolds: { holds },
             gateProbes: .init(home: root, hasPin: { _ in pinned }),
-            onLine: lines.add)
+            walkDependencies: walk, onLine: lines.add)
     }
 
     private func text(_ url: URL) throws -> String {
@@ -444,7 +445,7 @@ final class AccountNameReduceTests: XCTestCase {
         let asked = Counter()
         let record = ReportEngine.reduceAccountNames(
             workspace: try WorkspaceID(validating: profile), mode: .automatic, now: now,
-            shouldStop: { false }, stillHolds: { asked.next() < 2 },
+            shouldStop: { false }, stillHolds: { asked.next() < 4 },
             gateProbes: .init(home: root, hasPin: { _ in false }), onLine: { _ in })
         XCTAssertEqual(record?.skipped.writeFailed, 1)
         XCTAssertEqual(try text(file), Self.names)
@@ -538,6 +539,9 @@ final class AccountNameReduceTests: XCTestCase {
         try FileManager.default.createSymbolicLink(
             atPath: config.path, withDestinationPath: root.appendingPathComponent("gone").path)
         XCTAssertTrue(try refused(placed: shared), "a dangling link")
+        // A shared or pinned workspace gives its default folder while its file does not read.
+        XCTAssertTrue(try refused(placed: root.appendingPathComponent("elsewhere")),
+                      "a dangling link, with the data folder elsewhere")
         try FileManager.default.removeItem(at: config)
         try "jamf_cli:\n  keep_account_names: false\n".write(
             to: config, atomically: true, encoding: .utf8)
@@ -605,6 +609,18 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertEqual(silent.all, [], "without the lock the pass says nothing")
     }
 
+    /// The hold is lost while the folders are listed: no result record is written.
+    func testAHoldLostWhileListingWritesNoResult() throws {
+        try snapshot("computers", "2026-01-01T000000", Self.names)
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        ReportEngine.reduceAccountNames(
+            workspace: try WorkspaceID(validating: profile), mode: .operator, now: now,
+            shouldStop: { false },
+            stillHolds: { asked.withLock { $0 += 1; return $0 == 1 } },
+            gateProbes: .init(home: root, hasPin: { _ in false }), onLine: { _ in })
+        XCTAssertEqual(stateFiles, [])
+    }
+
     func testA25NothingIsWrittenWithoutTheLock() throws {
         let file = try snapshot("computers", "2026-01-01T000000", Self.names)
         XCTAssertNil(try reduce(holds: false))
@@ -614,7 +630,7 @@ final class AccountNameReduceTests: XCTestCase {
 
     /// An automatic collect with nothing to check must not leave an unfinished record that a
     /// kill before the closing write would keep ("has not finished" in Doctor). The lock is
-    /// lost after the first look, so only the early write could put the file there.
+    /// lost after entry, so nothing reaches the disk; the looks show no early write is tried.
     func testAnEmptyPlanWritesNoEarlyUnfinishedRecordAndStampsThePassClock() throws {
         func run(stillHolds: @escaping @Sendable () -> Bool) throws
             -> ReportEngine.AccountNameReduceRecord? {
@@ -623,14 +639,16 @@ final class AccountNameReduceTests: XCTestCase {
                 shouldStop: { false }, stillHolds: stillHolds,
                 gateProbes: .init(home: root, hasPin: { _ in false }), onLine: { _ in })
         }
-        let first = OSAllocatedUnfairLock(initialState: true)
-        let record = try run { first.withLock { let was = $0; $0 = false; return was } }
+        let emptyLooks = OSAllocatedUnfairLock(initialState: 0)
+        let record = try run { emptyLooks.withLock { $0 += 1; return $0 <= 1 } }
         XCTAssertEqual(record?.completedAt, now)
         XCTAssertEqual(stateFiles, [], "nothing planned, nothing written")
+        XCTAssertEqual(emptyLooks.withLock { $0 }, 2, "at entry and at the closing write")
 
         try snapshot("computers", "2026-01-01T000000", Self.names)
-        first.withLock { $0 = true }
-        _ = try run { first.withLock { let was = $0; $0 = false; return was } }
+        // Held at entry and at the early write.
+        let looks = OSAllocatedUnfairLock(initialState: 0)
+        _ = try run { looks.withLock { $0 += 1; return $0 <= 2 } }
         XCTAssertEqual(stateFiles, [ReportEngine.accountNamesResultFile],
                        "a non-empty plan still writes the unfinished record first")
     }
@@ -883,6 +901,81 @@ final class AccountNameReduceTests: XCTestCase {
         XCTAssertEqual(try keysOnCheckedList(), [])
     }
 
+    /// A merged folder's snapshots and the workspace's own, each with `bytes` in one file.
+    private func inBothFolders(
+        _ bytes: String, body: (URL) throws -> Void
+    ) throws {
+        let old = mergedFolder("old-20260101-120000")
+        try write(keep(nil), old.appendingPathComponent("workspace/config.yaml"))
+        let bases = [old.appendingPathComponent("archive/snapshots"), dataDir!]
+        for (index, base) in bases.enumerated() {
+            try body(try snapshot(
+                "computers", "2026-01-0\(index + 1)T000000", bytes, under: base))
+        }
+    }
+
+    /// What another writer leaves: `bytes` at the name, dated `date`.
+    private static func put(_ bytes: String, at file: URL, dated date: Date) {
+        try? Data(bytes.utf8).write(to: file, options: .atomic)
+        try? FileManager.default.setAttributes([.modificationDate: date], ofItemAtPath: file.path)
+    }
+
+    /// The size and date recorded are those read, so a file put at the name after a read that
+    /// removes nothing is read again.
+    func testAFileReplacedAfterACleanReadIsCheckedAgain() throws {
+        try inBothFolders(#"[{"id":"1","general":{"name":"Mac-A"}}]"#) { file in
+            let fired = OSAllocatedUnfairLock(initialState: false)
+            var walk = SnapshotRewriteWalk.Dependencies.live
+            walk.read = { url, limit, root in
+                let data = try BoundedFile.read(
+                    url, limit: limit, followSymlinks: false, inside: root)
+                if url.lastPathComponent == file.lastPathComponent,
+                   fired.withLock({ was in defer { was = true }; return !was }) {
+                    try Data(Self.names.utf8).write(to: file, options: .atomic)
+                }
+                return data
+            }
+            XCTAssertEqual(try reduce(walk: walk)?.complete, false, file.path)
+            XCTAssertEqual(try text(file), Self.names, "control: replaced after the read")
+            XCTAssertEqual(try reduce()?.reduced, 1, file.path)
+            XCTAssertFalse(try text(file).contains("Placeholder Name"), file.path)
+        }
+    }
+
+    /// The size and date recorded are those written.
+    func testAFileRestoredRightAfterARewriteIsCheckedAgain() throws {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        try inBothFolders(Self.names) { file in
+            Self.put(Self.names, at: file, dated: date)
+            let record = try SnapshotRewriteWalk.$afterInstall.withValue({ url in
+                guard url.lastPathComponent == file.lastPathComponent else { return }
+                Self.put(Self.names, at: file, dated: date)
+            }, operation: { try XCTUnwrap(try reduce()) })
+            XCTAssertFalse(record.complete, file.path)
+            XCTAssertEqual(record.reduced, 0, file.path)
+            XCTAssertFalse(
+                try keysOnCheckedList().contains { $0.hasSuffix(file.lastPathComponent) })
+            XCTAssertEqual(try reduce()?.reduced, 1, file.path)
+            XCTAssertFalse(try text(file).contains("Placeholder Name"), file.path)
+        }
+    }
+
+    func testAWriterThatRestoresTheOldBytesIsCountedByEveryPass() throws {
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let file = try snapshot("computers", "2026-01-01T000000", Self.names)
+        Self.put(Self.names, at: file, dated: date)
+        try SnapshotRewriteWalk.$afterInstall.withValue({ _ in
+            Self.put(Self.names, at: file, dated: date)
+        }, operation: {
+            for pass in 1...3 {
+                let record = try XCTUnwrap(try reduce())
+                XCTAssertEqual(record.reduced, 0, "pass \(pass)")
+                XCTAssertEqual(record.skipped.writeFailed, 1, "pass \(pass)")
+                XCTAssertFalse(record.complete, "pass \(pass)")
+            }
+        })
+    }
+
     func testALinkedDefaultArchiveFolderLetsThePassFinish() throws {
         let away = root.appendingPathComponent("away", isDirectory: true)
         let outside = try snapshot("computers", "2024-01-01T000000", Self.names,
@@ -918,6 +1011,57 @@ final class AccountNameReduceTests: XCTestCase {
                 onLine: { _ in }), setting)
             XCTAssertEqual(try text(file), Self.names, setting)
         }
+    }
+
+    /// The workspace `old` is a link into a merged folder and calls its storage shared, so its
+    /// own pass waits for a person.
+    func testAnotherWorkspaceLeavesTheSnapshotsOfALinkedWorkspaceAlone() throws {
+        let name = "old-20260101-120000"
+        for linked in [false, true] {
+            let folder = mergedFolder(name)
+            try write(keep(nil) + "shared_workspace:\n  enabled: true\n",
+                      folder.appendingPathComponent("workspace/config.yaml"))
+            let inUse = try snapshot("computers", "2025-02-01T000000", Self.names,
+                                     under: folder.appendingPathComponent("workspace/jamf-cli-data"))
+            let archived = try merged(name)
+            let link = workspaces.appendingPathComponent("old")
+            if linked {
+                try FileManager.default.createSymbolicLink(
+                    atPath: link.path, withDestinationPath: "_merged/\(name)/workspace")
+            }
+            let record = try XCTUnwrap(try reduce(), "linked \(linked)")
+            XCTAssertTrue(record.complete, "linked \(linked)")
+            XCTAssertEqual(try text(inUse) == Self.names, linked, "its own data folder")
+            XCTAssertNotEqual(try text(archived), Self.names, "the merge's archive")
+            try FileManager.default.removeItem(at: folder)
+            try? FileManager.default.removeItem(at: dataDir.appendingPathComponent("state"))
+        }
+    }
+
+    /// On shared storage the row comes back for a new file of the merge's copies, not for one a
+    /// linked workspace collects into its own folder.
+    func testAFileALinkedWorkspaceCollectsBringsNoRowBack() throws {
+        try config("jamf_cli:\n  profile: \"\(profile)\"\nshared_workspace:\n  enabled: true\n")
+        let name = "old-20260101-120000"
+        try merged(name, config: keep(nil))
+        let folder = mergedFolder(name)
+        try FileManager.default.createSymbolicLink(
+            atPath: workspaces.appendingPathComponent("old").path,
+            withDestinationPath: "_merged/\(name)/workspace")
+        let record = try XCTUnwrap(try reduce(mode: .operator))
+        XCTAssertTrue(record.complete)
+        func isNew() throws -> Bool {
+            let folders = try XCTUnwrap(ReportEngine.accountNameFolders(
+                workspace: try WorkspaceID(validating: profile), workspacesRoot: workspaces,
+                probes: .init(home: root, hasPin: { _ in false })))
+            return ReportEngine.hasNewFolder(folders.ids(true), seen: record.seen ?? [])
+        }
+        try snapshot("computers", "2026-02-01T000000", Self.names,
+                     under: folder.appendingPathComponent("workspace/jamf-cli-data"))
+        XCTAssertFalse(try isNew(), "the linked workspace's own data folder")
+        try snapshot("computers", "2025-02-01T000000", Self.names,
+                     under: folder.appendingPathComponent("archive/snapshots"))
+        XCTAssertTrue(try isNew(), "the merge's archive")
     }
 
     func testMergedFoldersWaitWhenTheWorkspacesFolderCannotBeListed() throws {

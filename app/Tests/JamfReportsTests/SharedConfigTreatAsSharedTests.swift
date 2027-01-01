@@ -265,21 +265,24 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
             + "\(BackupMaintenance.graceRunsBeforeAsking) scheduled or command-line backups"), treat)
         XCTAssertFalse(treat.contains("a few more runs"), treat)
         XCTAssertTrue(treat.contains(
-            "Account names and purchasing details in snapshots saved before 2.12 are no longer "
-            + "removed automatically after a collect on this Mac. Config Doctor's Remove account "
-            + "names still removes them when you choose it, unless jamf_cli.keep_account_names is "
-            + "set to anything but false or another workspace using the same data folder keeps "
-            + "account names."), treat)
+            "Account names and purchasing details in this workspace's saved snapshots, such as "
+            + "those saved before 2.12, are no longer removed automatically after a collect on "
+            + "this Mac. Config Doctor's Remove account names still removes them when you choose "
+            + "it, unless jamf_cli.keep_account_names is set to anything but false, or another "
+            + "workspace that keeps snapshots in this workspace's folders keeps account names or "
+            + "cannot be checked."), treat)
         XCTAssertFalse(treat.contains("is refused for this workspace"), treat)
 
         let stop = ConfigDoctorService.stopTreatingAsSharedEffects().joined(separator: "\n")
         XCTAssertTrue(stop.contains("beyond the newest \(BackupMaintenance.defaultKeepCount)"), stop)
         XCTAssertFalse(stop.contains("keep count"), stop)
         XCTAssertTrue(stop.contains(
-            "From the next collect on this Mac, account names and purchasing details in "
-            + "snapshots saved before 2.12 can be removed again when the folders involved are "
-            + "local, jamf_cli.keep_account_names is absent or false and no other workspace using "
-            + "the same data folder keeps account names. The removal cannot be undone."), stop)
+            "From the next collect on this Mac, account names and purchasing details in this "
+            + "workspace's saved snapshots, such as those saved before 2.12, and in merged "
+            + "workspace folders can be removed again when the folders involved are local, "
+            + "jamf_cli.keep_account_names is absent or false, and no other workspace that keeps "
+            + "snapshots in this workspace's folders keeps account names or cannot be checked. "
+            + "The removal cannot be undone."), stop)
     }
 
     /// The text above is only true while these hold, so the test drives each one through the

@@ -68,9 +68,15 @@ extension ReportEngine {
         var saysWhatIsLeft: Bool { completedAt != nil && (left > 0 || retries > 0) }
     }
 
+    /// A file's size and whole-second modification date.
     private struct CheckedEntry: Codable, Equatable {
         var size: Int64
         var mtime: Date
+
+        init(size: off_t, seconds: Int) {
+            self.size = Int64(size)
+            mtime = Date(timeIntervalSince1970: TimeInterval(seconds))
+        }
     }
 
     private struct CheckedList: Codable {
@@ -80,6 +86,9 @@ extension ReportEngine {
         /// in the cloud, and files left for any other reason.
         var cloud: Int?
         var other: Int?
+        /// The catch-up's alone: the files `cloud` and `other` count, under the keys `files`
+        /// uses; true for one stored only in the cloud.
+        var left: [String: Bool]?
     }
 
     /// What a pass takes from the folders, and what it does with each file.
@@ -140,16 +149,12 @@ extension ReportEngine {
         let listURL: URL
         var checked: CheckedList
         var record: AccountNameReduceRecord
-        /// The catch-up's record as the listing left it: what it counts beyond that is files.
-        var listed: AccountNameReduceRecord?
 
-        /// The catch-up's two numbers, with `unreached` files still to do.
-        mutating func countLeft(unreached: Int) {
-            guard let listed else { return }
-            checked.cloud = record.skipped.placeholder
-            checked.other = unreached + record.skipped.unreadable + record.skipped.writeFailed
-                + record.skipped.permanent - listed.skipped.permanent
-                + record.skipped.folderFailed - listed.skipped.folderFailed
+        /// The catch-up's two numbers, from the files its list says are left.
+        mutating func countLeft() {
+            guard let left = checked.left else { return }
+            checked.cloud = left.values.filter { $0 }.count
+            checked.other = left.count - (checked.cloud ?? 0)
         }
     }
 
@@ -166,6 +171,8 @@ extension ReportEngine {
             (inode, size) = (info.st_ino, info.st_size)
             (seconds, nanoseconds) = (info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec)
         }
+
+        var entry: CheckedEntry { CheckedEntry(size: size, seconds: seconds) }
     }
 
     private struct PlannedFile {
@@ -213,6 +220,8 @@ extension ReportEngine {
     /// keeps its modification date and goes through `SnapshotRewriteWalk` (no link followed,
     /// bounded reads, the manifest stamped first). Not a source: no failure record, no `[partial]`,
     /// no stopped-early marker; one line of counts when something was reduced or not checked.
+    /// `confirmedMerged` names the merged folders a confirmation listed: with it, any other ready
+    /// folder whose names are not kept is left and counted as waiting. Nil takes every one.
     @discardableResult
     static func reduceAccountNames(
         workspace: WorkspaceID, mode: AccountNameReduceMode,
@@ -222,7 +231,7 @@ extension ReportEngine {
         stillHolds: @escaping @Sendable () -> Bool = { TickLock.bodyHoldsLock },
         gateProbes: AccountNameReduceGate.Probes = .live,
         walkDependencies: SnapshotRewriteWalk.Dependencies = .live,
-        savedThisRun: [URL] = [],
+        savedThisRun: [URL] = [], confirmedMerged: Set<String>? = nil,
         dataDirOfWorkspace: (URL) -> URL? = { try? WorkspacePaths.dataDir(workspace: $0) },
         progress: (AccountNameReduceRecord) -> Void = { _ in },
         onLine: @Sendable (CLIBridge.LogLine) -> Void
@@ -230,7 +239,8 @@ extension ReportEngine {
         guard stillHolds() else { return nil }
         let allowed = allowedScope(
             workspace, mode: mode, workspacesRoot: workspacesRoot, gateProbes: gateProbes,
-            dataDirOfWorkspace: dataDirOfWorkspace, appSupport: appSupport)
+            dataDirOfWorkspace: dataDirOfWorkspace, appSupport: appSupport,
+            confirmedMerged: confirmedMerged)
         guard case .success(let scope) = allowed else {
             if case .failure(.sharedFolderKeeps) = allowed {
                 warnOfVeto(
@@ -252,7 +262,7 @@ extension ReportEngine {
             record: &record)
         // Only a pass with work can be killed unfinished; an empty one would leave "has not
         // finished" in Doctor over a workspace that is done.
-        if !plan.isEmpty {
+        if !plan.isEmpty, stillHolds() {
             writeReduceState(record, to: stateDir.appendingPathComponent(accountNamesResultFile))
         }
         var deps = walkDependencies
@@ -297,21 +307,27 @@ extension ReportEngine {
         var checked = loadCheckedList(
             stateDir: scope.stateDir, dataDir: scope.dataDir, targets: scope.targets,
             file: lostModeCheckedFile, version: lostModeCheckedVersion)
+        checked.left = checked.left ?? [:]
         let plan = planReduce(
             targets: scope.targets, savedThisRun: [], checked: &checked, now: now, record: &record)
+        // Files in a folder this pass left out stay counted; with none left out, they are gone.
+        if scope.merged.waiting + scope.folderFailed + record.skipped.folderFailed == 0 {
+            checked.left = [:]
+        }
+        for item in plan { checked.left?[item.key] = false }
         var deps = walkDependencies
         deps.mayWrite = stillHolds
         var state = PassState(
             listURL: scope.stateDir.appendingPathComponent(lostModeCheckedFile),
-            checked: checked, record: record, listed: record)
+            checked: checked, record: record)
         // Saved before the first file, so a run killed part-way leaves a true number.
-        if !plan.isEmpty {
-            state.countLeft(unreached: plan.count)
+        if !plan.isEmpty, stillHolds() {
+            state.countLeft()
             writeReduceState(state.checked, to: state.listURL)
         }
         let done = rewritePlanned(
             plan, state: &state, dependencies: deps, shouldStop: shouldStop, progress: { _ in })
-        state.countLeft(unreached: plan.count - done)
+        state.countLeft()
         if stillHolds(), !writeReduceState(state.checked, to: state.listURL) {
             onLine(.init(timestamp: Date(), level: .warn, text: "[warn] lost-mode check: could not "
                 + "write the list of checked files; a later collect reads them again"))
@@ -382,20 +398,18 @@ extension ReportEngine {
         for item in plan {
             if shouldStop() || !dependencies.mayWrite() { break }
             done += 1
-            let outcome = SnapshotRewriteWalk.rewrite(
-                file: item.file, in: item.listing, root: item.target.root,
-                limit: item.target.limit ?? BoundedFile.limit(for: item.file),
-                prefilter: item.target.reducer.prefilter, reduce: item.target.reducer.reduce,
-                keepModificationDate: true, dependencies: dependencies)
+            let (outcome, seen) = rewriteOne(item, dependencies: dependencies)
             if outcome == .rewritten, item.target.isMerged {
-                rewritten.append((item, Installed(item.file)))
+                rewritten.append((item, seen?.installed))
             }
-            if tally(outcome, into: &state.record), !item.target.isCache,
-               let entry = checkedEntry(item.file) {
-                state.checked.files[item.key] = entry
+            if tally(outcome, into: &state.record) {
+                state.checked.left?[item.key] = nil
+                if let seen { state.checked.files[item.key] = seen.entry }
+            } else {
+                state.checked.left?[item.key] = outcome == .placeholder
             }
             if done % checkedListSaveEvery == 0, dependencies.mayWrite() {
-                state.countLeft(unreached: plan.count - done)
+                state.countLeft()
                 writeReduceState(state.checked, to: state.listURL)
             }
             progress(state.record)
@@ -403,11 +417,34 @@ extension ReportEngine {
         for (item, installed) in rewritten
         where installed == nil || Installed(item.file) != installed {
             state.checked.files[item.key] = nil
+            state.checked.left?[item.key] = false
             state.record.checked -= 1
             state.record.reduced -= 1
             _ = tally(.fileChanged, into: &state.record)
         }
         return done
+    }
+
+    /// Rewrites one planned file, then looks at its name once. `seen` holds the checked list's
+    /// entry, of the size and date read or written, and that look; a file there with others is
+    /// `.fileChanged`. Nil for a cache file or a name with nothing at it.
+    private static func rewriteOne(
+        _ item: PlannedFile, dependencies: SnapshotRewriteWalk.Dependencies
+    ) -> (
+        outcome: SnapshotRewriteWalk.Outcome, seen: (entry: CheckedEntry, installed: Installed)?
+    ) {
+        var handled: CheckedEntry?
+        let outcome = SnapshotRewriteWalk.rewrite(
+            file: item.file, in: item.listing, root: item.target.root,
+            limit: item.target.limit ?? BoundedFile.limit(for: item.file),
+            prefilter: item.target.reducer.prefilter, reduce: item.target.reducer.reduce,
+            keepModificationDate: true, dependencies: dependencies,
+            finished: { handled = CheckedEntry(size: $0, seconds: $1.tv_sec) })
+        guard let handled, !item.target.isCache, let look = Installed(item.file) else {
+            return (outcome, nil)
+        }
+        guard look.entry == handled else { return (.fileChanged, nil) }
+        return (outcome, (handled, look))
     }
 
     /// Why a pass refuses, the hold aside.
@@ -419,22 +456,23 @@ extension ReportEngine {
         case kept
         /// The keep value is not true or false, or the reader could not judge it.
         case notBoolean
-        /// Another workspace using the same data folder keeps names.
+        /// Another workspace that keeps snapshots in these folders keeps names, or may.
         case sharedFolderKeeps
         /// `.automatic` only: the strict gate does not call the storage local.
         case storageShared
     }
 
     /// Every refusal of `reduceAccountNames` but the hold: config.yaml decodes, the keep value
-    /// allows it, no other workspace on the same data folder keeps names, and for `.automatic`
-    /// the strict gate calls the storage local.
+    /// allows it, no other workspace that keeps snapshots in the same folders keeps names, and
+    /// for `.automatic` the strict gate calls the storage local.
     private static func allowedScope(
         _ workspace: WorkspaceID, mode: AccountNameReduceMode, workspacesRoot: URL,
         gateProbes: AccountNameReduceGate.Probes, dataDirOfWorkspace: (URL) -> URL?,
-        appSupport: URL = AppSupport.directory()
+        appSupport: URL = AppSupport.directory(), confirmedMerged: Set<String>? = nil
     ) -> Result<ReduceScope, AccountNameReduceRefusal> {
         guard let scope = reduceScope(
-            workspace, workspacesRoot, dataDirOf: dataDirOfWorkspace, appSupport: appSupport)
+            workspace, workspacesRoot, dataDirOf: dataDirOfWorkspace, appSupport: appSupport,
+            confirmedMerged: confirmedMerged)
         else {
             return .failure(.noDataFolder)
         }
@@ -517,7 +555,7 @@ extension ReportEngine {
         _ workspace: WorkspaceID, _ root: URL,
         dataDirOf: (URL) -> URL? = { try? WorkspacePaths.dataDir(workspace: $0) },
         appSupport: URL = AppSupport.directory(), pass: PassKind? = nil,
-        isEvicted: ((URL) -> Bool)? = nil
+        isEvicted: ((URL) -> Bool)? = nil, confirmedMerged: Set<String>? = nil
     ) -> ReduceScope? {
         let pass = pass ?? accountNameKind
         let workspaceURL = WorkspacePaths.workspaceURL(for: workspace, under: root)
@@ -538,8 +576,13 @@ extension ReportEngine {
             ? nil : reduceArchiveRoot(profile: workspace.name, workspace: workspaceURL)
         let left = SavedCopyFolders.leftDefaults(
             workspace: workspaceURL, dataDir: dataDir, archiveRoot: archiveRoot)
-        let merged = SavedCopyFolders.find(
+        var merged = SavedCopyFolders.find(
             root: root, appSupport: appSupport, dataDirOf: dataDirOf, isEvicted: isEvicted)
+        if let confirmedMerged {
+            let found = merged.ready.count
+            merged.ready.removeAll { !$0.keepsNames && !confirmedMerged.contains($0.name) }
+            merged.waiting += found - merged.ready.count
+        }
         let listed = reduceTargets(
             dataDir: dataDir, archiveRoot: archiveRoot, workspace: workspaceURL,
             outside: outsideRoots(left, merged, workspaceURL, root, keptToo: pass.coversKept),
@@ -557,7 +600,8 @@ extension ReportEngine {
     struct AccountNameFolders {
         /// Whether the automatic pass would run on this storage (`AccountNameReduceGate`).
         let storage: AccountNameReduceGate.Storage
-        /// The pass refuses because another workspace using this data folder keeps names.
+        /// The pass refuses because another workspace that keeps snapshots in these folders
+        /// keeps names, or may.
         let sharedFolderKeeps: Bool
         let merged: SavedCopyFolders.Found
         /// The `seen` ids on disk now; a merged folder's files are listed only with `counting`.
@@ -606,6 +650,9 @@ extension ReportEngine {
             case noDataFolder
             /// The workspaces folder cannot be listed, so no workspace is named.
             case rootUnlistable
+            /// It may keep names and its `retention.archive_dir` does not read, so where it
+            /// archives is not known.
+            case mistypedArchive
         }
 
         let workspace: String?
@@ -624,12 +671,17 @@ extension ReportEngine {
             return head + "the workspaces folder could not be listed to check the other "
                 + "workspaces; tried again on \(next)"
         case .unreadable, .noDataFolder:
-            return head + "\(name) may use the same data folder and its config.yaml cannot be "
-                + "read or names no data folder the app can use; repair it, and \(next) tries "
-                + "again"
+            return head + "\(name) may keep snapshots in this workspace's folders and its "
+                + "config.yaml cannot be read or names no data folder the app can use; repair "
+                + "it, and \(next) tries again"
         case .notBoolean:
-            return head + "\(name) uses the same data folder and its keep_account_names is "
-                + "neither true nor false; repair it, and \(next) tries again"
+            return head + "\(name) keeps snapshots in this workspace's folders and its "
+                + "keep_account_names is neither true nor false; repair it, and \(next) tries "
+                + "again"
+        case .mistypedArchive:
+            return head + "\(name) may keep account names and its retention.archive_dir is not "
+                + "read as typed, so its archive folder is not known; repair it, and \(next) "
+                + "tries again"
         }
     }
 
@@ -650,11 +702,13 @@ extension ReportEngine {
         onLine(.init(timestamp: Date(), level: .warn, text: line))
     }
 
-    /// Another workspace under `root` whose data folder resolves to this one, or to the default
-    /// one this workspace no longer names, and whose
-    /// `keep_account_names` does not read as absent or false (or whose config.yaml cannot be
-    /// read, a dangling link included, or that gives no data folder): the pass would remove names
-    /// that workspace keeps. A root that cannot be listed counts too. The first such workspace.
+    /// Another workspace under `root` that keeps snapshots (`SavedCopyFolders.snapshotFolders`)
+    /// in this one's data or archive folder, configured or default, and whose
+    /// `keep_account_names` does not read as absent or false: the pass would remove names that
+    /// workspace keeps. One whose config.yaml cannot be read (a dangling link included), or that
+    /// gives no data folder, counts wherever its folders seem to be. So does one that may keep
+    /// names and whose config.yaml does not load or whose archive folder is not known, and a
+    /// root that cannot be listed. The first such workspace.
     private static func vetoOfAnotherWorkspace(
         _ scope: ReduceScope, root: URL, dataDirOf: (URL) -> URL?
     ) -> AccountNameReduceVeto? {
@@ -679,14 +733,26 @@ extension ReportEngine {
             guard let theirs = dataDirOf(folder) else {
                 return .init(workspace: name, why: .noDataFolder)
             }
-            guard mine.contains(resolved(theirs)) else { continue }
+            // Whatever `theirs` says: a held setting reads as its default, not as what is typed.
             guard let text = try? ConfigLoader.readText(at: config) else {
                 return .init(workspace: name, why: .unreadable)
             }
+            let why: AccountNameReduceVeto.Why
             switch ConfigLoader.keepAccountNamesSetting(text: text) {
             case .absent, .notKept: continue
-            case .keep: return .init(workspace: name, why: .keeps)
-            case .notBoolean: return .init(workspace: name, why: .notBoolean)
+            case .keep: why = .keeps
+            case .notBoolean: why = .notBoolean
+            }
+            // A file that does not load gives no folders, and no mistyped one to name.
+            do { _ = try ConfigLoader.loadFromString(text) } catch {
+                AppLogger.collect.warning("account names: a peer's config.yaml does not load")
+                return .init(workspace: name, why: .unreadable)
+            }
+            guard let folders = SavedCopyFolders.snapshotFolders(of: folder, dataDir: theirs) else {
+                return .init(workspace: name, why: .mistypedArchive)
+            }
+            if folders.contains(where: { mine.contains(resolved($0)) }) {
+                return .init(workspace: name, why: why)
             }
         }
         return nil
@@ -721,7 +787,8 @@ extension ReportEngine {
                 root: workspace))
         }
         for one in merged.ready where keptToo || !one.keepsNames {
-            roots += one.snapshotRoots.map {
+            // A linked workspace's folder is left to its own account-name pass.
+            roots += one.snapshotRoots.filter { keptToo || !one.isLive($0) }.map {
                 OutsideRoot(
                     label: "merged/" + $0.dropFirst().joined(separator: "/"), components: $0,
                     root: workspacesRoot)
@@ -795,10 +862,13 @@ extension ReportEngine {
         // Saved this run through the collect's own reducers: already reduced, not read again.
         let fresh = Set(savedThisRun.map { $0.resolvingSymlinksInPath().standardizedFileURL.path })
         var plan: [PlannedFile] = []
+        // The labels whose files are all accounted for here.
+        var listedLabels: Set<String> = []
         for target in targets {
             // Readers pass a plain file here over: it hides no snapshot, so the pass can finish.
             if target.isOlderName, FileManager.isRegularFile(target.folder) {
                 record.skipped.permanent += 1
+                listedLabels.insert(target.label)
                 continue
             }
             // An interrupted swap leaves the original at a hidden staging name.
@@ -808,11 +878,14 @@ extension ReportEngine {
             switch SnapshotRewriteWalk.list(
                 dir: target.folder, limit: .max, including: SavedCopyFolders.isSnapshotCopy) {
             case .files(let listed): listing = listed
-            case .missing: continue
+            case .missing:
+                listedLabels.insert(target.label)
+                continue
             case .folderFailed, .tooManyEntries:
                 record.skipped.folderFailed += 1
                 continue
             }
+            listedLabels.insert(target.label)
             for file in listing.files {
                 let key = "\(target.label)/\(file.lastPathComponent)"
                 let entry = checkedEntry(file)
@@ -831,7 +904,19 @@ extension ReportEngine {
                     date: CloudStorage.snapshotTimestamp(of: file) ?? entry?.mtime ?? .distantPast))
             }
         }
+        checked.left = dropping(listedLabels, from: checked.left)
         return plan.sorted { $0.date > $1.date }
+    }
+
+    /// `left` without the entries of `labels`. A key's label runs up to its last "/", since
+    /// one label can start another.
+    private static func dropping(
+        _ labels: Set<String>, from left: [String: Bool]?
+    ) -> [String: Bool]? {
+        left?.filter { entry in
+            guard let slash = entry.key.lastIndex(of: "/") else { return false }
+            return !labels.contains(String(entry.key[..<slash]))
+        }
     }
 
     /// Counts `outcome`; true when the file is finished with and goes on the checked list (a
@@ -859,9 +944,7 @@ extension ReportEngine {
     private static func checkedEntry(_ file: URL) -> CheckedEntry? {
         var info = stat()
         guard lstat(file.path, &info) == 0 else { return nil }
-        return CheckedEntry(
-            size: Int64(info.st_size),
-            mtime: Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec)))
+        return CheckedEntry(size: info.st_size, seconds: info.st_mtimespec.tv_sec)
     }
 
     /// The checked list, bounded; one that cannot be read or is of another version is empty
@@ -881,6 +964,8 @@ extension ReportEngine {
             targets.filter { !$0.isCache }.map { ($0.label, $0.folder) },
             uniquingKeysWith: { first, _ in first })
         var kept = CheckedList(version: version)
+        // Whole: the folders of a waiting merged folder are not among `targets`.
+        kept.left = list.left
         for (key, entry) in list.files {
             guard let slash = key.lastIndex(of: "/"),
                   let folder = folders[String(key[..<slash])] else { continue }

@@ -417,7 +417,8 @@ final class LostModeRewriteTests: XCTestCase {
     @discardableResult
     private func catchUp(
         _ root: URL, stopAfter: Int? = nil,
-        dependencies: SnapshotRewriteWalk.Dependencies = .live
+        dependencies: SnapshotRewriteWalk.Dependencies = .live,
+        stillHolds: @escaping @Sendable () -> Bool = { true }
     ) throws -> [String] {
         var asked = 0
         let lines = Lines()
@@ -427,7 +428,7 @@ final class LostModeRewriteTests: XCTestCase {
                 defer { asked += 1 }
                 return stopAfter.map { asked >= $0 } ?? false
             },
-            stillHolds: { true }, walkDependencies: dependencies, onLine: lines.add)
+            stillHolds: stillHolds, walkDependencies: dependencies, onLine: lines.add)
         return lines.all
     }
 
@@ -528,6 +529,29 @@ final class LostModeRewriteTests: XCTestCase {
             $0.hasPrefix("[warn]") && $0.contains("1 files could not be read") }, "\(lines)")
     }
 
+    /// The size and date recorded are those written, so a file put back is read again.
+    func testTheCatchUpReadsAFileRestoredRightAfterARewriteAgain() throws {
+        let (root, data) = try workspaceRoot()
+        let file = try plant(Self.old, "\(kind)/\(kind)_20250101T000000.json", under: data)
+        let date = Date(timeIntervalSince1970: 1_700_000_000)
+        let restore: @Sendable (URL) -> Void = { _ in
+            try? Data(Self.old.utf8).write(to: file, options: .atomic)
+            try? FileManager.default.setAttributes(
+                [.modificationDate: date], ofItemAtPath: file.path)
+        }
+        restore(file)
+        try SnapshotRewriteWalk.$afterInstall.withValue(restore, operation: {
+            try catchUp(root)
+        })
+        XCTAssertEqual(try checkedList(data).files, [])
+        XCTAssertEqual(try checkedList(data).other, 1)
+
+        try catchUp(root)
+
+        XCTAssertFalse(try holdsLostModeText(file))
+        XCTAssertEqual(try checkedList(data).other, 0)
+    }
+
     func testTheCatchUpReadsNoEvictedFile() throws {
         let (root, data) = try workspaceRoot()
         let file = try plant(Self.old, "\(kind)/\(kind)_20250101T000000.json", under: data)
@@ -575,5 +599,120 @@ final class LostModeRewriteTests: XCTestCase {
         try catchUp(root)
         XCTAssertFalse(try holdsLostModeText(root.appendingPathComponent(path)),
                        "read once everything is on this Mac")
+    }
+
+    /// A merged folder a linked workspace uses is that workspace's folder; another workspace's
+    /// catch-up removes the text there too.
+    func testLostModeTextLeavesALinkedWorkspacesSnapshots() throws {
+        let (root, _) = try workspaceRoot()
+        let merged = "_merged/old-20260101-120000"
+        try plant("jamf_cli:\n  profile: \"old\"\n", "\(merged)/workspace/config.yaml", under: root)
+        let file = try plant(
+            Self.old, "\(merged)/workspace/jamf-cli-data/\(kind)/a_20250101T000000.json", under: root)
+        try FileManager.default.createSymbolicLink(
+            atPath: root.appendingPathComponent("old").path,
+            withDestinationPath: "\(merged)/workspace")
+        try catchUp(root)
+        XCTAssertFalse(try holdsLostModeText(file))
+    }
+
+    private static let waitingFolder = "_merged/old-20260101-120000"
+
+    private func peerClaim(_ root: URL) throws -> URL {
+        let stamp = ISO8601DateFormatter()
+        return try plant(#"{"host":{"id":"other-mac","name":"Other"},"operation":"collect","#
+            + #""startedAt":"\#(stamp.string(from: Date()))","#
+            + #""expiresAt":"\#(stamp.string(from: Date().addingTimeInterval(3600)))","#
+            + #""pid":1,"appVersion":"3.0"}"#, "peer/automation/.workspace-claim.json",
+            under: root)
+    }
+
+    /// One snapshot of a merged folder, counted as left by a pass stopped before it.
+    private func leaveOneMergedFile(_ root: URL) throws -> URL {
+        try plant("jamf_cli:\n  profile: \"old\"\n",
+                  "\(Self.waitingFolder)/workspace/config.yaml", under: root)
+        let file = try plant(
+            Self.old, "\(Self.waitingFolder)/archive/snapshots/\(kind)/a_20250101T000000.json",
+            under: root)
+        try catchUp(root, stopAfter: 0)
+        return file
+    }
+
+    func testAFileInAWaitingMergedFolderStaysCounted() throws {
+        for what in ["settings in the cloud", "a folder that cannot be listed", "another Mac"] {
+            let (root, data) = try workspaceRoot()
+            let file = try leaveOneMergedFile(root)
+            XCTAssertEqual(try checkedList(data).other, 1, what)
+            var deps = SnapshotRewriteWalk.Dependencies.live
+            var claim: URL?
+            let folder = root.appendingPathComponent(Self.waitingFolder).path
+            switch what {
+            case "settings in the cloud":
+                deps.isPlaceholder = { $0.lastPathComponent == "config.yaml" }
+            case "another Mac": claim = try peerClaim(root)
+            default: chmod(folder, 0)
+            }
+            try catchUp(root, dependencies: deps)
+            XCTAssertEqual(try checkedList(data).other, 1, what)
+            XCTAssertEqual(
+                ConfigDoctorService.lostModeUncheckedRows(dataDir: data).count, 1, what)
+            chmod(folder, 0o700)
+            if let claim { try FileManager.default.removeItem(at: claim) }
+            try catchUp(root)
+            XCTAssertFalse(try holdsLostModeText(file), what)
+            XCTAssertEqual(try checkedList(data).other, 0, what)
+            try FileManager.default.removeItem(at: root)
+        }
+    }
+
+    func testAFileInASnapshotFolderThatCannotBeListedStaysCounted() throws {
+        let (root, data) = try workspaceRoot()
+        try plant(Self.old, "\(kind)/a_20250101T000000.json", under: data)
+        try catchUp(root, stopAfter: 0)
+        let own = data.appendingPathComponent(kind).path
+        chmod(own, 0)
+        defer { chmod(own, 0o700) }
+        try catchUp(root)
+        XCTAssertEqual(try checkedList(data).other, 1)
+        chmod(own, 0o700)
+        try catchUp(root)
+        XCTAssertEqual(try checkedList(data).other, 0)
+    }
+
+    /// Only the files of the folders a pass left out keep their place in the count.
+    func testTheCountDropsTheFilesAPassFinishesBesideAWaitingFolder() throws {
+        let (root, data) = try workspaceRoot()
+        for day in [2, 3] {
+            try plant(Self.old, "\(kind)/a_2025010\(day)T000000.json", under: data)
+        }
+        _ = try leaveOneMergedFile(root)
+        XCTAssertEqual(try checkedList(data).other, 3)
+        _ = try peerClaim(root)
+        try catchUp(root)
+        XCTAssertEqual(try checkedList(data).other, 1)
+    }
+
+    func testADeletedFileLeavesTheCount() throws {
+        let (root, data) = try workspaceRoot()
+        let file = try plant(Self.old, "\(kind)/a_20250101T000000.json", under: data)
+        try catchUp(root, stopAfter: 0)
+        try FileManager.default.removeItem(at: file)
+        try catchUp(root)
+        XCTAssertEqual(try checkedList(data).other, 0)
+    }
+
+    /// The hold is lost while the folders are listed: the list another Mac writes stays.
+    func testAHoldLostWhileListingWritesNoList() throws {
+        let (root, data) = try workspaceRoot()
+        try plant(Self.old, "\(kind)/a_20250101T000000.json", under: data)
+        let list = try plant(#"{"cloud":0,"files":{},"other":0,"version":1}"#,
+                             "state/\(ReportEngine.lostModeCheckedFile)", under: data)
+        let before = try Data(contentsOf: list)
+        let asked = Lines()
+        try catchUp(root, stillHolds: {
+            asked.add(.init(timestamp: Date(), level: .info, text: "asked"))
+            return asked.all.count == 1
+        })
+        XCTAssertEqual(try Data(contentsOf: list), before)
     }
 }

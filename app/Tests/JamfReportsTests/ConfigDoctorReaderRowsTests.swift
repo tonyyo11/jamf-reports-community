@@ -299,7 +299,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertFalse(pass.gateLocal)
     }
 
-    /// The pass refuses while another workspace using the same data folder keeps names; the
+    /// The pass refuses while another workspace that keeps snapshots here keeps names; the
     /// row says so instead of promising the next collect.
     func testASharedDataFolderThatKeepsNamesIsNamed() {
         for (shared, record) in [(false, nil), (false, record(complete: false)),
@@ -699,9 +699,46 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertNil(kept.action)
         for part in ["because jamf_cli.keep_account_names is true",
                      "because its settings are missing",
-                     "because a workspace that uses it keeps account names"] {
-            XCTAssertTrue(kept.detail.contains("1 merged workspace folder was not changed, "
-                + part), "\(part): \(kept.detail)")
+                     "because a workspace that keeps account names uses it, or the app could not "
+                         + "check whether one does."] {
+            XCTAssertTrue(kept.detail.contains("1 merged workspace folder kept its account "
+                + "names, " + part), "\(part): \(kept.detail)")
+        }
+    }
+
+    func testTheRowNamesSeveralMergedFoldersAWorkspaceUses() throws {
+        var merged = SavedCopyFolders.Found()
+        merged.ready = [.init(name: "a", kept: .workspace), .init(name: "b", kept: .workspace)]
+        XCTAssertEqual(
+            try XCTUnwrap(ConfigDoctorService.keptMergedRows(merged).first).detail,
+            "2 merged workspace folders kept their account names, because workspaces that keep "
+                + "account names use them, or the app could not check whether they do.")
+    }
+
+    /// A merged folder a linked workspace uses is not one to move to the Trash.
+    func testNoTrashAdviceForAMergedFolderInUse() throws {
+        let name = "old-20260101-120000"
+        func kept(keep: String, linked: Bool) throws -> [DoctorRow] {
+            let root = try mergedRoot(shared: false, settings: "  keep_account_names: true\n")
+            try merged(root, name, keep: keep)
+            if linked {
+                try fileManager.createSymbolicLink(
+                    atPath: root.appendingPathComponent("old").path,
+                    withDestinationPath: "_merged/\(name)/workspace")
+            }
+            return ConfigDoctorService.accountNameRows(
+                profile: "namesdoc", configured: true, effective: true,
+                pass: ConfigDoctorService.accountNamePass(
+                    profile: "namesdoc", workspaceRoot: root),
+                onSharedStorage: { false })
+        }
+
+        for linked in [false, true] {
+            let rows = try kept(keep: "false", linked: linked)
+            XCTAssertEqual(rows.contains { $0.detail.contains("Trash") }, !linked, "\(linked)")
+            let row = try XCTUnwrap(try kept(keep: "true", linked: linked)
+                .first { $0.id == "snapshots.merged_folders_kept" })
+            XCTAssertEqual(row.hint == nil, linked, "\(linked)")
         }
     }
 }

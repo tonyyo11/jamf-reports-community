@@ -164,7 +164,8 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         _ run: ReportEngine.AccountNameReduceRun
     ) async throws -> ReportEngine.OperatorReduceOutcome {
         try await ReportEngine.reduceAccountNamesForOperator(
-            workspace: try WorkspaceID(validating: profile), run: run, deps: deps,
+            workspace: try WorkspaceID(validating: profile), confirmedMerged: nil, run: run,
+            deps: deps,
             onLine: { _ in })
     }
 
@@ -451,11 +452,13 @@ final class AccountNameReduceOperatorTests: XCTestCase {
     func testAPassThatLosesTheHoldWritesNoStateAfterwards() throws {
         for stamp in ["2026-01-01T000000", "2026-01-02T000000"] { try snapshot(stamp) }
         let asked = Calls()
-        // The start check, the first file's loop check and its write; then the lock is gone.
+        // The start, the early record, the first file's loop check and its two write checks;
+        // then the lock is gone.
         let record = ReportEngine.reduceAccountNames(
             workspace: try WorkspaceID(validating: profile), mode: .operator,
             shouldStop: { false },
-            stillHolds: { asked.add("x"); return asked.all.count <= 3 }, onLine: { _ in })
+            stillHolds: { asked.add("x"); return asked.all.count <= 5 }, onLine: { _ in })
+        XCTAssertEqual(record?.reduced, 1, "the first file is written")
         XCTAssertEqual(record?.complete, false)
         XCTAssertFalse(stateFiles.contains(ReportEngine.accountNamesCheckedFile), "\(stateFiles)")
         XCTAssertNil(ReportEngine.accountNameReduceRecord(dataDir: dataDir)?.completedAt,
@@ -471,7 +474,7 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         tracker.requestStop()
         let lines = Calls()
         _ = try await ReportEngine.reduceAccountNamesForOperator(
-            workspace: try WorkspaceID(validating: profile), run: tracker,
+            workspace: try WorkspaceID(validating: profile), confirmedMerged: nil, run: tracker,
             deps: try deps(hold: hold), onLine: { lines.add($0.text) })
         XCTAssertTrue(lines.all.contains { $0.contains("Remove account names") }, "\(lines.all)")
         XCTAssertFalse(lines.all.contains { $0.contains("next collect") }, "\(lines.all)")
@@ -487,7 +490,8 @@ final class AccountNameReduceOperatorTests: XCTestCase {
         let collect: CLIBridgeError? = try await CLIBridge.holdingTickLock {
             do {
                 _ = try await ReportEngine.reduceAccountNamesForOperator(
-                    workspace: try WorkspaceID(validating: profile), run: .init(profile: profile),
+                    workspace: try WorkspaceID(validating: profile), confirmedMerged: nil,
+                    run: .init(profile: profile),
                     deps: deps, onLine: { _ in })
                 return nil
             } catch let error as CLIBridgeError { return error }

@@ -465,7 +465,7 @@ struct AuditView: View {
             presenting: workspace.pendingAccountNameReduce
         ) { pending in
             Button(L("Remove account names"), role: .destructive) {
-                runAccountNameReduce(pending.profile)
+                runAccountNameReduce(pending)
             }
             Button("Cancel", role: .cancel) {}
         } message: { pending in
@@ -765,9 +765,10 @@ struct AuditView: View {
     }
 
     /// The confirmation's button: runs for the workspace the row named, then reloads the Doctor.
-    private func runAccountNameReduce(_ profile: String) {
+    private func runAccountNameReduce(_ pending: PendingAccountNameReduce) {
         Task {
-            if let toast = await workspace.runConfirmedAccountNameReduce(profile: profile) {
+            if let toast = await workspace.runConfirmedAccountNameReduce(
+                profile: pending.profile, confirmedMerged: pending.merged) {
                 workspace.toast = toast
             }
             loadDoctorReport()
@@ -785,21 +786,21 @@ struct AuditView: View {
             ? L("this workspace's data folder")
             : ConfigSchema.fullDisplayText(pending.dataFolder).text
         let message = L("""
-            This cannot be undone. It removes account names and purchasing details from the \
-            saved computer, mobile device, app and profile status and enrollment snapshots in \
-            \(folder), which other Macs read, from the copies retention moved to the workspace's \
-            archive, and from Device Lookup's saved copies: logged-in, FileVault, MDM-capable \
-            and Shared iPad users, the management account's name, real names, phone numbers, \
-            positions, rooms, the usernames in status rows, lost-mode text, enrollment contact \
-            fields, and purchasing details (on Macs, all but the PO date). The assigned user's \
-            username and email stay. Jamf does not keep the earlier values, so they cannot be \
-            collected again, and copies in a sync provider's history or a backup are not reached.
+            This cannot be undone. It removes account names and purchasing details from the saved \
+            computer, mobile device, app and profile status and enrollment snapshots in \(folder), \
+            which other Macs may read, from the copies retention moved to the workspace's archive, \
+            and from Device Lookup's saved copies: logged-in, FileVault, MDM-capable and Shared \
+            iPad users, the management account's name, real names, phone numbers, positions, \
+            rooms, the usernames in status rows, lost-mode text, enrollment contact fields, and \
+            purchasing details (on Macs, all but the PO date). The assigned user's username and \
+            email stay. Jamf does not keep the earlier values, so they cannot be collected again, \
+            and copies in a sync provider's history or a backup are not reached.
             """)
         guard pending.changesMerged else { return message }
         return message + " "
             + L("""
-                It also changes merged workspace folders, which can hold files from another \
-                workspace.
+                It also changes the merged workspace folders that are ready now and do not keep \
+                account names. They can hold files from another workspace.
                 """)
     }
 
@@ -3110,7 +3111,8 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
 
 @MainActor private func previewPass(
     waits: [SavedCopyFolders.Wait] = [], kept: [SavedCopyFolders.Kept?] = [],
-    finished: Bool = false, newFolder: Bool = false, keeps: Bool = false
+    finished: Bool = false, newFolder: Bool = false, keeps: Bool = false,
+    sharedFolder: Bool = false
 ) -> ConfigDoctorService.AccountNamePass {
     var record = ReportEngine.AccountNameReduceRecord(startedAt: Date(timeIntervalSince1970: 0))
     record.complete = finished && waits.isEmpty
@@ -3119,6 +3121,7 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
     var pass = ConfigDoctorService.AccountNamePass(
         setting: keeps ? .keep : .absent, record: finished ? record : nil, gateLocal: true)
     pass.newFolder = newFolder
+    pass.sharedFolderKeeps = sharedFolder
     pass.merged.waits = waits
     pass.merged.ready = kept.enumerated().map {
         .init(name: "Example-Platform-\($0.offset)", kept: $0.element)
@@ -3152,7 +3155,9 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
         accountNameRowsPreview(previewPass(finished: true, newFolder: true), shared: true)
         accountNameRowsPreview(previewPass(
             kept: [.setting, .setting, .unknown, .workspace], finished: true))
+        accountNameRowsPreview(previewPass(kept: [.workspace, .workspace], finished: true))
         accountNameRowsPreview(previewPass(kept: [nil, nil], keeps: true), shared: true)
+        accountNameRowsPreview(previewPass(sharedFolder: true))
     }
 }
 

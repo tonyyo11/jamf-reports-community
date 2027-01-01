@@ -145,14 +145,20 @@ final class WorkspaceMergeModel {
         case (true, false):
             L("""
                 '\(ConfigSchema.displayText(source))' keeps account names and this workspace \
-                does not. A later removal takes names and purchasing details out of what is \
-                copied here, for good. The moved source folder keeps them.
+                does not. A later removal takes account names, contact details and purchasing \
+                details (on Macs, all but the PO date) out of the computer, mobile device, app \
+                and profile status and enrollment snapshots and Device Lookup's saved copies \
+                copied here, for good. The assigned user's username and email stay in the \
+                computer and mobile device snapshots and in the lookups. The removal does not \
+                change other copied files, such as other snapshots, reports, CSV files and run \
+                logs. The moved source folder keeps the account names, contact details and \
+                purchasing details.
                 """)
         case (false, true):
             L("""
                 This workspace keeps account names, so names stay in what is copied here and \
                 may stay in the moved source folder. Moving that folder to the Trash later removes \
-                the ones in it.
+                the ones in it, for good once the Trash is emptied.
                 """)
         default:
             nil

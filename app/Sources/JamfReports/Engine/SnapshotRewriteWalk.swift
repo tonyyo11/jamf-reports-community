@@ -44,7 +44,8 @@ enum SnapshotRewriteWalk {
         var downloadsPlaceholders = false
         /// The written file's permission bits; nil keeps those of the file read.
         var mode: mode_t? = 0o600
-        /// Asked right before the file is replaced; false writes nothing (`writeFailed`).
+        /// Asked before the manifest stamp and again right before the file is replaced; false
+        /// writes nothing more (`writeFailed`).
         var mayWrite: @Sendable () -> Bool = { true }
 
         static let live = Dependencies(
@@ -57,6 +58,9 @@ enum SnapshotRewriteWalk {
             },
             stamp: { try SnapshotManifest.record(snapshotFile: $0, data: $1) })
     }
+
+    /// Runs right after `rewrite` puts the reduced file at its name; a test writes there.
+    @TaskLocal static var afterInstall: @Sendable (URL) -> Void = { _ in }
 
     static func isSnapshotFile(_ url: URL) -> Bool {
         url.pathExtension.lowercased() == "json"
@@ -95,11 +99,14 @@ enum SnapshotRewriteWalk {
     /// crash in between leaves an entry the next pass reproduces exactly, provided `reduce` gives
     /// the same bytes for the same input (key-sorted JSON). A mismatched entry is left as it is.
     /// The write is staged and swapped in through a descriptor on the listed folder, and only
-    /// while the file at the name is still the one read (device, inode, size, date).
+    /// while the file at the name is still the one read (device, inode, size, date). `finished`
+    /// gets the size and date of the file as read for `.unchanged` and, with
+    /// `keepModificationDate`, as written for `.rewritten`.
     static func rewrite(
         file: URL, in folder: Folder, root: URL, limit: Int,
         prefilter: (Data) -> Bool, reduce: (Data) -> Data?,
-        keepModificationDate: Bool, dependencies deps: Dependencies = .live
+        keepModificationDate: Bool, dependencies deps: Dependencies = .live,
+        finished: (_ size: off_t, _ modified: timespec) -> Void = { _, _ in }
     ) -> Outcome {
         if !deps.downloadsPlaceholders, deps.isPlaceholder(file) { return .placeholder }
         // `root`'s own links are followed (a synced or /var root), so it is resolved as the
@@ -124,9 +131,15 @@ enum SnapshotRewriteWalk {
         } catch {
             return readFailure(error)
         }
-        guard prefilter(data) else { return .unchanged }
+        guard prefilter(data) else {
+            finished(before.st_size, before.st_mtimespec)
+            return .unchanged
+        }
         guard let reduced = reduce(data) else { return .skippedPermanent("not JSON") }
-        if reduced == data { return .unchanged }
+        if reduced == data {
+            finished(before.st_size, before.st_mtimespec)
+            return .unchanged
+        }
         // The stamp below reads the manifest, which would download an evicted one. Not
         // `placeholder`: the file itself is here.
         if !deps.downloadsPlaceholders,
@@ -135,6 +148,7 @@ enum SnapshotRewriteWalk {
         }
         let restamp = SnapshotManifest.entries(in: folder.url)[name]?
             .lowercased() == SnapshotManifest.sha256Hex(data)
+        guard deps.mayWrite() else { return .writeFailed }
         // The stamp goes by path, so the folder is checked right before it.
         guard isUnchanged(folder) else { return .folderFailed }
         if restamp, (try? deps.stamp(file, reduced)) == nil { return .writeFailed }
@@ -149,6 +163,10 @@ enum SnapshotRewriteWalk {
                 mayWrite: deps.mayWrite)
         } catch {
             outcome = .writeFailed
+        }
+        if outcome == .rewritten {
+            if keepModificationDate { finished(off_t(reduced.count), before.st_mtimespec) }
+            afterInstall(file)
         }
         if outcome != .rewritten, restamp { try? deps.stamp(file, data) }
         return outcome

@@ -93,6 +93,16 @@ struct WorkspaceMergePlan: Codable, Equatable, Sendable {
             .appendingPathComponent("archive/summaries/\(side)/\(name)")
     }
 
+    /// A record of a pass finished over one workspace's data, so it stays with that workspace.
+    /// The credential scrub's marker is one per Mac, so matched by the start of its name.
+    static func isCleanUpRecord(_ name: String) -> Bool {
+        [
+            ReportEngine.accountNamesCheckedFile, ReportEngine.accountNamesResultFile,
+            ReportEngine.lostModeRewriteMarker, ReportEngine.lostModeCheckedFile,
+            ReportEngine.staleBackfillMarker, ReportEngine.schoolBackfillMarker
+        ].contains(name) || name.hasPrefix(ReportEngine.credentialScrubMarkerPrefix)
+    }
+
     /// A path the plan names lies outside the workspaces folder.
     struct ConfinementError: Error, LocalizedError, Equatable {
         let what: String
@@ -338,19 +348,9 @@ private final class Builder {
             let prefix = String(name.prefix { $0 != "." })
             return kinds.contains(prefix) ? prefix : nil
         }
-        // Records of passes finished over the source's data stay with it.
-        let cleanUpRecords: Set = [
-            ReportEngine.accountNamesCheckedFile, ReportEngine.accountNamesResultFile,
-            ReportEngine.lostModeRewriteMarker, ReportEngine.lostModeCheckedFile,
-            ReportEngine.staleBackfillMarker, ReportEngine.schoolBackfillMarker
-        ]
-        var orphans: [String] = []
-        // The scrub's marker is one per Mac, so matched by the start of its name.
-        for name in srcFiles where kind(of: name) == nil && !cleanUpRecords.contains(name)
-            && !name.hasPrefix(ReportEngine.credentialScrubMarkerPrefix) {
-            orphans.append(name)
-        }
-        try addRule7(.state, srcDir, tgtDir, orphans)
+        try addRule7(
+            .state, srcDir, tgtDir,
+            srcFiles.filter { kind(of: $0) == nil && !WorkspaceMergePlan.isCleanUpRecord($0) })
         for kind in kinds.sorted() {
             let srcLast = StateFileStore(directory: srcDir).lastRun(report: kind)
             let tgtLast = StateFileStore(directory: tgtDir).lastRun(report: kind)

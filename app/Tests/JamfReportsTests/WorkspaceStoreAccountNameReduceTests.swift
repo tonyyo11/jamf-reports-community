@@ -72,12 +72,93 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
             return SharedWorkspace.acquire(
                 profile: profile, operation: ReportEngine.reduceClaimOperation, ttl: 3600)
         }
-        let toast = await store.runConfirmedAccountNameReduce(profile: "storereduce", deps: deps)
+        let toast = await store.runConfirmedAccountNameReduce(
+            profile: "storereduce", confirmedMerged: [], deps: deps)
         XCTAssertEqual(onMain.withLock { $0 }, [false], "the pass runs off the main actor")
         XCTAssertEqual(toast?.style, .success)
         XCTAssertFalse(try text(file).contains("Placeholder Name"))
         XCTAssertNil(store.pendingAccountNameReduce)
         XCTAssertNil(store.accountNameReduce, "the run ends")
+    }
+
+    /// A merged folder `_merged/<name>` with one snapshot holding a name, beside the workspaces
+    /// of `file` (`workspace(_:)`).
+    private func merged(_ name: String, beside file: URL) throws -> URL {
+        let workspaces = (0..<4).reduce(file) { url, _ in url.deletingLastPathComponent() }
+        let folder = workspaces.appendingPathComponent("_merged/\(name)")
+        let snapshot = folder.appendingPathComponent(
+            "archive/snapshots/computers/computers_2025-01-01T000000.json")
+        for (url, text) in [(folder.appendingPathComponent("workspace/config.yaml"),
+                             "jamf_cli:\n  profile: \"old\"\n"),
+                            (snapshot, Self.names)] {
+            try FileManager.default.createDirectory(
+                at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data(text.utf8).write(to: url)
+        }
+        return snapshot
+    }
+
+    /// Another Mac's claim on a workspace beside `file`'s: merged folders wait while it is there.
+    private func peerClaim(beside file: URL) throws -> URL {
+        let workspaces = (0..<4).reduce(file) { url, _ in url.deletingLastPathComponent() }
+        let url = workspaces.appendingPathComponent("peer/automation/.workspace-claim.json")
+        try FileManager.default.createDirectory(
+            at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let stamp = ISO8601DateFormatter()
+        try Data((#"{"host":{"id":"other-mac","name":"Other"},"operation":"collect","#
+            + #""startedAt":"\#(stamp.string(from: Date()))","#
+            + #""expiresAt":"\#(stamp.string(from: Date().addingTimeInterval(3600)))","#
+            + #""pid":1,"appVersion":"3.0"}"#).utf8).write(to: url)
+        return url
+    }
+
+    /// The confirmation was opened while a merged folder waited, so it lists none; the wait ends
+    /// before the button is chosen.
+    func testTheConfirmedRunChangesOnlyTheMergedFoldersTheDialogListed() async throws {
+        let file = try workspace("storereduce")
+        let waited = try merged("old-20260101-120000", beside: file)
+        let claim = try peerClaim(beside: file)
+        let store = WorkspaceStore(demoMode: false)
+        await store.requestAccountNameReduce(profile: "storereduce")
+        let pending = try XCTUnwrap(store.pendingAccountNameReduce)
+        XCTAssertFalse(pending.changesMerged, "the merged folder waits, so the dialog omits it")
+        try FileManager.default.removeItem(at: claim)
+
+        let hold = try temporaryTickLockHold()
+        defer { hold.release() }
+        let toast = await store.runConfirmedAccountNameReduce(
+            profile: "storereduce", confirmedMerged: pending.merged, deps: deps(hold: hold))
+        XCTAssertEqual(try text(waited), Self.names, "a folder the dialog did not list stays")
+        XCTAssertFalse(try text(file).contains("Placeholder Name"), "the workspace's own file")
+        XCTAssertEqual(toast?.style, .warning)
+        XCTAssertEqual(
+            toast?.message,
+            "Removing account names did not finish (1 reduced, 0 left, 0 not checked). Choose "
+                + "Remove account names again to continue.")
+
+        await store.requestAccountNameReduce(profile: "storereduce")
+        let second = try XCTUnwrap(store.pendingAccountNameReduce)
+        XCTAssertTrue(second.changesMerged, "the next dialog offers it")
+        _ = await store.runConfirmedAccountNameReduce(
+            profile: "storereduce", confirmedMerged: second.merged, deps: deps(hold: hold))
+        XCTAssertFalse(try text(waited).contains("Placeholder Name"), "changed once listed")
+    }
+
+    func testAMergedFolderMadeWhileTheConfirmationIsOpenIsUnchanged() async throws {
+        let file = try workspace("storereduce")
+        let listed = try merged("old-20260101-120000", beside: file)
+        let store = WorkspaceStore(demoMode: false)
+        await store.requestAccountNameReduce(profile: "storereduce")
+        let pending = try XCTUnwrap(store.pendingAccountNameReduce)
+        XCTAssertEqual(pending.merged, ["old-20260101-120000"])
+        let later = try merged("new-20260102-120000", beside: file)
+
+        let hold = try temporaryTickLockHold()
+        defer { hold.release() }
+        _ = await store.runConfirmedAccountNameReduce(
+            profile: "storereduce", confirmedMerged: pending.merged, deps: deps(hold: hold))
+        XCTAssertFalse(try text(listed).contains("Placeholder Name"), "listed, so changed")
+        XCTAssertEqual(try text(later), Self.names)
     }
 
     func testTheRowAndToastNameTheMergeToFinish() async throws {
@@ -98,7 +179,7 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         defer { hold.release() }
         let store = WorkspaceStore(demoMode: false)
         let toast = await store.runConfirmedAccountNameReduce(
-            profile: "storereduce", deps: deps(hold: hold))
+            profile: "storereduce", confirmedMerged: [], deps: deps(hold: hold))
         XCTAssertEqual(toast?.style, .warning)
         XCTAssertEqual(
             toast?.message,
@@ -116,7 +197,7 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         await store.requestAccountNameReduce(profile: "storereduce")
         XCTAssertNil(store.pendingAccountNameReduce)
         let toast = await store.runConfirmedAccountNameReduce(
-            profile: "storereduce", deps: deps(hold: hold))
+            profile: "storereduce", confirmedMerged: [], deps: deps(hold: hold))
         XCTAssertNil(toast)
         XCTAssertEqual(try text(file), Self.names)
     }
@@ -156,14 +237,15 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         }
         let store = WorkspaceStore(demoMode: false)
         let first = Task { await store.runConfirmedAccountNameReduce(
-            profile: "storereduce", deps: deps) }
+            profile: "storereduce", confirmedMerged: [], deps: deps) }
         for _ in 0..<1000 where !entered.withLock({ $0 }) {
             try await Task.sleep(nanoseconds: 5_000_000)
         }
         XCTAssertNotNil(store.accountNameReduce, "the first run is going")
         await store.requestAccountNameReduce(profile: "storereduce")
         XCTAssertNil(store.pendingAccountNameReduce, "no second request")
-        let second = await store.runConfirmedAccountNameReduce(profile: "storereduce", deps: deps)
+        let second = await store.runConfirmedAccountNameReduce(
+            profile: "storereduce", confirmedMerged: [], deps: deps)
         XCTAssertNil(second, "no second run")
         proceed.signal()
         let firstToast = await first.value
@@ -177,7 +259,7 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         XCTAssertTrue(AuditView.accountNameReduceTitle(pending).contains("Example-Pro"))
         let message = AuditView.accountNameReduceMessage(pending)
         for words in ["cannot be undone", "account names and purchasing details",
-                      "/Volumes/Team/Example/jamf-cli-data", "other Macs read",
+                      pending.dataFolder, "other Macs may read",
                       "username and email stay", "all but the PO date"] {
             XCTAssertTrue(message.contains(words), words)
         }
@@ -185,6 +267,12 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         let unresolved = AuditView.accountNameReduceMessage(
             PendingAccountNameReduce(profile: "Example-Pro", dataFolder: ""))
         XCTAssertTrue(unresolved.contains("this workspace's data folder"))
+        var merged = pending
+        merged.merged = ["Example-Platform-20260101-120000"]
+        XCTAssertEqual(
+            AuditView.accountNameReduceMessage(merged),
+            message + " It also changes the merged workspace folders that are ready now and do "
+                + "not keep account names. They can hold files from another workspace.")
     }
 
     func testEachOutcomeHasItsOwnToast() {
