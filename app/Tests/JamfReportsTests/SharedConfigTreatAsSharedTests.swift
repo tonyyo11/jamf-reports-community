@@ -268,9 +268,9 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
             "Account names and purchasing details in this workspace's saved snapshots, such as "
             + "those saved before 2.12, are no longer removed automatically after a collect on "
             + "this Mac. Config Doctor's Remove account names still removes them when you choose "
-            + "it, unless jamf_cli.keep_account_names is set to anything but false, or another "
-            + "workspace that keeps snapshots in this workspace's folders keeps account names or "
-            + "cannot be checked."), treat)
+            + "it, unless jamf_cli.keep_account_names is set to anything but false, another "
+            + "workspace on this Mac is set to keep account names and shares a snapshot folder "
+            + "with this workspace, or the app cannot check all other workspaces."), treat)
         XCTAssertFalse(treat.contains("is refused for this workspace"), treat)
 
         let stop = ConfigDoctorService.stopTreatingAsSharedEffects().joined(separator: "\n")
@@ -280,9 +280,9 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
             "From the next collect on this Mac, account names and purchasing details in this "
             + "workspace's saved snapshots, such as those saved before 2.12, and in merged "
             + "workspace folders can be removed again when the folders involved are local, "
-            + "jamf_cli.keep_account_names is absent or false, and no other workspace that keeps "
-            + "snapshots in this workspace's folders keeps account names or cannot be checked. "
-            + "The removal cannot be undone."), stop)
+            + "jamf_cli.keep_account_names is absent or false, no other workspace on this Mac "
+            + "that is set to keep account names shares a snapshot folder with this workspace, "
+            + "and the app can check all other workspaces. The removal cannot be undone."), stop)
     }
 
     /// The text above is only true while these hold, so the test drives each one through the

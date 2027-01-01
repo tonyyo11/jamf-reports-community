@@ -299,7 +299,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertFalse(pass.gateLocal)
     }
 
-    /// The pass refuses while another workspace that keeps snapshots here keeps names; the
+    /// The pass refuses while another workspace set to a snapshot folder here keeps names; the
     /// row says so instead of promising the next collect.
     func testASharedDataFolderThatKeepsNamesIsNamed() {
         for (shared, record) in [(false, nil), (false, record(complete: false)),
@@ -314,7 +314,7 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
             // The gate also refuses for a peer whose config.yaml cannot be read, has neither
             // true nor false, or names no data folder.
             XCTAssertTrue(row.first?.detail.contains(
-                "could not check whether it does") ?? false, "\(shared)")
+                "could not check all other workspaces") ?? false, "\(shared)")
             XCTAssertFalse(row.first?.detail.contains("next collect") ?? true, "\(shared)")
             XCTAssertNil(row.first?.action, "\(shared)")
         }

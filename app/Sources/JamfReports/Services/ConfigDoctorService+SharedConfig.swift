@@ -123,7 +123,7 @@ extension ConfigDoctorService {
             L("A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. From jamf-cli 1.40 it also holds the action log, with names. Where config.yaml makes no choice for it and a backup schedule already ran here, up to \(BackupMaintenance.graceRunsBeforeAsking) scheduled or command-line backups still run while you decide."),
             L("The Jamf Protect backup is skipped until you allow it in Backups, where Jamf Protect is connected."),
             L("Backup pruning deletes only backups this Mac wrote; other Macs' backups are kept."),
-            L("Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless \(keepNames) is set to anything but false, or another workspace that keeps snapshots in this workspace's folders keeps account names or cannot be checked."),
+            L("Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless \(keepNames) is set to anything but false, another workspace on this Mac is set to keep account names and shares a snapshot folder with this workspace, or the app cannot check all other workspaces."),
             L("To undo this, stop treating it as shared in Config Doctor, or run \(JamfReportsCLI.startedName) treat-as-shared --undo."),
         ]
     }
@@ -148,7 +148,7 @@ extension ConfigDoctorService {
         let keepNames = SharedConfigPin.Key.keepAccountNames.rawValue
         return [
             L("Backups run here as for a local workspace: the Jamf Pro and Jamf Protect backups run without asking, and pruning deletes the oldest scheduled backups beyond the newest \(BackupMaintenance.defaultKeepCount), whoever wrote them."),
-            L("From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed again when the folders involved are local, \(keepNames) is absent or false, and no other workspace that keeps snapshots in this workspace's folders keeps account names or cannot be checked. The removal cannot be undone."),
+            L("From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed again when the folders involved are local, \(keepNames) is absent or false, no other workspace on this Mac that is set to keep account names shares a snapshot folder with this workspace, and the app can check all other workspaces. The removal cannot be undone."),
             L("Only stop if no other Mac or person writes to this folder: a later change to config.yaml by anyone then takes effect with no Confirm."),
         ]
     }
