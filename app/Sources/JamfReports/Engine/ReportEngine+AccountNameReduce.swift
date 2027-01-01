@@ -641,12 +641,11 @@ extension ReportEngine {
         enum Why: Equatable, Sendable {
             /// Its `keep_account_names` is true: a choice, which Config Doctor's row names.
             case keeps
-            /// Its `keep_account_names` is no boolean.
+            /// Its `keep_account_names` is no boolean, or a line of its config.yaml was skipped.
             case notBoolean
-            /// Its config.yaml cannot be read (a link included).
+            /// Its config.yaml cannot be read (a link included) or does not load.
             case unreadable
-            /// Its config.yaml cannot be read, or names no data folder the app can use: the
-            /// data folder lookup reads the same file, so the two are not told apart.
+            /// Its config.yaml reads and gives no data folder the app can use.
             case noDataFolder
             /// The workspaces folder cannot be listed, so no workspace is named.
             case rootUnlistable
@@ -660,8 +659,8 @@ extension ReportEngine {
     }
 
     /// The `[warn]` line for a veto nobody chose, in fixed English: the workspace to repair by
-    /// its folder name, never a path, and nothing of the error. Nil for a peer that keeps names
-    /// on purpose.
+    /// its profile name (the folder name when that encodes none), never a path, and nothing of
+    /// the error. Nil for a peer that keeps names on purpose.
     static func vetoLine(_ veto: AccountNameReduceVeto, next: String) -> String? {
         let head = "[warn] account names: not removed from saved snapshots, because "
         let name = veto.workspace.map { "workspace '\(ConfigSchema.displayText($0))'" } ?? ""
@@ -670,14 +669,18 @@ extension ReportEngine {
         case .rootUnlistable:
             return head + "the workspaces folder could not be listed to check the other "
                 + "workspaces; tried again on \(next)"
-        case .unreadable, .noDataFolder:
+        case .unreadable:
             return head + "\(name) may keep snapshots in this workspace's folders and its "
-                + "config.yaml cannot be read or names no data folder the app can use; repair "
-                + "it, and \(next) tries again"
+                + "config.yaml cannot be read or does not load; repair it, keeping any "
+                + "keep_account_names: true, and \(next) tries again"
+        case .noDataFolder:
+            return head + "\(name) may keep snapshots in this workspace's folders and the app "
+                + "cannot use its data folder; check that folder and jamf_cli.data_dir in its "
+                + "config.yaml, and \(next) tries again"
         case .notBoolean:
-            return head + "\(name) shares a snapshot folder with this workspace and its "
-                + "keep_account_names is neither true nor false; repair it, and \(next) tries "
-                + "again"
+            return head + "\(name) shares a snapshot folder with this workspace and the app "
+                + "cannot tell from its config.yaml whether keep_account_names is true or false; "
+                + "repair it, and \(next) tries again"
         case .mistypedArchive:
             return head + "\(name) may keep account names and its retention.archive_dir is not "
                 + "read as typed, so its archive folder is not known; repair it, and \(next) "
@@ -725,15 +728,17 @@ extension ReportEngine {
             let config = folder.appendingPathComponent("config.yaml")
             guard folder.path != scope.workspaceURL.path,
                   ConfigLoader.isPresent(config) else { continue }
-            // A peer config that is there but gives no data folder cannot be told apart from one
-            // that shares it, so it keeps names.
-            let name = entry.lastPathComponent
-            guard let theirs = dataDirOf(folder) else {
-                return .init(workspace: name, why: .noDataFolder)
-            }
-            // Whatever `theirs` says: a held setting reads as its default, not as what is typed.
+            let name = ProfileName.name(fromPathComponent: entry.lastPathComponent)
+                ?? entry.lastPathComponent
+            // Read first: the data folder lookup reads the same file, and whatever it says, a
+            // held setting reads as its default, not as what is typed.
             guard let text = try? ConfigLoader.readText(at: config) else {
                 return .init(workspace: name, why: .unreadable)
+            }
+            // A peer config that is there but gives no data folder cannot be told apart from one
+            // that shares it, so it keeps names.
+            guard let theirs = dataDirOf(folder) else {
+                return .init(workspace: name, why: .noDataFolder)
             }
             let why: AccountNameReduceVeto.Why
             switch ConfigLoader.keepAccountNamesSetting(text: text) {

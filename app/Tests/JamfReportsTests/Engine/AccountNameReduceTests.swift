@@ -579,7 +579,7 @@ final class AccountNameReduceTests: XCTestCase {
         let line = try XCTUnwrap(try run().first)
         XCTAssertTrue(line.hasPrefix("[warn] account names: not removed"), line)
         XCTAssertTrue(line.contains("workspace 'keeper'"), line)
-        XCTAssertTrue(line.contains("keep_account_names is neither true nor false"), line)
+        XCTAssertTrue(line.contains("whether keep_account_names is true or false"), line)
         XCTAssertTrue(line.contains("the next collect"), line)
         XCTAssertFalse(line.contains(root.path), "no path: \(line)")
         XCTAssertEqual(try run(pinned: true), [],
