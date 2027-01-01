@@ -406,20 +406,21 @@ backed the workspace up on this Mac, up to 3 more scheduled or command-line back
 backups this Mac wrote; account names and purchasing details in snapshots saved before 2.12 are no
 longer removed automatically after a collect (Config Doctor's Remove account names still removes
 them when you choose it, unless `jamf_cli.keep_account_names` is set to anything but `false` or
-another workspace holds the removal back, because it keeps account names and has snapshots in the
-same folders or because it cannot be checked). The pin stays until you stop: Config Doctor's "Stop
-treating as shared…" button (or `treat-as-shared --undo`, which lists what it releases and, with
-`--apply`, removes the pin only when no held value would take effect) shows the held values that
-then take effect from `config.yaml`, that backups and pruning treat the folder as local again
+another workspace holds the removal back, because it is set to keep account names and shares a
+snapshot folder with this one or because it cannot be checked). The pin stays until you stop:
+Config Doctor's "Stop treating as shared…" button (or `treat-as-shared --undo`, which lists what it
+releases and, with `--apply`, removes the pin only when no held value would take effect) shows the
+held values that then take effect from `config.yaml`, that backups and pruning treat the folder as
+local again
 (pruning then deletes the oldest scheduled backups beyond the newest 10, and beyond the newest 10
 without a Jamf Pro part, whoever wrote them, except the newest complete Jamf Pro and Jamf Protect
 backups and those it cannot judge that no complete one is newer than) and that the next collect can
 remove account names and purchasing details from snapshots saved before 2.12 again, those in merged
 workspace folders included, when the folders are local, `jamf_cli.keep_account_names` is absent or
-`false` and no other workspace holds the removal back, because it keeps account names and has
-snapshots in the same folders or because it cannot be checked (it cannot be undone), and is offered
-only for a folder the app does not see as shared, since a pin on one that it does see would come
-back at the next look. It is also refused while this Mac cannot list the workspace's folder or the
+`false` and no other workspace holds the removal back, because it is set to keep account names and
+shares a snapshot folder with this one or because it cannot be checked (it cannot be undone), and is
+offered only for a folder the app does not see as shared, since a pin on one that it does see would
+come back at the next look. It is also refused while this Mac cannot list the workspace's folder or the
 workspaces folder. Each Mac that reaches the folder does this for itself, and the pin holds that
 Mac's values; it does not make runs coordinate between Macs (a `shared_workspace.enabled: true`
 already in the file does that as well).
@@ -707,8 +708,11 @@ Config Doctor's row **Mobile device snapshots not yet checked for Lost Mode text
 this check had not finished as of the last collect. Each check counts again in every folder it can
 list, so a file it has checked, or that you deleted, leaves the count then. A file the app cannot
 use (a link, a second hard link, a file over the read limit or one that is not JSON) stays in it
-until you replace or delete it. Files in a merged folder that waits, or that you moved away, stay in
-it until a check leaves no folder out.
+until you replace or delete it. Files in a folder the check leaves out (a merged folder that waits, a
+snapshot folder it cannot list, or the archive while `retention.archive_dir` cannot be read as typed)
+stay in it until a check can list that folder. Files in a merged folder that you deleted or moved
+away, or in a default folder (`jamf-cli-data` or `_archive`) that you deleted or moved away while
+your settings name another folder in its place, stay in it until a check leaves no folder out.
 
 **While a workspace's collects fail, its older files can stay as they are.** Apart from the check at
 the start of a Jamf Pro collect, the clean-up of older saved files (Lost Mode text, web addresses in

@@ -295,9 +295,12 @@ another folder, look in `jamf-cli-data` too. To remove them:
    - `computers.json` or `computers-list.json` (the whole name)
 4. Do step 3 in each folder that a workspace merge left, too: in
    `_merged/<name>-<date>/workspace/jamf-cli-data`, and in the data folder its own `config.yaml`
-   names when that folder is inside `_merged/<name>-<date>/workspace`. Leave a data folder outside
-   it alone: another workspace may use it. If a workspace still uses the merged folder, do step 2 in
-   that workspace first.
+   names when that folder is inside `_merged/<name>-<date>/workspace`. If that `config.yaml` gives a
+   full path that starts with `<workspaces folder>/<name>/`, the folder is the one at the rest of the
+   path inside `_merged/<name>-<date>/workspace`: for `<workspaces folder>/<name>/raw`, it is
+   `_merged/<name>-<date>/workspace/raw`. Do not use the path as written. Leave a link, and any other
+   data folder outside the merged folder, alone: another workspace may use it. If a workspace still
+   uses the merged folder, do step 2 in that workspace first.
 
 This cannot be undone. The `computers_` and `computers-list_` files are also history: once they are
 gone, the device Timeline and the Devices Changed menu lose the days before the oldest computer
