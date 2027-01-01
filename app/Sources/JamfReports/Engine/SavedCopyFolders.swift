@@ -25,7 +25,7 @@ enum SavedCopyFolders {
         case setting
         /// Its settings are missing, cannot be read or do not agree.
         case unknown
-        /// A workspace that keeps snapshots inside it keeps names, or may.
+        /// A workspace with a snapshot folder inside it keeps names, or may.
         case workspace
     }
 
@@ -51,7 +51,7 @@ enum SavedCopyFolders {
         /// Its config folders that are a workspace's own folder, by a link in the workspaces
         /// folder.
         var liveFolders: [[String]] = []
-        /// A workspace's folder, or one it keeps snapshots in, is inside: not one to throw away.
+        /// A workspace's folder, or one of its snapshot folders, is inside: not one to throw away.
         var isUsed = false
         func isLive(_ components: [String]) -> Bool {
             liveFolders.contains { components.starts(with: $0) }
@@ -268,7 +268,7 @@ extension SavedCopyFolders {
         }
     }
 
-    /// A workspace which keeps names and keeps snapshots inside `folder`, or whose snapshot
+    /// A workspace which keeps names and has a snapshot folder inside `folder`, or whose snapshot
     /// folders are not all known.
     private static func isKeptByAWorkspace(
         _ folder: URL, live: [(name: String, folder: URL)], dataDirOf: (URL) -> URL?
@@ -280,7 +280,7 @@ extension SavedCopyFolders {
         }
     }
 
-    /// A workspace whose folder is `folder` or inside it, or which keeps snapshots there.
+    /// A workspace whose folder is `folder` or inside it, or which has a snapshot folder there.
     private static func isUsed(
         _ folder: URL, live: [(name: String, folder: URL)], dataDirOf: (URL) -> URL?
     ) -> Bool {
@@ -291,7 +291,7 @@ extension SavedCopyFolders {
         }
     }
 
-    /// Whether `workspace` keeps snapshots below `inside` (a path ending in "/"), or has
+    /// Whether `workspace` has a snapshot folder below `inside` (a path ending in "/"), or has
     /// snapshot folders that are not all known.
     private static func keepsSnapshots(
         _ workspace: URL, inside: String, dataDirOf: (URL) -> URL?

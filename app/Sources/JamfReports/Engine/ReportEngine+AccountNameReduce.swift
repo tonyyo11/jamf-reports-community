@@ -456,15 +456,16 @@ extension ReportEngine {
         case kept
         /// The keep value is not true or false, or the reader could not judge it.
         case notBoolean
-        /// Another workspace that keeps snapshots in these folders keeps names, or may.
+        /// Another workspace whose folder settings include one of these folders keeps names, or
+        /// may, or the other workspaces could not all be checked (`vetoOfAnotherWorkspace`).
         case sharedFolderKeeps
         /// `.automatic` only: the strict gate does not call the storage local.
         case storageShared
     }
 
     /// Every refusal of `reduceAccountNames` but the hold: config.yaml decodes, the keep value
-    /// allows it, no other workspace that keeps snapshots in the same folders keeps names, and
-    /// for `.automatic` the strict gate calls the storage local.
+    /// allows it, no other workspace holds it back (`vetoOfAnotherWorkspace`), and for
+    /// `.automatic` the strict gate calls the storage local.
     private static func allowedScope(
         _ workspace: WorkspaceID, mode: AccountNameReduceMode, workspacesRoot: URL,
         gateProbes: AccountNameReduceGate.Probes, dataDirOfWorkspace: (URL) -> URL?,
@@ -600,8 +601,7 @@ extension ReportEngine {
     struct AccountNameFolders {
         /// Whether the automatic pass would run on this storage (`AccountNameReduceGate`).
         let storage: AccountNameReduceGate.Storage
-        /// The pass refuses because another workspace that keeps snapshots in these folders
-        /// keeps names, or may.
+        /// The pass refuses because another workspace holds it back (`vetoOfAnotherWorkspace`).
         let sharedFolderKeeps: Bool
         let merged: SavedCopyFolders.Found
         /// The `seen` ids on disk now; a merged folder's files are listed only with `counting`.
@@ -675,7 +675,7 @@ extension ReportEngine {
                 + "config.yaml cannot be read or names no data folder the app can use; repair "
                 + "it, and \(next) tries again"
         case .notBoolean:
-            return head + "\(name) keeps snapshots in this workspace's folders and its "
+            return head + "\(name) shares a snapshot folder with this workspace and its "
                 + "keep_account_names is neither true nor false; repair it, and \(next) tries "
                 + "again"
         case .mistypedArchive:
@@ -702,8 +702,8 @@ extension ReportEngine {
         onLine(.init(timestamp: Date(), level: .warn, text: line))
     }
 
-    /// Another workspace under `root` that keeps snapshots (`SavedCopyFolders.snapshotFolders`)
-    /// in this one's data or archive folder, configured or default, and whose
+    /// Another workspace under `root` whose folder settings (`SavedCopyFolders.snapshotFolders`)
+    /// include this one's data or archive folder, configured or default, and whose
     /// `keep_account_names` does not read as absent or false: the pass would remove names that
     /// workspace keeps. One whose config.yaml cannot be read (a dangling link included), or that
     /// gives no data folder, counts wherever its folders seem to be. So does one that may keep

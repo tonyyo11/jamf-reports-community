@@ -30890,42 +30890,42 @@
         }
       }
     },
-    "'%@' collected here after the last removal on a version before 2.12, or one that does not say, so snapshots it saved may hold account names and purchasing details. Choose Remove account names again once it runs 2.12 or later. The removal changes files other Macs read, cannot be undone and does not reach the provider's history." : {
+    "'%@' collected here after the last removal on a version before 2.12, or one that does not say, so snapshots it saved may hold account names and purchasing details. Choose Remove account names again once it runs 2.12 or later. The removal changes files other Macs may read, cannot be undone and does not reach the provider's history." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„%@“ hat hier nach dem letzten Entfernen mit einer Version vor 2.12 oder einer, die sie nicht angibt, erfasst. Von ihm gespeicherte Snapshots können daher Kontonamen und Kaufdetails enthalten. Wählen Sie erneut „Kontonamen entfernen“, sobald dieser Mac 2.12 oder neuer verwendet. Das Entfernen ändert Dateien, die andere Macs lesen, lässt sich nicht rückgängig machen und erreicht den Verlauf des Anbieters nicht."
+            "value" : "„%@“ hat hier nach dem letzten Entfernen mit einer Version vor 2.12 oder einer, die sie nicht angibt, erfasst. Von ihm gespeicherte Snapshots können daher Kontonamen und Kaufdetails enthalten. Wählen Sie erneut „Kontonamen entfernen“, sobald dieser Mac 2.12 oder neuer verwendet. Das Entfernen ändert Dateien, die andere Macs möglicherweise lesen, lässt sich nicht rückgängig machen und erreicht den Verlauf des Anbieters nicht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' recopiló aquí después de la última eliminación con una versión anterior a la 2.12, o con una que no lo indica, así que las instantáneas que guardó pueden contener nombres de cuenta y detalles de compra. Elija de nuevo Eliminar nombres de cuenta cuando ese Mac use la versión 2.12 o posterior. La eliminación modifica archivos que leen otros Mac, no se puede deshacer y no alcanza el historial del proveedor."
+            "value" : "'%@' recopiló aquí después de la última eliminación con una versión anterior a la 2.12, o con una que no lo indica, así que las instantáneas que guardó pueden contener nombres de cuenta y detalles de compra. Elija de nuevo Eliminar nombres de cuenta cuando ese Mac use la versión 2.12 o posterior. La eliminación modifica archivos que otros Mac pueden leer, no se puede deshacer y no alcanza el historial del proveedor."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« %@ » a collecté ici après le dernier retrait avec une version antérieure à la 2.12, ou une version qui ne l'indique pas : les instantanés qu'il a enregistrés peuvent contenir des noms de compte et des détails d'achat. Choisissez de nouveau Retirer les noms de compte une fois qu'il utilise la version 2.12 ou ultérieure. Ce retrait modifie des fichiers que d'autres Mac lisent, est irréversible et n'atteint pas l'historique du fournisseur."
+            "value" : "« %@ » a collecté ici après le dernier retrait avec une version antérieure à la 2.12, ou une version qui ne l'indique pas : les instantanés qu'il a enregistrés peuvent contenir des noms de compte et des détails d'achat. Choisissez de nouveau Retirer les noms de compte une fois qu'il utilise la version 2.12 ou ultérieure. Ce retrait modifie des fichiers que d'autres Mac peuvent lire, est irréversible et n'atteint pas l'historique du fournisseur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' ha raccolto qui dopo l'ultima rimozione con una versione precedente alla 2.12, o con una che non lo indica, quindi gli snapshot che ha salvato possono contenere nomi account e dettagli di acquisto. Scegli di nuovo Rimuovi nomi account quando quel Mac usa la 2.12 o successiva. La rimozione modifica file che altri Mac leggono, non può essere annullata e non raggiunge la cronologia del provider."
+            "value" : "'%@' ha raccolto qui dopo l'ultima rimozione con una versione precedente alla 2.12, o con una che non lo indica, quindi gli snapshot che ha salvato possono contenere nomi account e dettagli di acquisto. Scegli di nuovo Rimuovi nomi account quando quel Mac usa la 2.12 o successiva. La rimozione modifica file che altri Mac possono leggere, non può essere annullata e non raggiunge la cronologia del provider."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」は前回の削除の後に、2.12 より前のバージョン、またはバージョンを示さないバージョンでここに収集したため、保存したスナップショットにアカウント名と購入情報が含まれている可能性があります。その Mac が 2.12 以降になったら、もう一度「アカウント名を削除」を選んでください。削除は他の Mac が読むファイルを変更し、元に戻せず、プロバイダの履歴には及びません。"
+            "value" : "「%@」は前回の削除の後に、2.12 より前のバージョン、またはバージョンを示さないバージョンでここに収集したため、保存したスナップショットにアカウント名と購入情報が含まれている可能性があります。その Mac が 2.12 以降になったら、もう一度「アカウント名を削除」を選んでください。削除は他の Mac が読む可能性があるファイルを変更し、元に戻せず、プロバイダの履歴には及びません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' coletou aqui depois da última remoção com uma versão anterior à 2.12, ou com uma que não informa, então os snapshots que salvou podem conter nomes de conta e detalhes de compra. Escolha Remover nomes de conta de novo quando esse Mac usar a versão 2.12 ou posterior. A remoção altera arquivos que outros Macs leem, não pode ser desfeita e não alcança o histórico do provedor."
+            "value" : "'%@' coletou aqui depois da última remoção com uma versão anterior à 2.12, ou com uma que não informa, então os snapshots que salvou podem conter nomes de conta e detalhes de compra. Escolha Remover nomes de conta de novo quando esse Mac usar a versão 2.12 ou posterior. A remoção altera arquivos que outros Macs podem ler, não pode ser desfeita e não alcança o histórico do provedor."
           }
         }
       }
@@ -37581,42 +37581,42 @@
         }
       }
     },
-    "A removal of account names finished here, and a merged workspace folder or an earlier snapshot folder of this workspace is waiting to be checked. Choose Remove account names once every Mac that collects here runs 2.12 or later. The removal changes files other Macs read, cannot be undone and does not reach the provider's history." : {
+    "A removal of account names finished here, and a merged workspace folder or an earlier snapshot folder of this workspace is waiting to be checked. Choose Remove account names once every Mac that collects here runs 2.12 or later. The removal changes files other Macs may read, cannot be undone and does not reach the provider's history." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein Entfernen von Kontonamen wurde hier abgeschlossen, und ein Ordner eines zusammengeführten Arbeitsbereichs oder ein früherer Snapshot-Ordner dieses Arbeitsbereichs wartet auf die Prüfung. Wählen Sie „Kontonamen entfernen“, sobald jeder Mac, der hier erfasst, 2.12 oder neuer verwendet. Das Entfernen ändert Dateien, die andere Macs lesen, lässt sich nicht rückgängig machen und erreicht den Verlauf des Anbieters nicht."
+            "value" : "Ein Entfernen von Kontonamen wurde hier abgeschlossen, und ein Ordner eines zusammengeführten Arbeitsbereichs oder ein früherer Snapshot-Ordner dieses Arbeitsbereichs wartet auf die Prüfung. Wählen Sie „Kontonamen entfernen“, sobald jeder Mac, der hier erfasst, 2.12 oder neuer verwendet. Das Entfernen ändert Dateien, die andere Macs möglicherweise lesen, lässt sich nicht rückgängig machen und erreicht den Verlauf des Anbieters nicht."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aquí terminó una eliminación de nombres de cuenta, y una carpeta de un espacio de trabajo fusionado o una carpeta de instantáneas anterior de este espacio de trabajo está pendiente de comprobación. Elija Eliminar nombres de cuenta cuando todos los Mac que recopilan aquí usen la versión 2.12 o posterior. La eliminación modifica archivos que leen otros Mac, no se puede deshacer y no alcanza el historial del proveedor."
+            "value" : "Aquí terminó una eliminación de nombres de cuenta, y una carpeta de un espacio de trabajo fusionado o una carpeta de instantáneas anterior de este espacio de trabajo está pendiente de comprobación. Elija Eliminar nombres de cuenta cuando todos los Mac que recopilan aquí usen la versión 2.12 o posterior. La eliminación modifica archivos que otros Mac pueden leer, no se puede deshacer y no alcanza el historial del proveedor."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un retrait des noms de compte s’est terminé ici, et un dossier d’espace de travail fusionné ou un ancien dossier d’instantanés de cet espace de travail attend d’être vérifié. Choisissez Retirer les noms de compte une fois que chaque Mac qui collecte ici utilise la version 2.12 ou ultérieure. Ce retrait modifie des fichiers que d’autres Mac lisent, est irréversible et n’atteint pas l’historique du fournisseur."
+            "value" : "Un retrait des noms de compte s’est terminé ici, et un dossier d’espace de travail fusionné ou un ancien dossier d’instantanés de cet espace de travail attend d’être vérifié. Choisissez Retirer les noms de compte une fois que chaque Mac qui collecte ici utilise la version 2.12 ou ultérieure. Ce retrait modifie des fichiers que d’autres Mac peuvent lire, est irréversible et n’atteint pas l’historique du fournisseur."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qui è terminata una rimozione dei nomi account e una cartella di uno spazio di lavoro unito, o una cartella di snapshot precedente di questo spazio di lavoro, è in attesa di controllo. Scegliere Rimuovi nomi account quando tutti i Mac che raccolgono qui usano la 2.12 o successiva. La rimozione modifica file che altri Mac leggono, non può essere annullata e non raggiunge la cronologia del provider."
+            "value" : "Qui è terminata una rimozione dei nomi account e una cartella di uno spazio di lavoro unito, o una cartella di snapshot precedente di questo spazio di lavoro, è in attesa di controllo. Scegliere Rimuovi nomi account quando tutti i Mac che raccolgono qui usano la 2.12 o successiva. La rimozione modifica file che altri Mac possono leggere, non può essere annullata e non raggiunge la cronologia del provider."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "ここではアカウント名の削除が完了していて、マージ済みワークスペースのフォルダ、またはこのワークスペースの以前のスナップショットフォルダが確認を待っています。ここで収集するすべての Mac が 2.12 以降になったら、「アカウント名を削除」を選んでください。削除は他の Mac が読むファイルを変更し、元に戻せず、プロバイダの履歴には及びません。"
+            "value" : "ここではアカウント名の削除が完了していて、マージ済みワークスペースのフォルダ、またはこのワークスペースの以前のスナップショットフォルダが確認を待っています。ここで収集するすべての Mac が 2.12 以降になったら、「アカウント名を削除」を選んでください。削除は他の Mac が読む可能性があるファイルを変更し、元に戻せず、プロバイダの履歴には及びません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma remoção de nomes de conta foi concluída aqui, e uma pasta de um espaço de trabalho mesclado ou uma pasta de snapshots anterior deste espaço de trabalho aguarda verificação. Escolha Remover nomes de conta quando todos os Macs que coletam aqui usarem a versão 2.12 ou posterior. A remoção altera arquivos que outros Macs leem, não pode ser desfeita e não alcança o histórico do provedor."
+            "value" : "Uma remoção de nomes de conta foi concluída aqui, e uma pasta de um espaço de trabalho mesclado ou uma pasta de snapshots anterior deste espaço de trabalho aguarda verificação. Escolha Remover nomes de conta quando todos os Macs que coletam aqui usarem a versão 2.12 ou posterior. A remoção altera arquivos que outros Macs podem ler, não pode ser desfeita e não alcança o histórico do provedor."
           }
         }
       }
@@ -39501,42 +39501,42 @@
         }
       }
     },
-    "Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless %@ is set to anything but false, or another workspace that keeps snapshots in this workspace's folders keeps account names or cannot be checked." : {
+    "Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless %@ is set to anything but false, another workspace on this Mac is set to keep account names and shares a snapshot folder with this workspace, or the app cannot check all other workspaces." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, werden nach einer Erfassung auf diesem Mac nicht mehr automatisch entfernt. „Kontonamen entfernen“ in Config Doctor entfernt sie weiterhin, wenn Sie es auswählen, es sei denn, %@ ist auf etwas anderes als false gesetzt oder ein anderer Arbeitsbereich, der Snapshots in den Ordnern dieses Arbeitsbereichs speichert, behält Kontonamen oder kann nicht geprüft werden."
+            "value" : "Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, werden nach einer Erfassung auf diesem Mac nicht mehr automatisch entfernt. „Kontonamen entfernen“ in Config Doctor entfernt sie weiterhin, wenn Sie es auswählen, es sei denn, %@ ist auf etwas anderes als false gesetzt, ein anderer Arbeitsbereich auf diesem Mac ist so eingestellt, dass er Kontonamen behält, und teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, oder die App kann nicht alle anderen Arbeitsbereiche prüfen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, ya no se eliminan automáticamente tras una recopilación en este Mac. La acción «Eliminar nombres de cuenta» de Config Doctor sigue eliminándolos cuando la elige, salvo que %@ tenga un valor distinto de false o que otro espacio de trabajo que guarde instantáneas en las carpetas de este espacio de trabajo conserve los nombres de cuenta o no se pueda comprobar."
+            "value" : "Los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, ya no se eliminan automáticamente tras una recopilación en este Mac. La acción «Eliminar nombres de cuenta» de Config Doctor sigue eliminándolos cuando la elige, salvo que %@ tenga un valor distinto de false, que otro espacio de trabajo de este Mac esté configurado para conservar los nombres de cuenta y comparta una carpeta de instantáneas con este espacio de trabajo, o que la app no pueda comprobar todos los demás espacios de trabajo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, ne sont plus retirés automatiquement après une collecte sur ce Mac. L’action « Retirer les noms de compte » de Config Doctor les retire toujours lorsque vous la choisissez, sauf si %@ est défini sur autre chose que false ou si un autre espace de travail qui garde des instantanés dans les dossiers de cet espace de travail conserve les noms de compte ou ne peut pas être vérifié."
+            "value" : "Les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, ne sont plus retirés automatiquement après une collecte sur ce Mac. L’action « Retirer les noms de compte » de Config Doctor les retire toujours lorsque vous la choisissez, sauf si %@ est défini sur autre chose que false, si un autre espace de travail de ce Mac est configuré pour conserver les noms de compte et partage un dossier d’instantanés avec cet espace de travail, ou si l’app ne peut pas vérifier tous les autres espaces de travail."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, non vengono più rimossi automaticamente dopo una raccolta su questo Mac. L’azione «Rimuovi nomi account» di Config Doctor li rimuove ancora quando la sceglie, a meno che %@ sia impostato su un valore diverso da false o che un altro spazio di lavoro che tiene snapshot nelle cartelle di questo spazio di lavoro conservi i nomi account o non possa essere verificato."
+            "value" : "I nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, non vengono più rimossi automaticamente dopo una raccolta su questo Mac. L’azione «Rimuovi nomi account» di Config Doctor li rimuove ancora quando la sceglie, a meno che %@ sia impostato su un valore diverso da false, che un altro spazio di lavoro su questo Mac sia impostato per conservare i nomi account e condivida una cartella di snapshot con questo spazio di lavoro, o che l’app non possa verificare tutti gli altri spazi di lavoro."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）内のアカウント名と購入情報は、このMacでの収集後に自動では削除されなくなります。Config Doctor の「アカウント名を削除」を選ぶと引き続き削除できますが、%@ が false 以外に設定されている場合、またはこのワークスペースのフォルダにスナップショットを保存している別のワークスペースがアカウント名を保持しているか、確認できない場合は削除されません。"
+            "value" : "このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）内のアカウント名と購入情報は、このMacでの収集後に自動では削除されなくなります。Config Doctor の「アカウント名を削除」を選ぶと引き続き削除できますが、%@ が false 以外に設定されている場合、このMacの別のワークスペースがアカウント名を保持する設定になっていてこのワークスペースとスナップショットフォルダを共有している場合、またはアプリが他のワークスペースをすべては確認できない場合は削除されません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, não são mais removidos automaticamente após uma coleta neste Mac. A ação “Remover nomes de conta” do Config Doctor ainda os remove quando você a escolhe, a menos que %@ esteja definido com algo diferente de false ou outro espaço de trabalho que guarde snapshots nas pastas deste espaço de trabalho mantenha os nomes de conta ou não possa ser verificado."
+            "value" : "Os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, não são mais removidos automaticamente após uma coleta neste Mac. A ação “Remover nomes de conta” do Config Doctor ainda os remove quando você a escolhe, a menos que %@ esteja definido com algo diferente de false, outro espaço de trabalho neste Mac esteja configurado para manter os nomes de conta e compartilhe uma pasta de snapshots com este espaço de trabalho, ou o app não consiga verificar todos os outros espaços de trabalho."
           }
         }
       }
@@ -45135,42 +45135,42 @@
         }
       }
     },
-    "Another workspace that keeps snapshots in this workspace's folders keeps account names, or the app could not check whether it does (for example, its config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
+    "Another workspace is set to keep account names and shares a snapshot folder with this workspace, or the app could not check all other workspaces (for example, a config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ein anderer Arbeitsbereich, der Snapshots in den Ordnern dieses Arbeitsbereichs speichert, behält Kontonamen, oder die App konnte nicht prüfen, ob er das tut (zum Beispiel, weil seine config.yaml nicht gelesen werden kann). Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
+            "value" : "Ein anderer Arbeitsbereich ist so eingestellt, dass er Kontonamen behält, und teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, oder die App konnte nicht alle anderen Arbeitsbereiche prüfen (zum Beispiel, weil eine config.yaml nicht gelesen werden kann). Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Otro espacio de trabajo que guarda instantáneas en las carpetas de este espacio de trabajo conserva los nombres de cuenta, o la app no pudo comprobar si lo hace (por ejemplo, su config.yaml no se puede leer), así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
+            "value" : "Otro espacio de trabajo está configurado para conservar los nombres de cuenta y comparte una carpeta de instantáneas con este espacio de trabajo, o la app no pudo comprobar todos los demás espacios de trabajo (por ejemplo, un config.yaml no se puede leer), así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un autre espace de travail qui garde des instantanés dans les dossiers de cet espace de travail conserve les noms de compte, ou l'app n'a pas pu vérifier si c'est le cas (par exemple, son config.yaml ne peut pas être lu) : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
+            "value" : "Un autre espace de travail est configuré pour conserver les noms de compte et partage un dossier d'instantanés avec cet espace de travail, ou l'app n'a pas pu vérifier tous les autres espaces de travail (par exemple, un config.yaml ne peut pas être lu) : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Un altro spazio di lavoro che tiene snapshot nelle cartelle di questo spazio di lavoro conserva i nomi account, oppure l'app non ha potuto verificare se lo fa (ad esempio, il suo config.yaml non può essere letto), quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
+            "value" : "Un altro spazio di lavoro è impostato per conservare i nomi account e condivide una cartella di snapshot con questo spazio di lavoro, oppure l'app non ha potuto verificare tutti gli altri spazi di lavoro (ad esempio, un config.yaml non può essere letto), quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このワークスペースのフォルダにスナップショットを保存している別のワークスペースがアカウント名を保持しているため、または保持しているかどうかをアプリが確認できなかったため（たとえば、その config.yaml を読み取れない場合）、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
+            "value" : "別のワークスペースがアカウント名を保持する設定になっていて、このワークスペースとスナップショットフォルダを共有しているか、またはアプリが他のワークスペースをすべては確認できなかったため（たとえば、config.yaml を読み取れない場合）、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Outro espaço de trabalho que guarda snapshots nas pastas deste espaço de trabalho mantém os nomes de conta, ou o app não conseguiu verificar se isso ocorre (por exemplo, o config.yaml dele não pode ser lido), então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
+            "value" : "Outro espaço de trabalho está configurado para manter os nomes de conta e compartilha uma pasta de snapshots com este espaço de trabalho, ou o app não conseguiu verificar todos os outros espaços de trabalho (por exemplo, um config.yaml não pode ser lido), então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
           }
         }
       }
@@ -88192,42 +88192,42 @@
         }
       }
     },
-    "From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed again when the folders involved are local, %@ is absent or false, and no other workspace that keeps snapshots in this workspace's folders keeps account names or cannot be checked. The removal cannot be undone." : {
+    "From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed again when the folders involved are local, %@ is absent or false, no other workspace on this Mac that is set to keep account names shares a snapshot folder with this workspace, and the app can check all other workspaces. The removal cannot be undone." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ab der nächsten Erfassung auf diesem Mac können Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, und in Ordnern zusammengeführter Arbeitsbereiche wieder entfernt werden, wenn die beteiligten Ordner lokal sind, %@ fehlt oder false ist und kein anderer Arbeitsbereich, der Snapshots in den Ordnern dieses Arbeitsbereichs speichert, Kontonamen behält oder nicht geprüft werden kann. Das Entfernen lässt sich nicht rückgängig machen."
+            "value" : "Ab der nächsten Erfassung auf diesem Mac können Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, und in Ordnern zusammengeführter Arbeitsbereiche wieder entfernt werden, wenn die beteiligten Ordner lokal sind, %@ fehlt oder false ist, kein anderer Arbeitsbereich auf diesem Mac, der so eingestellt ist, dass er Kontonamen behält, sich einen Snapshot-Ordner mit diesem Arbeitsbereich teilt und die App alle anderen Arbeitsbereiche prüfen kann. Das Entfernen lässt sich nicht rückgängig machen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir de la próxima recopilación en este Mac, los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, y de las carpetas de espacios de trabajo fusionados pueden volver a eliminarse cuando las carpetas implicadas son locales, %@ está ausente o es false y ningún otro espacio de trabajo que guarde instantáneas en las carpetas de este espacio de trabajo conserva los nombres de cuenta o es imposible de comprobar. La eliminación no se puede deshacer."
+            "value" : "A partir de la próxima recopilación en este Mac, los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, y de las carpetas de espacios de trabajo fusionados pueden volver a eliminarse cuando las carpetas implicadas son locales, %@ está ausente o es false, ningún otro espacio de trabajo de este Mac configurado para conservar los nombres de cuenta comparte una carpeta de instantáneas con este espacio de trabajo y la app puede comprobar todos los demás espacios de trabajo. La eliminación no se puede deshacer."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À partir de la prochaine collecte sur ce Mac, les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, et des dossiers d’espaces de travail fusionnés peuvent de nouveau être retirés lorsque les dossiers concernés sont locaux, que %@ est absent ou à false et qu’aucun autre espace de travail qui garde des instantanés dans les dossiers de cet espace de travail ne conserve les noms de compte ni ne reste impossible à vérifier. Le retrait est irréversible."
+            "value" : "À partir de la prochaine collecte sur ce Mac, les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, et des dossiers d’espaces de travail fusionnés peuvent de nouveau être retirés lorsque les dossiers concernés sont locaux, que %@ est absent ou à false, qu’aucun autre espace de travail de ce Mac configuré pour conserver les noms de compte ne partage un dossier d’instantanés avec cet espace de travail et que l’app peut vérifier tous les autres espaces de travail. Le retrait est irréversible."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dalla prossima raccolta su questo Mac, i nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, e nelle cartelle di spazi di lavoro uniti possono essere rimossi di nuovo quando le cartelle coinvolte sono locali, %@ è assente o false e nessun altro spazio di lavoro che tiene snapshot nelle cartelle di questo spazio di lavoro conserva i nomi account o risulta impossibile da verificare. La rimozione non può essere annullata."
+            "value" : "Dalla prossima raccolta su questo Mac, i nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, e nelle cartelle di spazi di lavoro uniti possono essere rimossi di nuovo quando le cartelle coinvolte sono locali, %@ è assente o false, nessun altro spazio di lavoro su questo Mac impostato per conservare i nomi account condivide una cartella di snapshot con questo spazio di lavoro e l’app può verificare tutti gli altri spazi di lavoro. La rimozione non può essere annullata."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このMacでの次回の収集から、このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）と、マージ済みワークスペースのフォルダ内のアカウント名と購入情報は、関係するフォルダがローカルにあり、%@ が未設定または false で、このワークスペースのフォルダにスナップショットを保存している他のワークスペースに、アカウント名を保持しているものも、確認できないものもない場合に、再び削除されることがあります。この削除は元に戻せません。"
+            "value" : "このMacでの次回の収集から、このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）と、マージ済みワークスペースのフォルダ内のアカウント名と購入情報は、関係するフォルダがローカルにあり、%@ が未設定または false で、このMacの他のワークスペースのうち、アカウント名を保持する設定になっているものがこのワークスペースとスナップショットフォルダを共有しておらず、アプリが他のすべてのワークスペースを確認できる場合に、再び削除されることがあります。この削除は元に戻せません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir da próxima coleta neste Mac, os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, e nas pastas de espaços de trabalho mesclados podem voltar a ser removidos quando as pastas envolvidas são locais, %@ está ausente ou é false e nenhum outro espaço de trabalho que guarde snapshots nas pastas deste espaço de trabalho mantém os nomes de conta ou é impossível de verificar. A remoção não pode ser desfeita."
+            "value" : "A partir da próxima coleta neste Mac, os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, e nas pastas de espaços de trabalho mesclados podem voltar a ser removidos quando as pastas envolvidas são locais, %@ está ausente ou é false, nenhum outro espaço de trabalho neste Mac configurado para manter os nomes de conta compartilha uma pasta de snapshots com este espaço de trabalho e o app consegue verificar todos os outros espaços de trabalho. A remoção não pode ser desfeita."
           }
         }
       }
@@ -127324,42 +127324,42 @@
         }
       }
     },
-    "Nothing was changed: another workspace that keeps snapshots in this workspace's folders keeps account names, or the app could not check whether it does (for example, its config.yaml cannot be read)." : {
+    "Nothing was changed: another workspace is set to keep account names and shares a snapshot folder with this workspace, or the app could not check all other workspaces (for example, a config.yaml cannot be read)." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich, der Snapshots in den Ordnern dieses Arbeitsbereichs speichert, behält Kontonamen, oder die App konnte nicht prüfen, ob er das tut (zum Beispiel, weil seine config.yaml nicht gelesen werden kann)."
+            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich ist so eingestellt, dass er Kontonamen behält, und teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, oder die App konnte nicht alle anderen Arbeitsbereiche prüfen (zum Beispiel, weil eine config.yaml nicht gelesen werden kann)."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se cambió nada: otro espacio de trabajo que guarda instantáneas en las carpetas de este espacio de trabajo conserva los nombres de cuenta, o la app no pudo comprobar si lo hace (por ejemplo, su config.yaml no se puede leer)."
+            "value" : "No se cambió nada: otro espacio de trabajo está configurado para conservar los nombres de cuenta y comparte una carpeta de instantáneas con este espacio de trabajo, o la app no pudo comprobar todos los demás espacios de trabajo (por ejemplo, un config.yaml no se puede leer)."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été modifié : un autre espace de travail qui garde des instantanés dans les dossiers de cet espace de travail conserve les noms de compte, ou l'app n'a pas pu vérifier si c'est le cas (par exemple, son config.yaml ne peut pas être lu)."
+            "value" : "Rien n'a été modifié : un autre espace de travail est configuré pour conserver les noms de compte et partage un dossier d'instantanés avec cet espace de travail, ou l'app n'a pas pu vérifier tous les autres espaces de travail (par exemple, un config.yaml ne peut pas être lu)."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nulla è stato modificato: un altro spazio di lavoro che tiene snapshot nelle cartelle di questo spazio di lavoro conserva i nomi account, oppure l'app non ha potuto verificare se lo fa (ad esempio, il suo config.yaml non può essere letto)."
+            "value" : "Nulla è stato modificato: un altro spazio di lavoro è impostato per conservare i nomi account e condivide una cartella di snapshot con questo spazio di lavoro, oppure l'app non ha potuto verificare tutti gli altri spazi di lavoro (ad esempio, un config.yaml non può essere letto)."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何も変更されませんでした: このワークスペースのフォルダにスナップショットを保存している別のワークスペースがアカウント名を保持しているか、または保持しているかどうかをアプリが確認できなかったためです（たとえば、その config.yaml を読み取れない場合）。"
+            "value" : "何も変更されませんでした: 別のワークスペースがアカウント名を保持する設定になっていて、このワークスペースとスナップショットフォルダを共有しているか、またはアプリが他のワークスペースをすべては確認できなかったためです（たとえば、config.yaml を読み取れない場合）。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada foi alterado: outro espaço de trabalho que guarda snapshots nas pastas deste espaço de trabalho mantém os nomes de conta, ou o app não conseguiu verificar se isso ocorre (por exemplo, o config.yaml dele não pode ser lido)."
+            "value" : "Nada foi alterado: outro espaço de trabalho está configurado para manter os nomes de conta e compartilha uma pasta de snapshots com este espaço de trabalho, ou o app não conseguiu verificar todos os outros espaços de trabalho (por exemplo, um config.yaml não pode ser lido)."
           }
         }
       }
@@ -134111,6 +134111,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Outros Macs podem usar as mesmas pastas."
+          }
+        }
+      }
+    },
+    "Other Macs or a sync provider may be able to reach this workspace, so snapshots saved before 2.12 here may hold account names and purchasing details, and this Mac does not remove them on its own. Choose Remove account names once every Mac that collects here runs 2.12 or later. The removal changes files other Macs may read, cannot be undone and does not reach the provider's history." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Macs oder ein Synchronisierungsanbieter können diesen Arbeitsbereich möglicherweise erreichen. Vor 2.12 hier gespeicherte Snapshots können daher Kontonamen und Kaufdetails enthalten, und dieser Mac entfernt sie nicht von sich aus. Wählen Sie „Kontonamen entfernen“, sobald jeder Mac, der hier erfasst, 2.12 oder neuer verwendet. Das Entfernen ändert Dateien, die andere Macs möglicherweise lesen, lässt sich nicht rückgängig machen und erreicht den Verlauf des Anbieters nicht."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otros Mac o un proveedor de sincronización pueden tener acceso a este espacio de trabajo, así que las instantáneas guardadas aquí antes de la versión 2.12 pueden contener nombres de cuenta y detalles de compra, y este Mac no los elimina por su cuenta. Elija Eliminar nombres de cuenta cuando todos los Mac que recopilan aquí usen la versión 2.12 o posterior. La eliminación modifica archivos que otros Mac pueden leer, no se puede deshacer y no alcanza el historial del proveedor."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Il se peut que d'autres Mac ou un fournisseur de synchronisation aient accès à cet espace de travail : les instantanés enregistrés ici avant la version 2.12 peuvent contenir des noms de compte et des détails d'achat, et ce Mac ne les retire pas de lui-même. Choisissez Retirer les noms de compte une fois que chaque Mac qui collecte ici utilise la version 2.12 ou ultérieure. Ce retrait modifie des fichiers que d'autres Mac peuvent lire, est irréversible et n'atteint pas l'historique du fournisseur."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questo spazio di lavoro potrebbe essere raggiungibile da altri Mac o da un provider di sincronizzazione, quindi gli snapshot salvati qui prima della 2.12 possono contenere nomi account e dettagli di acquisto, e questo Mac non li rimuove da solo. Scegli Rimuovi nomi account quando ogni Mac che raccoglie qui usa la 2.12 o successiva. La rimozione modifica file che altri Mac possono leggere, non può essere annullata e non raggiunge la cronologia del provider."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このワークスペースには他の Mac や同期プロバイダがアクセスできる可能性があるため、2.12 より前にここで保存されたスナップショットにはアカウント名と購入情報が含まれている可能性があり、この Mac が独自に削除することはありません。ここで収集するすべての Mac が 2.12 以降になったら「アカウント名を削除」を選んでください。削除は他の Mac が読む可能性があるファイルを変更し、元に戻せず、プロバイダの履歴には及びません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros Macs ou um provedor de sincronização talvez consigam acessar este espaço de trabalho, então os snapshots salvos aqui antes da versão 2.12 podem conter nomes de conta e detalhes de compra, e este Mac não os remove por conta própria. Escolha Remover nomes de conta quando todos os Macs que coletam aqui usarem a versão 2.12 ou posterior. A remoção altera arquivos que outros Macs podem ler, não pode ser desfeita e não alcança o histórico do provedor."
           }
         }
       }
@@ -181395,46 +181435,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Este espaço de trabalho já tem o Jamf Protect."
-          }
-        }
-      }
-    },
-    "This workspace can be reached by other Macs or a sync provider, so snapshots saved before 2.12 here may hold account names and purchasing details, and this Mac does not change them on its own. Choose Remove account names once every Mac that collects here runs 2.12 or later. The removal changes files other Macs read, cannot be undone and does not reach the provider's history." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Andere Macs oder ein Synchronisierungsanbieter können diesen Arbeitsbereich erreichen. Vor 2.12 hier gespeicherte Snapshots können daher Kontonamen und Kaufdetails enthalten, und dieser Mac ändert sie nicht von sich aus. Wählen Sie „Kontonamen entfernen“, sobald jeder Mac, der hier erfasst, 2.12 oder neuer verwendet. Das Entfernen ändert Dateien, die andere Macs lesen, lässt sich nicht rückgängig machen und erreicht den Verlauf des Anbieters nicht."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este espacio de trabajo es accesible para otros Mac o un proveedor de sincronización, así que las instantáneas guardadas aquí antes de la versión 2.12 pueden contener nombres de cuenta y detalles de compra, y este Mac no las modifica por su cuenta. Elija Eliminar nombres de cuenta cuando todos los Mac que recopilan aquí usen la versión 2.12 o posterior. La eliminación modifica archivos que leen otros Mac, no se puede deshacer y no alcanza el historial del proveedor."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cet espace de travail est accessible à d'autres Mac ou à un fournisseur de synchronisation : les instantanés enregistrés ici avant la version 2.12 peuvent contenir des noms de compte et des détails d'achat, et ce Mac ne les modifie pas de lui-même. Choisissez Retirer les noms de compte une fois que chaque Mac qui collecte ici utilise la version 2.12 ou ultérieure. Ce retrait modifie des fichiers que d'autres Mac lisent, est irréversible et n'atteint pas l'historique du fournisseur."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questo spazio di lavoro è raggiungibile da altri Mac o da un provider di sincronizzazione, quindi gli snapshot salvati qui prima della 2.12 possono contenere nomi account e dettagli di acquisto, e questo Mac non li modifica da solo. Scegli Rimuovi nomi account quando ogni Mac che raccoglie qui usa la 2.12 o successiva. La rimozione modifica file che altri Mac leggono, non può essere annullata e non raggiunge la cronologia del provider."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このワークスペースには他の Mac や同期プロバイダがアクセスできるため、2.12 より前にここで保存されたスナップショットにはアカウント名と購入情報が含まれている可能性があり、この Mac が独自に変更することはありません。ここで収集するすべての Mac が 2.12 以降になったら「アカウント名を削除」を選んでください。削除は他の Mac が読むファイルを変更し、元に戻せず、プロバイダの履歴には及びません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Este espaço de trabalho pode ser acessado por outros Macs ou por um provedor de sincronização, então os snapshots salvos aqui antes da versão 2.12 podem conter nomes de conta e detalhes de compra, e este Mac não os altera por conta própria. Escolha Remover nomes de conta quando todos os Macs que coletam aqui usarem a versão 2.12 ou posterior. A remoção altera arquivos que outros Macs leem, não pode ser desfeita e não alcança o histórico do provedor."
           }
         }
       }

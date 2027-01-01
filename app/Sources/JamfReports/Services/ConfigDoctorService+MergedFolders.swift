@@ -80,8 +80,8 @@ extension ConfigDoctorService {
                 A removal of account names finished here, and a merged workspace folder or \
                 an earlier snapshot folder of this workspace is waiting to be checked. \
                 Choose Remove account names once every Mac that collects here runs 2.12 or \
-                later. The removal changes files other Macs read, cannot be undone and does \
-                not reach the provider's history.
+                later. The removal changes files other Macs may read, cannot be undone and \
+                does not reach the provider's history.
                 """)
     }
 

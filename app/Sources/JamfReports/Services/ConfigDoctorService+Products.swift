@@ -117,9 +117,9 @@ extension ConfigDoctorService {
         /// A Mac below 2.12, or one whose version cannot be read, that collected here since the
         /// newest complete pass started.
         var olderPeer: String?
-        /// Another workspace that keeps snapshots in this workspace's folders keeps names, or its
-        /// config.yaml cannot be read or names no data folder (the gate cannot tell it from a
-        /// sharing one), so the pass refuses.
+        /// Another workspace whose folder settings share a snapshot folder with this one has
+        /// `keep_account_names` true or not a boolean, or its config.yaml cannot be read or names
+        /// no data folder (the gate cannot tell it from a sharing one), so the pass refuses.
         var sharedFolderKeeps = false
         /// The merged folders as they are now: which are ready, kept or waiting.
         var merged = SavedCopyFolders.Found()
@@ -193,7 +193,7 @@ extension ConfigDoctorService {
             return [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Earlier snapshots may still hold account names"),
-                detail: L("Another workspace that keeps snapshots in this workspace's folders keeps account names, or the app could not check whether it does (for example, its config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
+                detail: L("Another workspace is set to keep account names and shares a snapshot folder with this workspace, or the app could not check all other workspaces (for example, a config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
                 hint: L("Set \(key) to true only if your own tools read those fields."))]
         }
         let finished = pass.record?.finished == true
@@ -220,9 +220,9 @@ extension ConfigDoctorService {
                     ? L(" This Mac has no record of a removal here that finished.")
                     : L(" The last removal did not finish (\($0.reduced) reduced, \($0.left) left, \($0.retries) not checked).")
             } ?? ""
-            detail = L("This workspace can be reached by other Macs or a sync provider, so snapshots saved before 2.12 here may hold account names and purchasing details, and this Mac does not change them on its own. Choose Remove account names once every Mac that collects here runs 2.12 or later. The removal changes files other Macs read, cannot be undone and does not reach the provider's history.") + unfinished
+            detail = L("Other Macs or a sync provider may be able to reach this workspace, so snapshots saved before 2.12 here may hold account names and purchasing details, and this Mac does not remove them on its own. Choose Remove account names once every Mac that collects here runs 2.12 or later. The removal changes files other Macs may read, cannot be undone and does not reach the provider's history.") + unfinished
         } else if let peer = pass.olderPeer {
-            detail = L("'\(peer)' collected here after the last removal on a version before 2.12, or one that does not say, so snapshots it saved may hold account names and purchasing details. Choose Remove account names again once it runs 2.12 or later. The removal changes files other Macs read, cannot be undone and does not reach the provider's history.")
+            detail = L("'\(peer)' collected here after the last removal on a version before 2.12, or one that does not say, so snapshots it saved may hold account names and purchasing details. Choose Remove account names again once it runs 2.12 or later. The removal changes files other Macs may read, cannot be undone and does not reach the provider's history.")
         } else if unusable > 0 {
             detail = unusableDetail
         } else {
