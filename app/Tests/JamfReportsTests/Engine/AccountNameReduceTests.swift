@@ -627,7 +627,7 @@ final class AccountNameReduceTests: XCTestCase {
 
     /// An automatic collect with nothing to check must not leave an unfinished record that a
     /// kill before the closing write would keep ("has not finished" in Doctor). The lock is
-    /// lost before the closing write, so only the early write could put the file there.
+    /// lost after entry, so nothing reaches the disk; the looks show no early write is tried.
     func testAnEmptyPlanWritesNoEarlyUnfinishedRecordAndStampsThePassClock() throws {
         func run(stillHolds: @escaping @Sendable () -> Bool) throws
             -> ReportEngine.AccountNameReduceRecord? {
@@ -636,10 +636,11 @@ final class AccountNameReduceTests: XCTestCase {
                 shouldStop: { false }, stillHolds: stillHolds,
                 gateProbes: .init(home: root, hasPin: { _ in false }), onLine: { _ in })
         }
-        let first = OSAllocatedUnfairLock(initialState: true)
-        let record = try run { first.withLock { let was = $0; $0 = false; return was } }
+        let emptyLooks = OSAllocatedUnfairLock(initialState: 0)
+        let record = try run { emptyLooks.withLock { $0 += 1; return $0 <= 1 } }
         XCTAssertEqual(record?.completedAt, now)
         XCTAssertEqual(stateFiles, [], "nothing planned, nothing written")
+        XCTAssertEqual(emptyLooks.withLock { $0 }, 2, "at entry and at the closing write")
 
         try snapshot("computers", "2026-01-01T000000", Self.names)
         // Held at entry and at the early write.

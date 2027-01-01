@@ -255,6 +255,23 @@ final class CredentialScrubTests: XCTestCase {
         }
     }
 
+    /// A link below a merged folder that is otherwise checked is said for that folder.
+    func testALinkBelowAMergedFolderIsSaid() throws {
+        let root = workspace.deletingLastPathComponent()
+        let folder = root.appendingPathComponent("_merged/old-20260101-120000/workspace")
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try write(Self.configText, folder.appendingPathComponent("config.yaml"))
+        try FileManager.default.createDirectory(
+            at: root.appendingPathComponent("elsewhere"), withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: folder.deletingLastPathComponent().appendingPathComponent("archive").path,
+            withDestinationPath: "../../elsewhere")
+        let lines = scrub()
+        XCTAssertTrue(
+            lines.joined().contains("not checked: a merged folder (a link or outside"), "\(lines)")
+        XCTAssertFalse(lines.joined().contains("merged folders ("), "\(lines)")
+    }
+
     // MARK: - C1 and R9
 
     func testC1EveryFileIsCheckedAndTheMarkerWritten() throws {
