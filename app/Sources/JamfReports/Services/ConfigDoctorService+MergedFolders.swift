@@ -137,24 +137,23 @@ extension ConfigDoctorService {
         if unread > 0 {
             sentences.append(unread == 1
                 ? L("""
-                    1 merged workspace folder kept its account names, because its settings are \
-                    missing, can't be read or don't agree.
+                    1 merged workspace folder kept its account names, because its settings do \
+                    not clearly allow removing them.
                     """)
                 : L("""
                     \(unread) merged workspace folders kept their account names, because their \
-                    settings are missing, can't be read or don't agree.
+                    settings do not clearly allow removing them.
                     """))
         }
         if used > 0 {
             sentences.append(used == 1
                 ? L("""
-                    1 merged workspace folder kept its account names, because a workspace that \
-                    keeps account names uses it, or the app could not check whether one does.
+                    1 merged workspace folder kept its account names, because a workspace in \
+                    use may keep account names in it.
                     """)
                 : L("""
-                    \(used) merged workspace folders kept their account names, because \
-                    workspaces that keep account names use them, or the app could not check \
-                    whether they do.
+                    \(used) merged workspace folders kept their account names, because a \
+                    workspace in use may keep account names in them.
                     """))
         }
         return [DoctorRow(

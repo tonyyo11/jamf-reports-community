@@ -1505,13 +1505,13 @@ final class WorkspaceStore {
     ) -> String {
         switch refusal {
         case .noDataFolder:
-            L("Nothing was changed: this workspace has no data folder yet.")
+            L("Nothing was changed: this workspace has no data folder the removal can use.")
         case .configUnreadable:
-            L("Nothing was changed: config.yaml cannot be read.")
+            L("Nothing was changed: the app cannot use config.yaml. Config Doctor says why.")
         case .kept:
             L("Nothing was changed: keep_account_names is true in config.yaml.")
         case .notBoolean:
-            L("Nothing was changed: keep_account_names is set to something other than true or false, or a line with it could not be read.")
+            ConfigDoctorService.keepValueNotToldText()
         case .sharedFolderKeeps(let veto):
             ConfigDoctorService.heldBackReason(veto)
         case .storageShared:

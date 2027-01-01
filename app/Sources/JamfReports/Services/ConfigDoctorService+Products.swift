@@ -171,7 +171,7 @@ extension ConfigDoctorService {
                 : ""
             let earlier = pass.setting == .keep
                 ? L("The pass that removes them from snapshots saved before 2.12 is off while it is true.")
-                : L("The pass that removes them from snapshots saved before 2.12 is off until \(key) is true or false.")
+                : keepValueNotToldText()
             return [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Names no report reads are removed from new snapshots"),
@@ -229,6 +229,12 @@ extension ConfigDoctorService {
         }
         return accountNameWarning(
             profile: profile, detail: detail, pass: pass, runs: detail != unusableDetail)
+    }
+
+    /// Why this workspace's own keep value holds the removal back, for the row and the refusal.
+    static func keepValueNotToldText() -> String {
+        let key = SharedConfigPin.Key.keepAccountNames.rawValue
+        return L("The pass that removes account names from snapshots saved before 2.12 is off while the app cannot tell from config.yaml whether \(key) is true or false.")
     }
 
     /// Why another workspace holds the removal back, as the row and the refusal show it. No

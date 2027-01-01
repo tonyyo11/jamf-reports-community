@@ -334,7 +334,12 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
 
         let typed = rows(setting: .notBoolean)
         XCTAssertEqual(typed.map(\.severity), [.suggest])
-        XCTAssertTrue(typed.first?.detail.contains("is off until") ?? false)
+        XCTAssertTrue(
+            typed.first?.detail.hasSuffix(
+                "The pass that removes account names from snapshots saved before 2.12 is off "
+                    + "while the app cannot tell from config.yaml whether "
+                    + "jamf_cli.keep_account_names is true or false.") ?? false,
+            typed.first?.detail ?? "none")
 
         let kept = rows(configured: true, effective: true, setting: .keep)
         XCTAssertEqual(kept.map(\.id), ["snapshots.account_names"])
@@ -677,12 +682,12 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         try merged(root, "new-20260101-120000")
         try unfinishedMerge(root, "new-20260101-120000", noted: false)
         try merged(root, "own-20260101-120000", keep: "true")
-        try merged(root, "bare-20260101-120000", keep: nil)
+        try merged(root, "bare-20260101-120000", keep: "maybe")
         try merged(root, "read-20260101-120000")
         let data = root.appendingPathComponent(
             "_merged/read-20260101-120000/workspace/jamf-cli-data").path
         try fileManager.createDirectory(atPath: data, withIntermediateDirectories: true)
-        try write("jamf_cli:\n  keep_account_names: true\n",
+        try write("jamf_cli:\n  keep_account_names: maybe\n",
                   root.appendingPathComponent("reader/config.yaml"))
         var pass = ConfigDoctorService.accountNamePass(profile: "namesdoc", workspaceRoot: root)
         // A temporary folder is refused as a configured data folder, so the lookup is given.
@@ -702,9 +707,8 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
         XCTAssertEqual(kept.severity, .suggest)
         XCTAssertNil(kept.action)
         for part in ["because jamf_cli.keep_account_names is true",
-                     "because its settings are missing",
-                     "because a workspace that keeps account names uses it, or the app could not "
-                         + "check whether one does."] {
+                     "because its settings do not clearly allow removing them.",
+                     "because a workspace in use may keep account names in it."] {
             XCTAssertTrue(kept.detail.contains("1 merged workspace folder kept its account "
                 + "names, " + part), "\(part): \(kept.detail)")
         }
@@ -712,11 +716,15 @@ final class ConfigDoctorReaderRowsTests: XCTestCase {
 
     func testTheRowNamesSeveralMergedFoldersAWorkspaceUses() throws {
         var merged = SavedCopyFolders.Found()
-        merged.ready = [.init(name: "a", kept: .workspace), .init(name: "b", kept: .workspace)]
+        merged.ready = [
+            .init(name: "a", kept: .workspace), .init(name: "b", kept: .workspace),
+            .init(name: "c", kept: .unknown), .init(name: "d", kept: .unknown),
+        ]
         XCTAssertEqual(
             try XCTUnwrap(ConfigDoctorService.keptMergedRows(merged).first).detail,
-            "2 merged workspace folders kept their account names, because workspaces that keep "
-                + "account names use them, or the app could not check whether they do.")
+            "2 merged workspace folders kept their account names, because their settings do not "
+                + "clearly allow removing them. 2 merged workspace folders kept their account "
+                + "names, because a workspace in use may keep account names in them.")
     }
 
     /// A merged folder a linked workspace uses is not one to move to the Trash.
