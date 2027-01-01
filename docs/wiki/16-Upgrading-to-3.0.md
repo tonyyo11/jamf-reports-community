@@ -15,12 +15,15 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
 ## Before you upgrade
 
 - **Copy your workspaces folder** (`Jamf-Reports` in your home folder, unless you chose
-  another). The first collects change files in it. Two of those changes cannot be undone: the app
-  removes the old names and old secrets it recognizes.
+  another). The first collects change files in it. Some of those changes cannot be undone: the app
+  removes the old names, Lost Mode text and old secrets it recognizes.
 - **Decide about names in old snapshots.** 3.0 removes account names, real names, phone
   numbers, rooms and purchasing details (the PO date stays) from snapshots saved before 2.12,
   on folders that are on the Mac's own disk. To keep them, set
-  `jamf_cli.keep_account_names: true` in `config.yaml` before the first 3.0 collect.
+  `jamf_cli.keep_account_names: true` in `config.yaml` before the first 3.0 collect. Folders that
+  a workspace merge left in `_merged` are included, and each follows the `config.yaml` inside it
+  (`_merged/<name>-<date>/workspace/config.yaml`). To keep the names there, set it in that file
+  too, before the first 3.0 collect of any workspace.
 - **Check your policies and scripts.** See [What can break automation](#what-can-break-automation).
 - **Expect a new file name.** The app is now `/Applications/Junco.app`. The package renames
   `/Applications/JamfReports.app`, so one app remains. Where `Junco.app` is already installed,
@@ -129,16 +132,25 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   `Jamf-Reports` folder. A folder you chose yourself keeps its permissions. A workspace that
   links into shared storage is left alone. Another account, or a job that reads a workspace
   through group permissions, loses access.
-- **Old names.** After each collect, the app removes the details listed above from older
-  snapshots, newest first, until all are done. No copy is kept. It does not reach Time Machine,
-  a sync provider's version history or other backups. It never runs by itself on a shared
-  workspace. It also removes nothing while another workspace that uses the same data folder has
-  `jamf_cli.keep_account_names: true` in its `config.yaml`. No log line says so. Config Doctor
-  shows **Earlier snapshots may still hold account names**.
-- **Old secrets.** The first collect also removes the secrets it recognizes from old run logs and
-  old `config.yaml` backup copies, which releases before 2.10 could leave there. A `[warn]` line in
-  the run log counts files it could not check. `config.yaml` itself is not touched. If other people
-  could read those files, change the secrets they held.
+- **Old names.** After each collect that finishes, the app removes the details listed above from
+  older snapshots, newest first, until all are done. No copy is kept. It does not reach Time
+  Machine, a sync provider's version history or other backups, or files that sit directly in the
+  data folder ([Account names in older loose files](#account-names-in-older-loose-files)). It never
+  runs by itself on a shared workspace. It also removes nothing while another workspace that keeps
+  or archives snapshots in the same folders has `jamf_cli.keep_account_names: true` in its
+  `config.yaml`. No log line says so. Config Doctor shows **Earlier snapshots may still hold
+  account names**. [What saved snapshots hold](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations#what-saved-snapshots-hold)
+  lists what else holds the removal back and what it does not reach.
+- **Old Lost Mode text.** After each collect that finishes, the app also removes the Lost Mode
+  phone number, location, message and footnote from older mobile device snapshots, on a shared
+  workspace too and whatever `jamf_cli.keep_account_names` says. It stops at a time limit, and the
+  next collect goes on from there. Config Doctor shows **Mobile device snapshots not yet checked
+  for Lost Mode text** while some are left.
+- **Old secrets.** The first collect that finishes also removes the secrets it recognizes from old
+  run logs and old `config.yaml` backup copies, which releases before 2.10 could leave there. A
+  `[warn]` line in the run log counts files it could not check. The `config.yaml` of a workspace in
+  use is not changed; the one in a folder that a workspace merge left is cleaned too. If other
+  people could read those files, change the secrets they held.
 - **Old schedule files.** Archived schedule files left by earlier releases move out of the
   workspaces folder, unless that folder is on shared storage. After the background item
   has run a schedule from before 2.8 to the end, it removes the old file, so that the schedule
@@ -261,6 +273,40 @@ Copies in a sync provider's version history, Time Machine or another backup are 
 script held a password or token and other people could read the folder, change that password or
 token. Jamf Pro backups still include scripts.
 
+### Account names in older loose files
+
+Some older snapshot files sit directly in the data folder (`jamf-cli-data`, or your
+`jamf_cli.data_dir`) and not in a folder of their own. They can hold account names and, for mobile
+devices, Lost Mode text. The app does not change or delete them. If your `jamf_cli.data_dir` names
+another folder, look in `jamf-cli-data` too. To remove them:
+
+1. Update every Mac that collects in the workspace to 3.0.
+2. Run a collect, and check that `computers`, `mobile-devices-list`, `app-status`,
+   `profile-status` and `device-enrollment-instances` in the data folder have a file dated after the
+   update. Where one has none, its source is turned off or has nothing to save, and the app may
+   still read the loose file: delete it only if you can do without it.
+3. Directly in the data folder, delete the `.json` files whose names start with one of these:
+   - `computers_` or `computers-list_`
+   - `mobile-devices-list_` or `mobile_devices_list_`
+   - `mobile-device-inventory-details_` or `mobile_device_inventory_details_`
+   - `app-status_` or `app_status_`
+   - `profile-status_` or `profile_status_`
+   - `device-enrollment-instances_`, `classic-device-enrollments_` or `device-enrollments_`
+   - `computers.json` or `computers-list.json` (the whole name)
+4. Do step 3 in each folder that a workspace merge left, too: in
+   `_merged/<name>-<date>/workspace/jamf-cli-data`, and in the data folder its own `config.yaml`
+   names when that folder is inside `_merged/<name>-<date>/workspace`. Leave a data folder outside
+   it alone: another workspace may use it. If a workspace still uses the merged folder, do step 2 in
+   that workspace first.
+
+This cannot be undone. The `computers_` and `computers-list_` files are also history: once they are
+gone, the device Timeline and the Devices Changed menu lose the days before the oldest computer
+snapshot that is left, and Trends may not be able to count an earlier day's stale Macs again. Leave
+the folders beside those files alone: they hold the snapshots the app uses, and its own removal
+covers the older ones of these kinds unless something holds it back. [What saved snapshots
+hold](https://github.com/tonyyo11/jamf-reports-community/wiki/10-Security-and-Operational-Considerations#what-saved-snapshots-hold)
+lists the other places it does not reach.
+
 ## What can break automation
 
 **Do this before you upgrade a fleet:**
@@ -296,13 +342,14 @@ token. Jamf Pro backups still include scripts.
    second block of the same name further down. A line that is empty or only repeats the default
    changes nothing. What happens until you correct it depends on the key:
    - `jamf_cli.data_dir`: nothing is collected, and no workbook, HTML report or inventory CSV is
-     made, so scheduled collects and reports fail. No old snapshots are cleaned up.
+     made, so scheduled collects and reports fail. No old snapshots are cleaned up. Account names
+     are not removed from saved snapshots in your other workspaces either.
    - `output.output_dir`: reports go to `Generated Reports` in the workspace.
    - `output.archive_dir`: older reports are not moved to an archive. They stay in the reports
      folder.
    - `retention.archive_dir`: with `retention.mode: archive`, or a `delete` this Mac has not
-     confirmed, no old snapshots are cleaned up. The one-time rewrite of Lost Mode text and account
-     names in saved files is not marked as done.
+     confirmed, no old snapshots are cleaned up. The removal of Lost Mode text and account names from
+     saved files does not count as finished.
    - `charts.historical_csv_dir`: the daily summaries are written to and read from
      `snapshots/summaries` in the workspace, and none of them are cleaned up. Days written there do
      not move when you correct the line. The app lists no saved CSV snapshots meanwhile.
@@ -1077,6 +1124,12 @@ suggest.
 - The Overview's collecting line checks for another process's run once a minute, so **Collecting
   now** can be up to a minute late.
 - The jamf-cli warning dot still pulses; its glow no longer moves.
+- Apart from a check of the newest mobile device snapshots at the start of a Jamf Pro collect, the
+  clean-up of older saved files (Lost Mode text, web addresses in config copies and run logs,
+  account names) runs on its own only after a collect that finishes. While a workspace's collects
+  fail, for example because its sign-in expired, those files can stay as they are, and Config Doctor
+  may not list them. When a collect that has started stops with an error or is cancelled, one line
+  in the run log says they were not checked. Fix the collect first.
 - In a Jamf Pro workspace, a day's point on Trends can be built from data saved
   earlier. A summary written today from older data can make Overview report a recent collection
   although nothing was collected then. See
