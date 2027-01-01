@@ -405,9 +405,8 @@ backed the workspace up on this Mac, up to 3 more scheduled or command-line back
 `config.yaml` makes no choice); backup pruning deletes only
 backups this Mac wrote; account names and purchasing details in snapshots saved before 2.12 are no
 longer removed automatically after a collect (Config Doctor's Remove account names still removes
-them when you choose it, unless `jamf_cli.keep_account_names` is set to anything but `false` or
-another workspace holds the removal back, because it is set to keep account names and shares a
-snapshot folder with this one or because it cannot be checked). The pin stays until you stop:
+them when you choose it, unless something holds the removal back: see
+[What saved snapshots hold](#what-saved-snapshots-hold)). The pin stays until you stop:
 Config Doctor's "Stop treating as shared…" button (or `treat-as-shared --undo`, which lists what it
 releases and, with `--apply`, removes the pin only when no held value would take effect) shows the
 held values that then take effect from `config.yaml`, that backups and pruning treat the folder as
@@ -416,14 +415,13 @@ local again
 without a Jamf Pro part, whoever wrote them, except the newest complete Jamf Pro and Jamf Protect
 backups and those it cannot judge that no complete one is newer than) and that the next collect can
 remove account names and purchasing details from snapshots saved before 2.12 again, those in merged
-workspace folders included, when the folders are local, `jamf_cli.keep_account_names` is absent or
-`false` and no other workspace holds the removal back, because it is set to keep account names and
-shares a snapshot folder with this one or because it cannot be checked (it cannot be undone), and is
-offered only for a folder the app does not see as shared, since a pin on one that it does see would
-come back at the next look. It is also refused while this Mac cannot list the workspace's folder or the
-workspaces folder. Each Mac that reaches the folder does this for itself, and the pin holds that
-Mac's values; it does not make runs coordinate between Macs (a `shared_workspace.enabled: true`
-already in the file does that as well).
+workspace folders included, when the folders are local, unless something else holds the removal
+back (it cannot be undone; to keep those in this workspace, set `jamf_cli.keep_account_names` to
+`true` first), and is offered only for a folder the app does not see as shared, since a pin on one
+that it does see would come back at the next look. It is also refused while this Mac cannot list the
+workspace's folder or the workspaces folder. Each Mac that reaches the folder does this for itself,
+and the pin holds that Mac's values; it does not make runs coordinate between Macs (a
+`shared_workspace.enabled: true` already in the file does that as well).
 
 The first time a Mac sees a shared workspace it pins what the file holds, but some values
 already in the file count as unconfirmed: an absolute folder or file outside the workspace (an
@@ -640,8 +638,9 @@ checked can go unnoticed.
 It runs only when every folder it would write is on this Mac's own disk: not under a sync
 provider, a File Provider folder, a sync tool's folder or a network volume, not when this Mac
 pins the workspace's shared config, and not when `shared_workspace.enabled` is set to anything
-but `false`. It also needs config.yaml to load and `jamf_cli.keep_account_names` to be absent
-or `false`; any other value, or a line the reader skipped, stops it.
+but `false`. A folder or volume the app cannot check counts as shared. It also needs config.yaml to
+load and `jamf_cli.keep_account_names` to be absent or `false`; any other value, or a line the
+reader skipped, stops it.
 
 **Another workspace can hold the removal back.** No account names are removed in a workspace while:
 
@@ -650,12 +649,22 @@ or `false`; any other value, or a line the reader skipped, stops it.
   names those folders or they are the defaults
 - such a workspace's `config.yaml` does not load, or its `retention.archive_dir` cannot be read as
   typed, whichever folders it uses
-- any other workspace's `config.yaml` cannot be read or names a data folder the app refuses
+- any other workspace's `config.yaml` cannot be read, or the app cannot use its data folder
 - the workspaces folder cannot be listed
 
-Config Doctor's row **Earlier snapshots may still hold account names** says that another workspace
-can be the reason. Except where that workspace keeps account names on purpose, the run log of an
-automatic removal held back this way has a `[warn] account names:` line that says what to repair.
+The other workspace's `jamf_cli.keep_account_names` decides the first two cases: `true` keeps the
+names, and `false` or a missing key lets the app remove them, from a folder both workspaces use too.
+For these two cases a value that is not `true` or `false`, an empty one included, holds the removal
+back as `true` does. So does a `config.yaml` with a line the app cannot read, with the key under
+`jamf_cli` written with hyphens or capitals (also when the correct key is there too), or with the key
+only outside `jamf_cli`.
+
+Config Doctor's row **Earlier snapshots may still hold account names** names the workspace that
+holds the removal back and the one reason that applies, and the message when Remove account names is
+refused says the same. When more than one workspace holds it back, they name one at a time. When the
+workspaces folder cannot be listed, they say that and name none. Except where the workspace they
+name keeps account names on purpose, the run log of an automatic removal held back this way has one
+`[warn] account names:` line, for that one reason only, that says what to repair.
 
 **Merged workspace folders.** A workspace merge moves the source workspace to
 `_merged/<name>-<date>` beside your workspaces. The removal covers the snapshots there too, and it
@@ -663,8 +672,9 @@ is final there too. A merged folder keeps its account names while:
 
 - `jamf_cli.keep_account_names` in its own `config.yaml`, or in the copy of it under
   `archive/config` in the merged folder, is set to anything but `false`, or either file cannot be
-  read or does not load. A merged folder with neither file follows the workspace of the same
-  name and the newest other merged folder of it; when there is neither, it keeps its names
+  read, does not load or holds a line the app cannot read. A merged folder with neither file follows
+  the workspace of the same name and the newest other merged folder of it; when there is neither, it
+  keeps its names
 - a workspace that keeps account names, or may, keeps or archives snapshots inside it
 - the `config.yaml` of any workspace in use cannot be read or does not load
 
@@ -705,14 +715,20 @@ files stored only in the cloud it may read three: its own progress list, the wor
 device snapshots when it starts, and that check can download them.
 
 Config Doctor's row **Mobile device snapshots not yet checked for Lost Mode text** counts the files
-this check had not finished as of the last collect. Each check counts again in every folder it can
-list, so a file it has checked, or that you deleted, leaves the count then. A file the app cannot
-use (a link, a second hard link, a file over the read limit or one that is not JSON) stays in it
-until you replace or delete it. Files in a folder the check leaves out (a merged folder that waits, a
-snapshot folder it cannot list, or the archive while `retention.archive_dir` cannot be read as typed)
-stay in it until a check can list that folder. Files in a merged folder that you deleted or moved
-away, or in a default folder (`jamf-cli-data` or `_archive`) that you deleted or moved away while
-your settings name another folder in its place, stay in it until a check leaves no folder out.
+this check had listed and not finished as of the last collect. Each check counts again in every
+folder it can list, so a file it has checked, or that you deleted, leaves the count then. A file the
+app cannot use (a link, a second hard link, a file over the read limit or one that is not JSON)
+stays in it until you replace or delete it. Files an earlier check counted in a folder the check now
+leaves out (a merged folder that waits, a folder such as `mobile-devices-list` that is a link or
+that it cannot list, or the archive while `retention.archive_dir` cannot be read as typed) stay in
+it until a check can list that folder. Files an earlier check counted in a merged folder that you
+deleted or moved away, or in a default folder (`jamf-cli-data` or `_archive`) that you deleted or
+moved away while your settings name another folder in its place, stay in it until a check leaves no
+folder out. Files that no check has listed are not counted, so the number can be too low, or the row
+missing. When the check after a collect cannot list a folder it reads, or leaves a merged folder for
+later, a `[warn] lost-mode check:` line in the run log says how many folders could not be checked,
+or how many merged folders were not checked. An archive outside the workspace is not read and gets
+no such line.
 
 **While a workspace's collects fail, its older files can stay as they are.** Apart from the check at
 the start of a Jamf Pro collect, the clean-up of older saved files (Lost Mode text, web addresses in
