@@ -329,6 +329,41 @@ final class CheckMaskingClassTests: XCTestCase {
         XCTAssertEqual(CheckMasker().mask(text, names: ["", " ", "  "]), text)
     }
 
+    private func twinRow(run me: String, platform: String, oauth2: String) throws -> DoctorRow {
+        let discovered = [
+            JamfCLIProfile(
+                name: platform, url: "us.api.jamfcloud.com", schedules: 0, status: .idle,
+                authMethod: "platform", product: .pro, platformLevel: .environment),
+            JamfCLIProfile(
+                name: oauth2, url: "acme.jamfcloud.com", schedules: 0, status: .idle,
+                authMethod: "oauth2", product: .pro, platformLevel: nil),
+        ]
+        return try XCTUnwrap(ConfigDoctorService.platformTwinRows(
+            profile: me, discovered: discovered, hasWorkspace: { _ in true },
+            learn: { _ in "https://acme.jamfcloud.com" }).first)
+    }
+
+    /// The twin row names this run's workspace and the other one, and lists the other one only.
+    func testTheTwinRowListsTheOtherWorkspaceAndNotTheRunsOwn() throws {
+        for other in ["a", "it", "acme-east"] {
+            for runsPlatform in [true, false] {
+                let row = try twinRow(
+                    run: "ws", platform: runsPlatform ? "ws" : other,
+                    oauth2: runsPlatform ? other : "ws")
+                XCTAssertEqual(row.names, [other])
+                let report = DoctorReport(rows: [row])
+                let document = try CheckJSON.document(
+                    profile: "ws", report: report, masker: CheckMasker())
+                for shown in [try checkText(report), document] {
+                    XCTAssertFalse(shown.contains("'\(other)'"), shown)
+                    XCTAssertTrue(shown.contains("'ws'"), shown)
+                    XCTAssertTrue(shown.contains("workspace-"), shown)
+                    XCTAssertTrue(shown.contains("Nothing is changed until you merge."), shown)
+                }
+            }
+        }
+    }
+
     /// A one-character name is matched with its quotes (`CheckMasker`), so a row that lists a
     /// workspace in `names` quotes the name wherever it prints it.
     func testTheRowsThatListAWorkspaceQuoteItsName() throws {
@@ -383,6 +418,9 @@ final class CheckMaskingClassTests: XCTestCase {
             printed.append(
                 ([text.detail, text.hint ?? ""].joined(separator: " "), text.names))
         }
+
+        try add(
+            [twinRow(run: "ws", platform: "ws", oauth2: name)], id: "platform.twin")
 
         for (text, names) in printed {
             XCTAssertEqual(names, [name], text)

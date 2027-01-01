@@ -380,7 +380,10 @@ extension ConfigDoctorService {
             severity: .suggest,
             title: L("Two workspaces collect the same Jamf Pro"),
             detail: L("'\(platform)' (Platform API) and '\(twin)' (oauth2) reach the same Jamf Pro server, and both have a workspace. \(ProductName.display) collects one profile per fleet, so history is split across two folders and a consolidated report counts the fleet twice."),
-            hint: L("Merge '\(platform)' into '\(twin)' from Data Sources › Environment › Merge another workspace into this one. '\(twin)' keeps running the Jamf Pro commands and '\(platform)' becomes its Platform API profile. Nothing is changed until you merge.")
+            hint: L("Merge '\(platform)' into '\(twin)' from Data Sources › Environment › Merge another workspace into this one. '\(twin)' keeps running the Jamf Pro commands and '\(platform)' becomes its Platform API profile. Nothing is changed until you merge."),
+            // The other workspace only: the run's own name is not another's to hide.
+            names: [pair.platform.name, pair.twin.name].filter { $0 != profile }
+                .map(ConfigSchema.displayText)
         )]
     }
 
