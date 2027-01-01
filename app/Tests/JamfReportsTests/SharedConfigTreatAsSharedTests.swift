@@ -268,9 +268,7 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
             "Account names and purchasing details in this workspace's saved snapshots, such as "
             + "those saved before 2.12, are no longer removed automatically after a collect on "
             + "this Mac. Config Doctor's Remove account names still removes them when you choose "
-            + "it, unless jamf_cli.keep_account_names is set to anything but false, another "
-            + "workspace on this Mac is set to keep account names and shares a snapshot folder "
-            + "with this workspace, or the app cannot check all other workspaces."), treat)
+            + "it, unless something holds the removal back."), treat)
         XCTAssertFalse(treat.contains("is refused for this workspace"), treat)
 
         let stop = ConfigDoctorService.stopTreatingAsSharedEffects().joined(separator: "\n")
@@ -279,10 +277,10 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         XCTAssertTrue(stop.contains(
             "From the next collect on this Mac, account names and purchasing details in this "
             + "workspace's saved snapshots, such as those saved before 2.12, and in merged "
-            + "workspace folders can be removed again when the folders involved are local, "
-            + "jamf_cli.keep_account_names is absent or false, no other workspace on this Mac "
-            + "that is set to keep account names shares a snapshot folder with this workspace, "
-            + "and the app can check all other workspaces. The removal cannot be undone."), stop)
+            + "workspace folders can be removed automatically again when the folders involved "
+            + "are local, unless something else holds the removal back. The removal cannot be "
+            + "undone. To keep those in this workspace, set jamf_cli.keep_account_names to true "
+            + "first."), stop)
     }
 
     /// The text above is only true while these hold, so the test drives each one through the
@@ -490,7 +488,7 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         let lines = ConfigDoctorService.stopTreatingAsSharedLines(plan, workspace: workspace)
             .joined(separator: "\n")
         for text in ["Stopping releases", "branding.logo_path", "pruning deletes the oldest",
-                     "removed again", "no other Mac or person writes"] {
+                     "removed automatically again", "no other Mac or person writes"] {
             XCTAssertTrue(lines.contains(text), text)
             XCTAssertTrue(AuditView.stopTreatingAsSharedMessage(plan).contains(text), text)
         }
@@ -597,6 +595,16 @@ final class SharedConfigTreatAsSharedTests: XCTestCase {
         XCTAssertEqual(
             SharedConfigPin.check(profile: profile, appSupport: appSupport).drifts.map(\.key),
             [.protectProfile])
+    }
+
+    /// VoiceOver steps through the sheet's texts, so each consequence is one of its own.
+    func testTheSheetShowsEachConsequenceAsItsOwnParagraph() {
+        let message = AuditView.treatAsSharedMessage(.init(held: [], review: []))
+        let paragraphs = TreatAsSharedSheet.paragraphs(message)
+        for consequence in ConfigDoctorService.treatAsSharedConsequences() {
+            XCTAssertTrue(paragraphs.contains(consequence), consequence)
+        }
+        XCTAssertEqual(paragraphs.joined(separator: "\n\n"), message)
     }
 
     /// The held keys read as a sentence's list, in the app's language.

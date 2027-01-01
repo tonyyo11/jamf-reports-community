@@ -116,14 +116,13 @@ extension ConfigDoctorService {
     /// asked to accept it: the row, the confirmation and the command's printed plan. Each line
     /// is true only while the code it names holds (`SharedConfigTreatAsSharedTests` drives them).
     static func treatAsSharedConsequences() -> [String] {
-        let keepNames = SharedConfigPin.Key.keepAccountNames.rawValue
         return [
             L("On this Mac only: other Macs and config.yaml are not changed, and nothing is confirmed."),
             L("Scheduled runs and the command line on this Mac follow the same pin as the app: a held value uses its safe value there too."),
             L("A Jamf Pro workspace's Jamf Pro backup is held back until you allow it in Backups, because it can hold LDAP, SMTP and API-client secrets. From jamf-cli 1.40 it also holds the action log, with names. Where config.yaml makes no choice for it and a backup schedule already ran here, up to \(BackupMaintenance.graceRunsBeforeAsking) scheduled or command-line backups still run while you decide."),
             L("The Jamf Protect backup is skipped until you allow it in Backups, where Jamf Protect is connected."),
             L("Backup pruning deletes only backups this Mac wrote; other Macs' backups are kept."),
-            L("Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless \(keepNames) is set to anything but false, another workspace on this Mac is set to keep account names and shares a snapshot folder with this workspace, or the app cannot check all other workspaces."),
+            L("Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless something holds the removal back."),
             L("To undo this, stop treating it as shared in Config Doctor, or run \(JamfReportsCLI.startedName) treat-as-shared --undo."),
         ]
     }
@@ -148,7 +147,7 @@ extension ConfigDoctorService {
         let keepNames = SharedConfigPin.Key.keepAccountNames.rawValue
         return [
             L("Backups run here as for a local workspace: the Jamf Pro and Jamf Protect backups run without asking, and pruning deletes the oldest scheduled backups beyond the newest \(BackupMaintenance.defaultKeepCount), whoever wrote them."),
-            L("From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed again when the folders involved are local, \(keepNames) is absent or false, no other workspace on this Mac that is set to keep account names shares a snapshot folder with this workspace, and the app can check all other workspaces. The removal cannot be undone."),
+            L("From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed automatically again when the folders involved are local, unless something else holds the removal back. The removal cannot be undone. To keep those in this workspace, set \(keepNames) to true first."),
             L("Only stop if no other Mac or person writes to this folder: a later change to config.yaml by anyone then takes effect with no Confirm."),
         ]
     }

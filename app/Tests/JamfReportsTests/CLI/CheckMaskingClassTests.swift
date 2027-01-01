@@ -263,6 +263,24 @@ final class CheckMaskingClassTests: XCTestCase {
         XCTAssertEqual(row.names, ["it"])
     }
 
+    /// The account-name row names the workspace that holds the removal back: a short name, and
+    /// one a folder name encodes.
+    func testTheRowListsTheWorkspaceThatHoldsTheRemovalBack() throws {
+        for name in ["it", "Acme/Prod"] {
+            let rows = ConfigDoctorService.accountNameRows(
+                profile: "ws", configured: false, effective: false,
+                pass: .init(
+                    setting: .absent, record: nil, gateLocal: true,
+                    heldBy: .init(workspace: name, why: .notBoolean)),
+                onSharedStorage: { false })
+            let row = try XCTUnwrap(rows.first)
+            XCTAssertTrue(row.detail.contains("'\(name)'"), row.detail)
+            XCTAssertEqual(row.names, [name])
+            let masked = CheckMasker().mask(row.detail, names: row.names)
+            XCTAssertFalse(masked.contains("'\(name)'"), masked)
+        }
+    }
+
     /// The two hosts are what the servers report, so they sit in the app's memory and in no
     /// config the mask is seeded from.
     func testThePlatformHostRowListsTheHostsItPrints() throws {

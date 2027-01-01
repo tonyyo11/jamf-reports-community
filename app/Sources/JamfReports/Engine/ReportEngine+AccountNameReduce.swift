@@ -242,9 +242,9 @@ extension ReportEngine {
             dataDirOfWorkspace: dataDirOfWorkspace, appSupport: appSupport,
             confirmedMerged: confirmedMerged)
         guard case .success(let scope) = allowed else {
-            if case .failure(.sharedFolderKeeps) = allowed {
+            if case .failure(.sharedFolderKeeps(let veto)) = allowed {
                 warnOfVeto(
-                    workspace, mode: mode, workspacesRoot: workspacesRoot,
+                    veto, workspace, mode: mode, workspacesRoot: workspacesRoot,
                     gateProbes: gateProbes, dataDirOfWorkspace: dataDirOfWorkspace, onLine)
             }
             return nil
@@ -449,7 +449,8 @@ extension ReportEngine {
 
     /// Why a pass refuses, the hold aside.
     enum AccountNameReduceRefusal: Error, Equatable, Sendable {
-        /// No data folder yet, or its `state` folder is refused: nothing to reduce.
+        /// No data folder the app can use (none yet, or a refused `data_dir` or `state` folder):
+        /// nothing to reduce.
         case noDataFolder
         case configUnreadable
         /// `jamf_cli.keep_account_names` is true.
@@ -458,7 +459,7 @@ extension ReportEngine {
         case notBoolean
         /// Another workspace whose folder settings include one of these folders keeps names, or
         /// may, or the other workspaces could not all be checked (`vetoOfAnotherWorkspace`).
-        case sharedFolderKeeps
+        case sharedFolderKeeps(AccountNameReduceVeto)
         /// `.automatic` only: the strict gate does not call the storage local.
         case storageShared
     }
@@ -486,9 +487,9 @@ extension ReportEngine {
         case .keep: return .failure(.kept)
         case .notBoolean: return .failure(.notBoolean)
         }
-        guard vetoOfAnotherWorkspace(
-            scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace) == nil else {
-            return .failure(.sharedFolderKeeps)
+        if let veto = vetoOfAnotherWorkspace(
+            scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace) {
+            return .failure(.sharedFolderKeeps(veto))
         }
         if mode == .automatic, scope.storage(workspace, probes: gateProbes) != .local {
             return .failure(.storageShared)
@@ -601,8 +602,8 @@ extension ReportEngine {
     struct AccountNameFolders {
         /// Whether the automatic pass would run on this storage (`AccountNameReduceGate`).
         let storage: AccountNameReduceGate.Storage
-        /// The pass refuses because another workspace holds it back (`vetoOfAnotherWorkspace`).
-        let sharedFolderKeeps: Bool
+        /// Why the pass refuses for another workspace (`vetoOfAnotherWorkspace`), or nil.
+        let heldBy: AccountNameReduceVeto?
         let merged: SavedCopyFolders.Found
         /// The `seen` ids on disk now; a merged folder's files are listed only with `counting`.
         let ids: (_ counting: Bool) -> [String]
@@ -616,9 +617,9 @@ extension ReportEngine {
         reduceScope(workspace, workspacesRoot).map { scope in
             AccountNameFolders(
                 storage: scope.storage(workspace, probes: probes),
-                sharedFolderKeeps: vetoOfAnotherWorkspace(scope, root: workspacesRoot) {
+                heldBy: vetoOfAnotherWorkspace(scope, root: workspacesRoot) {
                     try? WorkspacePaths.dataDir(workspace: $0)
-                } != nil,
+                },
                 merged: scope.merged, ids: { scope.seen(counting: $0) })
         }
     }
@@ -641,12 +642,11 @@ extension ReportEngine {
         enum Why: Equatable, Sendable {
             /// Its `keep_account_names` is true: a choice, which Config Doctor's row names.
             case keeps
-            /// Its `keep_account_names` is no boolean.
+            /// Its `keep_account_names` is no boolean, or a line of its config.yaml was skipped.
             case notBoolean
-            /// Its config.yaml cannot be read (a link included).
+            /// Its config.yaml cannot be read (a link included) or does not load.
             case unreadable
-            /// Its config.yaml cannot be read, or names no data folder the app can use: the
-            /// data folder lookup reads the same file, so the two are not told apart.
+            /// Its config.yaml reads and gives no data folder the app can use.
             case noDataFolder
             /// The workspaces folder cannot be listed, so no workspace is named.
             case rootUnlistable
@@ -660,8 +660,8 @@ extension ReportEngine {
     }
 
     /// The `[warn]` line for a veto nobody chose, in fixed English: the workspace to repair by
-    /// its folder name, never a path, and nothing of the error. Nil for a peer that keeps names
-    /// on purpose.
+    /// its profile name (the folder name when that encodes none), never a path, and nothing of
+    /// the error. Nil for a peer that keeps names on purpose.
     static func vetoLine(_ veto: AccountNameReduceVeto, next: String) -> String? {
         let head = "[warn] account names: not removed from saved snapshots, because "
         let name = veto.workspace.map { "workspace '\(ConfigSchema.displayText($0))'" } ?? ""
@@ -670,14 +670,18 @@ extension ReportEngine {
         case .rootUnlistable:
             return head + "the workspaces folder could not be listed to check the other "
                 + "workspaces; tried again on \(next)"
-        case .unreadable, .noDataFolder:
+        case .unreadable:
             return head + "\(name) may keep snapshots in this workspace's folders and its "
-                + "config.yaml cannot be read or names no data folder the app can use; repair "
-                + "it, and \(next) tries again"
+                + "config.yaml cannot be read or does not load; repair it, keeping any "
+                + "keep_account_names: true, and \(next) tries again"
+        case .noDataFolder:
+            return head + "\(name) may keep snapshots in this workspace's folders and the app "
+                + "cannot use its data folder; check that folder and jamf_cli.data_dir in its "
+                + "config.yaml, and \(next) tries again"
         case .notBoolean:
-            return head + "\(name) shares a snapshot folder with this workspace and its "
-                + "keep_account_names is neither true nor false; repair it, and \(next) tries "
-                + "again"
+            return head + "\(name) shares a snapshot folder with this workspace and the app "
+                + "cannot tell from its config.yaml whether keep_account_names is true or false; "
+                + "repair it, and \(next) tries again"
         case .mistypedArchive:
             return head + "\(name) may keep account names and its retention.archive_dir is not "
                 + "read as typed, so its archive folder is not known; repair it, and \(next) "
@@ -688,14 +692,12 @@ extension ReportEngine {
     /// Nothing is said on storage the strict gate does not call local: the automatic pass
     /// refuses there whatever the other workspace does, so repairing it would change nothing.
     private static func warnOfVeto(
-        _ workspace: WorkspaceID, mode: AccountNameReduceMode, workspacesRoot: URL,
-        gateProbes: AccountNameReduceGate.Probes, dataDirOfWorkspace: (URL) -> URL?,
-        _ onLine: @Sendable (CLIBridge.LogLine) -> Void
+        _ veto: AccountNameReduceVeto, _ workspace: WorkspaceID, mode: AccountNameReduceMode,
+        workspacesRoot: URL, gateProbes: AccountNameReduceGate.Probes,
+        dataDirOfWorkspace: (URL) -> URL?, _ onLine: @Sendable (CLIBridge.LogLine) -> Void
     ) {
         guard let scope = reduceScope(workspace, workspacesRoot, dataDirOf: dataDirOfWorkspace),
               mode != .automatic || scope.storage(workspace, probes: gateProbes) == .local,
-              let veto = vetoOfAnotherWorkspace(
-                scope, root: workspacesRoot, dataDirOf: dataDirOfWorkspace),
               let line = vetoLine(veto, next: mode == .automatic
                   ? "the next collect" : "the next Remove account names in Config Doctor")
         else { return }
@@ -727,15 +729,17 @@ extension ReportEngine {
             let config = folder.appendingPathComponent("config.yaml")
             guard folder.path != scope.workspaceURL.path,
                   ConfigLoader.isPresent(config) else { continue }
-            // A peer config that is there but gives no data folder cannot be told apart from one
-            // that shares it, so it keeps names.
-            let name = entry.lastPathComponent
-            guard let theirs = dataDirOf(folder) else {
-                return .init(workspace: name, why: .noDataFolder)
-            }
-            // Whatever `theirs` says: a held setting reads as its default, not as what is typed.
+            let name = ProfileName.name(fromPathComponent: entry.lastPathComponent)
+                ?? entry.lastPathComponent
+            // Read first: for a folder name no profile can have, the data folder lookup throws on
+            // an unreadable file. And whatever it says, a held setting reads as its default.
             guard let text = try? ConfigLoader.readText(at: config) else {
                 return .init(workspace: name, why: .unreadable)
+            }
+            // A peer config that is there but gives no data folder cannot be told apart from one
+            // that shares it, so it keeps names.
+            guard let theirs = dataDirOf(folder) else {
+                return .init(workspace: name, why: .noDataFolder)
             }
             let why: AccountNameReduceVeto.Why
             switch ConfigLoader.keepAccountNamesSetting(text: text) {

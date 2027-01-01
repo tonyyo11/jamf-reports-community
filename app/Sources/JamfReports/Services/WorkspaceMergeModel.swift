@@ -144,8 +144,9 @@ final class WorkspaceMergeModel {
         switch (sourceKeeps, targetKeeps) {
         case (true, false):
             L("""
-                '\(ConfigSchema.displayText(source))' keeps account names and this workspace \
-                does not. A later removal takes account names, contact details and purchasing \
+                '\(ConfigSchema.displayText(source))' keeps account names, or may, \
+                and this workspace does not. A later removal takes account names, contact \
+                details and purchasing \
                 details (on Macs, all but the PO date) out of the computer, mobile device, app \
                 and profile status and enrollment snapshots and Device Lookup's saved copies \
                 copied here, for good. The assigned user's username and email stay in the \
@@ -156,8 +157,9 @@ final class WorkspaceMergeModel {
                 """)
         case (false, true):
             L("""
-                This workspace keeps account names, so names stay in what is copied here and \
-                may stay in the moved source folder. Moving that folder to the Trash later removes \
+                This workspace keeps account names, or may, so names stay in what is \
+                copied here and may stay in the moved source folder. Moving that folder to the \
+                Trash later removes \
                 the ones in it, for good once the Trash is emptied.
                 """)
         default:

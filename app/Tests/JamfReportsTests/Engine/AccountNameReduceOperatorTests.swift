@@ -398,7 +398,7 @@ final class AccountNameReduceOperatorTests: XCTestCase {
             workspace: try WorkspaceID(validating: profile), mode: .operator,
             dataDirOfWorkspace: { $0.lastPathComponent == "keeper" ? shared
                 : try? WorkspacePaths.dataDir(workspace: $0) })
-        XCTAssertEqual(refusal, .sharedFolderKeeps)
+        XCTAssertEqual(refusal, .sharedFolderKeeps(.init(workspace: "keeper", why: .keeps)))
     }
 
     func testAConfigThatDoesNotDecodeIsNamed() async throws {

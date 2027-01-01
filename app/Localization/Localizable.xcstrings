@@ -22562,82 +22562,82 @@
         }
       }
     },
-    "%lld merged workspace folders kept their account names, because their settings are missing, can't be read or don't agree." : {
+    "%lld merged workspace folders kept their account names, because a workspace in use may keep account names in them." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld Ordner zusammengeführter Arbeitsbereiche haben ihre Kontonamen behalten, weil ihre Einstellungen fehlen, nicht gelesen werden können oder nicht übereinstimmen."
+            "value" : "%lld Ordner zusammengeführter Arbeitsbereiche haben ihre Kontonamen behalten, weil ein aktiv genutzter Arbeitsbereich darin möglicherweise Kontonamen behält."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld carpetas de espacios de trabajo fusionados han conservado sus nombres de cuenta porque sus ajustes faltan, no se pueden leer o no coinciden."
+            "value" : "%lld carpetas de espacios de trabajo fusionados han conservado sus nombres de cuenta porque un espacio de trabajo en uso puede conservar nombres de cuenta en ellas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld dossiers d’espaces de travail fusionnés ont conservé leurs noms de compte, car leurs réglages sont absents, illisibles ou contradictoires."
+            "value" : "%lld dossiers d’espaces de travail fusionnés ont conservé leurs noms de compte, car un espace de travail en service y conserve peut-être des noms de compte."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld cartelle di spazi di lavoro uniti hanno conservato i nomi account, perché le loro impostazioni mancano, non si possono leggere o non concordano."
+            "value" : "%lld cartelle di spazi di lavoro uniti hanno conservato i nomi account, perché uno spazio di lavoro in uso potrebbe conservarvi nomi account."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 件のマージ済みワークスペースのフォルダは、設定がないか、読み取れないか、一致しないため、アカウント名が保持されました。"
+            "value" : "%lld 件のマージ済みワークスペースのフォルダは、使用中のワークスペースがその中のアカウント名を保持している可能性があるため、アカウント名が保持されました。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld pastas de espaços de trabalho mesclados mantiveram seus nomes de conta, porque suas configurações estão ausentes, não podem ser lidas ou não coincidem."
+            "value" : "%lld pastas de espaços de trabalho mesclados mantiveram seus nomes de conta, porque um espaço de trabalho em uso talvez mantenha nomes de conta nelas."
           }
         }
       }
     },
-    "%lld merged workspace folders kept their account names, because workspaces that keep account names use them, or the app could not check whether they do." : {
+    "%lld merged workspace folders kept their account names, because their settings do not clearly allow removing them." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld Ordner zusammengeführter Arbeitsbereiche haben ihre Kontonamen behalten, weil Arbeitsbereiche, die Kontonamen behalten, sie verwenden oder die App nicht prüfen konnte, ob dies der Fall ist."
+            "value" : "%lld Ordner zusammengeführter Arbeitsbereiche haben ihre Kontonamen behalten, weil ihre Einstellungen ihr Entfernen nicht eindeutig erlauben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld carpetas de espacios de trabajo fusionados han conservado sus nombres de cuenta porque las usan espacios de trabajo que conservan los nombres de cuenta, o porque la app no pudo comprobar si es así."
+            "value" : "%lld carpetas de espacios de trabajo fusionados han conservado sus nombres de cuenta porque sus ajustes no permiten claramente eliminarlos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld dossiers d’espaces de travail fusionnés ont conservé leurs noms de compte, car des espaces de travail qui conservent les noms de compte les utilisent, ou l’app n’a pas pu vérifier si c’est le cas."
+            "value" : "%lld dossiers d’espaces de travail fusionnés ont conservé leurs noms de compte, car leurs réglages n’autorisent pas clairement leur retrait."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld cartelle di spazi di lavoro uniti hanno conservato i nomi account, perché le usano spazi di lavoro che conservano i nomi account, oppure l’app non ha potuto verificare se è così."
+            "value" : "%lld cartelle di spazi di lavoro uniti hanno conservato i nomi account, perché le loro impostazioni non ne consentono chiaramente la rimozione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld 件のマージ済みワークスペースのフォルダは、アカウント名を保持するワークスペースがそれらを使用しているか、使用しているかどうかをアプリが確認できなかったため、アカウント名が保持されました。"
+            "value" : "%lld 件のマージ済みワークスペースのフォルダは、設定で削除が明確に許可されていないため、アカウント名が保持されました。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld pastas de espaços de trabalho mesclados mantiveram seus nomes de conta, porque espaços de trabalho que mantêm os nomes de conta as usam, ou o app não conseguiu verificar se é o caso."
+            "value" : "%lld pastas de espaços de trabalho mesclados mantiveram seus nomes de conta, porque suas configurações não permitem claramente removê-los."
           }
         }
       }
@@ -31222,42 +31222,42 @@
         }
       }
     },
-    "'%@' keeps account names and this workspace does not. A later removal takes account names, contact details and purchasing details (on Macs, all but the PO date) out of the computer, mobile device, app and profile status and enrollment snapshots and Device Lookup's saved copies copied here, for good. The assigned user's username and email stay in the computer and mobile device snapshots and in the lookups. The removal does not change other copied files, such as other snapshots, reports, CSV files and run logs. The moved source folder keeps the account names, contact details and purchasing details." : {
+    "'%@' keeps account names, or may, and this workspace does not. A later removal takes account names, contact details and purchasing details (on Macs, all but the PO date) out of the computer, mobile device, app and profile status and enrollment snapshots and Device Lookup's saved copies copied here, for good. The assigned user's username and email stay in the computer and mobile device snapshots and in the lookups. The removal does not change other copied files, such as other snapshots, reports, CSV files and run logs. The moved source folder keeps the account names, contact details and purchasing details." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "„%@“ behält Kontonamen, dieser Arbeitsbereich nicht. Ein späteres Entfernen löscht Kontonamen, Kontaktdaten und Kaufdetails (bei Macs alle außer dem PO-Datum) endgültig aus den hierher kopierten Snapshots von Computern, Mobilgeräten, App- und Profilstatus und Registrierungen und aus den hierher kopierten gespeicherten Kopien der Gerätesuche. Benutzername und E-Mail des zugewiesenen Benutzers bleiben in den Snapshots von Computern und Mobilgeräten und in den Gerätesuchen. Das Entfernen ändert keine anderen kopierten Dateien, etwa andere Snapshots, Berichte, CSV-Dateien und Laufprotokolle. Der verschobene Quellordner behält die Kontonamen, Kontaktdaten und Kaufdetails."
+            "value" : "„%@“ behält Kontonamen oder tut dies möglicherweise, dieser Arbeitsbereich nicht. Ein späteres Entfernen löscht Kontonamen, Kontaktdaten und Kaufdetails (bei Macs alle außer dem PO-Datum) endgültig aus den hierher kopierten Snapshots von Computern, Mobilgeräten, App- und Profilstatus und Registrierungen und aus den hierher kopierten gespeicherten Kopien der Gerätesuche. Benutzername und E-Mail des zugewiesenen Benutzers bleiben in den Snapshots von Computern und Mobilgeräten und in den Gerätesuchen. Das Entfernen ändert keine anderen kopierten Dateien, etwa andere Snapshots, Berichte, CSV-Dateien und Laufprotokolle. Der verschobene Quellordner behält die Kontonamen, Kontaktdaten und Kaufdetails."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' conserva los nombres de cuenta y este espacio de trabajo no. Una eliminación posterior quita para siempre los nombres de cuenta, los datos de contacto y los detalles de compra (en los Mac, todos salvo la fecha del pedido) de las instantáneas de ordenadores, dispositivos móviles, estado de apps y perfiles e inscripciones y de las copias guardadas de Búsqueda de dispositivos que se copian aquí. El nombre de usuario y el correo del usuario asignado se conservan en las instantáneas de ordenadores y dispositivos móviles y en las consultas. La eliminación no cambia otros archivos copiados, como otras instantáneas, informes, archivos CSV y registros de ejecución. La carpeta de origen movida conserva los nombres de cuenta, los datos de contacto y los detalles de compra."
+            "value" : "'%@' conserva los nombres de cuenta, o puede que los conserve, y este espacio de trabajo no. Una eliminación posterior quita para siempre los nombres de cuenta, los datos de contacto y los detalles de compra (en los Mac, todos salvo la fecha del pedido) de las instantáneas de ordenadores, dispositivos móviles, estado de apps y perfiles e inscripciones y de las copias guardadas de Búsqueda de dispositivos que se copian aquí. El nombre de usuario y el correo del usuario asignado se conservan en las instantáneas de ordenadores y dispositivos móviles y en las consultas. La eliminación no cambia otros archivos copiados, como otras instantáneas, informes, archivos CSV y registros de ejecución. La carpeta de origen movida conserva los nombres de cuenta, los datos de contacto y los detalles de compra."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« %@ » conserve les noms de compte, pas cet espace de travail. Un retrait ultérieur enlève définitivement les noms de compte, les coordonnées et les détails d’achat (sur les Mac, tous sauf la date de commande) des instantanés d’ordinateurs, d’appareils mobiles, d’état des apps et des profils et d’inscriptions et des copies enregistrées de Recherche d’appareil copiés ici. Le nom d’utilisateur et l’adresse e-mail de l’utilisateur attribué restent dans les instantanés d’ordinateurs et d’appareils mobiles et dans les recherches. Le retrait ne modifie pas les autres fichiers copiés, tels que les autres instantanés, les rapports, les fichiers CSV et les journaux d’exécution. Le dossier source déplacé conserve les noms de compte, les coordonnées et les détails d’achat."
+            "value" : "« %@ » conserve les noms de compte, ou les conserve peut-être, pas cet espace de travail. Un retrait ultérieur enlève définitivement les noms de compte, les coordonnées et les détails d’achat (sur les Mac, tous sauf la date de commande) des instantanés d’ordinateurs, d’appareils mobiles, d’état des apps et des profils et d’inscriptions et des copies enregistrées de Recherche d’appareil copiés ici. Le nom d’utilisateur et l’adresse e-mail de l’utilisateur attribué restent dans les instantanés d’ordinateurs et d’appareils mobiles et dans les recherches. Le retrait ne modifie pas les autres fichiers copiés, tels que les autres instantanés, les rapports, les fichiers CSV et les journaux d’exécution. Le dossier source déplacé conserve les noms de compte, les coordonnées et les détails d’achat."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' conserva i nomi account e questo spazio di lavoro no. Una rimozione successiva elimina definitivamente nomi account, dati di contatto e dettagli di acquisto (sui Mac, tutti tranne la data dell’ordine) dagli snapshot di computer, dispositivi mobili, stato di app e profili e registrazioni e dalle copie salvate di Ricerca dispositivo copiati qui. Il nome utente e l’e-mail dell’utente assegnato restano negli snapshot di computer e dispositivi mobili e nelle ricerche. La rimozione non modifica gli altri file copiati, come altri snapshot, report, file CSV e log delle esecuzioni. La cartella di origine spostata conserva i nomi account, i dati di contatto e i dettagli di acquisto."
+            "value" : "'%@' conserva i nomi account, o potrebbe conservarli, e questo spazio di lavoro no. Una rimozione successiva elimina definitivamente nomi account, dati di contatto e dettagli di acquisto (sui Mac, tutti tranne la data dell’ordine) dagli snapshot di computer, dispositivi mobili, stato di app e profili e registrazioni e dalle copie salvate di Ricerca dispositivo copiati qui. Il nome utente e l’e-mail dell’utente assegnato restano negli snapshot di computer e dispositivi mobili e nelle ricerche. La rimozione non modifica gli altri file copiati, come altri snapshot, report, file CSV e log delle esecuzioni. La cartella di origine spostata conserva i nomi account, i dati di contatto e i dettagli di acquisto."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "「%@」はアカウント名を保持しますが、このワークスペースは保持しません。後で削除を実行すると、ここにコピーされたコンピュータ、モバイルデバイス、App とプロファイルの状況、および登録のスナップショットとデバイス検索の保存済みコピーから、アカウント名、連絡先情報、購入情報（Mac では発注日以外すべて）が完全に取り除かれます。割り当てられたユーザのユーザ名とメールアドレスは、コンピュータとモバイルデバイスのスナップショットと検索コピーに残ります。ほかのスナップショット、レポート、CSV ファイル、実行ログなど、コピーされたその他のファイルは削除で変更されません。移動されたソースフォルダには、アカウント名、連絡先情報、購入情報が残ります。"
+            "value" : "「%@」はアカウント名を保持するか、保持する可能性がありますが、このワークスペースは保持しません。後で削除を実行すると、ここにコピーされたコンピュータ、モバイルデバイス、App とプロファイルの状況、および登録のスナップショットとデバイス検索の保存済みコピーから、アカウント名、連絡先情報、購入情報（Mac では発注日以外すべて）が完全に取り除かれます。割り当てられたユーザのユーザ名とメールアドレスは、コンピュータとモバイルデバイスのスナップショットと検索コピーに残ります。ほかのスナップショット、レポート、CSV ファイル、実行ログなど、コピーされたその他のファイルは削除で変更されません。移動されたソースフォルダには、アカウント名、連絡先情報、購入情報が残ります。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "'%@' mantém os nomes de conta e este espaço de trabalho não. Uma remoção posterior tira em definitivo os nomes de conta, os dados de contato e os detalhes de compra (nos Macs, todos menos a data do pedido) dos snapshots de computadores, dispositivos móveis, status de apps e perfis e registros e das cópias salvas da Busca de dispositivos copiados para cá. O nome de usuário e o e-mail do usuário atribuído permanecem nos snapshots de computadores e dispositivos móveis e nas buscas. A remoção não altera outros arquivos copiados, como outros snapshots, relatórios, arquivos CSV e logs de execução. A pasta de origem movida mantém os nomes de conta, os dados de contato e os detalhes de compra."
+            "value" : "'%@' mantém os nomes de conta, ou talvez os mantenha, e este espaço de trabalho não. Uma remoção posterior tira em definitivo os nomes de conta, os dados de contato e os detalhes de compra (nos Macs, todos menos a data do pedido) dos snapshots de computadores, dispositivos móveis, status de apps e perfis e registros e das cópias salvas da Busca de dispositivos copiados para cá. O nome de usuário e o e-mail do usuário atribuído permanecem nos snapshots de computadores e dispositivos móveis e nas buscas. A remoção não altera outros arquivos copiados, como outros snapshots, relatórios, arquivos CSV e logs de execução. A pasta de origem movida mantém os nomes de conta, os dados de contato e os detalhes de compra."
           }
         }
       }
@@ -33988,82 +33988,82 @@
         }
       }
     },
-    "1 merged workspace folder kept its account names, because a workspace that keeps account names uses it, or the app could not check whether one does." : {
+    "1 merged workspace folder kept its account names, because a workspace in use may keep account names in it." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 Ordner eines zusammengeführten Arbeitsbereichs hat seine Kontonamen behalten, weil ein Arbeitsbereich, der Kontonamen behält, ihn verwendet oder die App nicht prüfen konnte, ob dies einer tut."
+            "value" : "1 Ordner eines zusammengeführten Arbeitsbereichs hat seine Kontonamen behalten, weil ein aktiv genutzter Arbeitsbereich darin möglicherweise Kontonamen behält."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 carpeta de un espacio de trabajo fusionado ha conservado sus nombres de cuenta porque la usa un espacio de trabajo que conserva los nombres de cuenta, o porque la app no pudo comprobar si la usa alguno."
+            "value" : "1 carpeta de un espacio de trabajo fusionado ha conservado sus nombres de cuenta porque un espacio de trabajo en uso puede conservar nombres de cuenta en ella."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 dossier d’espace de travail fusionné a conservé ses noms de compte, car un espace de travail qui conserve les noms de compte l’utilise, ou l’app n’a pas pu vérifier si c’est le cas."
+            "value" : "1 dossier d’espace de travail fusionné a conservé ses noms de compte, car un espace de travail en service y conserve peut-être des noms de compte."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 cartella di uno spazio di lavoro unito ha conservato i nomi account, perché la usa uno spazio di lavoro che conserva i nomi account, oppure l’app non ha potuto verificare se ce n’è uno."
+            "value" : "1 cartella di uno spazio di lavoro unito ha conservato i nomi account, perché uno spazio di lavoro in uso potrebbe conservarvi nomi account."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 件のマージ済みワークスペースのフォルダは、アカウント名を保持するワークスペースがそれを使用しているか、使用しているかどうかをアプリが確認できなかったため、アカウント名が保持されました。"
+            "value" : "1 件のマージ済みワークスペースのフォルダは、使用中のワークスペースがその中のアカウント名を保持している可能性があるため、アカウント名が保持されました。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 pasta de um espaço de trabalho mesclado manteve seus nomes de conta, porque um espaço de trabalho que mantém os nomes de conta a usa, ou o app não conseguiu verificar se algum usa."
+            "value" : "1 pasta de um espaço de trabalho mesclado manteve seus nomes de conta, porque um espaço de trabalho em uso talvez mantenha nomes de conta nela."
           }
         }
       }
     },
-    "1 merged workspace folder kept its account names, because its settings are missing, can't be read or don't agree." : {
+    "1 merged workspace folder kept its account names, because its settings do not clearly allow removing them." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 Ordner eines zusammengeführten Arbeitsbereichs hat seine Kontonamen behalten, weil seine Einstellungen fehlen, nicht gelesen werden können oder nicht übereinstimmen."
+            "value" : "1 Ordner eines zusammengeführten Arbeitsbereichs hat seine Kontonamen behalten, weil seine Einstellungen ihr Entfernen nicht eindeutig erlauben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 carpeta de un espacio de trabajo fusionado ha conservado sus nombres de cuenta porque sus ajustes faltan, no se pueden leer o no coinciden."
+            "value" : "1 carpeta de un espacio de trabajo fusionado ha conservado sus nombres de cuenta porque sus ajustes no permiten claramente eliminarlos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 dossier d’espace de travail fusionné a conservé ses noms de compte, car ses réglages sont absents, illisibles ou contradictoires."
+            "value" : "1 dossier d’espace de travail fusionné a conservé ses noms de compte, car ses réglages n’autorisent pas clairement leur retrait."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 cartella di uno spazio di lavoro unito ha conservato i nomi account, perché le sue impostazioni mancano, non si possono leggere o non concordano."
+            "value" : "1 cartella di uno spazio di lavoro unito ha conservato i nomi account, perché le sue impostazioni non ne consentono chiaramente la rimozione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 件のマージ済みワークスペースのフォルダは、設定がないか、読み取れないか、一致しないため、アカウント名が保持されました。"
+            "value" : "1 件のマージ済みワークスペースのフォルダは、その設定で削除が明確に許可されていないため、アカウント名が保持されました。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "1 pasta de um espaço de trabalho mesclado manteve seus nomes de conta, porque suas configurações estão ausentes, não podem ser lidas ou não coincidem."
+            "value" : "1 pasta de um espaço de trabalho mesclado manteve seus nomes de conta, porque suas configurações não permitem claramente removê-los."
           }
         }
       }
@@ -39501,42 +39501,42 @@
         }
       }
     },
-    "Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless %@ is set to anything but false, another workspace on this Mac is set to keep account names and shares a snapshot folder with this workspace, or the app cannot check all other workspaces." : {
+    "Account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, are no longer removed automatically after a collect on this Mac. Config Doctor's Remove account names still removes them when you choose it, unless something holds the removal back." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, werden nach einer Erfassung auf diesem Mac nicht mehr automatisch entfernt. „Kontonamen entfernen“ in Config Doctor entfernt sie weiterhin, wenn Sie es auswählen, es sei denn, %@ ist auf etwas anderes als false gesetzt, ein anderer Arbeitsbereich auf diesem Mac ist so eingestellt, dass er Kontonamen behält, und teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, oder die App kann nicht alle anderen Arbeitsbereiche prüfen."
+            "value" : "Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, werden nach einer Erfassung auf diesem Mac nicht mehr automatisch entfernt. „Kontonamen entfernen“ in Config Doctor entfernt sie weiterhin, wenn Sie es auswählen, es sei denn, etwas hält das Entfernen zurück."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, ya no se eliminan automáticamente tras una recopilación en este Mac. La acción «Eliminar nombres de cuenta» de Config Doctor sigue eliminándolos cuando la elige, salvo que %@ tenga un valor distinto de false, que otro espacio de trabajo de este Mac esté configurado para conservar los nombres de cuenta y comparta una carpeta de instantáneas con este espacio de trabajo, o que la app no pueda comprobar todos los demás espacios de trabajo."
+            "value" : "Los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, ya no se eliminan automáticamente tras una recopilación en este Mac. La acción «Eliminar nombres de cuenta» de Config Doctor sigue eliminándolos cuando la elige, salvo que algo frene la eliminación."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, ne sont plus retirés automatiquement après une collecte sur ce Mac. L’action « Retirer les noms de compte » de Config Doctor les retire toujours lorsque vous la choisissez, sauf si %@ est défini sur autre chose que false, si un autre espace de travail de ce Mac est configuré pour conserver les noms de compte et partage un dossier d’instantanés avec cet espace de travail, ou si l’app ne peut pas vérifier tous les autres espaces de travail."
+            "value" : "Les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, ne sont plus retirés automatiquement après une collecte sur ce Mac. L’action « Retirer les noms de compte » de Config Doctor les retire toujours lorsque vous la choisissez, sauf si quelque chose empêche le retrait."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "I nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, non vengono più rimossi automaticamente dopo una raccolta su questo Mac. L’azione «Rimuovi nomi account» di Config Doctor li rimuove ancora quando la sceglie, a meno che %@ sia impostato su un valore diverso da false, che un altro spazio di lavoro su questo Mac sia impostato per conservare i nomi account e condivida una cartella di snapshot con questo spazio di lavoro, o che l’app non possa verificare tutti gli altri spazi di lavoro."
+            "value" : "I nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, non vengono più rimossi automaticamente dopo una raccolta su questo Mac. L’azione «Rimuovi nomi account» di Config Doctor li rimuove ancora quando la sceglie, a meno che qualcosa non blocchi la rimozione."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）内のアカウント名と購入情報は、このMacでの収集後に自動では削除されなくなります。Config Doctor の「アカウント名を削除」を選ぶと引き続き削除できますが、%@ が false 以外に設定されている場合、このMacの別のワークスペースがアカウント名を保持する設定になっていてこのワークスペースとスナップショットフォルダを共有している場合、またはアプリが他のワークスペースをすべては確認できない場合は削除されません。"
+            "value" : "このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）内のアカウント名と購入情報は、このMacでの収集後に自動では削除されなくなります。何かが削除を止めていない限り、Config Doctor の「アカウント名を削除」を選ぶと引き続き削除できます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, não são mais removidos automaticamente após uma coleta neste Mac. A ação “Remover nomes de conta” do Config Doctor ainda os remove quando você a escolhe, a menos que %@ esteja definido com algo diferente de false, outro espaço de trabalho neste Mac esteja configurado para manter os nomes de conta e compartilhe uma pasta de snapshots com este espaço de trabalho, ou o app não consiga verificar todos os outros espaços de trabalho."
+            "value" : "Os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, não são mais removidos automaticamente após uma coleta neste Mac. A ação “Remover nomes de conta” do Config Doctor ainda os remove quando você a escolhe, a menos que algo impeça a remoção."
           }
         }
       }
@@ -45131,46 +45131,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Outra execução ainda está em andamento, aqui ou em outro espaço de trabalho. Procure-a no Histórico de execuções desse espaço de trabalho e tente novamente quando ela terminar."
-          }
-        }
-      }
-    },
-    "Another workspace is set to keep account names and shares a snapshot folder with this workspace, or the app could not check all other workspaces (for example, a config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein anderer Arbeitsbereich ist so eingestellt, dass er Kontonamen behält, und teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, oder die App konnte nicht alle anderen Arbeitsbereiche prüfen (zum Beispiel, weil eine config.yaml nicht gelesen werden kann). Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otro espacio de trabajo está configurado para conservar los nombres de cuenta y comparte una carpeta de instantáneas con este espacio de trabajo, o la app no pudo comprobar todos los demás espacios de trabajo (por ejemplo, un config.yaml no se puede leer), así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un autre espace de travail est configuré pour conserver les noms de compte et partage un dossier d'instantanés avec cet espace de travail, ou l'app n'a pas pu vérifier tous les autres espaces de travail (par exemple, un config.yaml ne peut pas être lu) : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un altro spazio di lavoro è impostato per conservare i nomi account e condivide una cartella di snapshot con questo spazio di lavoro, oppure l'app non ha potuto verificare tutti gli altri spazi di lavoro (ad esempio, un config.yaml non può essere letto), quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "別のワークスペースがアカウント名を保持する設定になっていて、このワークスペースとスナップショットフォルダを共有しているか、またはアプリが他のワークスペースをすべては確認できなかったため（たとえば、config.yaml を読み取れない場合）、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Outro espaço de trabalho está configurado para manter os nomes de conta e compartilha uma pasta de snapshots com este espaço de trabalho, ou o app não conseguiu verificar todos os outros espaços de trabalho (por exemplo, um config.yaml não pode ser lido), então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
           }
         }
       }
@@ -88192,42 +88152,42 @@
         }
       }
     },
-    "From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed again when the folders involved are local, %@ is absent or false, no other workspace on this Mac that is set to keep account names shares a snapshot folder with this workspace, and the app can check all other workspaces. The removal cannot be undone." : {
+    "From the next collect on this Mac, account names and purchasing details in this workspace's saved snapshots, such as those saved before 2.12, and in merged workspace folders can be removed automatically again when the folders involved are local, unless something else holds the removal back. The removal cannot be undone. To keep those in this workspace, set %@ to true first." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ab der nächsten Erfassung auf diesem Mac können Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, und in Ordnern zusammengeführter Arbeitsbereiche wieder entfernt werden, wenn die beteiligten Ordner lokal sind, %@ fehlt oder false ist, kein anderer Arbeitsbereich auf diesem Mac, der so eingestellt ist, dass er Kontonamen behält, sich einen Snapshot-Ordner mit diesem Arbeitsbereich teilt und die App alle anderen Arbeitsbereiche prüfen kann. Das Entfernen lässt sich nicht rückgängig machen."
+            "value" : "Ab der nächsten Erfassung auf diesem Mac können Kontonamen und Kaufdetails in den gespeicherten Snapshots dieses Arbeitsbereichs, etwa solchen, die vor Version 2.12 gespeichert wurden, und in Ordnern zusammengeführter Arbeitsbereiche wieder automatisch entfernt werden, wenn die beteiligten Ordner lokal sind, es sei denn, etwas anderes hält das Entfernen zurück. Das Entfernen lässt sich nicht rückgängig machen. Um die Angaben in diesem Arbeitsbereich zu behalten, setzen Sie zuerst %@ auf true."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir de la próxima recopilación en este Mac, los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, y de las carpetas de espacios de trabajo fusionados pueden volver a eliminarse cuando las carpetas implicadas son locales, %@ está ausente o es false, ningún otro espacio de trabajo de este Mac configurado para conservar los nombres de cuenta comparte una carpeta de instantáneas con este espacio de trabajo y la app puede comprobar todos los demás espacios de trabajo. La eliminación no se puede deshacer."
+            "value" : "A partir de la próxima recopilación en este Mac, los nombres de cuenta y los detalles de compra de las instantáneas guardadas de este espacio de trabajo, como las guardadas antes de la versión 2.12, y de las carpetas de espacios de trabajo fusionados pueden volver a eliminarse automáticamente cuando las carpetas implicadas son locales, salvo que otra cosa frene la eliminación. La eliminación no se puede deshacer. Para conservar los de este espacio de trabajo, establezca antes %@ en true."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À partir de la prochaine collecte sur ce Mac, les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, et des dossiers d’espaces de travail fusionnés peuvent de nouveau être retirés lorsque les dossiers concernés sont locaux, que %@ est absent ou à false, qu’aucun autre espace de travail de ce Mac configuré pour conserver les noms de compte ne partage un dossier d’instantanés avec cet espace de travail et que l’app peut vérifier tous les autres espaces de travail. Le retrait est irréversible."
+            "value" : "À partir de la prochaine collecte sur ce Mac, les noms de compte et les détails d’achat des instantanés enregistrés de cet espace de travail, tels que ceux enregistrés avant la version 2.12, et des dossiers d’espaces de travail fusionnés peuvent de nouveau être retirés automatiquement lorsque les dossiers concernés sont locaux, sauf si autre chose empêche le retrait. Le retrait est irréversible. Pour conserver ceux de cet espace de travail, définissez d’abord %@ sur true."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dalla prossima raccolta su questo Mac, i nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, e nelle cartelle di spazi di lavoro uniti possono essere rimossi di nuovo quando le cartelle coinvolte sono locali, %@ è assente o false, nessun altro spazio di lavoro su questo Mac impostato per conservare i nomi account condivide una cartella di snapshot con questo spazio di lavoro e l’app può verificare tutti gli altri spazi di lavoro. La rimozione non può essere annullata."
+            "value" : "Dalla prossima raccolta su questo Mac, i nomi account e i dettagli di acquisto negli snapshot salvati di questo spazio di lavoro, come quelli salvati prima della versione 2.12, e nelle cartelle di spazi di lavoro uniti possono essere rimossi di nuovo automaticamente quando le cartelle coinvolte sono locali, a meno che qualcos’altro non blocchi la rimozione. La rimozione non può essere annullata. Per conservare quelli in questo spazio di lavoro, impostare prima %@ su true."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このMacでの次回の収集から、このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）と、マージ済みワークスペースのフォルダ内のアカウント名と購入情報は、関係するフォルダがローカルにあり、%@ が未設定または false で、このMacの他のワークスペースのうち、アカウント名を保持する設定になっているものがこのワークスペースとスナップショットフォルダを共有しておらず、アプリが他のすべてのワークスペースを確認できる場合に、再び削除されることがあります。この削除は元に戻せません。"
+            "value" : "このMacでの次回の収集から、このワークスペースの保存済みスナップショット（バージョン 2.12 より前に保存されたものなど）と、マージ済みワークスペースのフォルダ内のアカウント名と購入情報は、関係するフォルダがローカルにある場合、ほかに削除を止めるものがない限り、再び自動的に削除されることがあります。この削除は元に戻せません。このワークスペース内のものを残すには、先に %@ を true に設定してください。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A partir da próxima coleta neste Mac, os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, e nas pastas de espaços de trabalho mesclados podem voltar a ser removidos quando as pastas envolvidas são locais, %@ está ausente ou é false, nenhum outro espaço de trabalho neste Mac configurado para manter os nomes de conta compartilha uma pasta de snapshots com este espaço de trabalho e o app consegue verificar todos os outros espaços de trabalho. A remoção não pode ser desfeita."
+            "value" : "A partir da próxima coleta neste Mac, os nomes de conta e os detalhes de compra nos snapshots salvos deste espaço de trabalho, como os salvos antes da versão 2.12, e nas pastas de espaços de trabalho mesclados podem voltar a ser removidos automaticamente quando as pastas envolvidas são locais, a menos que outra coisa impeça a remoção. A remoção não pode ser desfeita. Para manter os deste espaço de trabalho, antes defina %@ como true."
           }
         }
       }
@@ -127324,126 +127284,6 @@
         }
       }
     },
-    "Nothing was changed: another workspace is set to keep account names and shares a snapshot folder with this workspace, or the app could not check all other workspaces (for example, a config.yaml cannot be read)." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich ist so eingestellt, dass er Kontonamen behält, und teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, oder die App konnte nicht alle anderen Arbeitsbereiche prüfen (zum Beispiel, weil eine config.yaml nicht gelesen werden kann)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se cambió nada: otro espacio de trabajo está configurado para conservar los nombres de cuenta y comparte una carpeta de instantáneas con este espacio de trabajo, o la app no pudo comprobar todos los demás espacios de trabajo (por ejemplo, un config.yaml no se puede leer)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien n'a été modifié : un autre espace de travail est configuré pour conserver les noms de compte et partage un dossier d'instantanés avec cet espace de travail, ou l'app n'a pas pu vérifier tous les autres espaces de travail (par exemple, un config.yaml ne peut pas être lu)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nulla è stato modificato: un altro spazio di lavoro è impostato per conservare i nomi account e condivide una cartella di snapshot con questo spazio di lavoro, oppure l'app non ha potuto verificare tutti gli altri spazi di lavoro (ad esempio, un config.yaml non può essere letto)."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "何も変更されませんでした: 別のワークスペースがアカウント名を保持する設定になっていて、このワークスペースとスナップショットフォルダを共有しているか、またはアプリが他のワークスペースをすべては確認できなかったためです（たとえば、config.yaml を読み取れない場合）。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nada foi alterado: outro espaço de trabalho está configurado para manter os nomes de conta e compartilha uma pasta de snapshots com este espaço de trabalho, ou o app não conseguiu verificar todos os outros espaços de trabalho (por exemplo, um config.yaml não pode ser lido)."
-          }
-        }
-      }
-    },
-    "Nothing was changed: config.yaml cannot be read." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nichts wurde geändert: config.yaml kann nicht gelesen werden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se cambió nada: config.yaml no se puede leer."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien n'a été modifié : config.yaml ne peut pas être lu."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nulla è stato modificato: config.yaml non può essere letto."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "何も変更されませんでした: config.yaml を読み込めません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nada foi alterado: o config.yaml não pode ser lido."
-          }
-        }
-      }
-    },
-    "Nothing was changed: keep_account_names is set to something other than true or false, or a line with it could not be read." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nichts wurde geändert: keep_account_names hat einen anderen Wert als true oder false, oder eine Zeile damit konnte nicht gelesen werden."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se cambió nada: keep_account_names tiene un valor distinto de true o false, o no se pudo leer una línea que lo contiene."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien n'a été modifié : keep_account_names a une valeur autre que true ou false, ou une ligne qui le contient n'a pas pu être lue."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nulla è stato modificato: keep_account_names ha un valore diverso da true o false, oppure una riga che lo contiene non è stata letta."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "何も変更されませんでした: keep_account_names が true または false 以外に設定されているか、それを含む行を読み込めませんでした。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nada foi alterado: keep_account_names tem um valor diferente de true ou false, ou uma linha com ele não pôde ser lida."
-          }
-        }
-      }
-    },
     "Nothing was changed: keep_account_names is true in config.yaml." : {
       "localizations" : {
         "de" : {
@@ -127480,6 +127320,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nada foi alterado: keep_account_names é true no config.yaml."
+          }
+        }
+      }
+    },
+    "Nothing was changed: the app cannot use config.yaml. Config Doctor says why." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nichts wurde geändert: Die App kann config.yaml nicht verwenden. Config Doctor nennt den Grund."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No se cambió nada: la app no puede usar config.yaml. Config Doctor explica por qué."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rien n'a été modifié : l'app ne peut pas utiliser config.yaml. Config Doctor indique pourquoi."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nulla è stato modificato: l'app non può usare config.yaml. Config Doctor ne indica il motivo."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "何も変更されませんでした: アプリは config.yaml を使用できません。理由は Config Doctor に表示されます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nada foi alterado: o app não consegue usar o config.yaml. O Config Doctor informa o motivo."
           }
         }
       }
@@ -127524,42 +127404,42 @@
         }
       }
     },
-    "Nothing was changed: this workspace has no data folder yet." : {
+    "Nothing was changed: this workspace has no data folder the removal can use." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts wurde geändert: Dieser Arbeitsbereich hat noch keinen Datenordner."
+            "value" : "Nichts wurde geändert: Dieser Arbeitsbereich hat keinen Datenordner, den das Entfernen verwenden kann."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se cambió nada: este espacio de trabajo aún no tiene carpeta de datos."
+            "value" : "No se cambió nada: este espacio de trabajo no tiene ninguna carpeta de datos que la eliminación pueda usar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rien n'a été modifié : cet espace de travail n'a pas encore de dossier de données."
+            "value" : "Rien n'a été modifié : cet espace de travail n'a aucun dossier de données que le retrait puisse utiliser."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nulla è stato modificato: questo spazio di lavoro non ha ancora una cartella dati."
+            "value" : "Nulla è stato modificato: questo spazio di lavoro non ha una cartella dati che la rimozione possa usare."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "何も変更されませんでした: このワークスペースにはまだデータフォルダがありません。"
+            "value" : "何も変更されませんでした: このワークスペースには、削除で使用できるデータフォルダがありません。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada foi alterado: este espaço de trabalho ainda não tem pasta de dados."
+            "value" : "Nada foi alterado: este espaço de trabalho não tem nenhuma pasta de dados que a remoção possa usar."
           }
         }
       }
@@ -171811,6 +171691,46 @@
         }
       }
     },
+    "The app cannot list the workspaces folder, so it cannot check whether another workspace keeps account names in the same folders. Check that your account can read that folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann den Ordner der Arbeitsbereiche nicht auflisten und daher nicht prüfen, ob ein anderer Arbeitsbereich Kontonamen in denselben Ordnern behält. Prüfen Sie, ob Ihr Benutzerkonto diesen Ordner lesen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede listar la carpeta de espacios de trabajo, así que no puede comprobar si otro espacio de trabajo conserva nombres de cuenta en las mismas carpetas. Compruebe que su cuenta puede leer esa carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lister le dossier des espaces de travail ; elle ne peut donc pas vérifier si un autre espace de travail conserve des noms de compte dans les mêmes dossiers. Vérifiez que votre compte peut lire ce dossier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non può elencare la cartella degli spazi di lavoro, quindi non può verificare se un altro spazio di lavoro conserva nomi account nelle stesse cartelle. Controllare che il proprio account possa leggere quella cartella."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリはワークスペースのフォルダの一覧を取得できないため、別のワークスペースが同じフォルダ内のアカウント名を保持するかどうかを確認できません。お使いのアカウントでそのフォルダを読み取れることを確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue listar a pasta de espaços de trabalho e, por isso, não consegue verificar se outro espaço de trabalho mantém nomes de conta nas mesmas pastas. Verifique se a sua conta pode ler essa pasta."
+          }
+        }
+      }
+    },
     "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule. Delete the schedule and add it again." : {
       "localizations" : {
         "de" : {
@@ -171967,6 +171887,92 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. Executar agora continua funcionando. O Config Doctor mostra como remover esse arquivo; antes, anote os horários dele, depois exclua este agendamento e adicione um para cada horário."
+          }
+        }
+      }
+    },
+    "The app cannot use the config.yaml of workspace '%@', so it cannot tell whether that workspace keeps account names in the same folders. Repair that file. If its names must stay, set %@ to true in the repaired file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die config.yaml des Arbeitsbereichs „%@“ nicht verwenden und daher nicht erkennen, ob dieser Arbeitsbereich Kontonamen in denselben Ordnern behält. Reparieren Sie diese Datei. Wenn seine Namen erhalten bleiben müssen, setzen Sie %@ in der reparierten Datei auf true."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The app cannot use the config.yaml of workspace '%1$@', so it cannot tell whether that workspace keeps account names in the same folders. Repair that file. If its names must stay, set %2$@ to true in the repaired file."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede usar el config.yaml del espacio de trabajo '%@', así que no puede determinar si ese espacio de trabajo conserva nombres de cuenta en las mismas carpetas. Repare ese archivo. Si sus nombres deben permanecer, establezca %@ en true en el archivo reparado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas utiliser le config.yaml de l’espace de travail « %@ » ; elle ne peut donc pas déterminer si cet espace de travail conserve des noms de compte dans les mêmes dossiers. Réparez ce fichier. Si ses noms doivent rester, définissez %@ sur true dans le fichier réparé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non può usare il config.yaml dello spazio di lavoro '%@', quindi non può stabilire se quello spazio di lavoro conserva nomi account nelle stesse cartelle. Riparare quel file. Se i suoi nomi devono restare, impostare %@ su true nel file riparato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリはワークスペース「%@」の config.yaml を使用できないため、そのワークスペースが同じフォルダ内のアカウント名を保持するかどうかを判断できません。そのファイルを修復してください。その名前を残す必要がある場合は、修復したファイルで %@ を true に設定してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue usar o config.yaml do espaço de trabalho '%@' e, por isso, não consegue determinar se esse espaço de trabalho mantém nomes de conta nas mesmas pastas. Repare esse arquivo. Se os nomes dele precisarem permanecer, defina %@ como true no arquivo reparado."
+          }
+        }
+      }
+    },
+    "The app cannot use the data folder of workspace '%@', so it cannot tell whether that workspace uses the same folders. Check that folder and jamf_cli.data_dir in its config.yaml." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann den Datenordner des Arbeitsbereichs „%@“ nicht verwenden und daher nicht erkennen, ob dieser Arbeitsbereich dieselben Ordner verwendet. Prüfen Sie diesen Ordner und jamf_cli.data_dir in seiner config.yaml."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede usar la carpeta de datos del espacio de trabajo '%@', así que no puede determinar si ese espacio de trabajo usa las mismas carpetas. Compruebe esa carpeta y jamf_cli.data_dir en su config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas utiliser le dossier de données de l’espace de travail « %@ » ; elle ne peut donc pas déterminer si cet espace de travail utilise les mêmes dossiers. Vérifiez ce dossier et jamf_cli.data_dir dans son config.yaml."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non può usare la cartella dati dello spazio di lavoro '%@', quindi non può stabilire se quello spazio di lavoro usa le stesse cartelle. Controllare quella cartella e jamf_cli.data_dir nel suo config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリはワークスペース「%@」のデータフォルダを使用できないため、そのワークスペースが同じフォルダを使用しているかどうかを判断できません。そのフォルダと、その config.yaml の jamf_cli.data_dir を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue usar a pasta de dados do espaço de trabalho '%@' e, por isso, não consegue determinar se esse espaço de trabalho usa as mesmas pastas. Verifique essa pasta e jamf_cli.data_dir no config.yaml dele."
           }
         }
       }
@@ -175985,42 +175991,42 @@
         }
       }
     },
-    "The pass that removes them from snapshots saved before 2.12 is off until %@ is true or false." : {
+    "The pass that removes account names from snapshots saved before 2.12 is off while the app cannot tell from config.yaml whether %@ is true or false." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, ist aus, bis %@ true oder false ist."
+            "value" : "Der Durchlauf, der Kontonamen aus vor 2.12 gespeicherten Snapshots entfernt, ist aus, solange die App aus config.yaml nicht erkennen kann, ob %@ true oder false ist."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "El proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 está desactivado hasta que %@ sea true o false."
+            "value" : "El proceso que elimina los nombres de cuenta de las instantáneas guardadas antes de la versión 2.12 está desactivado mientras la app no pueda determinar a partir de config.yaml si %@ es true o false."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Le traitement qui les retire des instantanés enregistrés avant la version 2.12 est désactivé tant que %@ ne vaut pas true ou false."
+            "value" : "Le traitement qui retire les noms de compte des instantanés enregistrés avant la version 2.12 est désactivé tant que l’app ne peut pas déterminer à partir de config.yaml si %@ vaut true ou false."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Il passaggio che li rimuove dagli snapshot salvati prima della 2.12 è disattivato finché %@ non è true o false."
+            "value" : "Il passaggio che rimuove i nomi account dagli snapshot salvati prima della 2.12 è disattivato finché l’app non può stabilire da config.yaml se %@ è true o false."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "2.12 より前に保存されたスナップショットからそれらを削除する処理は、%@ が true または false になるまでオフです。"
+            "value" : "アプリが config.yaml から %@ が true か false かを判断できない間は、2.12 より前に保存されたスナップショットからアカウント名を削除する処理はオフです。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O processo que os remove dos snapshots salvos antes da versão 2.12 fica desativado até que %@ seja true ou false."
+            "value" : "O processo que remove os nomes de conta dos snapshots salvos antes da versão 2.12 fica desativado enquanto o app não conseguir determinar pelo config.yaml se %@ é true ou false."
           }
         }
       }
@@ -181817,42 +181823,42 @@
         }
       }
     },
-    "This workspace keeps account names, so names stay in what is copied here and may stay in the moved source folder. Moving that folder to the Trash later removes the ones in it, for good once the Trash is emptied." : {
+    "This workspace keeps account names, or may, so names stay in what is copied here and may stay in the moved source folder. Moving that folder to the Trash later removes the ones in it, for good once the Trash is emptied." : {
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Dieser Arbeitsbereich behält Kontonamen, daher bleiben die Namen in dem, was hierher kopiert wird, erhalten und können auch im verschobenen Quellordner erhalten bleiben. Wenn Sie diesen Ordner später in den Papierkorb legen, werden die darin enthaltenen entfernt, endgültig nach dem Leeren des Papierkorbs."
+            "value" : "Dieser Arbeitsbereich behält Kontonamen oder tut dies möglicherweise, daher bleiben die Namen in dem, was hierher kopiert wird, erhalten und können auch im verschobenen Quellordner erhalten bleiben. Wenn Sie diesen Ordner später in den Papierkorb legen, werden die darin enthaltenen entfernt, endgültig nach dem Leeren des Papierkorbs."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este espacio de trabajo conserva los nombres de cuenta, así que los nombres permanecen en lo que se copia aquí y pueden permanecer en la carpeta de origen movida. Mover después esa carpeta a la Papelera elimina los que contiene, definitivamente al vaciar la Papelera."
+            "value" : "Este espacio de trabajo conserva los nombres de cuenta, o puede que los conserve, así que los nombres permanecen en lo que se copia aquí y pueden permanecer en la carpeta de origen movida. Mover después esa carpeta a la Papelera elimina los que contiene, definitivamente al vaciar la Papelera."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Cet espace de travail conserve les noms de compte : les noms restent dans ce qui est copié ici et peuvent rester dans le dossier source déplacé. Placer plus tard ce dossier dans la Corbeille retire ceux qu’il contient, définitivement une fois la Corbeille vidée."
+            "value" : "Cet espace de travail conserve les noms de compte, ou les conserve peut-être : les noms restent dans ce qui est copié ici et peuvent rester dans le dossier source déplacé. Placer plus tard ce dossier dans la Corbeille retire ceux qu’il contient, définitivement une fois la Corbeille vidée."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Questo spazio di lavoro conserva i nomi account, quindi i nomi restano in ciò che viene copiato qui e possono restare nella cartella di origine spostata. Spostare in seguito quella cartella nel Cestino rimuove quelli che contiene, definitivamente quando il Cestino viene svuotato."
+            "value" : "Questo spazio di lavoro conserva i nomi account, o potrebbe conservarli, quindi i nomi restano in ciò che viene copiato qui e possono restare nella cartella di origine spostata. Spostare in seguito quella cartella nel Cestino rimuove quelli che contiene, definitivamente quando il Cestino viene svuotato."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "このワークスペースはアカウント名を保持するため、ここにコピーされたものには名前が残り、移動されたソースフォルダにも名前が残る可能性があります。後でそのフォルダをゴミ箱に入れると、その中の名前は削除され、ゴミ箱を空にすると完全に消えます。"
+            "value" : "このワークスペースはアカウント名を保持するか、保持する可能性があるため、ここにコピーされたものには名前が残り、移動されたソースフォルダにも名前が残る可能性があります。後でそのフォルダをゴミ箱に入れると、その中の名前は削除され、ゴミ箱を空にすると完全に消えます。"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Este espaço de trabalho mantém os nomes de conta, então os nomes permanecem no que é copiado para cá e podem permanecer na pasta de origem movida. Mover essa pasta para a Lixeira depois remove os que estão nela, em definitivo quando a Lixeira for esvaziada."
+            "value" : "Este espaço de trabalho mantém os nomes de conta, ou talvez os mantenha, então os nomes permanecem no que é copiado para cá e podem permanecer na pasta de origem movida. Mover essa pasta para a Lixeira depois remove os que estão nela, em definitivo quando a Lixeira for esvaziada."
           }
         }
       }
@@ -187026,6 +187032,46 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Até que seja confirmado, use um caminho dentro do espaço de trabalho."
+          }
+        }
+      }
+    },
+    "Until that changes, the pass that removes account names from snapshots saved before 2.12 removes nothing here. A removal cannot be undone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange sich das nicht ändert, entfernt der Durchlauf, der Kontonamen aus vor 2.12 gespeicherten Snapshots entfernt, hier nichts. Ein Entfernen lässt sich nicht rückgängig machen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras eso no cambie, el proceso que elimina los nombres de cuenta de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí. Una eliminación no se puede deshacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tant que cela ne change pas, le traitement qui retire les noms de compte des instantanés enregistrés avant la version 2.12 ne retire rien ici. Un retrait est irréversible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finché la situazione non cambia, il passaggio che rimuove i nomi account dagli snapshot salvati prima della 2.12 qui non rimuove nulla. Una rimozione non può essere annullata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "それが変わるまで、2.12 より前に保存されたスナップショットからアカウント名を削除する処理は、ここでは何も削除しません。削除は元に戻せません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto isso não mudar, o processo que remove os nomes de conta dos snapshots salvos antes da versão 2.12 não remove nada aqui. Uma remoção não pode ser desfeita."
           }
         }
       }
@@ -193410,6 +193456,138 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Espaço de trabalho %@"
+          }
+        }
+      }
+    },
+    "Workspace '%@' may keep account names, and the app cannot read retention.archive_dir in its config.yaml, so it does not know where that workspace archives snapshots. Correct that setting." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich „%@“ behält möglicherweise Kontonamen, und die App kann retention.archive_dir in seiner config.yaml nicht lesen; sie weiß daher nicht, wohin dieser Arbeitsbereich Snapshots archiviert. Korrigieren Sie diese Einstellung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es posible que el espacio de trabajo '%@' conserve los nombres de cuenta, y la app no puede leer retention.archive_dir en su config.yaml, así que no sabe dónde archiva las instantáneas ese espacio de trabajo. Corrija ese ajuste."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail « %@ » conserve peut-être les noms de compte, et l’app ne peut pas lire retention.archive_dir dans son config.yaml ; elle ignore donc où cet espace de travail archive les instantanés. Corrigez ce réglage."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro '%@' potrebbe conservare i nomi account e l’app non può leggere retention.archive_dir nel suo config.yaml, quindi non sa dove quello spazio di lavoro archivia gli snapshot. Correggere quell’impostazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペース「%@」はアカウント名を保持している可能性があり、アプリはその config.yaml の retention.archive_dir を読み取れないため、そのワークスペースがスナップショットをどこにアーカイブするかを把握できません。その設定を修正してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho '%@' talvez mantenha os nomes de conta, e o app não consegue ler retention.archive_dir no config.yaml dele; por isso, não sabe onde esse espaço de trabalho arquiva os snapshots. Corrija essa configuração."
+          }
+        }
+      }
+    },
+    "Workspace '%@' shares a snapshot folder with this workspace, and %@ is true in its config.yaml. If that is set to false, the app can remove the names from the saved snapshots of both workspaces." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich „%@“ teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, und %@ ist in seiner config.yaml true. Wird der Wert auf false gesetzt, kann die App die Namen aus den gespeicherten Snapshots beider Arbeitsbereiche entfernen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Workspace '%1$@' shares a snapshot folder with this workspace, and %2$@ is true in its config.yaml. If that is set to false, the app can remove the names from the saved snapshots of both workspaces."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El espacio de trabajo '%@' comparte una carpeta de instantáneas con este espacio de trabajo y %@ es true en su config.yaml. Si se establece en false, la app puede eliminar los nombres de las instantáneas guardadas de ambos espacios de trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail « %@ » partage un dossier d’instantanés avec cet espace de travail, et %@ vaut true dans son config.yaml. Si cette valeur est définie sur false, l’app peut retirer les noms des instantanés enregistrés des deux espaces de travail."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro '%@' condivide una cartella di snapshot con questo spazio di lavoro e %@ è true nel suo config.yaml. Se viene impostato su false, l’app può rimuovere i nomi dagli snapshot salvati di entrambi gli spazi di lavoro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペース「%@」はこのワークスペースとスナップショットフォルダを共有しており、その config.yaml で %@ が true になっています。これを false にすると、アプリは両方のワークスペースの保存済みスナップショットから名前を削除できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho '%@' compartilha uma pasta de snapshots com este espaço de trabalho, e %@ é true no config.yaml dele. Se esse valor for definido como false, o app poderá remover os nomes dos snapshots salvos dos dois espaços de trabalho."
+          }
+        }
+      }
+    },
+    "Workspace '%@' shares a snapshot folder with this workspace, and the app cannot tell from its config.yaml whether %@ is true or false. Correct that file, including any line the app cannot read: true keeps the names, false or a missing key lets the app remove them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich „%@“ teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, und die App kann aus seiner config.yaml nicht erkennen, ob %@ true oder false ist. Korrigieren Sie diese Datei, einschließlich aller Zeilen, die die App nicht lesen kann: true behält die Namen, bei false oder fehlendem Schlüssel darf die App sie entfernen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Workspace '%1$@' shares a snapshot folder with this workspace, and the app cannot tell from its config.yaml whether %2$@ is true or false. Correct that file, including any line the app cannot read: true keeps the names, false or a missing key lets the app remove them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El espacio de trabajo '%@' comparte una carpeta de instantáneas con este espacio de trabajo y la app no puede determinar a partir de su config.yaml si %@ es true o false. Corrija ese archivo, incluida cualquier línea que la app no pueda leer: true conserva los nombres; false, o la ausencia de la clave, permite que la app los elimine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail « %@ » partage un dossier d’instantanés avec cet espace de travail, et l’app ne peut pas déterminer à partir de son config.yaml si %@ vaut true ou false. Corrigez ce fichier, y compris toute ligne que l’app ne peut pas lire : true conserve les noms ; false, ou l’absence de la clé, permet à l’app de les retirer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro '%@' condivide una cartella di snapshot con questo spazio di lavoro e l’app non può stabilire dal suo config.yaml se %@ è true o false. Correggere quel file, compresa ogni riga che l’app non può leggere: true conserva i nomi; false, o una chiave mancante, consente all’app di rimuoverli."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペース「%@」はこのワークスペースとスナップショットフォルダを共有していますが、アプリはその config.yaml から %@ が true か false かを判断できません。アプリが読み取れない行も含めて、そのファイルを修正してください。true の場合は名前が保持され、false の場合やキーがない場合はアプリが名前を削除できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho '%@' compartilha uma pasta de snapshots com este espaço de trabalho, e o app não consegue determinar pelo config.yaml dele se %@ é true ou false. Corrija esse arquivo, incluindo qualquer linha que o app não consiga ler: true mantém os nomes; false, ou a ausência da chave, permite que o app os remova."
           }
         }
       }

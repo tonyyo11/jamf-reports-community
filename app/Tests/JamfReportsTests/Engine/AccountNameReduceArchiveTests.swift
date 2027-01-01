@@ -92,10 +92,18 @@ final class AccountNameReduceArchiveTests: XCTestCase {
     }
 
     /// The pass of "plain" is refused for the other workspace, and `file` keeps its bytes.
-    private func assertVetoed(_ file: URL, line: UInt = #line) throws {
+    private func assertVetoed(
+        _ file: URL, why: ReportEngine.AccountNameReduceVeto.Why = .keeps, line: UInt = #line
+    ) throws {
         XCTAssertNil(try pass(), "the pass", line: line)
         XCTAssertEqual(try text(file), Self.names, "the file", line: line)
-        XCTAssertEqual(try refusal(), .sharedFolderKeeps, line: line)
+        XCTAssertEqual(try refusal(), held(why), line: line)
+    }
+
+    private func held(
+        _ why: ReportEngine.AccountNameReduceVeto.Why, by workspace: String? = "keeper"
+    ) -> ReportEngine.AccountNameReduceRefusal {
+        .sharedFolderKeeps(.init(workspace: workspace, why: why))
     }
 
     // MARK: Archive folders
@@ -129,12 +137,10 @@ final class AccountNameReduceArchiveTests: XCTestCase {
     func testAKeepersArchiveInThisWorkspacesArchiveIsLeftAlone() throws {
         let file = try keeperArchives(to: "plain/_archive")
         try assertVetoed(file)
-        let row = ConfigDoctorService.accountNameRows(
-            profile: "plain", configured: false, effective: false,
-            pass: ConfigDoctorService.accountNamePass(
-                profile: "plain", workspaceRoot: workspaces),
-            onSharedStorage: { false }).first { $0.id == "snapshots.account_names" }
-        XCTAssertTrue(row?.detail.hasPrefix("Another workspace") == true, row?.detail ?? "none")
+        let detail = heldRow()?.detail
+        XCTAssertTrue(
+            detail?.hasPrefix("Workspace 'keeper' shares a snapshot folder") == true,
+            detail ?? "none")
     }
 
     func testAKeepersArchiveInALeftDefaultArchiveIsLeftAlone() throws {
@@ -177,7 +183,7 @@ final class AccountNameReduceArchiveTests: XCTestCase {
         try keeper("retention:\n  archive_dir: 5\n")
         let lines = Lines()
         XCTAssertNil(try pass(lines))
-        try assertVetoed(file)
+        try assertVetoed(file, why: .mistypedArchive)
         let line = try XCTUnwrap(lines.all.first)
         XCTAssertTrue(line.hasPrefix("[warn] account names: not removed"), line)
         XCTAssertTrue(line.contains("workspace 'keeper'"), line)
@@ -208,7 +214,7 @@ final class AccountNameReduceArchiveTests: XCTestCase {
         try breakKeeperSettings()
         let lines = Lines()
         XCTAssertNil(try pass(lines), "the pass")
-        try assertVetoed(file)
+        try assertVetoed(file, why: .unreadable)
         let line = try XCTUnwrap(lines.all.first)
         XCTAssertTrue(line.contains("workspace 'keeper'"), line)
         XCTAssertTrue(line.contains("its config.yaml cannot be read"), line)
@@ -225,5 +231,164 @@ final class AccountNameReduceArchiveTests: XCTestCase {
         XCTAssertEqual(found.ready.map(\.kept), [.workspace])
         XCTAssertNil(try pass(), "the pass")
         XCTAssertEqual(try text(file), Self.names)
+    }
+
+    // MARK: One workspace, one reason
+
+    /// The pass of "plain" is refused for `why`; Config Doctor's row and the refusal show `text`
+    /// and what follows it, and the run log says `log` (nil: nothing).
+    private func assertHeldBack(
+        _ why: ReportEngine.AccountNameReduceVeto.Why, by workspace: String? = "keeper",
+        text: String, log: String?, line: UInt = #line
+    ) throws {
+        XCTAssertEqual(try refusal(), held(why, by: workspace), line: line)
+        let shown = text + " Until that changes, the pass that removes account names from "
+            + "snapshots saved before 2.12 removes nothing here. A removal cannot be undone."
+        let row = try XCTUnwrap(heldRow(), line: line)
+        XCTAssertEqual(row.detail, shown, line: line)
+        XCTAssertEqual(row.names, workspace.map { [$0] } ?? [], line: line)
+        XCTAssertNil(row.hint, line: line)
+        XCTAssertNil(row.action, line: line)
+        XCTAssertEqual(
+            WorkspaceStore.accountNameReduceToast(.refused(held(why, by: workspace))).message,
+            shown, line: line)
+        let lines = Lines()
+        XCTAssertNil(try pass(lines), "the pass", line: line)
+        let head = "[warn] account names: not removed from saved snapshots, because "
+        XCTAssertEqual(lines.all, log.map { [head + $0] } ?? [], line: line)
+    }
+
+    private func heldRow() -> DoctorRow? {
+        ConfigDoctorService.accountNameRows(
+            profile: "plain", configured: false, effective: false,
+            pass: ConfigDoctorService.accountNamePass(
+                profile: "plain", workspaceRoot: workspaces),
+            onSharedStorage: { false }).first { $0.id == "snapshots.account_names" }
+    }
+
+    private func keepsText(_ name: String = "keeper") -> String {
+        "Workspace '\(name)' shares a snapshot folder with this workspace, and "
+            + "jamf_cli.keep_account_names is true in its config.yaml. If that is set to false, "
+            + "the app can remove the names from the saved snapshots of both workspaces."
+    }
+
+    private func notBooleanText(_ name: String = "keeper") -> String {
+        "Workspace '\(name)' shares a snapshot folder with this workspace, and the app cannot "
+            + "tell from its config.yaml whether jamf_cli.keep_account_names is true or false. "
+            + "Correct that file, including any line the app cannot read: true keeps the names, "
+            + "false or a missing key lets the app remove them."
+    }
+
+    private func unreadableText(_ name: String = "keeper") -> String {
+        "The app cannot use the config.yaml of workspace '\(name)', so it cannot tell whether "
+            + "that workspace keeps account names in the same folders. Repair that file. If its "
+            + "names must stay, set jamf_cli.keep_account_names to true in the repaired file."
+    }
+
+    private func danglingSettings(_ name: String) throws {
+        let folder = workspaces.appendingPathComponent(name)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try FileManager.default.createSymbolicLink(
+            atPath: folder.appendingPathComponent("config.yaml").path,
+            withDestinationPath: "/nowhere/config.yaml")
+    }
+
+    private func sharing(_ name: String = "keeper", keep: String, more: String = "") throws {
+        try write("jamf_cli:\n  keep_account_names: \(keep)\nretention:\n  archive_dir: "
+            + allowed("plain/_archive") + more, "\(name)/config.yaml")
+    }
+
+    private func unreadableLog(_ name: String = "keeper") -> String {
+        "workspace '\(name)' may keep snapshots in this workspace's folders and its config.yaml "
+            + "cannot be read or does not load; repair it, keeping any keep_account_names: true, "
+            + "and the next collect tries again"
+    }
+
+    private func notBooleanLog(_ name: String = "keeper") -> String {
+        "workspace '\(name)' shares a snapshot folder with this workspace and the app cannot tell "
+            + "from its config.yaml whether keep_account_names is true or false; repair it, and "
+            + "the next collect tries again"
+    }
+
+    func testAKeeperThatSharesAFolderIsNamed() throws {
+        try sharing(keep: "true")
+        try assertHeldBack(.keeps, text: keepsText(), log: nil)
+    }
+
+    func testASharingWorkspaceWithNoBooleanIsNamed() throws {
+        try sharing(keep: "maybe")
+        try assertHeldBack(.notBoolean, text: notBooleanText(), log: notBooleanLog())
+    }
+
+    func testASharingWorkspaceWithASkippedLineIsNamed() throws {
+        try sharing(keep: "false", more: "notes: |\n  text\n")
+        try assertHeldBack(.notBoolean, text: notBooleanText(), log: notBooleanLog())
+    }
+
+    func testAWorkspaceWhoseSettingsCannotBeReadIsNamed() throws {
+        try danglingSettings("keeper")
+        try assertHeldBack(.unreadable, text: unreadableText(), log: unreadableLog())
+    }
+
+    /// No profile can have this folder name, so its data folder lookup throws: the file is read
+    /// first, and the reason is still the file.
+    func testAnOddFolderWhoseSettingsCannotBeReadIsNamed() throws {
+        try danglingSettings("_old")
+        try assertHeldBack(
+            .unreadable, by: "_old", text: unreadableText("_old"), log: unreadableLog("_old"))
+    }
+
+    func testAWorkspaceWhoseSettingsDoNotLoadIsNamed() throws {
+        try keeper("")
+        try breakKeeperSettings()
+        try assertHeldBack(.unreadable, text: unreadableText(), log: unreadableLog())
+    }
+
+    func testAFileThatDoesNotLoadAndKeepsNothingHoldsNothingBack() throws {
+        try sharing(keep: "false")
+        try breakKeeperSettings()
+        XCTAssertNil(try refusal())
+    }
+
+    func testAWorkspaceWithNoUsableDataFolderIsNamed() throws {
+        try write("jamf_cli:\n  data_dir: 5\n  keep_account_names: false\n", "keeper/config.yaml")
+        let text = "The app cannot use the data folder of workspace 'keeper', so it cannot tell "
+            + "whether that workspace uses the same folders. Check that folder and "
+            + "jamf_cli.data_dir in its config.yaml."
+        try assertHeldBack(.noDataFolder, text: text, log: "workspace 'keeper' may keep "
+            + "snapshots in this "
+            + "workspace's folders and the app cannot use its data folder; check that "
+            + "folder and jamf_cli.data_dir in its config.yaml, and the next collect tries again")
+    }
+
+    func testAWorkspaceWhoseArchiveFolderDoesNotReadIsNamed() throws {
+        try keeper("retention:\n  archive_dir: 5\n")
+        let text = "Workspace 'keeper' may keep account names, and the app cannot read "
+            + "retention.archive_dir in its config.yaml, so it does not know where that "
+            + "workspace archives snapshots. Correct that setting."
+        try assertHeldBack(.mistypedArchive, text: text, log: "workspace 'keeper' may keep "
+            + "account names and "
+            + "its retention.archive_dir is not read as typed, so its archive folder is not "
+            + "known; repair it, and the next collect tries again")
+    }
+
+    func testAWorkspacesFolderThatCannotBeListedIsSaid() throws {
+        let path = workspaces.path
+        XCTAssertEqual(chmod(path, 0o311), 0)
+        defer { chmod(path, 0o755) }
+        let text = "The app cannot list the workspaces folder, so it cannot check whether another "
+            + "workspace keeps account names in the same folders. Check that your account can "
+            + "read that folder."
+        try assertHeldBack(.rootUnlistable, by: nil, text: text, log: "the workspaces folder could "
+            + "not be "
+            + "listed to check the other workspaces; tried again on the next collect")
+    }
+
+    /// The folder name is the profile name percent-encoded; the screen and log show the name.
+    func testAnEncodedFolderNameIsShownAsItsProfileName() throws {
+        try sharing("Acme%2FProd", keep: "maybe")
+        try assertHeldBack(
+            .notBoolean, by: "Acme/Prod", text: notBooleanText("Acme/Prod"),
+            log: notBooleanLog("Acme/Prod"))
     }
 }

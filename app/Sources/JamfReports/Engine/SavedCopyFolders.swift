@@ -23,7 +23,8 @@ enum SavedCopyFolders {
     enum Kept: Equatable, Sendable {
         /// The merged workspace's own settings say so.
         case setting
-        /// Its settings are missing, cannot be read or do not agree.
+        /// Its settings do not clearly allow removing them: missing, unreadable, no boolean, a
+        /// skipped line, or not in agreement.
         case unknown
         /// A workspace with a snapshot folder inside it keeps names, or may.
         case workspace

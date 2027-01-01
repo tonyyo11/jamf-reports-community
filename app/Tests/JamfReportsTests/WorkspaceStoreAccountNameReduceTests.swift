@@ -287,20 +287,27 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         XCTAssertTrue(partial.message.contains("3 left"))
         // A pass that reached its end is incomplete too when a file could not be checked.
         XCTAssertFalse(partial.message.contains("stopped"), partial.message)
+        let keeper = ReportEngine.AccountNameReduceVeto(workspace: "keeper", why: .keeps)
         let reasons: [(ReportEngine.OperatorReduceOutcome, String)] = [
-            (.refused(.kept), "is true"),
-            (.refused(.notBoolean), "other than true or false"),
-            (.refused(.sharedFolderKeeps), "another workspace"),
-            (.refused(.sharedFolderKeeps), "could not check all other workspaces"),
-            (.refused(.configUnreadable), "config.yaml cannot be read"),
-            (.refused(.noDataFolder), "no data folder"),
-            (.refused(.storageShared), "other Macs"),
-            (.lockNotHeld, "lock"),
+            (.refused(.kept), "Nothing was changed: keep_account_names is true in config.yaml."),
+            (.refused(.notBoolean),
+             "The pass that removes account names from snapshots saved before 2.12 is off while "
+             + "the app cannot tell from config.yaml whether jamf_cli.keep_account_names is true "
+             + "or false."),
+            (.refused(.sharedFolderKeeps(keeper)), ConfigDoctorService.heldBackReason(keeper)),
+            (.refused(.configUnreadable),
+             "Nothing was changed: the app cannot use config.yaml. Config Doctor says why."),
+            (.refused(.noDataFolder),
+             "Nothing was changed: this workspace has no data folder the removal can use."),
+            (.refused(.storageShared),
+             "Nothing was changed: this workspace is on storage other Macs can reach."),
+            (.lockNotHeld,
+             "Nothing was changed: this Mac could not hold its lock while removing names."),
         ]
-        for (outcome, words) in reasons {
+        for (outcome, message) in reasons {
             let toast = WorkspaceStore.accountNameReduceToast(outcome)
             XCTAssertEqual(toast.style, .warning, "\(outcome)")
-            XCTAssertTrue(toast.message.contains(words), "\(outcome): \(toast.message)")
+            XCTAssertEqual(toast.message, message, "\(outcome)")
         }
         let peer = WorkspaceStore.accountNameReduceToast(.peerClaim(host: "Peer Mac"))
         XCTAssertEqual(peer.style, .info)

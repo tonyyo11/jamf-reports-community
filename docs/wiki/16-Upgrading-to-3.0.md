@@ -145,7 +145,9 @@ later. Some new features need a newer jamf-cli; action logs need 1.40.0.
   phone number, location, message and footnote from older mobile device snapshots, on a shared
   workspace too and whatever `jamf_cli.keep_account_names` says. It stops at a time limit, and the
   next collect goes on from there. Config Doctor shows **Mobile device snapshots not yet checked
-  for Lost Mode text** while some are left.
+  for Lost Mode text** while some that a check has listed are left. Files that no check has listed
+  are not counted. When the check could not list a folder, a `[warn] lost-mode check:` line in the
+  run log says so.
 - **Old secrets.** The first collect that finishes also removes the secrets it recognizes from old
   run logs and old `config.yaml` backup copies, which releases before 2.10 could leave there. A
   `[warn]` line in the run log counts files it could not check. The `config.yaml` of a workspace in

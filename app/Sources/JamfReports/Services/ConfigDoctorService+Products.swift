@@ -117,10 +117,8 @@ extension ConfigDoctorService {
         /// A Mac below 2.12, or one whose version cannot be read, that collected here since the
         /// newest complete pass started.
         var olderPeer: String?
-        /// Another workspace whose folder settings share a snapshot folder with this one has
-        /// `keep_account_names` true or not a boolean, or its config.yaml cannot be read or names
-        /// no data folder (the gate cannot tell it from a sharing one), so the pass refuses.
-        var sharedFolderKeeps = false
+        /// Why another workspace holds the pass back, so it refuses; nil when none does.
+        var heldBy: ReportEngine.AccountNameReduceVeto?
         /// The merged folders as they are now: which are ready, kept or waiting.
         var merged = SavedCopyFolders.Found()
         /// A merged or earlier folder the last finished removal has yet to check.
@@ -168,12 +166,12 @@ extension ConfigDoctorService {
         }
         switch pass.setting {
         case .keep, .notBoolean:
-            let waiting = configured
+            let waiting = configured && pass.setting == .keep
                 ? L(" \(key) is true in config.yaml but not confirmed on this Mac, so names are still removed.")
                 : ""
             let earlier = pass.setting == .keep
                 ? L("The pass that removes them from snapshots saved before 2.12 is off while it is true.")
-                : L("The pass that removes them from snapshots saved before 2.12 is off until \(key) is true or false.")
+                : keepValueNotToldText()
             return [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Names no report reads are removed from new snapshots"),
@@ -189,12 +187,13 @@ extension ConfigDoctorService {
         case .absent, .notKept:
             break
         }
-        if pass.sharedFolderKeeps {
+        if let veto = pass.heldBy {
+            // No hint: the key the text names is the other workspace's.
             return [DoctorRow(
                 id: "snapshots.account_names", severity: .suggest,
                 title: L("Earlier snapshots may still hold account names"),
-                detail: L("Another workspace is set to keep account names and shares a snapshot folder with this workspace, or the app could not check all other workspaces (for example, a config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here."),
-                hint: L("Set \(key) to true only if your own tools read those fields."))]
+                detail: heldBackReason(veto), hint: nil,
+                names: veto.workspace.map { [ConfigSchema.displayText($0)] } ?? [])]
         }
         let finished = pass.record?.finished == true
         // Files the pass can never use (a link, a hard link, oversize, not JSON) let it complete.
@@ -266,7 +265,7 @@ extension ConfigDoctorService {
             olderPeer: trusted.flatMap {
                 $0.finished ? accountNamesOlderPeer(hostsDir: hosts, since: $0.startedAt) : nil
             },
-            sharedFolderKeeps: folders?.sharedFolderKeeps ?? false,
+            heldBy: folders?.heldBy,
             merged: folders?.merged ?? .init(), newFolder: newFolder ?? false)
     }
 
