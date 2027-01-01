@@ -3112,7 +3112,7 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
 @MainActor private func previewPass(
     waits: [SavedCopyFolders.Wait] = [], kept: [SavedCopyFolders.Kept?] = [],
     finished: Bool = false, newFolder: Bool = false, keeps: Bool = false,
-    sharedFolder: Bool = false
+    heldBy: ReportEngine.AccountNameReduceVeto? = nil
 ) -> ConfigDoctorService.AccountNamePass {
     var record = ReportEngine.AccountNameReduceRecord(startedAt: Date(timeIntervalSince1970: 0))
     record.complete = finished && waits.isEmpty
@@ -3121,7 +3121,7 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
     var pass = ConfigDoctorService.AccountNamePass(
         setting: keeps ? .keep : .absent, record: finished ? record : nil, gateLocal: true)
     pass.newFolder = newFolder
-    pass.heldBy = sharedFolder ? .init(workspace: "Example", why: .keeps) : nil
+    pass.heldBy = heldBy
     pass.merged.waits = waits
     pass.merged.ready = kept.enumerated().map {
         .init(name: "Example-Platform-\($0.offset)", kept: $0.element)
@@ -3157,7 +3157,18 @@ private func halfCopyPreviewFolders(_ count: Int) -> HalfCopiedBackups.Found {
             kept: [.setting, .setting, .unknown, .workspace], finished: true))
         accountNameRowsPreview(previewPass(kept: [.workspace, .workspace], finished: true))
         accountNameRowsPreview(previewPass(kept: [nil, nil], keeps: true), shared: true)
-        accountNameRowsPreview(previewPass(sharedFolder: true))
+    }
+}
+
+#Preview("Doctor rows, held back by another workspace") {
+    let whys: [ReportEngine.AccountNameReduceVeto.Why] = [
+        .keeps, .notBoolean, .unreadable, .noDataFolder, .mistypedArchive, .rootUnlistable,
+    ]
+    VStack(spacing: 12) {
+        ForEach(whys.indices, id: \.self) { index in
+            accountNameRowsPreview(previewPass(
+                heldBy: .init(workspace: "Example", why: whys[index])))
+        }
     }
 }
 

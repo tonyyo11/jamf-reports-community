@@ -291,8 +291,8 @@ final class WorkspaceStoreAccountNameReduceTests: XCTestCase {
         let reasons: [(ReportEngine.OperatorReduceOutcome, String)] = [
             (.refused(.kept), "is true"),
             (.refused(.notBoolean), "other than true or false"),
-            (.refused(.sharedFolderKeeps(keeper)), "another workspace"),
-            (.refused(.sharedFolderKeeps(keeper)), "could not check all other workspaces"),
+            (.refused(.sharedFolderKeeps(keeper)),
+             "Workspace 'keeper' shares a snapshot folder"),
             (.refused(.configUnreadable), "config.yaml cannot be read"),
             (.refused(.noDataFolder), "no data folder"),
             (.refused(.storageShared), "other Macs"),

@@ -45135,46 +45135,6 @@
         }
       }
     },
-    "Another workspace is set to keep account names and shares a snapshot folder with this workspace, or the app could not check all other workspaces (for example, a config.yaml cannot be read), so the pass that removes them from snapshots saved before 2.12 removes nothing here." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ein anderer Arbeitsbereich ist so eingestellt, dass er Kontonamen behält, und teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, oder die App konnte nicht alle anderen Arbeitsbereiche prüfen (zum Beispiel, weil eine config.yaml nicht gelesen werden kann). Der Durchlauf, der sie aus vor 2.12 gespeicherten Snapshots entfernt, entfernt hier daher nichts."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Otro espacio de trabajo está configurado para conservar los nombres de cuenta y comparte una carpeta de instantáneas con este espacio de trabajo, o la app no pudo comprobar todos los demás espacios de trabajo (por ejemplo, un config.yaml no se puede leer), así que el proceso que los elimina de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un autre espace de travail est configuré pour conserver les noms de compte et partage un dossier d'instantanés avec cet espace de travail, ou l'app n'a pas pu vérifier tous les autres espaces de travail (par exemple, un config.yaml ne peut pas être lu) : le traitement qui les retire des instantanés enregistrés avant la version 2.12 ne retire rien ici."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Un altro spazio di lavoro è impostato per conservare i nomi account e condivide una cartella di snapshot con questo spazio di lavoro, oppure l'app non ha potuto verificare tutti gli altri spazi di lavoro (ad esempio, un config.yaml non può essere letto), quindi il passaggio che li rimuove dagli snapshot salvati prima della 2.12 qui non rimuove nulla."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "別のワークスペースがアカウント名を保持する設定になっていて、このワークスペースとスナップショットフォルダを共有しているか、またはアプリが他のワークスペースをすべては確認できなかったため（たとえば、config.yaml を読み取れない場合）、2.12 より前に保存されたスナップショットからそれらを削除する処理は、ここでは何も削除しません。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Outro espaço de trabalho está configurado para manter os nomes de conta e compartilha uma pasta de snapshots com este espaço de trabalho, ou o app não conseguiu verificar todos os outros espaços de trabalho (por exemplo, um config.yaml não pode ser lido), então o processo que os remove dos snapshots salvos antes da versão 2.12 não remove nada aqui."
-          }
-        }
-      }
-    },
     "Any Security Cloud risk" : {
       "localizations" : {
         "de" : {
@@ -127324,46 +127284,6 @@
         }
       }
     },
-    "Nothing was changed: another workspace is set to keep account names and shares a snapshot folder with this workspace, or the app could not check all other workspaces (for example, a config.yaml cannot be read)." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nichts wurde geändert: Ein anderer Arbeitsbereich ist so eingestellt, dass er Kontonamen behält, und teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, oder die App konnte nicht alle anderen Arbeitsbereiche prüfen (zum Beispiel, weil eine config.yaml nicht gelesen werden kann)."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se cambió nada: otro espacio de trabajo está configurado para conservar los nombres de cuenta y comparte una carpeta de instantáneas con este espacio de trabajo, o la app no pudo comprobar todos los demás espacios de trabajo (por ejemplo, un config.yaml no se puede leer)."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Rien n'a été modifié : un autre espace de travail est configuré pour conserver les noms de compte et partage un dossier d'instantanés avec cet espace de travail, ou l'app n'a pas pu vérifier tous les autres espaces de travail (par exemple, un config.yaml ne peut pas être lu)."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nulla è stato modificato: un altro spazio di lavoro è impostato per conservare i nomi account e condivide una cartella di snapshot con questo spazio di lavoro, oppure l'app non ha potuto verificare tutti gli altri spazi di lavoro (ad esempio, un config.yaml non può essere letto)."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "何も変更されませんでした: 別のワークスペースがアカウント名を保持する設定になっていて、このワークスペースとスナップショットフォルダを共有しているか、またはアプリが他のワークスペースをすべては確認できなかったためです（たとえば、config.yaml を読み取れない場合）。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nada foi alterado: outro espaço de trabalho está configurado para manter os nomes de conta e compartilha uma pasta de snapshots com este espaço de trabalho, ou o app não conseguiu verificar todos os outros espaços de trabalho (por exemplo, um config.yaml não pode ser lido)."
-          }
-        }
-      }
-    },
     "Nothing was changed: config.yaml cannot be read." : {
       "localizations" : {
         "de" : {
@@ -171811,6 +171731,46 @@
         }
       }
     },
+    "The app cannot list the workspaces folder, so it cannot check whether another workspace keeps account names in the same folders. Check that your account can read that folder." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann den Ordner der Arbeitsbereiche nicht auflisten und daher nicht prüfen, ob ein anderer Arbeitsbereich Kontonamen in denselben Ordnern behält. Prüfen Sie, ob Ihr Benutzerkonto diesen Ordner lesen kann."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede listar la carpeta de espacios de trabajo, así que no puede comprobar si otro espacio de trabajo conserva nombres de cuenta en las mismas carpetas. Compruebe que su cuenta puede leer esa carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas lister le dossier des espaces de travail ; elle ne peut donc pas vérifier si un autre espace de travail conserve des noms de compte dans les mêmes dossiers. Vérifiez que votre compte peut lire ce dossier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non può elencare la cartella degli spazi di lavoro, quindi non può verificare se un altro spazio di lavoro conserva nomi account nelle stesse cartelle. Controllare che il proprio account possa leggere quella cartella."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリはワークスペースのフォルダの一覧を取得できないため、別のワークスペースが同じフォルダ内のアカウント名を保持するかどうかを確認できません。お使いのアカウントでそのフォルダを読み取れることを確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue listar a pasta de espaços de trabalho e, por isso, não consegue verificar se outro espaço de trabalho mantém nomes de conta nas mesmas pastas. Verifique se a sua conta pode ler essa pasta."
+          }
+        }
+      }
+    },
     "The app cannot read this schedule's time, “%@”, so it cannot run on its schedule. Delete the schedule and add it again." : {
       "localizations" : {
         "de" : {
@@ -171967,6 +171927,92 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O app não consegue ler o horário deste agendamento, “%@”, por isso não o executa no horário programado, mas um arquivo de agendamento antigo neste Mac ainda pode executá-lo. Executar agora continua funcionando. O Config Doctor mostra como remover esse arquivo; antes, anote os horários dele, depois exclua este agendamento e adicione um para cada horário."
+          }
+        }
+      }
+    },
+    "The app cannot use the config.yaml of workspace '%@', so it cannot tell whether that workspace keeps account names in the same folders. Repair that file. If its names must stay, set %@ to true in the repaired file." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann die config.yaml des Arbeitsbereichs „%@“ nicht verwenden und daher nicht erkennen, ob dieser Arbeitsbereich Kontonamen in denselben Ordnern behält. Reparieren Sie diese Datei. Wenn seine Namen erhalten bleiben müssen, setzen Sie %@ in der reparierten Datei auf true."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "The app cannot use the config.yaml of workspace '%1$@', so it cannot tell whether that workspace keeps account names in the same folders. Repair that file. If its names must stay, set %2$@ to true in the repaired file."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede usar el config.yaml del espacio de trabajo '%@', así que no puede determinar si ese espacio de trabajo conserva nombres de cuenta en las mismas carpetas. Repare ese archivo. Si sus nombres deben permanecer, establezca %@ en true en el archivo reparado."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas utiliser le config.yaml de l’espace de travail « %@ » ; elle ne peut donc pas déterminer si cet espace de travail conserve des noms de compte dans les mêmes dossiers. Réparez ce fichier. Si ses noms doivent rester, définissez %@ sur true dans le fichier réparé."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non può usare il config.yaml dello spazio di lavoro '%@', quindi non può stabilire se quello spazio di lavoro conserva nomi account nelle stesse cartelle. Riparare quel file. Se i suoi nomi devono restare, impostare %@ su true nel file riparato."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリはワークスペース「%@」の config.yaml を使用できないため、そのワークスペースが同じフォルダ内のアカウント名を保持するかどうかを判断できません。そのファイルを修復してください。その名前を残す必要がある場合は、修復したファイルで %@ を true に設定してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue usar o config.yaml do espaço de trabalho '%@' e, por isso, não consegue determinar se esse espaço de trabalho mantém nomes de conta nas mesmas pastas. Repare esse arquivo. Se os nomes dele precisarem permanecer, defina %@ como true no arquivo reparado."
+          }
+        }
+      }
+    },
+    "The app cannot use the data folder of workspace '%@', so it cannot tell whether that workspace uses the same folders. Check that folder and jamf_cli.data_dir in its config.yaml." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die App kann den Datenordner des Arbeitsbereichs „%@“ nicht verwenden und daher nicht erkennen, ob dieser Arbeitsbereich dieselben Ordner verwendet. Prüfen Sie diesen Ordner und jamf_cli.data_dir in seiner config.yaml."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La app no puede usar la carpeta de datos del espacio de trabajo '%@', así que no puede determinar si ese espacio de trabajo usa las mismas carpetas. Compruebe esa carpeta y jamf_cli.data_dir en su config.yaml."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app ne peut pas utiliser le dossier de données de l’espace de travail « %@ » ; elle ne peut donc pas déterminer si cet espace de travail utilise les mêmes dossiers. Vérifiez ce dossier et jamf_cli.data_dir dans son config.yaml."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’app non può usare la cartella dati dello spazio di lavoro '%@', quindi non può stabilire se quello spazio di lavoro usa le stesse cartelle. Controllare quella cartella e jamf_cli.data_dir nel suo config.yaml."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アプリはワークスペース「%@」のデータフォルダを使用できないため、そのワークスペースが同じフォルダを使用しているかどうかを判断できません。そのフォルダと、その config.yaml の jamf_cli.data_dir を確認してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O app não consegue usar a pasta de dados do espaço de trabalho '%@' e, por isso, não consegue determinar se esse espaço de trabalho usa as mesmas pastas. Verifique essa pasta e jamf_cli.data_dir no config.yaml dele."
           }
         }
       }
@@ -187030,6 +187076,46 @@
         }
       }
     },
+    "Until that changes, the pass that removes account names from snapshots saved before 2.12 removes nothing here. A removal cannot be undone." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Solange sich das nicht ändert, entfernt der Durchlauf, der Kontonamen aus vor 2.12 gespeicherten Snapshots entfernt, hier nichts. Ein Entfernen lässt sich nicht rückgängig machen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mientras eso no cambie, el proceso que elimina los nombres de cuenta de las instantáneas guardadas antes de la versión 2.12 no elimina nada aquí. Una eliminación no se puede deshacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tant que cela ne change pas, le traitement qui retire les noms de compte des instantanés enregistrés avant la version 2.12 ne retire rien ici. Un retrait est irréversible."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Finché la situazione non cambia, il passaggio che rimuove i nomi account dagli snapshot salvati prima della 2.12 qui non rimuove nulla. Una rimozione non può essere annullata."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "それが変わるまで、2.12 より前に保存されたスナップショットからアカウント名を削除する処理は、ここでは何も削除しません。削除は元に戻せません。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enquanto isso não mudar, o processo que remove os nomes de conta dos snapshots salvos antes da versão 2.12 não remove nada aqui. Uma remoção não pode ser desfeita."
+          }
+        }
+      }
+    },
     "Until then, %@ still runs a copy that is not in /Applications." : {
       "localizations" : {
         "de" : {
@@ -193410,6 +193496,138 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Espaço de trabalho %@"
+          }
+        }
+      }
+    },
+    "Workspace '%@' may keep account names, and the app cannot read retention.archive_dir in its config.yaml, so it does not know where that workspace archives snapshots. Correct that setting." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich „%@“ behält möglicherweise Kontonamen, und die App kann retention.archive_dir in seiner config.yaml nicht lesen; sie weiß daher nicht, wohin dieser Arbeitsbereich Snapshots archiviert. Korrigieren Sie diese Einstellung."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Es posible que el espacio de trabajo '%@' conserve los nombres de cuenta, y la app no puede leer retention.archive_dir en su config.yaml, así que no sabe dónde archiva las instantáneas ese espacio de trabajo. Corrija ese ajuste."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail « %@ » conserve peut-être les noms de compte, et l’app ne peut pas lire retention.archive_dir dans son config.yaml ; elle ignore donc où cet espace de travail archive les instantanés. Corrigez ce réglage."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro '%@' potrebbe conservare i nomi account e l’app non può leggere retention.archive_dir nel suo config.yaml, quindi non sa dove quello spazio di lavoro archivia gli snapshot. Correggere quell’impostazione."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペース「%@」はアカウント名を保持している可能性があり、アプリはその config.yaml の retention.archive_dir を読み取れないため、そのワークスペースがスナップショットをどこにアーカイブするかを把握できません。その設定を修正してください。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho '%@' talvez mantenha os nomes de conta, e o app não consegue ler retention.archive_dir no config.yaml dele; por isso, não sabe onde esse espaço de trabalho arquiva os snapshots. Corrija essa configuração."
+          }
+        }
+      }
+    },
+    "Workspace '%@' shares a snapshot folder with this workspace, and %@ is true in its config.yaml. If that is set to false, the app can remove the names from the saved snapshots of both workspaces." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich „%@“ teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, und %@ ist in seiner config.yaml true. Wird der Wert auf false gesetzt, kann die App die Namen aus den gespeicherten Snapshots beider Arbeitsbereiche entfernen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Workspace '%1$@' shares a snapshot folder with this workspace, and %2$@ is true in its config.yaml. If that is set to false, the app can remove the names from the saved snapshots of both workspaces."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El espacio de trabajo '%@' comparte una carpeta de instantáneas con este espacio de trabajo y %@ es true en su config.yaml. Si se establece en false, la app puede eliminar los nombres de las instantáneas guardadas de ambos espacios de trabajo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail « %@ » partage un dossier d’instantanés avec cet espace de travail, et %@ vaut true dans son config.yaml. Si cette valeur est définie sur false, l’app peut retirer les noms des instantanés enregistrés des deux espaces de travail."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro '%@' condivide una cartella di snapshot con questo spazio di lavoro e %@ è true nel suo config.yaml. Se viene impostato su false, l’app può rimuovere i nomi dagli snapshot salvati di entrambi gli spazi di lavoro."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペース「%@」はこのワークスペースとスナップショットフォルダを共有しており、その config.yaml で %@ が true になっています。これを false にすると、アプリは両方のワークスペースの保存済みスナップショットから名前を削除できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho '%@' compartilha uma pasta de snapshots com este espaço de trabalho, e %@ é true no config.yaml dele. Se esse valor for definido como false, o app poderá remover os nomes dos snapshots salvos dos dois espaços de trabalho."
+          }
+        }
+      }
+    },
+    "Workspace '%@' shares a snapshot folder with this workspace, and the app cannot tell from its config.yaml whether %@ is true or false. Correct that file, including any line the app cannot read: true keeps the names, false or a missing key lets the app remove them." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Arbeitsbereich „%@“ teilt sich einen Snapshot-Ordner mit diesem Arbeitsbereich, und die App kann aus seiner config.yaml nicht erkennen, ob %@ true oder false ist. Korrigieren Sie diese Datei, einschließlich aller Zeilen, die die App nicht lesen kann: true behält die Namen, bei false oder fehlendem Schlüssel darf die App sie entfernen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "new",
+            "value" : "Workspace '%1$@' shares a snapshot folder with this workspace, and the app cannot tell from its config.yaml whether %2$@ is true or false. Correct that file, including any line the app cannot read: true keeps the names, false or a missing key lets the app remove them."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El espacio de trabajo '%@' comparte una carpeta de instantáneas con este espacio de trabajo y la app no puede determinar a partir de su config.yaml si %@ es true o false. Corrija ese archivo, incluida cualquier línea que la app no pueda leer: true conserva los nombres; false, o la ausencia de la clave, permite que la app los elimine."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "L’espace de travail « %@ » partage un dossier d’instantanés avec cet espace de travail, et l’app ne peut pas déterminer à partir de son config.yaml si %@ vaut true ou false. Corrigez ce fichier, y compris toute ligne que l’app ne peut pas lire : true conserve les noms ; false, ou l’absence de la clé, permet à l’app de les retirer."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lo spazio di lavoro '%@' condivide una cartella di snapshot con questo spazio di lavoro e l’app non può stabilire dal suo config.yaml se %@ è true o false. Correggere quel file, compresa ogni riga che l’app non può leggere: true conserva i nomi; false, o una chiave mancante, consente all’app di rimuoverli."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ワークスペース「%@」はこのワークスペースとスナップショットフォルダを共有していますが、アプリはその config.yaml から %@ が true か false かを判断できません。アプリが読み取れない行も含めて、そのファイルを修正してください。true の場合は名前が保持され、false の場合やキーがない場合はアプリが名前を削除できます。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O espaço de trabalho '%@' compartilha uma pasta de snapshots com este espaço de trabalho, e o app não consegue determinar pelo config.yaml dele se %@ é true ou false. Corrija esse arquivo, incluindo qualquer linha que o app não consiga ler: true mantém os nomes; false, ou a ausência da chave, permite que o app os remova."
           }
         }
       }

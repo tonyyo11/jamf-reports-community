@@ -1512,12 +1512,8 @@ final class WorkspaceStore {
             L("Nothing was changed: keep_account_names is true in config.yaml.")
         case .notBoolean:
             L("Nothing was changed: keep_account_names is set to something other than true or false, or a line with it could not be read.")
-        case .sharedFolderKeeps:
-            L("""
-                Nothing was changed: another workspace is set to keep account names and \
-                shares a snapshot folder with this workspace, or the app could not check all \
-                other workspaces (for example, a config.yaml cannot be read).
-                """)
+        case .sharedFolderKeeps(let veto):
+            ConfigDoctorService.heldBackReason(veto)
         case .storageShared:
             L("Nothing was changed: this workspace is on storage other Macs can reach.")
         }
