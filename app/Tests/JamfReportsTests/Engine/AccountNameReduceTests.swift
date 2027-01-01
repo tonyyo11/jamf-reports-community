@@ -539,6 +539,9 @@ final class AccountNameReduceTests: XCTestCase {
         try FileManager.default.createSymbolicLink(
             atPath: config.path, withDestinationPath: root.appendingPathComponent("gone").path)
         XCTAssertTrue(try refused(placed: shared), "a dangling link")
+        // A shared or pinned workspace gives its default folder while its file does not read.
+        XCTAssertTrue(try refused(placed: root.appendingPathComponent("elsewhere")),
+                      "a dangling link, with the data folder elsewhere")
         try FileManager.default.removeItem(at: config)
         try "jamf_cli:\n  keep_account_names: false\n".write(
             to: config, atomically: true, encoding: .utf8)

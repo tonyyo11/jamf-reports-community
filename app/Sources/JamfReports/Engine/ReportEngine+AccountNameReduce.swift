@@ -704,10 +704,11 @@ extension ReportEngine {
 
     /// Another workspace under `root` that keeps snapshots (`SavedCopyFolders.snapshotFolders`)
     /// in this one's data or archive folder, configured or default, and whose
-    /// `keep_account_names` does not read as absent or false (or whose config.yaml cannot be
-    /// read, a dangling link included, or that gives no data folder): the pass would remove names
-    /// that workspace keeps. One that may keep them and whose archive folder is not known counts
-    /// too, as does a root that cannot be listed. The first such workspace.
+    /// `keep_account_names` does not read as absent or false: the pass would remove names that
+    /// workspace keeps. One whose config.yaml cannot be read (a dangling link included), or that
+    /// gives no data folder, counts wherever its folders seem to be. So does one that may keep
+    /// names and whose config.yaml does not load or whose archive folder is not known, and a
+    /// root that cannot be listed. The first such workspace.
     private static func vetoOfAnotherWorkspace(
         _ scope: ReduceScope, root: URL, dataDirOf: (URL) -> URL?
     ) -> AccountNameReduceVeto? {
@@ -732,8 +733,8 @@ extension ReportEngine {
             guard let theirs = dataDirOf(folder) else {
                 return .init(workspace: name, why: .noDataFolder)
             }
+            // Whatever `theirs` says: a held setting reads as its default, not as what is typed.
             guard let text = try? ConfigLoader.readText(at: config) else {
-                guard mine.contains(resolved(theirs)) else { continue }
                 return .init(workspace: name, why: .unreadable)
             }
             let why: AccountNameReduceVeto.Why
