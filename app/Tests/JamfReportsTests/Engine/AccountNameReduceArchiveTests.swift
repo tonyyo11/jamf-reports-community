@@ -391,4 +391,46 @@ final class AccountNameReduceArchiveTests: XCTestCase {
             .notBoolean, by: "Acme/Prod", text: notBooleanText("Acme/Prod"),
             log: notBooleanLog("Acme/Prod"))
     }
+
+    // MARK: Two workspaces that hold it back
+
+    /// The log speaks of the first of the two that the folder listing returns, and says nothing
+    /// when that one keeps names on purpose. The engine does not sort, so the order is read here.
+    func testWithTwoHoldingItBackOnlyTheFirstListedReachesTheLog() throws {
+        let file = try write(
+            Self.names, "plain/jamf-cli-data/computers/computers_20250101T000000.json")
+        for name in ["peer-one", "peer-two"] {
+            try FileManager.default.createDirectory(
+                at: workspaces.appendingPathComponent(name), withIntermediateDirectories: true)
+        }
+        let listed = try XCTUnwrap(FileManager.snapshotFolderEntries(
+            in: workspaces.resolvingSymlinksInPath(), includingPropertiesForKeys: nil))
+            .map(\.lastPathComponent).filter { $0.hasPrefix("peer-") }
+        XCTAssertEqual(listed.count, 2)
+        let first = try XCTUnwrap(listed.first), second = try XCTUnwrap(listed.last)
+        func config(_ name: String) -> URL {
+            workspaces.appendingPathComponent("\(name)/config.yaml")
+        }
+        let unreadable: (String) throws -> Void = { try self.danglingSettings($0) }
+        let notBoolean: (String) throws -> Void = { try self.sharing($0, keep: "maybe") }
+        let keeps: (String) throws -> Void = { try self.sharing($0, keep: "true") }
+        let head = "[warn] account names: not removed from saved snapshots, because "
+
+        for (holdFirst, holdSecond, log) in [
+            (unreadable, notBoolean, [head + unreadableLog(first)]),
+            (keeps, unreadable, []),
+            (unreadable, keeps, [head + unreadableLog(first)]),
+        ] {
+            for name in listed { try? FileManager.default.removeItem(at: config(name)) }
+            try holdFirst(first)
+            try holdSecond(second)
+            let lines = Lines()
+            XCTAssertNil(try pass(lines), "the pass")
+            XCTAssertEqual(lines.all, log)
+            XCTAssertEqual(try text(file), Self.names)
+            // The second one holds the removal back on its own as well.
+            try FileManager.default.removeItem(at: config(first))
+            XCTAssertNotNil(try refusal(), "the second workspace")
+        }
+    }
 }
