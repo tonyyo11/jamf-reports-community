@@ -652,4 +652,17 @@ final class SharedWorkspaceSheetTests: XCTestCase {
         XCTAssertEqual(treat.confirmTitle, "Treat as shared")
         XCTAssertEqual(treat.title, "Treat this workspace as shared on this Mac?")
     }
+
+    func testSpaceScrollsOnePageAndIsLeftAloneWhenTheTextFits() {
+        func target(shift: Bool, offset: CGFloat, end: CGFloat) -> CGFloat? {
+            SharedWorkspaceSheet.scrollTarget(
+                .space, shift: shift, offset: offset, visible: 300, end: end)
+        }
+        XCTAssertEqual(target(shift: false, offset: 0, end: 500), 260)
+        XCTAssertEqual(target(shift: false, offset: 400, end: 500), 500)
+        XCTAssertEqual(target(shift: true, offset: 500, end: 500), 240)
+        XCTAssertEqual(target(shift: true, offset: 100, end: 500), 0)
+        XCTAssertNil(target(shift: false, offset: 0, end: 0))
+        XCTAssertNil(target(shift: true, offset: 0, end: 0))
+    }
 }

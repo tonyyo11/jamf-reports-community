@@ -2774,21 +2774,36 @@ struct SharedWorkspaceSheet: View {
         .focusable()
         .focused($isTextFocused)
         .onAppear { isTextFocused = true }
-        .onKeyPress(keys: [.downArrow, .upArrow, .pageDown, .pageUp, .home, .end]) { scroll($0) }
+        .onKeyPress(keys: [.downArrow, .upArrow, .pageDown, .pageUp, .home, .end, .space]) {
+            scroll($0)
+        }
     }
 
     private func scroll(_ press: KeyPress) -> KeyPress.Result {
-        let page = scrolled.containerSize.height - 40
-        let target: CGFloat = switch press.key {
-        case .downArrow: scrolled.contentOffset.y + 40
-        case .upArrow: scrolled.contentOffset.y - 40
-        case .pageDown: scrolled.contentOffset.y + page
-        case .pageUp: scrolled.contentOffset.y - page
-        case .home: 0
-        default: endOffset
-        }
-        position.scrollTo(y: min(max(0, target), endOffset))
+        guard let target = Self.scrollTarget(
+            press.key, shift: press.modifiers.contains(.shift), offset: scrolled.contentOffset.y,
+            visible: scrolled.containerSize.height, end: endOffset)
+        else { return .ignored }
+        position.scrollTo(y: target)
         return .handled
+    }
+
+    /// Where a key scrolls the text to; nil leaves Space alone when all of the text is in view.
+    nonisolated static func scrollTarget(
+        _ key: KeyEquivalent, shift: Bool, offset: CGFloat, visible: CGFloat, end: CGFloat
+    ) -> CGFloat? {
+        if key == .space, end < 1 { return nil }
+        let page = visible - 40
+        let target: CGFloat = switch key {
+        case .downArrow: offset + 40
+        case .upArrow: offset - 40
+        case .pageDown: offset + page
+        case .pageUp: offset - page
+        case .space: shift ? offset - page : offset + page
+        case .home: 0
+        default: end
+        }
+        return min(max(0, target), end)
     }
 
     private var footer: some View {
