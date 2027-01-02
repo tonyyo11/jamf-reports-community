@@ -305,6 +305,11 @@ because the data files' names carry no time zone. Reports read the file with the
 its name, so for some hours a collect from a Mac further east can be used in place of a later one
 from a Mac further west.
 
+Where a screen or report gives only a day for an enrollment push, a failed enrollment sync, a
+server settings change or a Protect alert, it is the day on the Mac that shows the screen or
+makes the report, so Macs in different time zones can give different days for the same event.
+Times that end in Z are UTC, and so are the days in the HTML report's Mac count history.
+
 **Conflict copies.** When two machines do write the same file at once, providers
 keep both as `summary_2026-08-20 2.json` or `computers_… (1).json`. The app
 ignores any file whose name is not in canonical form, so no report is ever built

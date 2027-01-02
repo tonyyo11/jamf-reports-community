@@ -233,7 +233,14 @@ Overview, Fleet, Devices, Trends and Health Audit: where the fleet stands and ho
   The **Deployments and patch policies** card lists, first, each enabled patch policy that
   cannot patch: its target version has no package in its title, so it can never install (and
   Jamf Pro refuses edits to it). It also counts the patch titles whose patch source is turned
-  off. Neither changes a policy's warning or critical level.
+  off, and the policies whose target package was not checked, apart from those not enabled, for
+  example because the title configurations could not be collected or read, are from another day
+  or have no answer for the policy, or because the policy's target is not a version number. A
+  workspace whose patch titles are never collected (a Platform API profile, jamf-cli 1.35 to
+  1.37, or the source turned off), with none saved and no failed collect of them, always shows
+  "Target package not checked: patch titles are not collected" in place of the count while one
+  of its collected patch policies is on. None of this changes a policy's warning or critical
+  level. The workbook's Deployment Health tab gives the reason for each policy.
   Data source: `pro audit` (instance-config checks, fetched by the Run Audit button)
   and group lists (tier 1); the Management health card reads the `computers` snapshot.
 
@@ -289,14 +296,18 @@ holds:
 - **Setup started in the last 30 days, no Jamf Pro record**: Macs Jamf pushed the enrollment
   profile to in the last 30 days that have no Jamf Pro record, because enrollment did not finish
   or the record was deleted. They are listed, not linked, since Devices has no record of them.
-  A Mac is listed only when the inventory was collected after the push.
+  A Mac is listed only when the inventory was saved at least an hour after the push, since a
+  newer push may be a Mac that is still enrolling. Until then it is in none of these counts, so
+  the card can show 0 Macs there and the workbook can still say that no Mac shows a finding. The app collects the inventory every two
+  days unless you refresh it, so a Mac that did not finish enrolling can take about two days to
+  appear, or longer when collects run less often.
 - Counts with no judgement: Macs assigned and never enrolled, enrolled Macs not on this
   server's Automated Device Enrollment list, and devices that are not Macs.
 
-It judges only when the device list, the prestage scope and the inventory are from the same
-day and could be read, and the login sees every computer; otherwise it says why it did not judge. The workbook's
-Management Health tab ends with the same rows, and the HTML report's Needs attention names the
-Macs in no prestage.
+It judges only when the device list and the inventory are from the same day and could be read,
+and the login sees every computer; the no-prestage check also needs the prestage scope from that
+day. Otherwise it says why it did not judge. The workbook's Management Health tab ends with the
+same rows, and the HTML report's Needs attention names the Macs in no prestage.
 
 A Jamf School workspace gets a Device health card instead; see
 [Jamf School](https://github.com/tonyyo11/jamf-reports-community/wiki/08-Jamf-School).
