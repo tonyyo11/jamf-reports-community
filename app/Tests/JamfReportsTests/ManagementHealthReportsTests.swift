@@ -333,11 +333,12 @@ final class ManagementHealthReportsTests: XCTestCase {
     /// The two safety-net snapshots and the site scope, beside `dashboard`'s computers.
     /// `setupStarted` serials are pushed a day before the snapshots and not in inventory.
     private func addSafetyNet(
-        to dash: CoreDashboard, serials: [String], held: [String], setupStarted: [String] = []
+        to dash: CoreDashboard, serials: [String], held: [String], setupStarted: [String] = [],
+        pushedAt: Date? = nil
     ) throws {
         let anchor = GoldenFleetClock.anchorNoon()
         let stamp = GoldenFleetClock.stamp(anchor)
-        let pushed = ISO8601Time.string(anchor.addingTimeInterval(-86_400))
+        let pushed = ISO8601Time.string(pushedAt ?? anchor.addingTimeInterval(-86_400))
         func save(_ kind: String, _ object: [String: Any]) throws {
             let dir = dash.dataDir.appendingPathComponent(kind, isDirectory: true)
             try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
@@ -449,6 +450,41 @@ final class ManagementHealthReportsTests: XCTestCase {
         XCTAssertNil(try row(all, "SER2")[4], "finding A has no push date")
         XCTAssertLessThan(try XCTUnwrap(all.firstIndex { $0[0] == "SER2" }),
                           try XCTUnwrap(all.firstIndex { $0[0] == "SETUP1" }))
+    }
+
+    func testThePushDateIsTheDayOnThisMac() throws {
+        for (hour, minute) in [(0, 30), (23, 30)] {
+            let dash = try dashboard(computers: fleet, now: GoldenFleetClock.anchorNoon())
+            try addSafetyNet(
+                to: dash, serials: [], held: [], setupStarted: ["SETUP1"],
+                pushedAt: GoldenFleetClock.timestamp(
+                    dayOffset: -1, hour: hour, minute: minute,
+                    relativeTo: GoldenFleetClock.anchorNoon()))
+            try dash.writeManagementHealth()
+            XCTAssertEqual(try row(try rows(dash), "SETUP1")[4], day(-1), "\(hour):\(minute)")
+        }
+    }
+
+    /// No all-clear while the prestage check was not judged: the tab says what it did judge.
+    func testNoAllClearWhenThePrestageCheckWasNotJudged() throws {
+        let allClear = "No Mac shows an enrollment safety net finding."
+        let judged = try dashboard(computers: fleet)
+        try addSafetyNet(to: judged, serials: ["SER1"], held: ["SER1"])
+        try judged.writeManagementHealth()
+        XCTAssertTrue(try rows(judged).contains { $0[0] == allClear }, "both judged, none found")
+
+        let dash = try dashboard(computers: fleet)
+        try addSafetyNet(to: dash, serials: ["SER1"], held: ["SER1"])
+        try FileManager.default.removeItem(
+            at: dash.dataDir.appendingPathComponent(ReportEngine.prestageScopeKind))
+        try dash.writeManagementHealth()
+        let all = try rows(dash)
+        XCTAssertTrue(all.contains { $0[0]?.hasPrefix("Enrolled, in no prestage: ") == true },
+                      "\(all)")
+        XCTAssertFalse(all.contains { $0[0] == allClear }, "\(all)")
+        let noneFound = "Macs that started setup in the last 30 days and have no Jamf Pro "
+            + "record: none found"
+        XCTAssertTrue(all.contains { $0[0] == noneFound }, "\(all)")
     }
 
     func testAFleetWithNoComputersStillGetsTheSafetyNetRows() throws {

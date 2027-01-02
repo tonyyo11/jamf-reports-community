@@ -60,6 +60,9 @@ extension HtmlReport {
                 body += "<p class=\"block-note\">"
                     + f.escapeHTML(DeploymentHealth.leftOutText(leftOut) + ".") + "</p>"
             }
+            if let text = DeploymentHealth.targetNotCheckedText(state.rows) {
+                body += "<p class=\"block-note\">" + f.escapeHTML(text + ".") + "</p>"
+            }
             let atLevel = DeploymentHealth.atLevel(state.rows, levels: levels)
             guard !atLevel.isEmpty else {
                 body += "<p class=\"empty\">None at a level.</p>"

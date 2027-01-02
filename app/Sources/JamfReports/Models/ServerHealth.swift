@@ -749,5 +749,8 @@ extension ServerHealth {
         }
     }
 
-    static func day(_ date: Date) -> String { String(ISO8601Time.string(date).prefix(10)) }
+    /// `yyyy-MM-dd` in this Mac's time zone.
+    static func day(_ date: Date) -> String {
+        date.formatted(Date.ISO8601FormatStyle(timeZone: .current).year().month().day())
+    }
 }

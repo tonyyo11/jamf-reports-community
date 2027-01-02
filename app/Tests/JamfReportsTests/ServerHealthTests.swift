@@ -178,6 +178,16 @@ final class ServerHealthTests: XCTestCase {
         XCTAssertEqual(ServerHealth.day(stale), "2026-09-21")
     }
 
+    /// Just after and just before midnight: one of the two is another day in UTC on any Mac
+    /// whose zone is not UTC.
+    func testADayIsTheDayOnThisMac() throws {
+        for (hour, minute) in [(0, 30), (12, 0), (23, 30)] {
+            let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(
+                year: 2026, month: 12, day: 29, hour: hour, minute: minute)))
+            XCTAssertEqual(ServerHealth.day(date), "2026-12-29", "\(hour):\(minute)")
+        }
+    }
+
     func testASnapshotOlderThanTheCacheAgeReadsAsOfItsDay() throws {
         try snapshot(#"{"notAfter":1893456000}"#)
         let later = now.addingTimeInterval(5 * 86_400)

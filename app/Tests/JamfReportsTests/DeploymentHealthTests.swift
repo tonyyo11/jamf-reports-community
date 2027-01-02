@@ -408,7 +408,7 @@ final class DeploymentTargetPackageTests: XCTestCase {
         XCTAssertEqual(state(row(enabled: false)), .notJudged(.disabled))
         XCTAssertEqual(state(row(enabled: nil)), .notJudged(.enabledNotReported))
         for reason in [DeploymentHealth.TargetPackageState.NotJudgedReason.titlesNotCollected,
-                       .titlesNotRead, .titlesNotSameDay] {
+                       .titlesCollectFailed, .titlesNotRead, .titlesNotSameDay] {
             XCTAssertEqual(DeploymentHealth.targetPackage(row(), titles: .unavailable(reason)),
                            .notJudged(reason))
         }
@@ -425,23 +425,27 @@ final class DeploymentTargetPackageTests: XCTestCase {
         let dir = try dataDir()
         let store = StateFileStore(directory: dir.appendingPathComponent("state"))
         let kind = ReportEngine.patchTitleConfigurationsKind
-        let day = ISO8601Time.parse("2026-11-25T12:00:00Z")
+        // Local noon, since the file stamps are read in this Mac's time zone.
+        func noon(_ day: Int) -> Date? {
+            Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: day, hour: 12))
+        }
         func lookup() -> DeploymentHealth.TitleLookup {
             DeploymentHealth.titleLookup(
                 DeploymentHealth.patchTitles(dataDir: dir, store: store, now: now),
-                policiesStamp: day)
+                policiesStamp: noon(25))
         }
         XCTAssertEqual(lookup(), .unavailable(.titlesNotCollected))
         store.record(.failed(exitCode: 5), report: kind, at: now)
-        XCTAssertEqual(lookup(), .unavailable(.titlesNotRead), "refused, nothing landed")
+        XCTAssertEqual(lookup(), .unavailable(.titlesCollectFailed), "refused, nothing landed")
         try land(Data("nope".utf8), kind: kind, in: dir)
         XCTAssertEqual(lookup(), .unavailable(.titlesNotRead), "unreadable")
         try land(try titles([["id": "1", "packages": [] as [Any]],
                              ["id": "1", "packages": [] as [Any]]]),
                  kind: kind, in: dir, stamp: "20261126T080000")
+        store.record(.landed, report: kind, at: now)
         guard case .titles(let byId) = DeploymentHealth.titleLookup(
             DeploymentHealth.patchTitles(dataDir: dir, store: store, now: now),
-            policiesStamp: ISO8601Time.parse("2026-11-26T12:00:00Z")) else {
+            policiesStamp: noon(26)) else {
             return XCTFail("same day")
         }
         XCTAssertEqual(byId["1"], .some(nil), "a repeated id is ambiguous")
@@ -488,6 +492,106 @@ final class DeploymentTargetPackageTests: XCTestCase {
         let otherDay = DeploymentHealth.load(dataDir: dir, now: now)[.patchPolicy]?.rows ?? []
         XCTAssertEqual(otherDay.first { $0.id == "1" }?.targetPackage,
                        .notJudged(.titlesNotSameDay))
+    }
+
+    private func targetLines(_ states: [DeploymentHealth.TargetPackageState]) -> [String] {
+        let rows = states.map { state -> DeploymentHealth.Row in
+            var row = row()
+            row.targetPackage = state
+            return row
+        }
+        return DeploymentHealthSection.summaryLines(
+            .rows(rows, asOf: nil, leftOut: 0), levels: .defaults)
+            .filter { $0.hasPrefix("Target package") }
+    }
+
+    /// A failed collect of the titles answers for no policy, whether titles were saved that day,
+    /// the day before or never: an admin may have added the package since. The card counts the
+    /// rows the tab reads that way.
+    func testTitlesThatFailedToRefreshJudgeNoPolicy() throws {
+        let kind = ReportEngine.patchTitleConfigurationsKind
+        let saved = try titles([["id": "1", "packages": [["version": "0.1"]]]])
+        let words = "Not judged: title configurations could not be collected"
+        for stamp in ["20261125T080000", "20261124T080000", nil] {
+            let dir = try dataDir()
+            let store = StateFileStore(directory: dir.appendingPathComponent("state"))
+            try land(try policies(), kind: "patch-policies", in: dir)
+            if let stamp { try land(saved, kind: kind, in: dir, stamp: stamp) }
+            store.record(.failed(exitCode: 1), report: kind, at: now)
+            let state = try XCTUnwrap(DeploymentHealth.load(dataDir: dir, now: now)[.patchPolicy])
+            let enabled = state.rows.filter { $0.enabled == true }
+            XCTAssertEqual(enabled.count, 3)
+            XCTAssertEqual(enabled.map { DeploymentHealth.targetPackageText($0.targetPackage) },
+                           [words, words, words], stamp ?? "nothing saved")
+            XCTAssertTrue(DeploymentHealthSection.summaryLines(state, levels: .defaults)
+                .contains("Target package not checked: 3 policies"), stamp ?? "nothing saved")
+        }
+    }
+
+    /// With no failed collect on record, or a file that does not read, the words stay.
+    func testTheCellSaysWhyTitlesThatDidNotFailAreNotUsed() throws {
+        let kind = ReportEngine.patchTitleConfigurationsKind
+        func cell(_ dir: URL) -> String? {
+            DeploymentHealth.load(dataDir: dir, now: now)[.patchPolicy]?.rows
+                .first { $0.id == "1" }
+                .map { DeploymentHealth.targetPackageText($0.targetPackage) }
+        }
+        let dir = try dataDir()
+        try land(try policies(), kind: "patch-policies", in: dir)
+        XCTAssertEqual(cell(dir), "Not judged: title configurations not collected")
+        try land(try titles([["id": "1", "packages": [] as [Any]]]), kind: kind, in: dir,
+                 stamp: "20261124T080000")
+        XCTAssertEqual(cell(dir), "Not judged: title configurations not from the same day")
+        try land(Data("nope".utf8), kind: kind, in: dir)
+        StateFileStore(directory: dir.appendingPathComponent("state"))
+            .record(.failed(exitCode: 1), report: kind, at: now)
+        XCTAssertEqual(cell(dir), "Not judged: title configurations could not be read")
+    }
+
+    /// No "Cannot patch" row is not an all-clear while a target was not checked: the card counts
+    /// each enabled policy with no answer, and never one that is not enabled.
+    func testTheCardCountsThePoliciesWhoseTargetWasNotChecked() {
+        typealias Reason = DeploymentHealth.TargetPackageState.NotJudgedReason
+        let lines = targetLines
+        XCTAssertEqual(lines([.hasPackage, .noPackage, .notJudged(.disabled),
+                              .notJudged(.notPatchPolicy)]), [])
+        let counted: [Reason] = [
+            .enabledNotReported, .titlesCollectFailed, .titlesNotRead, .titlesNotSameDay,
+            .noTitleConfiguration, .titleNotFound, .ambiguousTitle, .packagesNotReported,
+            .noTargetVersion, .notAVersion
+        ]
+        for reason in counted {
+            XCTAssertEqual(lines([.hasPackage, .notJudged(reason)]),
+                           ["Target package not checked: 1 policy"], "\(reason)")
+        }
+        XCTAssertEqual(lines(counted.map { .notJudged($0) }),
+                       ["Target package not checked: 10 policies"])
+    }
+
+    /// Titles that were never saved, with no failed collect, are named in place of the count.
+    func testTitlesNeverCollectedAreNamedInPlaceOfTheCount() throws {
+        let words = ["Target package not checked: patch titles are not collected"]
+        XCTAssertEqual(targetLines([.notJudged(.titlesNotCollected), .notJudged(.disabled),
+                                    .notJudged(.titlesNotCollected)]), words)
+        XCTAssertEqual(targetLines([.notJudged(.disabled)]), [])
+        let dir = try dataDir()
+        try land(try policies(), kind: "patch-policies", in: dir)
+        let state = try XCTUnwrap(DeploymentHealth.load(dataDir: dir, now: now)[.patchPolicy])
+        XCTAssertEqual(DeploymentHealthSection.summaryLines(state, levels: .defaults)
+            .filter { $0.hasPrefix("Target package") }, words)
+    }
+
+    /// An empty title list from the same day answers for no policy, and the card says so.
+    func testASameDayEmptyTitleListIsCountedAsNotChecked() throws {
+        let dir = try dataDir()
+        try land(try policies(), kind: "patch-policies", in: dir)
+        try land(try titles([]), kind: ReportEngine.patchTitleConfigurationsKind, in: dir)
+        let state = try XCTUnwrap(DeploymentHealth.load(dataDir: dir, now: now)[.patchPolicy])
+        let enabled = state.rows.filter { $0.enabled == true }
+        XCTAssertGreaterThan(enabled.count, 1)
+        XCTAssertTrue(enabled.allSatisfy { $0.targetPackage == .notJudged(.titleNotFound) })
+        XCTAssertTrue(DeploymentHealthSection.summaryLines(state, levels: .defaults)
+            .contains("Target package not checked: \(enabled.count) policies"))
     }
 
     func testPatchSourceOffCountsOnlyAnExplicitFalseFromACurrentSnapshot() throws {

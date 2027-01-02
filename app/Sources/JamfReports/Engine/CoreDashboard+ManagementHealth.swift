@@ -150,8 +150,12 @@ extension CoreDashboard {
                 + findings
         }
         if findings.isEmpty {
-            ws.write("No Mac shows an enrollment safety net finding.", row: row, col: 0,
-                     format: .cell)
+            // An all-clear needs both findings judged.
+            let noneFound = "Macs that started setup in the last 30 days and have no Jamf Pro "
+                + "record: none found"
+            let text = net.noPrestage == .judged
+                ? "No Mac shows an enrollment safety net finding." : noneFound
+            ws.write(text, row: row, col: 0, format: .cell)
             row += 1
         } else {
             row = writeSafetyNetFindings(ws, findings, row: row)

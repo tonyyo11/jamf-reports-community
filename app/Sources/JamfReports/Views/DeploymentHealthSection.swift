@@ -141,8 +141,8 @@ struct DeploymentHealthSection: View {
         return L("\(row.displayName): \(failed) of \(inScope) Macs failed (\(share))")
     }
 
-    /// The judged line, the not-judged line, the "as of" and left-out notes; parts that are 0
-    /// are left out.
+    /// The judged line, the not-judged line, the target-not-checked line, the "as of" and
+    /// left-out notes; parts that are 0 are left out.
     static func summaryLines(
         _ state: DeploymentHealth.SourceState, levels: DeploymentHealth.Levels
     ) -> [String] {
@@ -164,6 +164,7 @@ struct DeploymentHealthSection: View {
         if !parts.isEmpty {
             lines.append(L("Not judged: \(Localization.joined(parts))"))
         }
+        if let text = DeploymentHealth.targetNotCheckedText(rows) { lines.append(text) }
         if leftOut == 1 {
             lines.append(L("1 row with no ID left out"))
         } else if leftOut > 1 {
@@ -181,6 +182,30 @@ struct DeploymentHealthSection: View {
 #if DEBUG
 #Preview("Deployments and patch policies") {
     DeploymentHealthSection(card: DemoData.deploymentHealth)
+        .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
+        .padding()
+        .preferredColorScheme(.dark)
+}
+
+#Preview("Target package not checked") {
+    uncheckedCard(.titlesNotSameDay)
+}
+
+#Preview("Patch titles not collected") {
+    uncheckedCard(.titlesNotCollected)
+}
+
+/// The demo card with no target checked on any enabled policy, for one reason.
+@MainActor private func uncheckedCard(
+    _ reason: DeploymentHealth.TargetPackageState.NotJudgedReason
+) -> some View {
+    let rows = (DemoData.deploymentHealth.states[.patchPolicy]?.rows ?? []).map { row in
+        var row = row
+        if row.enabled == true { row.targetPackage = .notJudged(reason) }
+        return row
+    }
+    return DeploymentHealthSection(card: DeploymentHealthCard(
+        states: [.patchPolicy: .rows(rows, asOf: nil, leftOut: 0)], levels: .defaults))
         .frame(width: PageScaffold<EmptyView>.minSupportedWidth)
         .padding()
         .preferredColorScheme(.dark)

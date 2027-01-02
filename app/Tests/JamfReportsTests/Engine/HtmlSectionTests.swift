@@ -984,10 +984,13 @@ final class HtmlSectionTests: XCTestCase {
         try FileManager.default.createDirectory(at: alertsDir, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(at: tmp) }
 
+        // Local noon, so the printed day holds in every time zone.
+        let noon = ISO8601Time.string(try XCTUnwrap(Calendar.current.date(
+            from: DateComponents(year: 2026, month: 4, day: 1, hour: 12))))
         let alerts: [[String: Any]] = [
             ["uuid": "a1", "status": "New", "severity": "High",
              "eventType": "Malware Detected", "computer": "Mac-Dev-01",
-             "received": "2026-04-01T00:00:00Z", "created": "2026-04-01T12:00:00Z"],
+             "received": "2026-04-01T00:00:00Z", "created": noon],
             ["uuid": "a2", "status": "New", "severity": "High",
              "eventType": "", "analytics": "Suspicious Script, Persistence",
              "created": "2026-04-02T08:00:00Z"],
@@ -1000,7 +1003,7 @@ final class HtmlSectionTests: XCTestCase {
 
         XCTAssertTrue(html.contains("Mac-Dev-01"), "Should render the computer host name")
         XCTAssertTrue(html.contains("Malware Detected"), "Should render eventType as the alert")
-        XCTAssertTrue(html.contains("2026-04-01"), "Date should be the first 10 chars of created")
+        XCTAssertTrue(html.contains("2026-04-01"), "Date should be the day of created")
         XCTAssertTrue(html.contains("Suspicious Script, Persistence"),
             "Should fall back to analytics when eventType is empty")
         XCTAssertTrue(html.contains("<td>—</td><td>Suspicious Script, Persistence</td>"),

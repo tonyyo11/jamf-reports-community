@@ -283,6 +283,39 @@ final class CollectSourcesPlanTests: XCTestCase {
             .allSatisfy { $0.skipReason != nil })
     }
 
+    /// What the turn-off alert says: every source with a switch is skipped once it is listed.
+    func testEverySourceTurnedOffStopsCollecting() {
+        func builds(_ skip: Set<String>) -> [Plan] {
+            [plan(skip: skip), plan(auth: "platform", hasTenantID: true, skip: skip),
+             plan(protect: "prod-protect", skip: skip),
+             plan(.jamfSchool, auth: "apikey", hasTenantID: true, protect: "prod-protect",
+                  skip: skip)]
+        }
+        var seen: Set<String> = []
+        for (index, before) in builds([]).enumerated() {
+            for source in before.sources where before.switchState(for: source).control == .on {
+                seen.insert(source.kind)
+                let after = builds([source.kind])[index]
+                let row = after.sources.first { $0.kind == source.kind }
+                XCTAssertEqual(row?.skipReason, Plan.collectSkipText, source.kind)
+                XCTAssertEqual(row.map { after.switchState(for: $0).control }, .off, source.kind)
+            }
+        }
+        XCTAssertTrue(seen.isSuperset(of: ["audit", "patch-policies", "sofa"]), "\(seen)")
+        XCTAssertTrue(seen.contains { $0.hasPrefix("protect-") }, "\(seen)")
+        XCTAssertTrue(seen.contains { $0.hasPrefix("school-") }, "\(seen)")
+    }
+
+    /// One sentence for every source, with no claim about screens, reports or the summary.
+    func testTheTurnOffAlertHasOneSentenceForEverySource() {
+        let sentence = SourcesView.turnOffMessage
+        XCTAssertEqual(sentence, "A collect on this Mac will no longer update this source.")
+        let keys = LocalizationCatalogTests.catalog.map(\.key)
+        XCTAssertTrue(keys.contains(sentence))
+        XCTAssertEqual(
+            keys.filter { $0.contains("stops updating") || $0.contains("stop updating") }, [])
+    }
+
     func testCommandsReadAsTyped() {
         XCTAssertEqual(
             Plan.command(["-p", "prod", "pro", "report", "security", "--output", "json"]),

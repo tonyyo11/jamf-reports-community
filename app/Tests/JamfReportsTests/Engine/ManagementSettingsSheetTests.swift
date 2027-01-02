@@ -19,7 +19,10 @@ final class ManagementSettingsSheetTests: XCTestCase {
 
     func testEachGroupHasItsValuesAndLastChange() throws {
         let dir = try dataDir()
-        let history = [["date": "2027-04-10T09:30:00.111Z"]]
+        // Local noon, so the printed day holds in every time zone.
+        let noon = try XCTUnwrap(Calendar.current.date(
+            from: DateComponents(year: 2027, month: 4, day: 10, hour: 12)))
+        let history = [["date": ISO8601Time.string(noon)]]
         try ManagementSettingsTests.land(
             try ManagementSettingsTests.reduced(.sso, history: history), kind: "sso-settings",
             in: dir, stamp: "20261201T080000")

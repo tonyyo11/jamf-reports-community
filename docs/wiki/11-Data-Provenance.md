@@ -86,7 +86,8 @@ earlier count stays on the line with its date.
 `patch-title-configurations` saves each patch title's ID and name, whether its patch source is
 on, and the version of each package it holds, so a patch policy's target version can be checked
 against them. Package names, publishers, categories and sites are not saved. A target is
-checked only against title configurations from the same day as the patch policies.
+checked only against title configurations from the same day as the patch policies, and not after a
+later collect of them failed.
 
 ### Enrollment safety net
 

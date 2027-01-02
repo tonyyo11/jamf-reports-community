@@ -88,6 +88,8 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
     static let shownSerials = 10
     /// Finding B's window: calendar days back from the device list's stamp, inclusive.
     static let setupWindowDays = 30
+    /// A push is judged only when the inventory was saved at least this long after it.
+    static let setupMargin: TimeInterval = 60 * 60
 
     // MARK: - Loading
 
@@ -230,14 +232,14 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
 
     /// Finding B for a Mac not in inventory: true when Jamf pushed its enrollment profile within
     /// `setupWindowDays` calendar days of the device list's stamp; nil (not judged) when the
-    /// inventory was collected before that push, so the Mac may have enrolled since; false
+    /// inventory was saved less than `setupMargin` after that push; false
     /// (assigned, never enrolled) otherwise, an unparsed push time and every other status
     /// (EMPTY, ASSIGNED, REMOVED) included.
     static func setupStarted(
         _ device: Device, listDay: Date, computersDay: Date, calendar: Calendar
     ) -> Bool? {
         guard device.profileStatus == "PUSHED", let push = device.pushTime else { return false }
-        if computersDay < push { return nil }
+        if computersDay.timeIntervalSince(push) < setupMargin { return nil }
         let days = calendar.dateComponents(
             [.day], from: calendar.startOfDay(for: push), to: calendar.startOfDay(for: listDay)).day
         return days.map { (0...setupWindowDays).contains($0) } ?? false
@@ -266,8 +268,8 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
         case .failed(let cause): return L("Not judged: \(source) could not be collected (\(cause))")
         case .value(_, let stale?):
             return L("Not judged: \(source) is from \(day(stale)), no longer current")
-        case .unreadable, .notCollected, .value:
-            return L("Not judged: \(source) could not be read")
+        case .notCollected: return L("Not judged: \(source) is not collected")
+        case .unreadable, .value: return L("Not judged: \(source) could not be read")
         }
     }
 

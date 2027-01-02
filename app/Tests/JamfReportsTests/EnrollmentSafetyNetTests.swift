@@ -97,6 +97,21 @@ final class EnrollmentSafetyNetTests: XCTestCase {
         XCTAssertEqual(net.neverEnrolled, 0)
     }
 
+    /// A Mac pushed less than an hour before the inventory was saved is not judged: it is in no
+    /// list and no count.
+    func testAPushLessThanAnHourBeforeTheInventoryIsNotJudged() {
+        func net(_ seconds: TimeInterval) -> Net {
+            judge(devices: devices(
+                [device("AAA", status: "PUSHED", pushed: day.addingTimeInterval(-seconds))]))
+        }
+        for seconds in [0.0, 60, 300, 3_599] {
+            XCTAssertEqual(net(seconds).section, .judged)
+            XCTAssertTrue(net(seconds).setupStartedDevices.isEmpty, "\(seconds)")
+            XCTAssertEqual(net(seconds).neverEnrolled, 0, "\(seconds)")
+        }
+        XCTAssertEqual(net(3_600).setupStartedDevices.map(\.serial), ["AAA"])
+    }
+
     func testOnlyAPushedRowWithAPushTimeIsFindingB() {
         var rows = ["EMPTY", "ASSIGNED", "REMOVED", "pushed"].map {
             device("S-\($0)", status: $0, pushed: daysBefore(2))
@@ -299,6 +314,18 @@ final class EnrollmentSafetyNetTests: XCTestCase {
                         records: [mac("AAA")])
         guard case .notJudged = net.noPrestage else { return XCTFail("judged") }
         XCTAssertEqual(net.noPrestageDevices, [])
+    }
+
+    func testTheReasonTellsAScopeNeverCollectedFromOneNotRead() {
+        for (state, words) in [
+            (ServerHealth.FactState.notCollected, "is not collected"),
+            (.unreadable, "could not be read")
+        ] {
+            let net = judge(devices: devices([device("AAA")]), scope: (state, nil),
+                            records: [mac("AAA")])
+            XCTAssertEqual(net.noPrestage,
+                           .notJudged("Not judged: Computer prestage scope \(words)"))
+        }
     }
 
     // MARK: - Loading and words

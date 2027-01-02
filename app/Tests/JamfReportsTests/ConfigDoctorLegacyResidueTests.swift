@@ -100,6 +100,20 @@ final class ConfigDoctorLegacyResidueTests: XCTestCase {
                 historicalDir: dir.appendingPathComponent("none"), shared: true), [])
     }
 
+    func testTheExportDatesAreTheDaysOnThisMac() throws {
+        let snaps = try folder("snapshots")
+        for (name, day, hour) in [("computers_a.csv", 3, 0), ("computers_b.csv", 5, 23)] {
+            let url = snaps.appendingPathComponent(name)
+            try write("x", to: url)
+            let date = try XCTUnwrap(Calendar.current.date(from: DateComponents(
+                year: 2026, month: 3, day: day, hour: hour, minute: 30)))
+            try fm.setAttributes([.modificationDate: date], ofItemAtPath: url.path)
+        }
+        let detail = ConfigDoctorService.csvExportRows(
+            historicalDir: snaps, shared: false).first?.detail ?? ""
+        XCTAssertTrue(detail.contains("dated 2026-03-03 to 2026-03-05."), detail)
+    }
+
     // MARK: R7 diagnostics, R4 csv-inbox
 
     func testOldDiagnosticBundlesGetARowThatFollowsStorage() throws {

@@ -259,7 +259,7 @@ extension ConfigDoctorService {
     }
 
     private static func dayText(_ date: Date) -> String {
-        date.formatted(.iso8601.year().month().day())
+        ServerHealth.day(date)
     }
 
     private static func isRealFolder(_ url: URL) -> Bool {

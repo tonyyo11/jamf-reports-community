@@ -36249,6 +36249,46 @@
         }
       }
     },
+    "A collect on this Mac will no longer update this source." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Erfassung auf diesem Mac aktualisiert diese Quelle nicht mehr."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una recopilación en este Mac ya no actualizará esta fuente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une collecte sur ce Mac ne mettra plus à jour cette source."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una raccolta su questo Mac non aggiornerà più questa fonte."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "この Mac で収集を実行しても、このソースは更新されなくなります。"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma coleta neste Mac não atualizará mais esta fonte."
+          }
+        }
+      }
+    },
     "A collect reported failures; Run History lists the failing commands, and the Overview banner can re-collect." : {
       "localizations" : {
         "de" : {
@@ -82969,46 +83009,6 @@
         }
       }
     },
-    "Extension attribute data stops updating. Screens and report tabs keep showing what was last collected, with its date; the daily summary and security agent coverage stop using it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Daten der Erweiterungsattribute werden nicht mehr aktualisiert. Ansichten und Berichtsblätter zeigen weiter die zuletzt erfassten Daten mit ihrem Datum; die tägliche Zusammenfassung und die Abdeckung der Sicherheitsagenten verwenden sie nicht mehr."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los datos de atributos de extensión dejan de actualizarse. Las pantallas y pestañas del informe siguen mostrando lo último recopilado, con su fecha; el resumen diario y la cobertura de agentes de seguridad dejan de usarlos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les données des attributs d’extension ne sont plus mises à jour. Les écrans et onglets du rapport continuent d’afficher la dernière collecte, avec sa date ; le résumé quotidien et la couverture des agents de sécurité ne les utilisent plus."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I dati degli attributi di estensione non vengono più aggiornati. Le schermate e le schede del report continuano a mostrare l’ultima raccolta, con la sua data; il riepilogo giornaliero e la copertura degli agenti di sicurezza smettono di usarli."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "拡張属性のデータは更新されなくなります。画面とレポートタブには最後に収集したデータが日付付きで表示され続けます。日次サマリーとセキュリティエージェントのカバー率では使われなくなります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os dados de atributos de extensão deixam de ser atualizados. As telas e abas do relatório continuam mostrando a última coleta, com a data; o resumo diário e a cobertura dos agentes de segurança deixam de usá-los."
-          }
-        }
-      }
-    },
     "External boot" : {
       "localizations" : {
         "de" : {
@@ -124294,6 +124294,46 @@
         }
       }
     },
+    "Not judged: %@ is not collected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bewertet: %@ wird nicht erfasst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin evaluar: %@ no se recopila"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non évalué : %@ n'est pas collecté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non valutato: %@ non viene raccolto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評価対象外: %@は収集されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não avaliado: %@ não é coletado"
+          }
+        }
+      }
+    },
     "Not judged: %@ is not set up on this server" : {
       "localizations" : {
         "de" : {
@@ -128321,46 +128361,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SO atual"
-          }
-        }
-      }
-    },
-    "OS update data stops updating. The OS Updates screen and report tabs keep showing what was last collected, with its date; the daily summary stops using it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OS-Update-Daten werden nicht mehr aktualisiert. Die Ansicht OS Updates und die Berichtsblätter zeigen weiter die zuletzt erfassten Daten mit ihrem Datum; die tägliche Zusammenfassung verwendet sie nicht mehr."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los datos de actualizaciones del sistema dejan de actualizarse. La pantalla OS Updates y las pestañas del informe siguen mostrando lo último recopilado, con su fecha; el resumen diario deja de usarlos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les données de mises à jour du système ne sont plus mises à jour. L’écran OS Updates et les onglets du rapport continuent d’afficher la dernière collecte, avec sa date ; le résumé quotidien ne les utilise plus."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I dati sugli aggiornamenti del sistema non vengono più aggiornati. La schermata OS Updates e le schede del report continuano a mostrare l’ultima raccolta, con la sua data; il riepilogo giornaliero smette di usarli."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "OS アップデートのデータは更新されなくなります。OS Updates 画面とレポートタブには最後に収集したデータが日付付きで表示され続けます。日次サマリーでは使われなくなります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os dados de atualizações do sistema deixam de ser atualizados. A tela OS Updates e as abas do relatório continuam mostrando a última coleta, com a data; o resumo diário deixa de usá-los."
           }
         }
       }
@@ -136012,46 +136012,6 @@
         }
       }
     },
-    "Patch data stops updating. Patch screens and report tabs keep showing what was last collected, with its date; the daily summary and the patch part of the Security Score stop using it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Patch-Daten werden nicht mehr aktualisiert. Patch-Ansichten und Berichtsblätter zeigen weiter die zuletzt erfassten Daten mit ihrem Datum; die tägliche Zusammenfassung und der Patch-Anteil des Security Score verwenden sie nicht mehr."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los datos de parches dejan de actualizarse. Las pantallas y pestañas del informe de parches siguen mostrando lo último recopilado, con su fecha; el resumen diario y la parte de parches del Security Score dejan de usarlos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les données des correctifs ne sont plus mises à jour. Les écrans et onglets correctifs du rapport continuent d’afficher la dernière collecte, avec sa date ; le résumé quotidien et la part correctifs du Security Score ne les utilisent plus."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I dati delle patch non vengono più aggiornati. Le schermate e le schede patch del report continuano a mostrare l’ultima raccolta, con la sua data; il riepilogo giornaliero e la parte patch del Security Score smettono di usarli."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パッチのデータは更新されなくなります。パッチの画面とレポートタブには最後に収集したデータが日付付きで表示され続けます。日次サマリーと Security Score のパッチ部分では使われなくなります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os dados de patches deixam de ser atualizados. As telas e abas de patches do relatório continuam mostrando a última coleta, com a data; o resumo diário e a parte de patches do Security Score deixam de usá-los."
-          }
-        }
-      }
-    },
     "Patch failures" : {
       "localizations" : {
         "de" : {
@@ -136248,46 +136208,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Novas falhas de política de patch"
-          }
-        }
-      }
-    },
-    "Patch policy results stop updating. Screens and report tabs keep showing what was last collected, with its date; the daily summary stops using it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ergebnisse der Patch-Richtlinien werden nicht mehr aktualisiert. Ansichten und Berichtsblätter zeigen weiter die zuletzt erfassten Daten mit ihrem Datum; die tägliche Zusammenfassung verwendet sie nicht mehr."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Los resultados de las políticas de parches dejan de actualizarse. Las pantallas y las pestañas del informe siguen mostrando lo último recopilado, con su fecha; el resumen diario deja de usarlos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les résultats des stratégies de correctifs ne sont plus mis à jour. Les écrans et les onglets du rapport continuent d’afficher la dernière collecte, avec sa date ; le résumé quotidien ne les utilise plus."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I risultati delle policy di patch non vengono più aggiornati. Le schermate e le schede del report continuano a mostrare l’ultima raccolta, con la sua data; il riepilogo giornaliero smette di usarli."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "パッチポリシーの結果は更新されなくなります。画面とレポートタブには最後に収集したデータが日付付きで表示され続けます。日次サマリーでは使われなくなります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Os resultados das políticas de patch deixam de ser atualizados. As telas e as abas do relatório continuam mostrando a última coleta, com a data; o resumo diário deixa de usá-los."
           }
         }
       }
@@ -168872,6 +168792,126 @@
         }
       }
     },
+    "Target package not checked: %lld policies" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zielpaket nicht geprüft: %lld Richtlinien"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquete objetivo sin comprobar: %lld políticas"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquet cible non vérifié : %lld stratégies"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetto di destinazione non controllato: %lld policy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象パッケージ未確認: %lld 件のポリシー"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacote de destino não verificado: %lld políticas"
+          }
+        }
+      }
+    },
+    "Target package not checked: 1 policy" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zielpaket nicht geprüft: 1 Richtlinie"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquete objetivo sin comprobar: 1 política"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquet cible non vérifié : 1 stratégie"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetto di destinazione non controllato: 1 policy"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象パッケージ未確認: 1 件のポリシー"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacote de destino não verificado: 1 política"
+          }
+        }
+      }
+    },
+    "Target package not checked: patch titles are not collected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zielpaket nicht geprüft: Patch-Titel werden nicht erfasst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquete objetivo sin comprobar: los títulos de parches no se recopilan"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Paquet cible non vérifié : les titres de correctifs ne sont pas collectés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacchetto di destinazione non controllato: i titoli patch non vengono raccolti"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "対象パッケージ未確認: パッチタイトルは収集されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pacote de destino não verificado: os títulos de patch não são coletados"
+          }
+        }
+      }
+    },
     "Telemetry: %@" : {
       "localizations" : {
         "de" : {
@@ -171281,46 +171321,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O perfil do Protect pode pertencer a outro ambiente, o Protect pode estar instalado em Macs que este %@ não gerencia, ou os dois produtos podem informar identificadores de hardware diferentes."
-          }
-        }
-      }
-    },
-    "The SOFA feed stops updating. OS currency keeps showing what was last collected, with its date; the daily summary and the macOS and XProtect current parts of the Security Score stop using it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der SOFA-Feed wird nicht mehr aktualisiert. Die Aktualität des Betriebssystems zeigt weiter die zuletzt erfassten Daten mit ihrem Datum; die tägliche Zusammenfassung und die Anteile macOS aktuell und XProtect aktuell des Security Score verwenden ihn nicht mehr."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El feed de SOFA deja de actualizarse. La actualización del sistema sigue mostrando lo último recopilado, con su fecha; el resumen diario y las partes de macOS y XProtect al día del Security Score dejan de usarlo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le flux SOFA n’est plus mis à jour. L’actualité du système continue d’afficher la dernière collecte, avec sa date ; le résumé quotidien et les parts macOS et XProtect à jour du Security Score ne l’utilisent plus."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Il feed SOFA non viene più aggiornato. L’aggiornamento del sistema continua a mostrare l’ultima raccolta, con la sua data; il riepilogo giornaliero e le parti macOS e XProtect aggiornati del Security Score smettono di usarlo."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "SOFA フィードは更新されなくなります。OS の最新状況には最後に収集したデータが日付付きで表示され続けます。日次サマリーと Security Score の macOS 最新と XProtect 最新の部分では使われなくなります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O feed do SOFA deixa de ser atualizado. A atualização do sistema continua mostrando a última coleta, com a data; o resumo diário e as partes de macOS e XProtect atuais do Security Score deixam de usá-lo."
           }
         }
       }
@@ -179159,46 +179159,6 @@
         }
       }
     },
-    "This Jamf Protect data stops updating. The Jamf Protect screen and report tabs keep showing what was last collected, with its date; the daily summary stops using it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Jamf Protect-Daten werden nicht mehr aktualisiert. Die Ansicht Jamf Protect und die Berichtsblätter zeigen weiter die zuletzt erfassten Daten mit ihrem Datum; die tägliche Zusammenfassung verwendet sie nicht mehr."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estos datos de Jamf Protect dejan de actualizarse. La pantalla Jamf Protect y las pestañas del informe siguen mostrando lo último recopilado, con su fecha; el resumen diario deja de usarlos."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ces données Jamf Protect ne sont plus mises à jour. L’écran Jamf Protect et les onglets du rapport continuent d’afficher la dernière collecte, avec sa date ; le résumé quotidien ne les utilise plus."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questi dati di Jamf Protect non vengono più aggiornati. La schermata Jamf Protect e le schede del report continuano a mostrare l’ultima raccolta, con la sua data; il riepilogo giornaliero smette di usarli."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "この Jamf Protect のデータは更新されなくなります。Jamf Protect 画面とレポートタブには最後に収集したデータが日付付きで表示され続けます。日次サマリーでは使われなくなります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Estes dados do Jamf Protect deixam de ser atualizados. A tela Jamf Protect e as abas do relatório continuam mostrando a última coleta, com a data; o resumo diário deixa de usá-los."
-          }
-        }
-      }
-    },
     "This Jamf Protect login is an environment of its own." : {
       "localizations" : {
         "de" : {
@@ -181161,46 +181121,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta fonte não pode ser desativada: o resumo diário e a maioria das telas são criados a partir dela."
-          }
-        }
-      }
-    },
-    "This source stops updating. Screens keep showing what was last collected, with its date, and the daily summary stops using it." : {
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Diese Quelle wird nicht mehr aktualisiert. Ansichten zeigen weiter die zuletzt erfassten Daten mit ihrem Datum, und die tägliche Zusammenfassung verwendet sie nicht mehr."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta fuente deja de actualizarse. Las pantallas siguen mostrando lo último recopilado, con su fecha, y el resumen diario deja de usarla."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cette source n’est plus mise à jour. Les écrans continuent d’afficher la dernière collecte, avec sa date, et le résumé quotidien ne l’utilise plus."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Questa fonte non viene più aggiornata. Le schermate continuano a mostrare l’ultima raccolta, con la sua data, e il riepilogo giornaliero smette di usarla."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "このソースは更新されなくなります。画面には最後に収集したデータが日付付きで表示され続け、日次サマリーでは使われなくなります。"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Esta fonte deixa de ser atualizada. As telas continuam mostrando a última coleta, com a data, e o resumo diário deixa de usá-la."
           }
         }
       }

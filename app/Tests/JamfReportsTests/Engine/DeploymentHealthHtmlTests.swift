@@ -45,6 +45,24 @@ final class DeploymentHealthHtmlTests: XCTestCase {
                        "left out with nothing collected")
     }
 
+    /// The note shows with no policy at a level too, where the section says "None at a level."
+    func testTheSectionCountsThePoliciesWhoseTargetWasNotChecked() {
+        let report = HtmlReport(config: ReportConfig().withDefaults(),
+                                dataDir: URL(fileURLWithPath: "/tmp/nonexistent-html-tests"))
+        func html(_ state: DeploymentHealth.TargetPackageState) -> String {
+            var one = row("1", failed: 0)
+            one.targetPackage = state
+            return report.buildDeploymentHealth(inputs([one])).html
+        }
+        let note = "<p class=\"block-note\">Target package not checked: 1 policy.</p>"
+        XCTAssertTrue(html(.notJudged(.titlesNotRead)).contains(note))
+        XCTAssertTrue(html(.notJudged(.titlesNotRead)).contains("None at a level."))
+        XCTAssertFalse(html(.hasPackage).contains("not checked"))
+        XCTAssertTrue(html(.notJudged(.titlesNotCollected)).contains(
+            "<p class=\"block-note\">Target package not checked: patch titles are not "
+                + "collected.</p>"))
+    }
+
     func testTheCannotPatchSentenceCountsOnlyCurrentNoPackageRows() {
         func cannot(_ id: String) -> DeploymentHealth.Row {
             var r = row(id, failed: 0); r.targetPackage = .noPackage; return r
