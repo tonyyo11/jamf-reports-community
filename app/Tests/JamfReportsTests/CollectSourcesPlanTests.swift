@@ -308,8 +308,10 @@ final class CollectSourcesPlanTests: XCTestCase {
 
     /// One sentence for every source, with no claim about screens, reports or the summary.
     func testTheTurnOffAlertHasOneSentenceForEverySource() {
+        let sentence = SourcesView.turnOffMessage
+        XCTAssertEqual(sentence, "A collect on this Mac will no longer update this source.")
         let keys = LocalizationCatalogTests.catalog.map(\.key)
-        XCTAssertTrue(keys.contains("A collect on this Mac will no longer update this source."))
+        XCTAssertTrue(keys.contains(sentence))
         XCTAssertEqual(
             keys.filter { $0.contains("stops updating") || $0.contains("stop updating") }, [])
     }

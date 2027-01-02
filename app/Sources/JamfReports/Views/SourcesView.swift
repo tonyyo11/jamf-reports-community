@@ -222,7 +222,7 @@ struct SourcesView: View {
             Button(L("Turn Off"), role: .destructive) { setCollecting(source.kind, false) }
             Button(L("Cancel"), role: .cancel) {}
         } message: { _ in
-            Text("A collect on this Mac will no longer update this source.")
+            Text(Self.turnOffMessage)
         }
     }
 
@@ -410,6 +410,11 @@ struct SourcesView: View {
             reloadSourcesPlan()
             await workspace.refreshDataFreshness()
         }
+    }
+
+    /// The one sentence the turn-off confirmation shows, whatever the source.
+    nonisolated static var turnOffMessage: String {
+        L("A collect on this Mac will no longer update this source.")
     }
 
     /// The row's trailing text: the switch's state in words, else `sourceStatus`.
