@@ -124294,6 +124294,46 @@
         }
       }
     },
+    "Not judged: %@ is not collected" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nicht bewertet: %@ wird nicht erfasst"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sin evaluar: %@ no se recopila"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non évalué : %@ n'est pas collecté"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Non valutato: %@ non viene raccolto"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "評価対象外: %@は収集されていません"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Não avaliado: %@ não é coletado"
+          }
+        }
+      }
+    },
     "Not judged: %@ is not set up on this server" : {
       "localizations" : {
         "de" : {

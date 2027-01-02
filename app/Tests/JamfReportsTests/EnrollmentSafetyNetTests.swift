@@ -316,6 +316,18 @@ final class EnrollmentSafetyNetTests: XCTestCase {
         XCTAssertEqual(net.noPrestageDevices, [])
     }
 
+    func testTheReasonTellsAScopeNeverCollectedFromOneNotRead() {
+        for (state, words) in [
+            (ServerHealth.FactState.notCollected, "is not collected"),
+            (.unreadable, "could not be read")
+        ] {
+            let net = judge(devices: devices([device("AAA")]), scope: (state, nil),
+                            records: [mac("AAA")])
+            XCTAssertEqual(net.noPrestage,
+                           .notJudged("Not judged: Computer prestage scope \(words)"))
+        }
+    }
+
     // MARK: - Loading and words
 
     func testFixtureDatesParse() {

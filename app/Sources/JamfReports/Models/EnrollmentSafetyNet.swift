@@ -268,8 +268,8 @@ struct EnrollmentSafetyNet: Sendable, Equatable {
         case .failed(let cause): return L("Not judged: \(source) could not be collected (\(cause))")
         case .value(_, let stale?):
             return L("Not judged: \(source) is from \(day(stale)), no longer current")
-        case .unreadable, .notCollected, .value:
-            return L("Not judged: \(source) could not be read")
+        case .notCollected: return L("Not judged: \(source) is not collected")
+        case .unreadable, .value: return L("Not judged: \(source) could not be read")
         }
     }
 
