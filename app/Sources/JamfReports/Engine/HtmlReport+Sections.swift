@@ -753,7 +753,9 @@ extension HtmlReport {
                 let description = !eventType.isEmpty
                     ? eventType
                     : ((alert["analytics"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "—")
-                let date = (alert["created"] as? String).map { String($0.prefix(10)) } ?? "—"
+                let date = (alert["created"] as? String).map { raw in
+                    ISO8601Time.parse(raw).map(ServerHealth.day) ?? String(raw.prefix(10))
+                } ?? "—"
                 let status = (alert["status"] as? String).flatMap { $0.isEmpty ? nil : $0 } ?? "—"
 
                 // Wrap device cell in a link to its audit-evidence anchor when known.

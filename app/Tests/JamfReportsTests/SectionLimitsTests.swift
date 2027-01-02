@@ -82,11 +82,13 @@ final class SectionLimitsTests: XCTestCase {
     // MARK: - Renderer: default cap is 25 (regression)
 
     func testProtectAlertsRendererDefaultCapIs25() throws {
+        let created = try XCTUnwrap(Calendar.current.date(from: DateComponents(
+            year: 2026, month: 1, day: 1, hour: 12, minute: 30)))
         // Provide 30 alerts; with the default cap of 25, only 25 should be shown.
         let alerts: [[String: Any]] = (0 ..< 30).map { i in
             ["severity": "High", "computer": "Mac-\(i)",
              "eventType": "GPProcessEvent", "analytics": "Suspicious process",
-             "created": "2026-01-01T09:30:00Z"]
+             "created": ISO8601Time.string(created)]
         }
         // Write to a temp directory so loadProtectJSON can find them.
         let tmp = FileManager.default.temporaryDirectory
@@ -110,6 +112,27 @@ final class SectionLimitsTests: XCTestCase {
         XCTAssertTrue(html.contains("Mac-0"), "Device comes from `computer`")
         XCTAssertTrue(html.contains("GPProcessEvent"), "Alert comes from `eventType`")
         XCTAssertTrue(html.contains("2026-01-01"), "Date comes from `created`")
-        XCTAssertFalse(html.contains("09:30"), "the date column is the day, not the timestamp")
+        XCTAssertFalse(html.contains(":30:00"), "the date column is the day, not the timestamp")
+    }
+
+    func testAnAlertsDateIsTheDayOnThisMac() throws {
+        let tmp = FileManager.default.temporaryDirectory
+            .appendingPathComponent("SectionLimitsTests-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmp, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmp) }
+        var created = try [(3, 0), (5, 23)].map { day, hour in
+            ISO8601Time.string(try XCTUnwrap(Calendar.current.date(from: DateComponents(
+                year: 2026, month: 3, day: day, hour: hour, minute: 30))))
+        }
+        created.append("2026-03-09 about noon")
+        let alerts = created.map { ["severity": "High", "computer": "Mac", "created": $0] }
+        try JSONSerialization.data(withJSONObject: alerts)
+            .write(to: tmp.appendingPathComponent("protect-alerts_2026-03-10.json"))
+        var cfg = ReportConfig().withDefaults()
+        cfg.protect = ProtectConfig(enabled: true, profile: nil)
+        let html = makeReport(config: cfg).buildProtectAlerts(protectDataDir: tmp).html
+        for day in ["2026-03-03", "2026-03-05", "2026-03-09"] {
+            XCTAssertTrue(html.contains(">\(day)<"), "\(day): \(html)")
+        }
     }
 }

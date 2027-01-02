@@ -144,8 +144,11 @@ final class ADESyncTests: XCTestCase {
     }
 
     func testNamesComeFromTheInstancesSnapshotAndTheCountIsFailingOnly() throws {
+        // Local noon, so the printed day holds in every time zone.
+        let noon = ISO8601Time.string(try XCTUnwrap(Calendar.current.date(
+            from: DateComponents(year: 2027, month: 3, day: 14, hour: 12))))
         try save("""
-            [{"instanceId":"1","syncState":"FAILED","timestamp":"2027-03-14T09:30:00Z"},
+            [{"instanceId":"1","syncState":"FAILED","timestamp":"\(noon)"},
              {"instanceId":"2","syncState":"SUCCESSFUL","timestamp":"2027-03-14T08:00:00Z"}]
             """)
         try save(#"[{"id":"1","name":"Staff"}]"#, "device-enrollment-instances")
