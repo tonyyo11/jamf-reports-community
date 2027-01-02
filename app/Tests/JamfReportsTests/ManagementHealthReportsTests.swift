@@ -451,6 +451,28 @@ final class ManagementHealthReportsTests: XCTestCase {
                           try XCTUnwrap(all.firstIndex { $0[0] == "SETUP1" }))
     }
 
+    /// No all-clear while the prestage check was not judged: the tab says what it did judge.
+    func testNoAllClearWhenThePrestageCheckWasNotJudged() throws {
+        let allClear = "No Mac shows an enrollment safety net finding."
+        let judged = try dashboard(computers: fleet)
+        try addSafetyNet(to: judged, serials: ["SER1"], held: ["SER1"])
+        try judged.writeManagementHealth()
+        XCTAssertTrue(try rows(judged).contains { $0[0] == allClear }, "both judged, none found")
+
+        let dash = try dashboard(computers: fleet)
+        try addSafetyNet(to: dash, serials: ["SER1"], held: ["SER1"])
+        try FileManager.default.removeItem(
+            at: dash.dataDir.appendingPathComponent(ReportEngine.prestageScopeKind))
+        try dash.writeManagementHealth()
+        let all = try rows(dash)
+        XCTAssertTrue(all.contains { $0[0]?.hasPrefix("Enrolled, in no prestage: ") == true },
+                      "\(all)")
+        XCTAssertFalse(all.contains { $0[0] == allClear }, "\(all)")
+        let noneFound = "Macs that started setup in the last 30 days and have no Jamf Pro "
+            + "record: none found"
+        XCTAssertTrue(all.contains { $0[0] == noneFound }, "\(all)")
+    }
+
     func testAFleetWithNoComputersStillGetsTheSafetyNetRows() throws {
         let dash = try dashboard(computers: [])
         try addSafetyNet(to: dash, serials: ["NEW9"], held: [])
