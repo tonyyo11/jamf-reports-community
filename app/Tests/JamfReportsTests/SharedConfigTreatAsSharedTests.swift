@@ -747,8 +747,9 @@ final class SharedWorkspaceSheetTests: XCTestCase {
         window.contentView = nil
     }
 
-    /// Presses Space until the text has moved: the sheet gives the text focus as it appears,
-    /// which can take a turn of the run loop.
+    /// Waits for the text to have focus, then presses Space until it has moved. The text can get
+    /// focus some time after the sheet appears, and Space before that presses Cancel. Down does
+    /// nothing on a button, so the text moving on Down shows it has the keys.
     private func scrollWithSpace(_ sheet: NSWindow) async throws {
         try await waitUntil("the text is taller than its view") {
             guard let scroll = Self.scrollView(in: sheet.contentView),
@@ -757,6 +758,15 @@ final class SharedWorkspaceSheetTests: XCTestCase {
         }
         let scroll = try XCTUnwrap(Self.scrollView(in: sheet.contentView))
         let top = scroll.contentView.bounds.minY
+        try await waitUntil("Down scrolls the focused text") {
+            if scroll.contentView.bounds.minY > top + 1 { return true }
+            try press("\u{F701}", code: 125, in: sheet)
+            return false
+        }
+        try press("\u{F729}", code: 115, in: sheet)
+        try await waitUntil("Home returns to the top") {
+            scroll.contentView.bounds.minY <= top + 1
+        }
         try await waitUntil("Space scrolls the text") {
             if scroll.contentView.bounds.minY > top + 1 { return true }
             try press(" ", code: 49, in: sheet)

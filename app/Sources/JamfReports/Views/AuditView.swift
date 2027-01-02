@@ -2750,6 +2750,11 @@ struct SharedWorkspaceSheet: View {
         .frame(maxHeight: 440)
         .fixedSize(horizontal: false, vertical: true)
         .background(Theme.Colors.winBG)
+        // With Keyboard navigation on, macOS 15 moves focus off the text as the sheet appears.
+        .task {
+            await Task.yield()
+            isTextFocused = true
+        }
     }
 
     private var scrollingText: some View {
