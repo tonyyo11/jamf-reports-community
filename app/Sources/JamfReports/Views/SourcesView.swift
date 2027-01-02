@@ -221,8 +221,8 @@ struct SourcesView: View {
         ) { source in
             Button(L("Turn Off"), role: .destructive) { setCollecting(source.kind, false) }
             Button(L("Cancel"), role: .cancel) {}
-        } message: { source in
-            Text(Self.quietSentence(for: source.kind))
+        } message: { _ in
+            Text("A collect on this Mac will no longer update this source.")
         }
     }
 
@@ -426,31 +426,6 @@ struct SourcesView: View {
         case .noDevices(.mobile): L("No mobile devices in Jamf Pro")
         default: sourceStatus(source, cachedAt: cachedAt)
         }
-    }
-
-    /// What turning `kind` off does, one sentence per source family: it stops updating, the
-    /// screens keep its last data with its date, and the daily summary stops using it.
-    nonisolated static func quietSentence(for kind: String) -> String {
-        // Not patch-status data: it feeds no Security Score part.
-        if kind == "patch-policies" {
-            return L("Patch policy results stop updating. Screens and report tabs keep showing what was last collected, with its date; the daily summary stops using it.")
-        }
-        if kind.hasPrefix("patch-") {
-            return L("Patch data stops updating. Patch screens and report tabs keep showing what was last collected, with its date; the daily summary and the patch part of the Security Score stop using it.")
-        }
-        if kind.hasPrefix("update-") {
-            return L("OS update data stops updating. The OS Updates screen and report tabs keep showing what was last collected, with its date; the daily summary stops using it.")
-        }
-        if kind.hasPrefix("protect-") {
-            return L("This Jamf Protect data stops updating. The Jamf Protect screen and report tabs keep showing what was last collected, with its date; the daily summary stops using it.")
-        }
-        if kind == ReportEngine.sofaKind {
-            return L("The SOFA feed stops updating. OS currency keeps showing what was last collected, with its date; the daily summary and the macOS and XProtect current parts of the Security Score stop using it.")
-        }
-        if kind == "ea-results" || kind == "computer-extension-attributes" {
-            return L("Extension attribute data stops updating. Screens and report tabs keep showing what was last collected, with its date; the daily summary and security agent coverage stop using it.")
-        }
-        return L("This source stops updating. Screens keep showing what was last collected, with its date, and the daily summary stops using it.")
     }
 
     /// "12 run · 10 cached · 4 skipped", each part only when it is not zero.
