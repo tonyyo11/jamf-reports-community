@@ -79,7 +79,7 @@ enum DeploymentHealth {
 
         enum NotJudgedReason: Equatable, Sendable {
             case notPatchPolicy, enabledNotReported, disabled
-            case titlesNotCollected, titlesNotRead, titlesNotSameDay
+            case titlesNotCollected, titlesCollectFailed, titlesNotRead, titlesNotSameDay
             case noTitleConfiguration, titleNotFound, ambiguousTitle, packagesNotReported
             case noTargetVersion, notAVersion
         }
@@ -394,7 +394,9 @@ extension DeploymentHealth {
     /// The newest title-configuration snapshot, read once per load.
     enum PatchTitlesState: Equatable, Sendable {
         case notCollected
-        /// Planted, unreadable, or the kind failed with no snapshot (refused included).
+        /// The kind failed with no snapshot (refused included).
+        case collectFailed
+        /// Planted, unreadable, or with no usable date.
         case unreadable
         /// `byId` maps an id that appears more than once to nil (ambiguous).
         case rows(byId: [String: PatchTitle?], all: [PatchTitle], stamp: Date, failed: Bool)
@@ -415,7 +417,7 @@ extension DeploymentHealth {
         }
         guard let url = FileManager.newestJSONFile(in: kindDir) else {
             AttentionLog.noteNone([kind], in: dataDir)
-            return failed ? .unreadable : .notCollected
+            return failed ? .collectFailed : .notCollected
         }
         guard let stamp = FileManager.snapshotDate(of: url, now: now) else {
             BoundedFile.noteOtherRefusal(kind: kind, reason: BoundedFile.undatedReason)
@@ -468,6 +470,9 @@ extension DeploymentHealth {
         switch titles {
         case .notCollected: return .unavailable(.titlesNotCollected)
         case .unreadable: return .unavailable(.titlesNotRead)
+        // Older titles could call a policy broken that an admin has since repaired.
+        case .collectFailed, .rows(_, _, _, failed: true):
+            return .unavailable(.titlesCollectFailed)
         case .rows(let byId, _, let stamp, _):
             guard let policiesStamp, Calendar.current.isDate(policiesStamp, inSameDayAs: stamp)
             else { return .unavailable(.titlesNotSameDay) }
@@ -531,6 +536,7 @@ extension DeploymentHealth {
             case .enabledNotReported: why = "enabled not reported"
             case .disabled: why = "policy not enabled"
             case .titlesNotCollected: why = "title configurations not collected"
+            case .titlesCollectFailed: why = "title configurations could not be collected"
             case .titlesNotRead: why = "title configurations could not be read"
             case .titlesNotSameDay: why = "title configurations not from the same day"
             case .noTitleConfiguration: why = "no title configuration"
