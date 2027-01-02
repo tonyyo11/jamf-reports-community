@@ -567,6 +567,23 @@ extension DeploymentHealth {
         count == 1 ? "1 row with no ID left out" : "\(count) rows with no ID left out"
     }
 
+    /// How many patch policies had no target package check, whatever the reason; nil when none.
+    /// One that is not enabled is left out: it is not expected to install anything. With titles
+    /// never collected, that reason is given in place of the count.
+    static func targetNotCheckedText(_ rows: [Row]) -> String? {
+        let reasons = rows.compactMap { row -> TargetPackageState.NotJudgedReason? in
+            guard case .notJudged(let reason) = row.targetPackage,
+                  reason != .disabled, reason != .notPatchPolicy else { return nil }
+            return reason
+        }
+        guard !reasons.isEmpty else { return nil }
+        if reasons.contains(.titlesNotCollected) {
+            return L("Target package not checked: patch titles are not collected")
+        }
+        return reasons.count == 1 ? L("Target package not checked: 1 policy")
+            : L("Target package not checked: \(reasons.count) policies")
+    }
+
     static func judgementText(_ judgement: Judgement) -> String {
         switch judgement {
         case .critical: L("At critical")

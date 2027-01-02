@@ -490,6 +490,63 @@ final class DeploymentTargetPackageTests: XCTestCase {
                        .notJudged(.titlesNotSameDay))
     }
 
+    private func targetLines(_ states: [DeploymentHealth.TargetPackageState]) -> [String] {
+        let rows = states.map { state -> DeploymentHealth.Row in
+            var row = row()
+            row.targetPackage = state
+            return row
+        }
+        return DeploymentHealthSection.summaryLines(
+            .rows(rows, asOf: nil, leftOut: 0), levels: .defaults)
+            .filter { $0.hasPrefix("Target package") }
+    }
+
+    /// No "Cannot patch" row is not an all-clear while a target was not checked: the card counts
+    /// each enabled policy with no answer, and never one that is not enabled.
+    func testTheCardCountsThePoliciesWhoseTargetWasNotChecked() {
+        typealias Reason = DeploymentHealth.TargetPackageState.NotJudgedReason
+        let lines = targetLines
+        XCTAssertEqual(lines([.hasPackage, .noPackage, .notJudged(.disabled),
+                              .notJudged(.notPatchPolicy)]), [])
+        let counted: [Reason] = [
+            .enabledNotReported, .titlesNotRead, .titlesNotSameDay,
+            .noTitleConfiguration, .titleNotFound, .ambiguousTitle, .packagesNotReported,
+            .noTargetVersion, .notAVersion
+        ]
+        for reason in counted {
+            XCTAssertEqual(lines([.hasPackage, .notJudged(reason)]),
+                           ["Target package not checked: 1 policy"], "\(reason)")
+        }
+        XCTAssertEqual(lines(counted.map { .notJudged($0) }),
+                       ["Target package not checked: 9 policies"])
+    }
+
+    /// Titles that were never saved, with no failed collect, are named in place of the count.
+    func testTitlesNeverCollectedAreNamedInPlaceOfTheCount() throws {
+        let words = ["Target package not checked: patch titles are not collected"]
+        XCTAssertEqual(targetLines([.notJudged(.titlesNotCollected), .notJudged(.disabled),
+                                    .notJudged(.titlesNotCollected)]), words)
+        XCTAssertEqual(targetLines([.notJudged(.disabled)]), [])
+        let dir = try dataDir()
+        try land(try policies(), kind: "patch-policies", in: dir)
+        let state = try XCTUnwrap(DeploymentHealth.load(dataDir: dir, now: now)[.patchPolicy])
+        XCTAssertEqual(DeploymentHealthSection.summaryLines(state, levels: .defaults)
+            .filter { $0.hasPrefix("Target package") }, words)
+    }
+
+    /// An empty title list from the same day answers for no policy, and the card says so.
+    func testASameDayEmptyTitleListIsCountedAsNotChecked() throws {
+        let dir = try dataDir()
+        try land(try policies(), kind: "patch-policies", in: dir)
+        try land(try titles([]), kind: ReportEngine.patchTitleConfigurationsKind, in: dir)
+        let state = try XCTUnwrap(DeploymentHealth.load(dataDir: dir, now: now)[.patchPolicy])
+        let enabled = state.rows.filter { $0.enabled == true }
+        XCTAssertGreaterThan(enabled.count, 1)
+        XCTAssertTrue(enabled.allSatisfy { $0.targetPackage == .notJudged(.titleNotFound) })
+        XCTAssertTrue(DeploymentHealthSection.summaryLines(state, levels: .defaults)
+            .contains("Target package not checked: \(enabled.count) policies"))
+    }
+
     func testPatchSourceOffCountsOnlyAnExplicitFalseFromACurrentSnapshot() throws {
         let dir = try dataDir()
         func facts(
