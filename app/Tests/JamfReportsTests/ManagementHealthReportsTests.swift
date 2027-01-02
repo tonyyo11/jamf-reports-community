@@ -454,7 +454,7 @@ final class ManagementHealthReportsTests: XCTestCase {
 
     func testThePushDateIsTheDayOnThisMac() throws {
         for (hour, minute) in [(0, 30), (23, 30)] {
-            let dash = try dashboard(computers: fleet)
+            let dash = try dashboard(computers: fleet, now: GoldenFleetClock.anchorNoon())
             try addSafetyNet(
                 to: dash, serials: [], held: [], setupStarted: ["SETUP1"],
                 pushedAt: GoldenFleetClock.timestamp(
