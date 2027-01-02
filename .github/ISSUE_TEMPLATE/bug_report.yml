@@ -199,8 +199,8 @@ body:
       placeholder: |
         Attach any of the following when available:
         - Diagnostic bundle: Settings → Diagnostics → Generate diagnostic bundle now
-          (or `jamf-reports diagnostic-bundle --profile <profile>`)
-        - For a scheduled run: ~/Jamf-Reports/<profile>/automation/<label>_status.json
+          (or `jamf-reports diagnostic-bundle --profile <profile>`).
+          Read it before you post it.
         - Screenshots or screen recordings
         - Relevant config.yaml excerpts (with column names you consider sensitive removed)
 
