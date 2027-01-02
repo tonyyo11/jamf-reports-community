@@ -425,11 +425,14 @@ final class DeploymentTargetPackageTests: XCTestCase {
         let dir = try dataDir()
         let store = StateFileStore(directory: dir.appendingPathComponent("state"))
         let kind = ReportEngine.patchTitleConfigurationsKind
-        let day = ISO8601Time.parse("2026-11-25T12:00:00Z")
+        // Local noon, since the file stamps are read in this Mac's time zone.
+        func noon(_ day: Int) -> Date? {
+            Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: day, hour: 12))
+        }
         func lookup() -> DeploymentHealth.TitleLookup {
             DeploymentHealth.titleLookup(
                 DeploymentHealth.patchTitles(dataDir: dir, store: store, now: now),
-                policiesStamp: day)
+                policiesStamp: noon(25))
         }
         XCTAssertEqual(lookup(), .unavailable(.titlesNotCollected))
         store.record(.failed(exitCode: 5), report: kind, at: now)
@@ -442,7 +445,7 @@ final class DeploymentTargetPackageTests: XCTestCase {
         store.record(.landed, report: kind, at: now)
         guard case .titles(let byId) = DeploymentHealth.titleLookup(
             DeploymentHealth.patchTitles(dataDir: dir, store: store, now: now),
-            policiesStamp: ISO8601Time.parse("2026-11-26T12:00:00Z")) else {
+            policiesStamp: noon(26)) else {
             return XCTFail("same day")
         }
         XCTAssertEqual(byId["1"], .some(nil), "a repeated id is ambiguous")
