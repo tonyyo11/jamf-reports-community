@@ -472,9 +472,7 @@ struct AuditView: View {
             Text(Self.accountNameReduceMessage(pending))
         }
         .sheet(item: $pendingTreatAsShared) { pending in
-            TreatAsSharedSheet(message: Self.treatAsSharedMessage(pending.shown)) {
-                runTreatAsShared(pending)
-            }
+            SharedWorkspaceSheet.treating(pending.shown) { runTreatAsShared(pending) }
         }
         .confirmationDialog(
             pendingHalfCopies.map { Self.halfCopyTitle($0.found) } ?? "",
@@ -488,17 +486,8 @@ struct AuditView: View {
         } message: { pending in
             Text(Self.halfCopyMessage)
         }
-        .confirmationDialog(
-            L("Stop treating this workspace as shared on this Mac?"),
-            isPresented: stopTreatingAsSharedConfirmation, titleVisibility: .visible,
-            presenting: pendingStopTreatingAsShared
-        ) { pending in
-            Button(L("Stop treating as shared"), role: .destructive) {
-                runStopTreatingAsShared(pending)
-            }
-            Button("Cancel", role: .cancel) {}
-        } message: { pending in
-            Text(Self.stopTreatingAsSharedMessage(pending.plan))
+        .sheet(item: $pendingStopTreatingAsShared) { pending in
+            SharedWorkspaceSheet.stopping(pending.plan) { runStopTreatingAsShared(pending) }
         }
     }
 
@@ -848,12 +837,6 @@ struct AuditView: View {
         var id: String { profile }
     }
 
-    private var stopTreatingAsSharedConfirmation: Binding<Bool> {
-        Binding(
-            get: { pendingStopTreatingAsShared != nil },
-            set: { if !$0 { pendingStopTreatingAsShared = nil } })
-    }
-
     /// The stop confirmation's button: removes the pin for the workspace the row was built for,
     /// only while what it would release is still what the row listed.
     private func runStopTreatingAsShared(_ pending: PendingStopTreatingAsShared) {
@@ -868,9 +851,10 @@ struct AuditView: View {
     }
 
     /// What the stop confirmation was opened for.
-    struct PendingStopTreatingAsShared: Equatable {
+    struct PendingStopTreatingAsShared: Equatable, Identifiable {
         let profile: String
         let plan: SharedConfigPin.StopTreatingAsShared
+        var id: String { profile }
     }
 
     private var accountNameReduceConfirmation: Binding<Bool> {
@@ -2701,10 +2685,15 @@ struct AccountNameReduceProgress: View {
     }
 }
 
-/// Asks before a workspace is treated as shared. A sheet, since the text is taller than a small
-/// display and a system dialog does not scroll: the text scrolls and the buttons stay below it.
-struct TreatAsSharedSheet: View {
+/// Asks before a workspace is treated as shared, or stops being. A sheet, since the text can be
+/// taller than a small display and a system dialog does not scroll: the text scrolls and the
+/// buttons stay below it.
+struct SharedWorkspaceSheet: View {
+    let title: String
     let message: String
+    let confirmTitle: String
+    /// A destructive confirm is drawn as one, and Return does not press it.
+    var isDestructive = false
     let onConfirm: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var isAnswered = false
@@ -2718,15 +2707,34 @@ struct TreatAsSharedSheet: View {
         max(0, scrolled.contentSize.height - scrolled.containerSize.height)
     }
 
-    /// One entry per line of `AuditView.treatAsSharedMessage`, so VoiceOver reads them one at a
-    /// time rather than as one long text.
+    static func treating(
+        _ shown: SharedConfigPin.TreatAsShared, onConfirm: @escaping () -> Void
+    ) -> Self {
+        Self(
+            title: L("Treat this workspace as shared on this Mac?"),
+            message: AuditView.treatAsSharedMessage(shown),
+            confirmTitle: L("Treat as shared"), onConfirm: onConfirm)
+    }
+
+    static func stopping(
+        _ plan: SharedConfigPin.StopTreatingAsShared, onConfirm: @escaping () -> Void
+    ) -> Self {
+        Self(
+            title: L("Stop treating this workspace as shared on this Mac?"),
+            message: AuditView.stopTreatingAsSharedMessage(plan),
+            confirmTitle: L("Stop treating as shared"), isDestructive: true,
+            onConfirm: onConfirm)
+    }
+
+    /// One entry per line of the message, so VoiceOver reads them one at a time rather than as
+    /// one long text.
     nonisolated static func paragraphs(_ message: String) -> [String] {
         message.components(separatedBy: "\n\n")
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(L("Treat this workspace as shared on this Mac?"))
+            Text(title)
                 .font(Theme.Fonts.serif(22, weight: .bold))
                 .foregroundStyle(Theme.Colors.fg)
                 .fixedSize(horizontal: false, vertical: true)
@@ -2742,6 +2750,11 @@ struct TreatAsSharedSheet: View {
         .frame(maxHeight: 440)
         .fixedSize(horizontal: false, vertical: true)
         .background(Theme.Colors.winBG)
+        // With Keyboard navigation on, macOS 15 moves focus off the text as the sheet appears.
+        .task {
+            await Task.yield()
+            isTextFocused = true
+        }
     }
 
     private var scrollingText: some View {
@@ -2766,21 +2779,36 @@ struct TreatAsSharedSheet: View {
         .focusable()
         .focused($isTextFocused)
         .onAppear { isTextFocused = true }
-        .onKeyPress(keys: [.downArrow, .upArrow, .pageDown, .pageUp, .home, .end]) { scroll($0) }
+        .onKeyPress(keys: [.downArrow, .upArrow, .pageDown, .pageUp, .home, .end, .space]) {
+            scroll($0)
+        }
     }
 
     private func scroll(_ press: KeyPress) -> KeyPress.Result {
-        let page = scrolled.containerSize.height - 40
-        let target: CGFloat = switch press.key {
-        case .downArrow: scrolled.contentOffset.y + 40
-        case .upArrow: scrolled.contentOffset.y - 40
-        case .pageDown: scrolled.contentOffset.y + page
-        case .pageUp: scrolled.contentOffset.y - page
-        case .home: 0
-        default: endOffset
-        }
-        position.scrollTo(y: min(max(0, target), endOffset))
+        guard let target = Self.scrollTarget(
+            press.key, shift: press.modifiers.contains(.shift), offset: scrolled.contentOffset.y,
+            visible: scrolled.containerSize.height, end: endOffset)
+        else { return .ignored }
+        position.scrollTo(y: target)
         return .handled
+    }
+
+    /// Where a key scrolls the text to; nil leaves Space alone when all of the text is in view.
+    nonisolated static func scrollTarget(
+        _ key: KeyEquivalent, shift: Bool, offset: CGFloat, visible: CGFloat, end: CGFloat
+    ) -> CGFloat? {
+        if key == .space, end < 1 { return nil }
+        let page = visible - 40
+        let target: CGFloat = switch key {
+        case .downArrow: offset + 40
+        case .upArrow: offset - 40
+        case .pageDown: offset + page
+        case .pageUp: offset - page
+        case .space: shift ? offset - page : offset + page
+        case .home: 0
+        default: end
+        }
+        return min(max(0, target), end)
     }
 
     private var footer: some View {
@@ -2797,13 +2825,13 @@ struct TreatAsSharedSheet: View {
                 dismiss()
             }
             .keyboardShortcut(.cancelAction)
-            PNPButton(title: L("Treat as shared"), style: .gold) {
+            PNPButton(title: confirmTitle, style: isDestructive ? .danger : .gold) {
                 guard !isAnswered else { return }
                 isAnswered = true
                 dismiss()
                 onConfirm()
             }
-            .keyboardShortcut(.defaultAction)
+            .keyboardShortcut(isDestructive ? nil : .defaultAction)
         }
     }
 }
@@ -3003,29 +3031,31 @@ private func firstSightPreviewRow(_ entries: [(SharedConfigPin.ReviewEntry, Stri
         review: keys.suffix(3).map {
             SharedConfigPin.ReviewEntry(key: $0, current: "x", currentToken: "x")
         })
-    return TreatAsSharedSheet(message: AuditView.treatAsSharedMessage(shown), onConfirm: {})
+    return SharedWorkspaceSheet.treating(shown, onConfirm: {})
         .preferredColorScheme(.dark)
 }
 
 #Preview("Treat as shared sheet, shortest text") {
     let shown = SharedConfigPin.TreatAsShared(held: [], review: [])
-    return TreatAsSharedSheet(message: AuditView.treatAsSharedMessage(shown), onConfirm: {})
+    return SharedWorkspaceSheet.treating(shown, onConfirm: {})
         .preferredColorScheme(.dark)
 }
 
-#Preview("Config Doctor, stop treating as shared, the confirmation's text") {
-    let released = SharedConfigPin.StopTreatingAsShared(
-        released: [SharedConfigPin.Drift(
-            key: .brandingLogoPath, pinned: "", current: "/Library/Branding/logo.png",
-            pinnedIsNote: true)],
-        pin: SharedConfigPin.current(fromYAML: "", profile: nil)!)
-    return Text(AuditView.stopTreatingAsSharedMessage(released))
-        .font(.callout)
-        .fixedSize(horizontal: false, vertical: true)
-        .padding(20)
-        .frame(width: 440, alignment: .leading)
-        .background(Theme.Colors.winBG)
-        .preferredColorScheme(.dark)
+#Preview("Stop treating as shared sheet, longest text") {
+    let released = SharedConfigPin.Key.allCases.map {
+        SharedConfigPin.Drift(key: $0, pinned: "", current: "x")
+    }
+    if let pin = SharedConfigPin.current(fromYAML: "", profile: nil) {
+        SharedWorkspaceSheet.stopping(.init(released: released, pin: pin), onConfirm: {})
+            .preferredColorScheme(.dark)
+    }
+}
+
+#Preview("Stop treating as shared sheet, ordinary text") {
+    if let pin = SharedConfigPin.current(fromYAML: "", profile: nil) {
+        SharedWorkspaceSheet.stopping(.init(released: [], pin: pin), onConfirm: {})
+            .preferredColorScheme(.dark)
+    }
 }
 
 #Preview("Config Doctor, treat as shared, German text") {

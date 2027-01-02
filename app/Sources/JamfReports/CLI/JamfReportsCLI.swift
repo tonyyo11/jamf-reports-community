@@ -270,6 +270,13 @@ final class CheckMasker: @unchecked Sendable {
     private func redacted(_ text: String, names: [String]) -> String {
         lock.lock()
         defer { lock.unlock() }
+        // A one-character name, edge spaces aside, is matched with the quotes a row puts around
+        // it, so the same letter elsewhere in the sentence stays. An empty name gets no quotes:
+        // `''` would match ordinary empty quotes.
+        let names = names.map {
+            !$0.isEmpty && $0.trimmingCharacters(in: .whitespacesAndNewlines).count <= 1
+                ? "'\($0)'" : $0
+        }
         // A plist label (`<prefix>.<profile>.<slug>`) embeds a profile name no seed may cover.
         return LogRedactor.redactedForSharing(
             DiagnosticBundleService.hidingLegacyLabelProfiles(in: text),

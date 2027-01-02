@@ -263,21 +263,230 @@ final class CheckMaskingClassTests: XCTestCase {
         XCTAssertEqual(row.names, ["it"])
     }
 
-    /// The account-name row names the workspace that holds the removal back: a short name, and
-    /// one a folder name encodes.
+    /// The reasons whose text names the workspace that holds the removal back.
+    private static let namedReasons: [ReportEngine.AccountNameReduceVeto.Why] =
+        [.keeps, .notBoolean, .unreadable, .noDataFolder, .mistypedArchive]
+
+    private func heldRow(
+        by name: String, why: ReportEngine.AccountNameReduceVeto.Why
+    ) throws -> DoctorRow {
+        try XCTUnwrap(ConfigDoctorService.accountNameRows(
+            profile: "ws", configured: false, effective: false,
+            pass: .init(
+                setting: .absent, record: nil, gateLocal: true,
+                heldBy: .init(workspace: name, why: why)),
+            onSharedStorage: { false }).first)
+    }
+
+    private func checkText(_ report: DoctorReport) throws -> String {
+        let pipe = Pipe()
+        _ = printDoctorReport(report, to: pipe.fileHandleForWriting)
+        try pipe.fileHandleForWriting.close()
+        let bytes = try XCTUnwrap(try pipe.fileHandleForReading.readToEnd())
+        return String(decoding: bytes, as: UTF8.self)
+    }
+
+    /// The first row's `detail`, decoded: the document writes `/` as `\/`.
+    private func checkJSONDetail(_ report: DoctorReport) throws -> String {
+        let document = try CheckJSON.document(
+            profile: "ws", report: report, masker: CheckMasker())
+        let json = try JSONSerialization.jsonObject(with: Data(document.utf8))
+        let rows = (json as? [String: Any])?["findings"] as? [[String: Any]]
+        return try XCTUnwrap(rows?.first?["detail"] as? String)
+    }
+
+    /// The account-name row names the workspace that holds the removal back: one character, a
+    /// short name, and one a folder name encodes.
     func testTheRowListsTheWorkspaceThatHoldsTheRemovalBack() throws {
-        for name in ["it", "Acme/Prod"] {
-            let rows = ConfigDoctorService.accountNameRows(
-                profile: "ws", configured: false, effective: false,
-                pass: .init(
-                    setting: .absent, record: nil, gateLocal: true,
-                    heldBy: .init(workspace: name, why: .notBoolean)),
-                onSharedStorage: { false })
-            let row = try XCTUnwrap(rows.first)
-            XCTAssertTrue(row.detail.contains("'\(name)'"), row.detail)
-            XCTAssertEqual(row.names, [name])
-            let masked = CheckMasker().mask(row.detail, names: row.names)
-            XCTAssertFalse(masked.contains("'\(name)'"), masked)
+        for name in ["a", "é", "7", "a ", " a", "it", "Acme/Prod"] {
+            for why in Self.namedReasons {
+                let row = try heldRow(by: name, why: why)
+                XCTAssertTrue(row.detail.contains("'\(name)'"), row.detail)
+                XCTAssertEqual(row.names, [name])
+                let report = DoctorReport(rows: [row])
+                for shown in [try checkText(report), try checkJSONDetail(report)] {
+                    XCTAssertFalse(shown.contains("'\(name)'"), "\(why): \(shown)")
+                    XCTAssertTrue(shown.contains("workspace-"), shown)
+                    XCTAssertTrue(shown.contains("A removal cannot be undone."), shown)
+                    if why == .keeps || why == .notBoolean {
+                        XCTAssertTrue(shown.contains("shares a snapshot folder"), shown)
+                    }
+                }
+            }
+        }
+    }
+
+    func testAOneCharacterNameIsHiddenInQuotesAndTheSameLetterOutsideThemStays() {
+        let shown = CheckMasker().mask("a é 7 beside 'a', 'é' and '7'", names: ["a", "é", "7"])
+        XCTAssertTrue(shown.hasPrefix("a é 7 beside workspace-"), shown)
+        for quoted in ["'a'", "'é'", "'7'"] {
+            XCTAssertFalse(shown.contains(quoted), shown)
+        }
+    }
+
+    func testAnEmptyOrAllSpaceNameLeavesEmptyQuotesAsTheyAre() {
+        let text = "set to '' here, and \"\" there"
+        XCTAssertEqual(CheckMasker().mask(text, names: ["", " ", "  "]), text)
+    }
+
+    private func twinRow(run me: String, platform: String, oauth2: String) throws -> DoctorRow {
+        let discovered = [
+            JamfCLIProfile(
+                name: platform, url: "us.api.jamfcloud.com", schedules: 0, status: .idle,
+                authMethod: "platform", product: .pro, platformLevel: .environment),
+            JamfCLIProfile(
+                name: oauth2, url: "acme.jamfcloud.com", schedules: 0, status: .idle,
+                authMethod: "oauth2", product: .pro, platformLevel: nil),
+        ]
+        return try XCTUnwrap(ConfigDoctorService.platformTwinRows(
+            profile: me, discovered: discovered, hasWorkspace: { _ in true },
+            learn: { _ in "https://acme.jamfcloud.com" }).first)
+    }
+
+    /// The twin row names this run's workspace and the other one, and lists the other one only.
+    func testTheTwinRowListsTheOtherWorkspaceAndNotTheRunsOwn() throws {
+        for other in ["a", "it", "acme-east"] {
+            for runsPlatform in [true, false] {
+                let row = try twinRow(
+                    run: "ws", platform: runsPlatform ? "ws" : other,
+                    oauth2: runsPlatform ? other : "ws")
+                XCTAssertEqual(row.names, [other])
+                let report = DoctorReport(rows: [row])
+                let document = try CheckJSON.document(
+                    profile: "ws", report: report, masker: CheckMasker())
+                for shown in [try checkText(report), document] {
+                    XCTAssertFalse(shown.contains("'\(other)'"), shown)
+                    XCTAssertTrue(shown.contains("'ws'"), shown)
+                    XCTAssertTrue(shown.contains("workspace-"), shown)
+                    XCTAssertTrue(shown.contains("Nothing is changed until you merge."), shown)
+                }
+            }
+        }
+    }
+
+    /// A one-character name is matched with its quotes (`CheckMasker`), so a row that lists a
+    /// workspace in `names` quotes the name wherever it prints it.
+    func testTheRowsThatListAWorkspaceQuoteItsName() throws {
+        let name = "zz-team"
+        var printed: [(text: String, names: [String])] = []
+        func add(_ rows: [DoctorRow], id: String) throws {
+            let row = try XCTUnwrap(rows.first { $0.id == id }, id)
+            printed.append(
+                ([row.title, row.detail, row.hint ?? ""].joined(separator: " "), row.names))
+        }
+
+        for why in Self.namedReasons {
+            try add([heldRow(by: name, why: why)], id: "snapshots.account_names")
+        }
+
+        let config = try ConfigLoader.loadFromString(
+            "profiles:\n  jamf_pro: ws\n  platform: shared-tenant\n")
+        func environment(_ workspace: String) -> EnvironmentProfiles {
+            EnvironmentProfiles.resolve(config: config, workspace: workspace)
+        }
+        try add(
+            ConfigDoctorService.profileSharedRows(
+                profile: "ws", environment: environment("ws"),
+                others: [(name, environment(name))], confirmed: { _, _, _ in true }),
+            id: "environment.profile_shared")
+
+        let root = FileManager.default.temporaryDirectory
+            .appendingPathComponent("quoted-names-\(UUID().uuidString)", isDirectory: true)
+        setenv("JRC_TEST_WORKSPACES_ROOT", root.path, 1)
+        defer {
+            unsetenv("JRC_TEST_WORKSPACES_ROOT")
+            try? FileManager.default.removeItem(at: root)
+        }
+        for (folder, yaml) in [("ws", "profiles:\n  jamf_pro: ws\n  platform: shared-tenant\n"),
+                               (name, "profiles: [\n")] {
+            let url = root.appendingPathComponent(folder, isDirectory: true)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try yaml.write(
+                to: url.appendingPathComponent("config.yaml"), atomically: true, encoding: .utf8)
+        }
+        try add(
+            ConfigDoctorService.profileSharedRows(profile: "ws", config: config),
+            id: "environment.profile_shared_unchecked")
+
+        let waits: [SavedCopyFolders.Wait] = [
+            .merge(workspace: name, beganHere: true), .merge(workspace: name, beganHere: false),
+            .record(workspace: name), .folder(name, isLink: true),
+            .folder(name, isLink: false),
+        ]
+        for wait in waits {
+            let text = try XCTUnwrap(ConfigDoctorService.mergedWaitText([wait]))
+            printed.append(
+                ([text.detail, text.hint ?? ""].joined(separator: " "), text.names))
+        }
+
+        try add(
+            [twinRow(run: "ws", platform: "ws", oauth2: name)], id: "platform.twin")
+
+        for (text, names) in printed {
+            XCTAssertEqual(names, [name], text)
+            XCTAssertTrue(text.contains("'\(name)'"), text)
+            XCTAssertFalse(
+                text.replacingOccurrences(of: "'\(name)'", with: "").contains(name), text)
+        }
+    }
+
+    /// Each `names:` argument of the Config Doctor row builders, as the rest of its line, in file
+    /// order, marked with what it holds.
+    private static let listedNames: [String: [String]] = [
+        "ConfigDoctorService+Environment.swift": [
+            "[otherName]",  // workspace
+            "[jamfProHost, platformHost]",  // host
+            "unreadable)]",  // workspace
+            "names)",  // the helper passing `unreadable` on
+        ],
+        "ConfigDoctorService+MergedFolders.swift": [
+            #"(pass.olderPeer.map { [$0] } ?? []) + (wait?.names ?? []))]"#,  // Mac, and the wait's
+            "[mac])",  // Mac
+            "[name])",  // workspace
+            "[name])",  // workspace
+            #"folder == "_merged" ? [] : [name])"#,  // workspace
+        ],
+        "ConfigDoctorService+Products.swift": [
+            #"veto.workspace.map { [ConfigSchema.displayText($0)] } ?? [])]"#,  // workspace
+            #"[pair.platform.name, pair.twin.name].filter { $0 != profile }"#,  // workspace
+        ],
+        "ConfigDoctorService.swift": [
+            #"baselines.map(\.name))"#,  // not a row: baseline labels
+            #"baselines.map(\.name))"#,  // not a row: baseline labels
+            #"inputs.otherHosts.map(\.host.display)"#,  // Mac
+            "[claim.host.display]",  // Mac
+            "[claim.host.display]",  // Mac
+            #"ahead.map(\.0)"#,  // Mac
+            "inputs.conflictCopies.flatMap(Self.conflictCopyOwners)",  // Mac
+        ],
+    ]
+
+    func testEveryNamesArgumentOfTheRowBuildersIsListed() throws {
+        let services = URL(fileURLWithPath: #filePath)
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .deletingLastPathComponent().deletingLastPathComponent()
+            .appendingPathComponent("Sources/JamfReports/Services", isDirectory: true)
+        // A `[String]` after the colon declares a property or a parameter.
+        let argument = try NSRegularExpression(pattern: #"\bnames:(?!\s*\[String\])\s*(.*)"#)
+        var found: [String: [String]] = [:]
+        for file in try FileManager.default.contentsOfDirectory(atPath: services.path)
+        where file.hasPrefix("ConfigDoctorService") && file.hasSuffix(".swift") {
+            let source = try String(
+                contentsOf: services.appendingPathComponent(file), encoding: .utf8)
+            let code = source.split(separator: "\n")
+                .filter { !$0.drop { $0 == " " }.hasPrefix("//") }
+                .joined(separator: "\n")
+            let sites = argument
+                .matches(in: code, range: NSRange(code.startIndex..., in: code))
+                .compactMap { Range($0.range(at: 1), in: code).map { String(code[$0]) } }
+            if !sites.isEmpty { found[file] = sites }
+        }
+        for file in Set(found.keys).union(Self.listedNames.keys).sorted() {
+            XCTAssertEqual(
+                found[file, default: []], Self.listedNames[file, default: []],
+                "\(file): for a row that lists a workspace, quote the name in the row and add it "
+                    + "to this test (testTheRowsThatListAWorkspaceQuoteItsName). Add every new "
+                    + "`names:` argument to listedNames with what it holds.")
         }
     }
 

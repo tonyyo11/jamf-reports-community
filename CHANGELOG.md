@@ -472,6 +472,7 @@ versions in this repository map to git tags.
 - Config Doctor's count of mobile device snapshots not yet checked for Lost Mode text includes those an earlier check left in a merged folder that now waits, or in a folder that cannot be read.
 - When a collect that has started stops with an error or is cancelled, the run log says in one line that older saved files were not checked for Lost Mode text, web addresses and account names.
 - When another workspace holds the removal of account names back, Config Doctor's account-name row and the message when Remove account names is refused show the one reason that applies and name that workspace; when the workspaces folder cannot be listed, they say that and name none. The two shared-workspace confirmations say that something can hold the removal back, without listing the cases, and the one for stopping says to set `jamf_cli.keep_account_names` to `true` first to keep the names in this workspace. The account-name row that `jamf-reports check` prints, the lines `jamf-reports treat-as-shared` prints for account names and the run-log warning change their words too, so check anything that reads them; the number and order of the lines `treat-as-shared` prints stay the same. The Treat as shared confirmation opens as a sheet that scrolls, with the same title and buttons.
+- The Stop treating as shared confirmation opens as a sheet that scrolls, with the same title, text and buttons. In both shared-workspace confirmations, Space scrolls the text down a page and Shift-Space scrolls it up.
 
 ### Removed
 
@@ -1337,6 +1338,10 @@ versions in this repository map to git tags.
 - Under a `profiles` block, a refused Jamf School login now says that Jamf School uses its own workspace and to add one with Settings › Add connection. The other logins point to the Environment card in Data Sources.
 - After a Keep on the Config screen, a Save is refused if another Mac changed `config.yaml` while the Keep was finishing, and that change stays in the file. The confirmations to keep a section, restore the default config, turn off a data source and disconnect Jamf Protect now close when the workspace changes.
 - The sheet that updates credentials names the login it saves to for as long as it is open. The sheet that adopts extension attributes starts again when the workspace changes, with the attributes of the workspace shown.
+
+### Security
+
+- `jamf-reports check` and `check --json` now hide another workspace's one-character name in the rows about account names in saved snapshots and about a login that two workspaces name, and another workspace's name of any length in the row about two workspaces that reach the same Jamf Pro.
 
 ## [2.12.0] - 2026-11-23
 
